@@ -1,88 +1,90 @@
-# Regole per gli agenti
+# Rules for agents
 
-Prima di implementare leggi le sezioni pertinenti di [CONVENTIONS.md](CONVENTIONS.md) e il file della fase in `plan/`: queste regole li completano, non li sostituiscono (CONVENTIONS §16).
+Before implementing, read the relevant sections of [CONVENTIONS.md](CONVENTIONS.md) and the phase file in `plan/`: these rules complete them, they do not replace them (CONVENTIONS §16).
 
-Da F56 `plan/`, `audit/` e `docs/` stanno nella radice del repository privato `flgisimone/aigentrica-site` (in locale `../aigentrica-site`): i percorsi `plan/…`, `audit/…` e `docs/…` di questo file e di `CONVENTIONS.md` si leggono lì. Pianificazione e audit si fanno da una sessione aperta in quel repository, così il pannello li trova; una fase che tocca questo repository ne aggiorna il piano là.
+Since F56 `plan/`, `audit/` and `docs/` live at the root of the private repository `flgisimone/aigentrica-site` (locally `../aigentrica-site`): the paths `plan/…`, `audit/…` and `docs/…` in this file and in `CONVENTIONS.md` are read there. Planning and audits are done from a session opened in that repository, so the panel finds them; a phase that touches this repository updates its plan there.
 
-## Esplorare il codice: tokensave
+Everything written in this repository is in English (CONVENTIONS §3, «Language»); answers to the user are in the user's language.
 
-Il progetto è indicizzato con tokensave (cartella `.tokensave/`, ignorata da git). Gira tutto sulla postazione: non chiama modelli né servizi a pagamento e riduce i token, perché restituisce solo il codice che serve. Per esplorare il codice usa i tool `tokensave_*` prima di Grep e Read:
+## Exploring the code: tokensave
 
-- `tokensave_context` per un concetto o un compito, in linguaggio naturale;
-- `tokensave_search` per un simbolo per nome, con `literal: true` per il testo esatto;
-- `tokensave_callers`, `tokensave_callees` e `tokensave_impact` per chi usa cosa.
+The project is indexed with tokensave (`.tokensave/` folder, ignored by git). It all runs on the workstation: it calls no models or paid services and reduces tokens, because it returns only the code that is needed. To explore the code use the `tokensave_*` tools before Grep and Read:
 
-Il server MCP non ha un progetto predefinito: passa `graph_root: "/Users/flgisimone/Desktop/lavoro/aigentrica"`, oppure usa la CLI dalla root (`tokensave tool search <query>`). A fine di ogni fase l'indice si aggiorna con `tokensave sync` dalla root, come passo della chiusura (CONVENTIONS §13.7); anche dopo modifiche importanti a metà fase. L'indice si crea in F0 con `tokensave init`, quando c'è il primo codice. Se tokensave non è installato, esplora con ricerca e lettura dei file.
+- `tokensave_context` for a concept or a task, in natural language;
+- `tokensave_search` for a symbol by name, with `literal: true` for exact text;
+- `tokensave_callers`, `tokensave_callees` and `tokensave_impact` for who uses what.
 
-## Scrivere codice: Ponytail
+The MCP server has no default project: pass `graph_root: "/Users/flgisimone/Desktop/lavoro/aigentrica"`, or use the CLI from the root (`tokensave tool search <query>`). At the end of every phase the index is refreshed with `tokensave sync` from the root, as a closing step (CONVENTIONS §13.7); also after major changes mid-phase. The index was created in F0 with `tokensave init`, when the first code appeared. If tokensave is not installed, explore by searching and reading files.
 
-Prima di scrivere codice, fermati al primo gradino che regge:
+## Writing code: Ponytail
 
-1. Serve davvero? Se il bisogno è ipotetico, non si fa.
-2. C'è già nel progetto? Riusa helper, tipi e schemi esistenti.
-3. Lo fa la libreria standard?
-4. Lo fa la piattaforma (HTML, CSS, il browser, il framework)?
-5. Lo fa una dipendenza già installata? Niente dipendenze nuove per poche righe.
-6. Basta una riga?
-7. Solo allora: il codice minimo che funziona.
+Before writing code, stop at the first step that holds:
 
-Un bug si corregge alla causa, nel punto per cui passano tutti i chiamanti. Niente astrazioni non richieste, niente codice «per dopo». Le semplificazioni volute si segnano con un commento `ponytail:` che dice il limite e quando superarlo.
+1. Is it really needed? If the need is hypothetical, it is not done.
+2. Is it already in the project? Reuse existing helpers, types and schemas.
+3. Does the standard library do it?
+4. Does the platform do it (HTML, CSS, the browser, the framework)?
+5. Does an already installed dependency do it? No new dependencies for a few lines.
+6. Is one line enough?
+7. Only then: the minimum code that works.
 
-## Efficienza
+A bug is fixed at its cause, at the point all callers go through. No abstractions nobody asked for, no code «for later». Deliberate simplifications are marked with a `ponytail:` comment stating the limit and when to go beyond it.
 
-Il costo di una sessione cresce con le chiamate e con la dimensione del contesto: ogni chiamata lo rilegge tutto. L'abbonamento ha limiti di cinque ore e settimanali.
+## Efficiency
 
-- **Agenti**: sono la voce più cara. Si avviano solo quando un'attività lo richiede e solo gli specialisti pertinenti, mai tutte le agenzie insieme (sezione «Agenzie»).
-- Una sessione per fase: dopo la chiusura (CONVENTIONS §13.7) se ne apre una nuova (`/clear`). Lo stato è nel piano, in git e nella memoria.
-- Dentro la fase, `/compact` quando il contesto diventa grande.
-- Durante lo sviluppo test mirati (un file di test, una spec e2e); la verifica completa con `npm run verify`, in un comando solo.
-- Letture indipendenti nella stessa chiamata; righe mirate invece di file interi; non rileggere un file già nel contesto.
-- Screenshot solo per una verifica visiva, non ripetuti sulla stessa schermata.
-- `CONVENTIONS.md` per le sezioni pertinenti al compito, non intero.
+The cost of a session grows with the calls and with the size of the context: every call rereads all of it. The subscription has five-hour and weekly limits.
 
-## Verifica
+- **Agents**: they are the most expensive item. Start them only when a task requires it and only the relevant specialists, never all the agencies together («Agencies» section).
+- One session per phase: after closing (CONVENTIONS §13.7) open a new one (`/clear`). The state is in the plan, in git and in memory.
+- Within the phase, `/compact` when the context gets large.
+- During development, targeted tests (one test file, one e2e spec); the full check with `npm run verify`, in a single command.
+- Independent reads in the same call; targeted lines instead of whole files; do not reread a file already in context.
+- Screenshots only for a visual check, not repeated on the same screen.
+- `CONVENTIONS.md` for the sections relevant to the task, not all of it.
 
-- `npm run verify` (typecheck, lint, test unitari) deve passare prima di ogni commit.
-- `npm run verify:e2e` (Playwright) prima del merge di una fase che tocca il sito: da F17 sta nel repository del sito, insieme alla build.
-- Le modifiche visibili si provano nel sito (`npm run dev` in `../aigentrica-site`) prima di dichiararle fatte. Se una prova non è stata fatta, si dice.
-- La CI (`.github/workflows/ci.yml`) esegue gli stessi due comandi: i nomi `verify` e `verify:e2e` sono il contratto fra il progetto e la CI.
+## Verification
 
-## Agenzie
+- `npm run verify` (typecheck, lint, unit tests) must pass before every commit.
+- `npm run verify:e2e` (Playwright) before merging a phase that touches the website: since F17 it lives in the website repository, together with the build.
+- Visible changes are tried on the website (`npm run dev` in `../aigentrica-site`) before being declared done. If a check was not done, say so.
+- CI (`.github/workflows/ci.yml`) runs the same two commands: the names `verify` and `verify:e2e` are the contract between the project and CI.
 
-Cinque team di ruoli. I file dei ruoli sono in `agents/` (in ogni cartella `README.md`, `00-common-rules.md` con le regole comuni e un file numerato per ruolo); in `.claude/agents/` ogni ruolo è anche un subagent che rimanda al suo file. Il quadro completo è in `starter/docs/AI Multi-Agency System.md`.
+## Agencies
 
-| Agenzia | Prefisso | Cosa fa | Attiva |
+Five teams of roles. The role files are in `agents/` (in each department `README.md`, and per language `00-common-rules.md` with the common rules and one numbered file per role); in `.claude/agents/` each role is also a subagent pointing to its file. The full picture is in `starter/en/docs/AI Multi-Agency System.md`.
+
+| Agency | Prefix | What it does | Active |
 |---|---|---|---|
-| Software (`agents/ai_software_agency/`) | `sw-` | analisi, sviluppo e verifica. È l'unica che modifica il codice | sì |
-| Web Design (`agents/ai_web_design_agency/`) | `design-` | audit di UX, UI, architettura informativa, design system, dati e grafici, accessibilità, usabilità e testi. Sola lettura | sì |
-| Privacy & Compliance (`agents/ai_privacy_compliance_agency/`) | `privacy-` | trattamenti di dati, basi giuridiche, conservazione, fornitori, sicurezza dei dati, DPIA. Sola lettura, non dichiara conformità | da F5 |
-| Business & Product (`agents/ai_business_product_development_agency/`) | `biz-` | obiettivi, requisiti, priorità, roadmap, business case, mercato. Sola lettura, nessun contatto esterno | su richiesta |
-| Cybersecurity (`agents/ai_cybersecurity_agency/`) | `sec-` | threat model, configurazioni di hosting e database, accessi, dipendenze e vulnerabilità, log, risposta agli incidenti. Sola lettura, nessun test attivo senza autorizzazione scritta | da F5 |
+| Software (`agents/ai_software_agency/`) | `sw-` | analysis, development and verification. The only one that changes code | yes |
+| Web Design (`agents/ai_web_design_agency/`) | `design-` | audits of UX, UI, information architecture, design system, data and charts, accessibility, usability and copy. Read only | yes |
+| Privacy & Compliance (`agents/ai_privacy_compliance_agency/`) | `privacy-` | data processing, legal bases, retention, vendors, data security, DPIA. Read only, does not declare compliance | since F5 |
+| Business & Product (`agents/ai_business_product_development_agency/`) | `biz-` | goals, requirements, priorities, roadmap, business case, market. Read only, no external contact | on request |
+| Cybersecurity (`agents/ai_cybersecurity_agency/`) | `sec-` | threat model, hosting and database configuration, access, dependencies and vulnerabilities, logs, incident response. Read only, no active testing without written authorisation | since F5 |
 
-In questo repository le agenzie hanno due parti: sono il **contenuto** del prodotto (AIgentrica le presenta come reparti AIBPD, AICA, AIPCA, AISA, AIWDA) e il **team** che lo sviluppa. Per questo `agents/` resta completo anche per le agenzie non attive: modificare un file di ruolo cambia il sito e, da F5, il server MCP.
+In this repository the agencies play two parts: they are the **content** of the product (AIgentrica presents them as the AIBPD, AICA, AIPCA, AISA, AIWDA departments) and the **team** that develops it. This is why `agents/` stays complete even for inactive agencies: changing a role file changes the website and, since F5, the MCP server.
 
-### Due regole che valgono sempre
+### Two rules that always apply
 
-- **Attivazione su richiesta.** Le agenzie non sono un sistema sempre acceso: nessun agente parte senza un'attività che lo richieda, e non si avviano mai tutte le agenzie o tutti gli agenti insieme. Per ogni attività si scelgono l'agenzia e i soli specialisti pertinenti, nel momento in cui servono.
-- **Conferma dell'utente.** Ogni decisione finale delle agenzie è una proposta finché l'utente non la conferma: priorità e contenuto del backlog, requisiti e specifiche, scelte di architettura e di modello dei dati, rilievi accettati o respinti, chiusura di un'attività, dipendenze nuove, commit, merge, push, deploy e migrazioni. Si presentano le alternative con le motivazioni (con AskUserQuestion) e si procede solo dopo il suo ok. A fine fase commit, merge in `develop`, push e `tokensave sync` si confermano con un'unica domanda (CONVENTIONS §13.7).
+- **Activation on request.** The agencies are not an always-on system: no agent starts without a task that requires it, and all agencies or all agents are never started together. For each task, choose the agency and only the relevant specialists, when they are needed.
+- **User confirmation.** Every final decision of the agencies is a proposal until the user confirms it: backlog priorities and content, requirements and specifications, architecture and data model choices, findings accepted or rejected, closing a task, new dependencies, commits, merges, pushes, deploys and migrations. Present the alternatives with their reasons (with AskUserQuestion) and proceed only after the user's ok. At the end of a phase, commit, merge into `develop`, push and `tokensave sync` are confirmed with a single question (CONVENTIONS §13.7).
 
-### Come si usano
+### How they are used
 
-- Nel lavoro di tutti i giorni i ruoli sono un modo di lavorare della sessione principale; i subagent si avviano per gli audit e quando l'utente li chiede.
-- Funzioni o iniziative nuove: ruoli business per obiettivo, valore, requisiti e priorità, prima del design.
-- Modifiche con effetti visibili: ruoli di design pertinenti prima (controlli) e dopo (revisione nell'app).
-- Trattamenti di dati personali (dati nuovi, import ed export, fornitori, conservazione): ruoli privacy prima (requisiti) e dopo (verifica delle misure).
-- Modifiche al codice: sviluppo nei ruoli software che corrispondono ai file toccati, poi QA (sempre), Security e Performance quando toccati, infine il Code Reviewer sul diff (`APPROVE`, `REQUEST_CHANGES` o `COMMENT`).
-- Sicurezza dell'applicazione intera (audit periodici, nuove integrazioni o fornitori, segreti e accessi, aggiornamenti delle dipendenze, incidenti): ruoli cybersecurity. Il diff di una singola modifica resta al Security della software; i dati personali restano alla privacy.
-- Ordine per una richiesta trasversale: business → design → privacy → **conferma dell'utente** → software → revisione design → revisione privacy → Code Reviewer → **conferma dell'utente**. Si saltano i passaggi non pertinenti o delle agenzie non attive.
-- I rilievi di design e privacy sono requisiti: se uno non è fattibile torna all'agenzia o all'utente, non si cambia in silenzio.
-- Priorità: `P0` critica, `P1` alta, `P2` media, `P3` bassa, sempre motivate. Gravità tecnica, rischio privacy, impatto UX e impatto di business sono dimensioni distinte.
+- In everyday work the roles are a way of working of the main session; subagents are started for audits and when the user asks for them.
+- New features or initiatives: business roles for goal, value, requirements and priority, before design.
+- Changes with visible effects: the relevant design roles before (checks) and after (review in the app).
+- Processing of personal data (new data, import and export, vendors, retention): privacy roles before (requirements) and after (verification of the measures).
+- Code changes: development in the software roles matching the files touched, then QA (always), Security and Performance when touched, finally the Code Reviewer on the diff (`APPROVE`, `REQUEST_CHANGES` or `COMMENT`).
+- Security of the whole application (periodic audits, new integrations or vendors, secrets and access, dependency updates, incidents): cybersecurity roles. The diff of a single change stays with the software Security role; personal data stays with privacy.
+- Order for a cross-cutting request: business → design → privacy → **user confirmation** → software → design review → privacy review → Code Reviewer → **user confirmation**. Skip the steps that are not relevant or whose agencies are inactive.
+- Design and privacy findings are requirements: if one is not feasible it goes back to the agency or to the user, it is not changed silently.
+- Priorities: `P0` critical, `P1` high, `P2` medium, `P3` low, always with a reason. Technical severity, privacy risk, UX impact and business impact are distinct dimensions.
 
-### Adattamenti a questo repository
+### Adaptations to this repository
 
-- **Stack.** Monorepo npm workspaces: `packages/catalog` (TypeScript senza dipendenze, legge `agents/`) e il server MCP in `packages/mcp`, che esporta anche il catalogo (`@aigentrica/mcp/catalog`). Da F17 il sito (Next.js 16, Tailwind 4, shadcn/ui) è nel repository privato `flgisimone/aigentrica-site` (in locale `../aigentrica-site`), con le regole di Next nel suo `AGENTS.md`. Dettagli in CONVENTIONS §5 e §15.
-- **File di ruolo.** Sono contenuto pubblicato: un cambio a un file di `agents/` è una modifica al prodotto e passa dalla conferma dell'utente, come il codice. Nomi in codice e sigle stanno solo in `packages/catalog/src/departments.ts` e non cambiano dopo la pubblicazione.
-- **Dati.** Nessun dato personale né dato reale: il sito è statico e i contenuti vengono dal catalogo. Niente persone, clienti, risultati o recensioni inventati.
-- **Audit.** I rilievi stanno in `audit/<audit_id>/` del repository del sito (un JSON per agente, i resoconti dei direttori in `report-*.md`), le evidenze in `audit/<audit_id>/evidenze/`.
-- **Versionati.** `agents/` e `.claude/agents/` sono in questo repository; `plan/`, `audit/` e `docs/` nel repository del sito, con la loro storia (fino a F55 erano qui e restano nella storia pubblica). `BIBLIOTECA.md` (formato delle schede e ciclo di studio) resta qui, perché lo studio si fa su `agents/`.
-- Push, deploy e migrazioni in produzione richiedono l'approvazione esplicita dell'utente.
+- **Stack.** npm workspaces monorepo: `packages/catalog` (TypeScript with no dependencies, reads `agents/`) and the MCP server in `packages/mcp`, which also exports the catalogue (`@aigentrica/mcp/catalog`). Since F17 the website (Next.js 16, Tailwind 4, shadcn/ui) is in the private repository `flgisimone/aigentrica-site` (locally `../aigentrica-site`), with the Next rules in its `AGENTS.md`. Details in CONVENTIONS §5 and §15.
+- **Role files.** They are published content: a change to a file in `agents/` is a product change and goes through user confirmation, like code. Code names and acronyms live only in `packages/catalog/src/departments.ts` and do not change after publication.
+- **Data.** No personal data and no real data: the website is static and the content comes from the catalogue. No invented people, customers, results or reviews.
+- **Audits.** Findings live in `audit/<audit_id>/` of the website repository (one JSON per agent, the directors' reports in `report-*.md`), the evidence in `audit/<audit_id>/evidenze/`.
+- **Versioned.** `agents/` and `.claude/agents/` are in this repository; `plan/`, `audit/` and `docs/` in the website repository, with their history (up to F55 they were here and remain in the public history). `LIBRARY.md` (card format and study cycle) stays here, because study is done on `agents/`.
+- Pushes, deploys and production migrations require the user's explicit approval.

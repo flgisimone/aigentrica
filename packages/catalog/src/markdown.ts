@@ -1,6 +1,6 @@
-// Lettura minima dei file di ruolo: titolo (#), testo introduttivo e sezioni (##).
-// ponytail: niente parser Markdown completo; i corpi restano Markdown grezzo. Quando il sito dovrà
-// mostrarli formattati (F4) li rende il sito o una dipendenza approvata, non questo file.
+// Minimal reading of the role files: title (#), introductory text and sections (##).
+// ponytail: no full Markdown parser; the bodies stay raw Markdown. When the website has to show them
+// formatted (F4) the website or an approved dependency renders them, not this file.
 
 export interface Section {
   heading: string;
@@ -16,13 +16,13 @@ export interface ParsedRole {
 export function parseRole(markdown: string): ParsedRole {
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const titleIndex = lines.findIndex((line) => line.startsWith("# "));
-  if (titleIndex === -1) throw new Error("file di ruolo senza titolo «# …»");
+  if (titleIndex === -1) throw new Error("role file without a «# …» title");
 
   const title = lines[titleIndex]!.slice(2).trim();
   const intro: string[] = [];
   const sections: Section[] = [];
   let current: { heading: string; lines: string[] } | null = null;
-  // Un «## » dentro un blocco di codice è testo, non una sezione (le lezioni di learn/ mostrano esempi di Markdown).
+  // A «## » inside a code block is text, not a section (the lessons in learn/ show Markdown examples).
   let fenced = false;
 
   for (const line of lines.slice(titleIndex + 1)) {

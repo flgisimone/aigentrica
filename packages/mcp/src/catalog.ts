@@ -13,18 +13,18 @@ export { DEPARTMENTS, LANGS, type Lang, type Agent, type Department, type Depart
 // dipende da @aigentrica/catalog.
 export const AGENTS_DIR = join(import.meta.dirname, "..", "..", "..", "agents");
 
-/** Reparti e agenti dagli agents/ del pacchetto, nella lingua `lang` (F32: l'inglese è in agents/<agenzia>/en/). */
+/** Departments and agents from the package's agents/, in the language `lang` (F59: agents/<agency>/<lang>/). */
 export function loadCatalog(lang: Lang = "it"): Department[] {
   return loadFrom(AGENTS_DIR, lang);
 }
 
-/** I subagent di .claude/agents/, nella root del repository e, copiati da prepack, in quella del pacchetto. */
-export const SUBAGENTS_DIR = join(dirname(AGENTS_DIR), ".claude", "agents");
+/** The subagents that init copies, per language (F59): starter/<lang>/.claude/agents/, in the repository and the package. */
+export const subagentsDir = (lang: Lang) => join(dirname(AGENTS_DIR), "starter", lang, ".claude", "agents");
 
-/** Nome di ogni subagent di AIgentrica → id del suo agente, dal file di ruolo che il subagent nomina (F27). */
-export function subagentIds(departments: readonly Department[], dir = SUBAGENTS_DIR): Map<string, string> {
-  // Il percorso senza «/en/» (F32): i subagent italiani nominano il file italiano, il catalogo può essere in inglese.
-  const plain = (path: string) => path.replace("/en/", "/");
+/** Name of each AIgentrica subagent → id of its agent, from the role file the subagent names (F27). */
+export function subagentIds(departments: readonly Department[], dir: string): Map<string, string> {
+  // The path without the language folder (F59): a subagent names the file in its language, the catalogue may be in another.
+  const plain = (path: string) => path.replace(/\/(it|en)\//, "/");
   const bySource = new Map(departments.flatMap((d) => d.agents.map((a) => [plain(a.source), a.id] as const)));
   const ids = new Map<string, string>();
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {

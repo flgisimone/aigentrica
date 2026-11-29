@@ -1,154 +1,154 @@
-// Biblioteca di un reparto (F25): schede in agents/<agenzia>/biblioteca/NN-nome.md e fonti ammesse in
-// agents/<agenzia>/fonti.json. Le schede vanno al modello e seguono SEC-ARCH-01 (content.ts) come i file di ruolo;
-// fonti.json porta gli URL e non va mai al modello: servono al controllo delle fonti e al rilevatore delle novità.
-// Formato e ciclo di studio: BIBLIOTECA.md.
+// A department's library (F25): cards in agents/<agency>/<lang>/library/NN-name.md and approved sources in
+// agents/<agency>/sources.json. Cards go to the model and follow SEC-ARCH-01 (content.ts) like the role files;
+// sources.json holds the URLs and never goes to the model: they serve the source checks and the news detector.
+// Format and study cycle: LIBRARY.md.
 import { contentProblems } from "./content.ts";
 import type { Lang } from "./departments.ts";
 import { parseRole } from "./markdown.ts";
 
-/** 1 fonti primarie, 2 documentazione ufficiale, 3 solo segnale, «citata» a pagamento: solo titolo e versione. */
-export type SourceLevel = 1 | 2 | 3 | "citata";
+/** 1 primary sources, 2 official documentation, 3 signal only, «cited» paid: title and version only. */
+export type SourceLevel = 1 | 2 | 3 | "cited";
 
 export interface Source {
-  /** Es. «owasp-top10»: lo cita la riga «Fonte:» di una scheda. */
+  /** E.g. «owasp-top10»: cited by a card's «Source:» line. */
   id: string;
-  /** Nome della fonte, che va al modello. */
+  /** Name of the source, which goes to the model. */
   name: string;
-  /** Nome in inglese (F32), se `name` ha parti italiane: lo usano le schede inglesi. */
+  /** English name (F32), if `name` has Italian parts: used by the English cards. */
   nameEn?: string;
   level: SourceLevel;
-  /** Pagina della fonte; facoltativa solo per le fonti citate. */
+  /** Page of the source; optional only for cited sources. */
   url?: string;
-  /** Domini ammessi per url e feed (anche i sottodomini). */
+  /** Domains allowed for url and feed (subdomains included). */
   domains: string[];
-  /** Come si scoprono le novità: feed RSS o Atom, release di GitHub (API JSON), o solo la scadenza delle schede. */
+  /** How news is found: RSS or Atom feed, GitHub releases (JSON API), or only the cards' expiry. */
   update: "rss" | "github" | "page";
-  /** Indirizzo del feed o dell'API, per «rss» e «github». */
+  /** Address of the feed or API, for «rss» and «github». */
   feed?: string;
-  access: "libero" | "pagamento";
-  /** Ultima verifica della fonte (AAAA-MM-GG): il rilevatore segnala solo le novità successive. */
+  access: "free" | "paid";
+  /** Last check of the source (YYYY-MM-DD): the detector reports only later news. */
   checked: string;
 }
 
 export interface Card {
-  /** Il nome del file senza numero, es. «owasp-top-10-2025»: è l'id per il tool library. */
+  /** The file name without number, e.g. «owasp-top-10-2025»: it is the id for the library tool. */
   id: string;
   number: number;
   title: string;
-  /** La fonte, senza URL. */
+  /** The source, without URL. */
   source: { id: string; name: string; level: 1 | 2 };
   version: string;
-  /** AAAA-MM-GG. */
+  /** YYYY-MM-DD. */
   verified: string;
-  /** AAAA-MM-GG: dopo questa data la scheda va ricontrollata sulla fonte. */
+  /** YYYY-MM-DD: after this date the card must be rechecked on the source. */
   review: string;
-  /** Id degli agenti del reparto interessati, es. «AICA-04». */
+  /** Ids of the department's agents concerned, e.g. «AICA-04». */
   roles: string[];
   notion: string;
   application: string;
-  /** Percorso del file rispetto alla root del repository. */
+  /** Path of the file relative to the repository root. */
   path: string;
 }
 
 export const CARD_FILE = /^(\d{2})-([a-z0-9-]+)\.md$/;
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
 const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
-// Nomi di parametri che portano credenziali: un URL di fonte non ne ha mai bisogno.
+// Parameter names that carry credentials: a source URL never needs them.
 const SECRET_PARAM = /token|key|secret|pass|auth|sig|session|code/i;
-// Etichette di una scheda per lingua: metadati nell'ordine fonte, versione, verifica, scadenza, ruoli; poi le due sezioni.
+// A card's labels per language: metadata in the order source, version, verification, expiry, roles; then the two sections.
 const LABELS: Record<Lang, { fields: readonly [string, string, string, string, string]; notion: string; application: string }> = {
   it: { fields: ["Fonte", "Versione", "Verificata il", "Da ricontrollare entro", "Ruoli"], notion: "Nozione", application: "Come si applica" },
   en: { fields: ["Source", "Version", "Verified on", "Recheck by", "Roles"], notion: "Notion", application: "How it applies" },
 };
 
-/** Una data AAAA-MM-GG esistente. */
+/** An existing YYYY-MM-DD date. */
 export function isDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   return new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 }
 
-/** Il dominio dell'URL è uno di `domains` o un loro sottodominio. */
+/** The URL's domain is one of `domains` or a subdomain of one. */
 export function inDomains(hostname: string, domains: readonly string[]): boolean {
   return domains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`));
 }
 
-/** I problemi di un URL di fonte: solo https, nei domini ammessi, senza credenziali, porta o parametri segreti. */
+/** The problems of a source URL: https only, within the allowed domains, no credentials, port or secret parameters. */
 export function urlProblems(value: unknown, domains: readonly string[]): string[] {
-  if (typeof value !== "string") return ["non è una stringa"];
+  if (typeof value !== "string") return ["not a string"];
   let url: URL;
   try {
     url = new URL(value);
   } catch {
-    return ["URL non valido"];
+    return ["invalid URL"];
   }
   const problems: string[] = [];
-  if (url.protocol !== "https:") problems.push("non è https");
-  if (url.username || url.password) problems.push("contiene credenziali");
-  if (url.port) problems.push("porta esplicita");
-  if (!inDomains(url.hostname, domains)) problems.push(`dominio ${url.hostname} fuori da quelli ammessi`);
-  for (const key of url.searchParams.keys()) if (SECRET_PARAM.test(key)) problems.push(`parametro «${key}» non ammesso`);
+  if (url.protocol !== "https:") problems.push("not https");
+  if (url.username || url.password) problems.push("contains credentials");
+  if (url.port) problems.push("explicit port");
+  if (!inDomains(url.hostname, domains)) problems.push(`domain ${url.hostname} outside the allowed ones`);
+  for (const key of url.searchParams.keys()) if (SECRET_PARAM.test(key)) problems.push(`parameter «${key}» not allowed`);
   return problems;
 }
 
-/** I problemi di un fonti.json già letto come JSON; vuoto se è valido. */
+/** The problems of a sources.json already parsed as JSON; empty if it is valid. */
 export function sourceProblems(data: unknown): string[] {
-  if (!Array.isArray(data)) return ["fonti.json deve essere un elenco"];
+  if (!Array.isArray(data)) return ["sources.json must be a list"];
   const problems: string[] = [];
   const ids = new Set<string>();
   data.forEach((entry: Record<string, unknown> | null, index) => {
-    const at = `fonte ${typeof entry?.id === "string" ? entry.id : index + 1}`;
-    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return void problems.push(`${at}: non è un oggetto`);
+    const at = `source ${typeof entry?.id === "string" ? entry.id : index + 1}`;
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return void problems.push(`${at}: not an object`);
     const known = new Set(["id", "name", "nameEn", "level", "url", "domains", "update", "feed", "access", "checked"]);
-    for (const key of Object.keys(entry)) if (!known.has(key)) problems.push(`${at}: campo sconosciuto «${key}»`);
-    if (typeof entry.id !== "string" || !ID.test(entry.id)) problems.push(`${at}: id non valido`);
-    else if (ids.has(entry.id)) problems.push(`${at}: id ripetuto`);
+    for (const key of Object.keys(entry)) if (!known.has(key)) problems.push(`${at}: unknown field «${key}»`);
+    if (typeof entry.id !== "string" || !ID.test(entry.id)) problems.push(`${at}: invalid id`);
+    else if (ids.has(entry.id)) problems.push(`${at}: repeated id`);
     else ids.add(entry.id);
-    // Il nome va al modello: stesse regole delle schede, su una riga e corto. nameEn è facoltativo, con le stesse regole.
+    // The name goes to the model: same rules as the cards, on one line and short. nameEn is optional, with the same rules.
     for (const key of ["name", "nameEn"] as const) {
       const value = entry[key];
       if (key === "nameEn" && value === undefined) continue;
       if (typeof value !== "string" || value.trim() === "" || value.length > 120 || value.includes("\n")) {
-        problems.push(`${at}: ${key} mancante o troppo lungo`);
+        problems.push(`${at}: ${key} missing or too long`);
       } else {
-        for (const p of contentProblems(value)) problems.push(`${at}: ${key} con ${p.replace(/^riga \d+: /, "")}`);
+        for (const p of contentProblems(value)) problems.push(`${at}: ${key} with ${p.replace(/^line \d+: /, "")}`);
       }
     }
-    if (![1, 2, 3, "citata"].includes(entry.level as SourceLevel)) problems.push(`${at}: livello non valido`);
-    if (entry.access !== "libero" && entry.access !== "pagamento") problems.push(`${at}: accesso non valido`);
-    if (entry.access === "pagamento" && entry.level !== "citata") problems.push(`${at}: una fonte a pagamento è solo citata`);
-    if (!isDate(entry.checked)) problems.push(`${at}: data «checked» non valida`);
+    if (![1, 2, 3, "cited"].includes(entry.level as SourceLevel)) problems.push(`${at}: invalid level`);
+    if (entry.access !== "free" && entry.access !== "paid") problems.push(`${at}: invalid access`);
+    if (entry.access === "paid" && entry.level !== "cited") problems.push(`${at}: a paid source is only cited`);
+    if (!isDate(entry.checked)) problems.push(`${at}: invalid «checked» date`);
     const domains = entry.domains;
     if (!Array.isArray(domains) || domains.length === 0 || !domains.every((d) => typeof d === "string" && HOST.test(d))) {
-      problems.push(`${at}: domini non validi`);
+      problems.push(`${at}: invalid domains`);
       return;
     }
     if (entry.url === undefined) {
-      if (entry.level !== "citata") problems.push(`${at}: url mancante`);
+      if (entry.level !== "cited") problems.push(`${at}: url missing`);
     } else {
       for (const p of urlProblems(entry.url, domains)) problems.push(`${at}: url ${p}`);
     }
     if (entry.update === "rss" || entry.update === "github") {
-      if (entry.feed === undefined) problems.push(`${at}: feed mancante per «${entry.update}»`);
+      if (entry.feed === undefined) problems.push(`${at}: feed missing for «${entry.update}»`);
       else for (const p of urlProblems(entry.feed, domains)) problems.push(`${at}: feed ${p}`);
       if (entry.update === "github" && typeof entry.feed === "string" && !/^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/releases$/.test(entry.feed)) {
-        problems.push(`${at}: feed github nella forma api.github.com/repos/<owner>/<repo>/releases`);
+        problems.push(`${at}: github feed in the form api.github.com/repos/<owner>/<repo>/releases`);
       }
     } else if (entry.update === "page") {
-      if (entry.feed !== undefined) problems.push(`${at}: feed senza «rss» o «github»`);
+      if (entry.feed !== undefined) problems.push(`${at}: feed without «rss» or «github»`);
     } else {
-      problems.push(`${at}: update non valido`);
+      problems.push(`${at}: invalid update`);
     }
   });
   return problems;
 }
 
-/** Legge fonti.json; un errore elenca tutti i problemi. */
+/** Reads sources.json; an error lists all the problems. */
 export function parseSources(text: string, where: string): Source[] {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch (error) {
-    throw new Error(`${where}: JSON non valido (${error instanceof Error ? error.message : error})`);
+    throw new Error(`${where}: invalid JSON (${error instanceof Error ? error.message : error})`);
   }
   const problems = sourceProblems(data);
   if (problems.length > 0) throw new Error(`${where}: ${problems.join("; ")}`);
@@ -156,15 +156,14 @@ export function parseSources(text: string, where: string): Source[] {
 }
 
 /**
- * Legge una scheda: titolo, riga dei metadati (Fonte · Versione · Verificata il · Da ricontrollare entro · Ruoli),
- * «## Nozione» e «## Come si applica», con le etichette di `lang`. `roles` sono gli id del reparto; la fonte deve essere
- * di livello 1 o 2.
+ * Reads a card: title, metadata line (Source · Version · Verified on · Recheck by · Roles), «## Notion» and
+ * «## How it applies», with the labels of `lang`. `roles` are the department's ids; the source must be level 1 or 2.
  */
 export function parseCard(text: string, file: string, path: string, sources: readonly Source[], roles: ReadonlySet<string>, lang: Lang = "it"): Card {
   const { fields: FIELDS, notion: NOTION, application: APPLICATION } = LABELS[lang];
   const [SOURCE, VERSION, VERIFIED, REVIEW, ROLES] = FIELDS;
   const match = CARD_FILE.exec(file);
-  if (!match) throw new Error(`${path}: nome del file nella forma NN-nome.md`);
+  if (!match) throw new Error(`${path}: file name in the form NN-name.md`);
   const fail = (message: string): never => {
     throw new Error(`${path}: ${message}`);
   };
@@ -174,24 +173,24 @@ export function parseCard(text: string, file: string, path: string, sources: rea
   const fields = new Map<string, string>();
   for (const part of intro.split(" · ")) {
     const colon = part.indexOf(": ");
-    if (colon === -1) fail(`riga dei metadati: «${part}» senza «: »`);
+    if (colon === -1) fail(`metadata line: «${part}» without «: »`);
     fields.set(part.slice(0, colon).trim(), part.slice(colon + 2).trim());
   }
-  if (fields.size !== FIELDS.length || FIELDS.some((f) => !fields.get(f))) fail(`riga dei metadati con ${FIELDS.join(" · ")}`);
+  if (fields.size !== FIELDS.length || FIELDS.some((f) => !fields.get(f))) fail(`metadata line with ${FIELDS.join(" · ")}`);
   const source = sources.find((s) => s.id === fields.get(SOURCE));
-  if (!source) fail(`fonte «${fields.get(SOURCE)}» non in fonti.json`);
-  if (source!.level !== 1 && source!.level !== 2) fail(`fonte «${source!.id}» di livello ${source!.level}: serve una fonte di livello 1 o 2`);
+  if (!source) fail(`source «${fields.get(SOURCE)}» not in sources.json`);
+  if (source!.level !== 1 && source!.level !== 2) fail(`source «${source!.id}» of level ${source!.level}: a level 1 or 2 source is needed`);
   const verified = fields.get(VERIFIED)!;
   const review = fields.get(REVIEW)!;
-  if (!isDate(verified) || !isDate(review)) fail("date nella forma AAAA-MM-GG");
-  if (review <= verified) fail(`«${REVIEW}» deve venire dopo «${VERIFIED}»`);
+  if (!isDate(verified) || !isDate(review)) fail("dates in the form YYYY-MM-DD");
+  if (review <= verified) fail(`«${REVIEW}» must come after «${VERIFIED}»`);
   const cardRoles = fields.get(ROLES)!.split(",").map((r) => r.trim());
   const unknown = cardRoles.filter((r) => !roles.has(r));
-  if (unknown.length > 0) fail(`ruoli non del reparto: ${unknown.join(", ")}`);
+  if (unknown.length > 0) fail(`roles not of the department: ${unknown.join(", ")}`);
   if (sections.length !== 2 || sections[0]!.heading !== NOTION || sections[1]!.heading !== APPLICATION) {
-    fail(`sezioni «## ${NOTION}» e «## ${APPLICATION}», in quest'ordine`);
+    fail(`sections «## ${NOTION}» and «## ${APPLICATION}», in this order`);
   }
-  if (!sections[0]!.body || !sections[1]!.body) fail("sezioni vuote");
+  if (!sections[0]!.body || !sections[1]!.body) fail("empty sections");
   return {
     id: match[2]!,
     number: Number(match[1]),
@@ -207,7 +206,7 @@ export function parseCard(text: string, file: string, path: string, sources: rea
   };
 }
 
-/** La scheda è oltre la data «da ricontrollare entro» (`today` AAAA-MM-GG). */
+/** The card is past its «recheck by» date (`today` YYYY-MM-DD). */
 export function isExpired(card: Pick<Card, "review">, today: string): boolean {
   return card.review < today;
 }

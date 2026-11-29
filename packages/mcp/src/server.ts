@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Server MCP di AIgentrica su stdio: un prompt per agente e tre tool in sola lettura (list_agents, agent e, da F25,
-// library, che dà le schede della biblioteca del reparto; gli URL delle fonti restano in fonti.json, mai al modello).
+// library, che dà le schede della biblioteca del reparto; gli URL delle fonti restano in sources.json, mai al modello).
 // Con --agents (es. --agents aisa,aiwda-08) prompt e tool vedono solo la squadra; senza, tutti gli agenti.
 // Legge i file di agents/ all'avvio e non registra dati. Da F29 legge e, solo dopo il modulo, scrive la configurazione
 // in ~/.aigentrica/config.json (config.ts): le scelte senza flag vengono da lì; i comandi rate e configure sono prompt
@@ -17,7 +17,7 @@
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
-import { AGENTS_DIR, loadCatalog, subagentIds, type Department, type DepartmentCode } from "./catalog.ts";
+import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -165,7 +165,8 @@ async function draftShare(share: Share) {
   let agentIds = new Map<string, string>();
   try {
     records = (await readUsage(claudeProjectDir(realpathSync(process.cwd())))).records;
-    agentIds = subagentIds(full);
+    // Subagent names are the same in both languages (F59): one folder is enough.
+    agentIds = subagentIds(full, subagentsDir("en"));
   } catch {
     // Lettura non permessa: nulla da inviare.
   }

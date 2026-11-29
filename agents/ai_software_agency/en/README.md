@@ -41,4 +41,4 @@ Extract the folder into the repository or the project directory. Ask Claude Code
 The Markdown files define roles and instructions; in Claude Code they are loaded with the `agent` tool of the AIgentrica MCP server.
 
 ## Library
-The department's library cards are in `biblioteca/`, one per notion, with source, version, verification date and the date by which to recheck it; the approved sources, with their addresses, are in `fonti.json` (in the department folder, shared by both languages). Format, source levels and study cycle are described in `BIBLIOTECA.md` of the AIgentrica repository (in Italian).
+The department's library cards are in `library/`, one per notion, with source, version, verification date and the date by which to recheck it; the approved sources, with their addresses, are in `sources.json` (in the department folder, shared by both languages). Format, source levels and study cycle are described in `LIBRARY.md` of the AIgentrica repository.

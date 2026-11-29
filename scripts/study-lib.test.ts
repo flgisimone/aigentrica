@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Card, Source } from "../packages/catalog/src/library.ts";
 import { addDays, cleanLink, cleanTitle, dueCards, MAX_BODY, MAX_ITEMS, MAX_TITLE, newItems, parseFeed, parseReleases, redirectTarget, report, sinceFor, toDay } from "./study-lib.ts";
 
-const SOURCE: Source = { id: "prova", name: "Fonte di prova", level: 1, url: "https://esempio.org/", domains: ["esempio.org", "github.com"], update: "rss", feed: "https://esempio.org/rss", access: "libero", checked: "2026-11-01" };
+const SOURCE: Source = { id: "prova", name: "Fonte di prova", level: 1, url: "https://esempio.org/", domains: ["esempio.org", "github.com"], update: "rss", feed: "https://esempio.org/rss", access: "free", checked: "2026-11-01" };
 const card = (id: string, verified: string, review: string): Card => ({
   id, number: 1, title: `Scheda ${id}`, source: { id: "prova", name: "Fonte di prova", level: 1 }, version: "1", verified, review, roles: ["AISA-02"], notion: "n", application: "a", path: `p/${id}`,
 });

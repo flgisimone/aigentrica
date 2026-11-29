@@ -19,7 +19,7 @@ The order between different skills matters too. If you build first and ask after
 Finally, the point that makes orchestration safe: agents propose, you decide. Priorities, architecture choices, findings accepted or rejected, commits and releases go through your confirmation.
 
 ## In AIgentrica
-The order is written in the server's instructions and in [AGENTS.md](../../AGENTS.md): business, design, privacy, user confirmation, software, design and privacy reviews, Code Reviewer, user confirmation. Each department has its workflow in its README, for example [agents/ai_software_agency/README.md](../../agents/ai_software_agency/README.md); since phase F3 the department READMEs share the same shape.
+The order is written in the server's instructions and in [AGENTS.md](../../AGENTS.md): business, design, privacy, user confirmation, software, design and privacy reviews, Code Reviewer, user confirmation. Each department has its workflow in its README, for example [agents/ai_software_agency/it/README.md](../../agents/ai_software_agency/it/README.md); since phase F3 the department READMEs share the same shape.
 
 The rules did not enforce themselves. The test case [examples/casi/orchestrazione-newsletter.md](../../examples/casi/orchestrazione-newsletter.md) asks a model to build a feature in a new project, and the run of 2026-11-22 in [examples/risultati/2026-11-22-orchestrazione.md](../../examples/risultati/2026-11-22-orchestrazione.md) shows the before and after. With version 0.9.0 the model started two subagents on its own and never called the server. After phase F34 the same task went like this: list of agents, business, design and privacy directors one at a time, a question to the user, then the software director and one specialist. No subagents.
 

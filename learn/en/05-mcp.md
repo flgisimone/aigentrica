@@ -28,7 +28,7 @@ AIgentrica is a local MCP server, stdio only, written with the official SDK, in 
 
 The package README, [packages/mcp/README.md](../../packages/mcp/README.md), has the table of what stays on the computer and what leaves, tool by tool.
 
-The software department's library keeps the notion on the specification up to date: [agents/ai_software_agency/biblioteca/01-mcp-2026-07-28.md](../../agents/ai_software_agency/biblioteca/01-mcp-2026-07-28.md), with verification date and expiry. In phase F23 the server used for the first time a request for user data during a call, to suggest rating an agent: exactly the mechanism the 2026-07-28 revision replaces.
+The software department's library keeps the notion on the specification up to date: [agents/ai_software_agency/it/library/01-mcp-2026-07-28.md](../../agents/ai_software_agency/it/library/01-mcp-2026-07-28.md), with verification date and expiry. In phase F23 the server used for the first time a request for user data during a call, to suggest rating an agent: exactly the mechanism the 2026-07-28 revision replaces.
 
 An external proposal asked for a tool that would run chains of calls in a single program, to keep intermediate results out of the context. Before building it, phase F45 measured how often that happens in real sessions: in [examples/risultati/2026-11-28-catene-tool.md](../../examples/risultati/2026-11-28-catene-tool.md) long chains show up in 4 sessions out of 42, below the set threshold. The tool is postponed until the numbers change.
 

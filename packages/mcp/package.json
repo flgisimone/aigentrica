@@ -33,7 +33,6 @@
     "agents",
     "learn",
     "starter",
-    ".claude/agents",
     "README.it.md",
     "CHANGELOG.md",
     "CHANGELOG.en.md"
@@ -42,7 +41,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "prepack": "rm -rf dist agents learn starter .claude LICENSE && tsc -p tsconfig.build.json && cp -R src/page dist/mcp/src/page && cp -R ../../agents agents && cp -R ../../learn learn && cp -R ../../starter starter && mkdir .claude && cp -R ../../.claude/agents .claude/agents && cp ../../LICENSE LICENSE"
+    "prepack": "rm -rf dist agents learn starter LICENSE && tsc -p tsconfig.build.json && cp -R src/page dist/mcp/src/page && cp -R ../../agents agents && cp -R ../../learn learn && cp -R ../../starter starter && cp ../../LICENSE LICENSE"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",

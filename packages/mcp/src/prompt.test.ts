@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { loadCatalog } from "../../catalog/src/index.ts";
-import { loadCatalog as loadPackaged } from "./catalog.ts";
+import { loadCatalog as loadPackaged, subagentsDir } from "./catalog.ts";
 import { setLang } from "./texts/index.ts";
 import { agentList, agentSizes, agentText, cardText, directorOf, findAgent, introLine, libraryIndex, modelAdvice, promptName, selectSquad, VERSION } from "./prompt.ts";
 
@@ -202,16 +202,19 @@ test("gerarchia (F34-04): il direttore coordina, lo specialista riporta al diret
   assert.equal(directorOf(alone.department), undefined);
 });
 
-test("subagent: model: uguale al modello consigliato del catalogo per il file di ruolo", () => {
-  const dir = join(import.meta.dirname, "..", "..", "..", ".claude", "agents");
-  const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".md"));
-  assert.equal(files.length, 56);
-  for (const file of files) {
-    const text = readFileSync(join(dir, file), "utf8");
-    const source = /`(agents\/[^`]+\/\d\d-[^`]+\.md)`/.exec(text)?.[1];
-    const agent = catalog.flatMap((d) => d.agents).find((a) => a.source === source);
-    assert.ok(agent, `${file}: file di ruolo non trovato`);
-    assert.equal(/^model: (\w+)$/m.exec(text)?.[1], agent.model, file);
+test("subagents: model: equal to the catalogue's recommended model for the role file", () => {
+  const root = join(import.meta.dirname, "..", "..", "..");
+  // This repository's subagents and those init copies, per language (F59).
+  for (const dir of [join(root, ".claude", "agents"), subagentsDir("it"), subagentsDir("en")]) {
+    const files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".md"));
+    assert.equal(files.length, 56, dir);
+    for (const file of files) {
+      const text = readFileSync(join(dir, file), "utf8");
+      const source = /`agents\/([^`]+)\/(?:it|en)\/(\d\d-[^`]+\.md)`/.exec(text)?.slice(1).join("/it/");
+      const agent = catalog.flatMap((d) => d.agents).find((a) => a.source === `agents/${source}`);
+      assert.ok(agent, `${dir}/${file}: role file not found`);
+      assert.equal(/^model: (\w+)$/m.exec(text)?.[1], agent.model, file);
+    }
   }
 });
 

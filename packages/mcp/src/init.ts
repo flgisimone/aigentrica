@@ -4,8 +4,8 @@
 // server come primo passo; scrive .mcp.json con questo pacchetto a versione esatta e, fuori da un repository git, fa il
 // primo commit su main e lascia attivo develop. È l'unico comando che scrive: il server resta in sola lettura. Senza
 // --existing, se anche un solo file esiste già non scrive nulla.
-// Da F32 nella lingua scelta (--lang, configurazione o sistema): in inglese starter e subagent vengono da starter/en/
-// (i subagent in starter/en/.claude/agents/); agents/ si copia intero, con i file italiani e quelli di en/.
+// Since F32 in the chosen language (--lang, configuration or system): starter and subagents come from starter/<lang>/
+// (the subagents from starter/<lang>/.claude/agents/, F59); agents/ is copied whole, with both language folders.
 // Da F35 `--existing` porta le regole in un progetto già avviato: scrive solo i file che mancano, salta gli altri e li
 // elenca, non fa commit; il piano parte senza fasi (niente F0 «base tecnica») e niente CI, .nvmrc ed .env.example, che
 // sono la base tecnica di un progetto nuovo.
@@ -13,14 +13,12 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { AGENTS_DIR, loadCatalog, SUBAGENTS_DIR, subagentIds } from "./catalog.ts";
+import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
 import { VERSION } from "./prompt.ts";
 import { isLang, lang as serverLang, T, TEXTS, type Lang } from "./texts/index.ts";
 
-// starter/, agents/ e .claude/agents/ stanno nella root del repository e, copiati da prepack, in quella del pacchetto.
-const ROOT = dirname(AGENTS_DIR);
-const STARTER_DIR = join(ROOT, "starter");
-const EN = "en";
+// starter/ and agents/ live at the repository root and, copied by prepack, at the package root.
+const STARTER_DIR = join(dirname(AGENTS_DIR), "starter");
 /** I subagent di AIgentrica nominano il progetto solo in questa frase, per lingua (lo controlla init.test.ts). */
 export const subagentProject = (lang: Lang, name = "AIgentrica") => TEXTS[lang].init.subagentProject(name);
 // npm non pubblica i file .gitignore: in starter/ si chiama gitignore (e non vale per il repository di AIgentrica).
@@ -63,9 +61,9 @@ export function projectFiles(name: string, path: string, date: string, platform:
   const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
   const files = new Map<string, string>();
-  const starter = lang === "en" ? join(STARTER_DIR, EN) : STARTER_DIR;
-  const subagentDir = lang === "en" ? join(starter, ".claude", "agents") : SUBAGENTS_DIR;
-  const inStarter = filesIn(starter).filter((file) => !file.startsWith(lang === "en" ? ".claude/" : `${EN}/`));
+  const starter = join(STARTER_DIR, lang);
+  const subagentDir = subagentsDir(lang);
+  const inStarter = filesIn(starter).filter((file) => !file.startsWith(".claude/"));
   for (const file of inStarter) files.set(RENAMED[file] ?? file, fill(readFileSync(join(starter, file), "utf8")));
   for (const file of filesIn(AGENTS_DIR)) files.set(`agents/${file}`, readFileSync(join(AGENTS_DIR, file), "utf8"));
   const ids = subagents ? subagentIds(loadCatalog(), subagentDir) : new Map<string, string>();

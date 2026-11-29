@@ -42,4 +42,4 @@ These agents carry out audits of UX/UI, accessibility, information architecture,
 The common conventions for security, evidence, priorities and report format are in `00-common-rules.md`.
 
 ## Library
-The department's library cards are in `biblioteca/`, one per notion, with source, version, verification date and the date by which to recheck it; the approved sources, with their addresses, are in `fonti.json` (in the department folder, shared by both languages). Format, source levels and study cycle are described in `BIBLIOTECA.md` of the AIgentrica repository (in Italian).
+The department's library cards are in `library/`, one per notion, with source, version, verification date and the date by which to recheck it; the approved sources, with their addresses, are in `sources.json` (in the department folder, shared by both languages). Format, source levels and study cycle are described in `LIBRARY.md` of the AIgentrica repository.

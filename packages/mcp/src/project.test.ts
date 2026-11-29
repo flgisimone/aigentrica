@@ -114,7 +114,7 @@ test("un file di fase che è un link fuori dal progetto non si legge", () => {
 // Il piano di AIgentrica sta da F56 nel repository del sito, che lo controlla con `aigentrica-mcp check` nel suo verify.
 test("il piano del modello starter/ si legge senza problemi, git di questo repository sì", async () => {
   const repo = realpathSync(join(import.meta.dirname, "..", "..", ".."));
-  for (const starter of [join(repo, "starter"), join(repo, "starter", "en")]) {
+  for (const starter of [join(repo, "starter", "it"), join(repo, "starter", "en")]) {
     assert.deepEqual(checkProject(starter), [], `${starter}: plan/ e audit/ passano il controllo (F42)`);
     assert.ok(readPlan(starter).phases.length >= 1);
   }

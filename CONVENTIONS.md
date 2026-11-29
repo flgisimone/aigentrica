@@ -1,212 +1,212 @@
-# Convenzioni di AIgentrica
+# AIgentrica conventions
 
-Regole per chi lavora al codice di AIgentrica, persone o agenti. `AGENTS.md` le completa con le regole per gli agenti e le agenzie (§16).
+Rules for anyone working on AIgentrica's code, people or agents. `AGENTS.md` completes them with the rules for agents and agencies (§16).
 
-## 1. Scopo
+## 1. Purpose
 
-AIgentrica è un server MCP con agenti IA organizzati in reparti, da usare nei propri progetti; un sito lo presenta (catalogo, reparti, pagine degli agenti, installazione). La cosa da non rompere mai è la **fonte unica**: i file di `agents/` sono il catalogo, e sito e server MCP li leggono da `packages/catalog` senza copiarne i testi. Il sito non inventa persone, clienti, risultati o recensioni e dice sempre che gli agenti sono IA.
+AIgentrica is an MCP server with AI agents organised in departments, to use in your own projects; a website presents it (catalogue, departments, agent pages, installation). The one thing never to break is the **single source**: the files in `agents/` are the catalogue, and the website and the MCP server read them through `packages/catalog` without copying their text. The website does not invent people, customers, results or reviews, and always says that the agents are AI.
 
-Le regole servono a tre cose, in quest'ordine: tenere il catalogo coerente e onesto, tenere il codice semplice e leggibile, consegnare modifiche verificate.
+The rules serve three goals, in this order: keep the catalogue consistent and honest, keep the code simple and readable, deliver verified changes.
 
-## 2. Flusso di lavoro
+## 2. Workflow
 
-### 2.1 Leggere prima
-Prima di modificare il codice si leggono questo documento (le sezioni pertinenti), `AGENTS.md`, il file della fase in `plan/` e i criteri di accettazione. Uno script, una libreria o una configurazione esiste solo se lo si trova nel repository, non perché un documento lo descrive.
+### 2.1 Read first
+Before changing code, read this document (the relevant sections), `AGENTS.md`, the phase file in `plan/` and the acceptance criteria. A script, library or configuration exists only if you find it in the repository, not because a document describes it.
 
-### 2.2 Capire il codice esistente
-Si guardano i file coinvolti e le loro dipendenze, si cercano helper, tipi e componenti che risolvono già il problema, si capisce come scorrono i dati. Si seguono gli schemi esistenti, salvo un motivo concreto.
+### 2.2 Understand the existing code
+Look at the files involved and their dependencies, look for helpers, types and components that already solve the problem, understand how data flows. Follow the existing patterns unless there is a concrete reason not to.
 
-### 2.3 Chiarire le ambiguità che contano
-Si procede da soli quando i requisiti sono chiari e le scelte sono a basso rischio e reversibili. Si chiede all'utente quando un'ambiguità può cambiare il comportamento visibile, i contenuti del catalogo, la sicurezza o il perimetro. Le decisioni di prodotto non si prendono in silenzio.
+### 2.3 Clear up the ambiguities that matter
+Go ahead on your own when the requirements are clear and the choices are low-risk and reversible. Ask the user when an ambiguity can change visible behaviour, catalogue content, security or scope. Product decisions are never taken silently.
 
-### 2.4 La soluzione più piccola che regge
-Si applica la scala Ponytail di `AGENTS.md`. Niente refactoring estranei, niente astrazioni o dipendenze non necessarie, comportamento esistente preservato.
+### 2.4 The smallest solution that holds
+Apply the Ponytail ladder in `AGENTS.md`. No unrelated refactoring, no unnecessary abstractions or dependencies, existing behaviour preserved.
 
-### 2.5 Verificare
-Si rilegge il diff, si eseguono i controlli (§13), si verificano i criteri di accettazione sull'implementazione reale. Non si dichiara superato un controllo che non è stato eseguito.
+### 2.5 Verify
+Reread the diff, run the checks (§13), verify the acceptance criteria on the real implementation. Never claim a check passed if it was not run.
 
-### 2.6 Fasi e backlog
-Il lavoro si divide in fasi, una alla volta, elencate in `plan/README.md` (tabella «Fasi») con le decisioni prese. Da F56 `plan/`, `audit/` e `docs/` stanno nella radice del repository privato `flgisimone/aigentrica-site` (in locale `../aigentrica-site`): i percorsi che li citano in questo documento si leggono lì, e il piano si aggiorna là anche per le fasi che toccano solo questo repository.
-- **File di fase.** Ogni fase ha `plan/NN-nome.md` con obiettivo, stato, agenzie, situazione di partenza, decisioni dell'utente, `## Backlog`, `## Criteri di accettazione` e, alla chiusura, «Fatto», «Verifiche» e «Rilievi aperti» (modello: `plan/00-base.md`).
-- **Backlog.** Una tabella con id `FN-NN`, attività e priorità (`P0`–`P3`, come in `AGENTS.md`), confermata dall'utente all'apertura. Un'attività è fatta quando «Fatto» cita il suo id in grassetto (`**FN-NN**`) con l'evidenza: il pannello locale legge questo formato.
-- **Apertura.** Le «proposte da confermare» del file si decidono con l'utente; si apre `fase/fN-nome` da `develop`.
-- **Durante.** Ciò che esce dal perimetro diventa una voce del backlog o un rilievo aperto, non una modifica di passaggio (§14). Le correzioni fuori fase vanno su `fix/nome`.
-- **Chiusura.** Procedura di §13.7; i «Rilievi aperti» restano visibili finché una fase successiva non li chiude con un'evidenza.
+### 2.6 Phases and backlog
+Work is split into phases, one at a time, listed in `plan/README.md` («Fasi» table) with the decisions taken. Since F56 `plan/`, `audit/` and `docs/` live at the root of the private repository `flgisimone/aigentrica-site` (locally `../aigentrica-site`): the paths that mention them in this document are read there, and the plan is updated there even for phases that only touch this repository. Those private files are written in Italian (§3).
+- **Phase file.** Each phase has `plan/NN-name.md` with goal, status, agencies, starting point, user decisions, `## Backlog`, `## Criteri di accettazione` and, at closing, «Fatto», «Verifiche» and «Rilievi aperti» (template: `plan/00-base.md`).
+- **Backlog.** A table with ids `FN-NN`, task and priority (`P0`–`P3`, as in `AGENTS.md`), confirmed by the user at opening. A task is done when «Fatto» cites its id in bold (`**FN-NN**`) with the evidence: the local panel reads this format.
+- **Opening.** The file's «proposte da confermare» are decided with the user; `phase/fN-name` is branched from `develop` (branches up to F58 used `fase/`).
+- **During.** Anything outside the scope becomes a backlog item or an open finding, not a change in passing (§14). Fixes outside a phase go on `fix/name`.
+- **Closing.** Procedure in §13.7; «Rilievi aperti» stay visible until a later phase closes them with evidence.
 
-## 3. Scrittura del codice
+## 3. Writing code
 
-- **Leggibilità prima di tutto**: nomi che dicono cosa contengono, funzioni brevi con una responsabilità, flusso lineare con uscite anticipate.
-- **Semplicità**: il codice più corto che resta chiaro. Niente «per dopo».
-- **DRY senza esagerare**: si estrae alla terza ripetizione o quando la logica deve restare identica.
-- **Costanti**: niente valori magici ripetuti; sigle, nomi dei reparti e nomi in codice stanno solo in `packages/catalog/src/departments.ts`.
-- **Lingua**: mai due lingue nello stesso file o nella stessa pagina (F31–F33).
-  - In inglese: identificatori, tipi, file sorgente, rotte `/api/*`, payload, tabelle e colonne, chiavi JSON, nomi e parametri dei tool e dei prompt MCP.
-  - In italiano: commenti, piano, `CONVENTIONS.md`, `AGENTS.md`, audit e documentazione interna in `docs/`.
-  - In due lingue complete, italiano e inglese, un file per lingua: README pubblici (`README.md` in inglese, `README.it.md` in italiano, con il link all'altra lingua in cima), file di ruolo, regole comuni e biblioteche, testi del sito e del server MCP. Lingua predefinita: inglese su GitHub, npm e registro MCP; sul sito quella del browser (`/it`, `/en`); nel server quella del sistema, con `--lang`.
-  - Invariati: i nomi propri (reparti, sigle, stelle, titoli dei ruoli, prodotti e standard) e le parole chiave e le opzioni di linguaggi e strumenti esterni.
-  - Nei testi italiani le parole inglesi ammesse sono solo quelle del glossario di `plan/README.md`.
-- **Commenti**: spiegano il perché, non il cosa. Brevi, in italiano. Una semplificazione voluta si segna con `ponytail:`, dicendo il limite e quando superarlo.
-- **Codice morto**: si toglie, non si commenta.
-- **Difese**: il catalogo valida i file di `agents/` quando li legge (titolo, numerazione, un nome in codice per file) e si ferma con un errore chiaro; dentro, si usano i tipi.
+- **Readability first**: names that say what they hold, short functions with one responsibility, linear flow with early returns.
+- **Simplicity**: the shortest code that stays clear. Nothing «for later».
+- **DRY without overdoing it**: extract at the third repetition or when the logic must stay identical.
+- **Constants**: no repeated magic values; acronyms, department names and code names live only in `packages/catalog/src/departments.ts`.
+- **Language** (since F59): this repository is open source and written in **English**: code, identifiers, comments, test names, documents, examples, subagents, CI, commit messages. Never two languages in the same file or page (F31–F33).
+  - Localised, one folder or file per language: `agents/<department>/it/` and `agents/<department>/en/` (role files, common rules, library), `starter/it/` and `starter/en/` (with their `.claude/agents/`), `learn/it/` and `learn/en/`, `README.md` with `README.it.md`, `CHANGELOG.md` with `CHANGELOG.it.md` (link to the other language at the top), the texts of the MCP server and the panel in `packages/mcp/src/texts/`. Default language: English on GitHub, npm and the MCP registry; on the website the browser's (`/it`, `/en`); in the server the system's, with `--lang`.
+  - Unchanged: proper names (departments, acronyms, stars, role titles, products and standards), names of Italian laws and sources (in the original, with the translation next to them) and the keywords and options of external languages and tools.
+  - In Italian texts the only English words allowed are those in the glossary of `plan/README.md`.
+  - `npm run verify` flags Italian outside the localised paths (F59).
+- **Comments**: explain why, not what. Short, in English. A deliberate simplification is marked with `ponytail:`, stating the limit and when to go beyond it.
+- **Dead code**: remove it, do not comment it out.
+- **Defences**: the catalogue validates the files in `agents/` when it reads them (title, numbering, one code name per file) and stops with a clear error; inside, rely on the types.
 
 ## 4. TypeScript
 
-- `strict` resta attivo, con `noUncheckedIndexedAccess`. Niente `any`; `unknown` ai confini, poi restringimento.
-- Asserzioni (`as`, `!`) solo dove un controllo precedente le garantisce, con un commento se non è evidente.
-- Un tipo si definisce una volta e si deriva (`Pick`, `Omit`) invece di ridefinirlo: `Agent` e `Department` stanno nel catalogo e il sito li importa.
-- Nel catalogo solo sintassi cancellabile (`erasableSyntaxOnly`): Node esegue i `.ts` senza compilazione, per test e script. Gli import interni usano l'estensione `.ts`.
+- `strict` stays on, with `noUncheckedIndexedAccess`. No `any`; `unknown` at the boundaries, then narrowing.
+- Assertions (`as`, `!`) only where an earlier check guarantees them, with a comment if it is not obvious.
+- A type is defined once and derived (`Pick`, `Omit`) instead of redefined: `Agent` and `Department` live in the catalogue and the website imports them.
+- Only erasable syntax in the catalogue (`erasableSyntaxOnly`): Node runs the `.ts` files without compiling, for tests and scripts. Internal imports use the `.ts` extension.
 
-## 5. Architettura del repository
+## 5. Repository architecture
 
-| Cartella | Contenuto |
+| Folder | Content |
 |---|---|
-| `agents/` | i file di ruolo dei cinque reparti: la fonte unica dei contenuti |
-| `packages/catalog/` | TypeScript senza dipendenze: legge `agents/`, assegna sigle e nomi in codice, restituisce `Department` e `Agent`; i test stanno accanto (`*.test.ts`) |
-| `packages/mcp/` | (F5) il server MCP, che legge lo stesso catalogo; da F17 lo esporta anche come `@aigentrica/mcp/catalog` per il sito |
-| `learn/` | (F53) le lezioni e il glossario di «Impara», in italiano e inglese, e l'indice fase→lezione; il pacchetto le esporta come `@aigentrica/mcp/learn` per il sito. Formato in `learn/README.md` |
-| `starter/` | (F18) il modello di progetto che `aigentrica-mcp init` copia insieme ad `agents/` e `.claude/agents/`: solo regole generali, le parti dello stack «da compilare» |
-| `.claude/agents/` | i ruoli come subagent per lavorare al repository; `init` li copia nei progetti nuovi con il loro nome, quindi nominano il progetto solo in «del progetto AIgentrica.» |
-| `BIBLIOTECA.md` | (F25) formato delle schede della biblioteca e di `fonti.json`, livelli delle fonti e ciclo di studio |
+| `agents/` | the role files of the five departments, one folder per language (`it/`, `en/`) with `sources.json` and `README.md` at the department root: the single source of the content |
+| `packages/catalog/` | TypeScript with no dependencies: reads `agents/`, assigns acronyms and code names, returns `Department` and `Agent`; tests sit next to the code (`*.test.ts`) |
+| `packages/mcp/` | (F5) the MCP server, which reads the same catalogue; since F17 it also exports it as `@aigentrica/mcp/catalog` for the website |
+| `learn/` | (F53) the lessons and glossary of «Impara», in Italian and English, and the phase→lesson index; the package exports them as `@aigentrica/mcp/learn` for the website. Format in `learn/README.md` |
+| `starter/` | (F18) the project template that `aigentrica-mcp init` copies together with `agents/`, one folder per language with its subagents: only general rules, the stack parts «to fill in» |
+| `.claude/agents/` | the roles as subagents for working on this repository, in English; `init` copies those of `starter/<lang>/.claude/agents/` into new projects under their own name, so they name the project only in «of the AIgentrica project.» |
+| `examples/` | test cases and projects for measuring the agents; the archive of the measurement results is in the private repository since F59 |
+| `LIBRARY.md` | (F25) format of the library cards and of `sources.json`, source levels and study cycle |
 
-`plan/` (decisioni e fasi), `audit/` (rilievi) e `docs/` (materiale di riferimento) sono da F56 nel repository del sito (§2).
+`plan/` (decisions and phases), `audit/` (findings) and `docs/` (reference material) have been in the website repository since F56 (§2).
 
-Il catalogo non importa Next, React né il browser (lo controlla ESLint): deve servire anche al server MCP.
+The catalogue does not import Next, React or the browser (ESLint checks it): it must also serve the MCP server.
 
-Da F17 il sito è nel repository privato `flgisimone/aigentrica-site` (in locale `../aigentrica-site`): Next.js con App Router, `src/app/` pagine, layout e `globals.css` con i token, `src/components/` i componenti (`ui/` quelli di shadcn), `src/lib/` le utilità, `e2e/` le prove con Playwright. Installa `@aigentrica/mcp` a versione esatta e ne legge il catalogo; le sezioni di questo documento sul sito (§9, §11, §12, §13.4, §15.3) valgono lì.
+Since F17 the website is in the private repository `flgisimone/aigentrica-site` (locally `../aigentrica-site`): Next.js with App Router, `src/app/` pages, layouts and `globals.css` with the tokens, `src/components/` the components (`ui/` the shadcn ones), `src/lib/` the utilities, `e2e/` the Playwright tests. It installs `@aigentrica/mcp` at an exact version and reads its catalogue; the sections of this document about the website (§9, §11, §12, §13.4, §15.3) apply there.
 
-## 6. Dati e stato
+## 6. Data and state
 
-- Il sito non ha database né dati dinamici: legge il catalogo al build con `loadCatalog()` e genera HTML statico.
-- Un contenuto del sito che parla di reparti o agenti viene dal catalogo; un testo scritto a mano nel sito non ripete né contraddice quello dei file di ruolo.
-- Le pagine sono Server Components che leggono il catalogo al build e vengono pre-generate (per le pagine con parametri, `generateStaticParams`). Nessuna libreria di stato; `"use client"` solo dove serve un'interazione (oggi i componenti di Base UI).
+- The website has no database and no dynamic data: it reads the catalogue at build time with `loadCatalog()` and generates static HTML.
+- Website content about departments or agents comes from the catalogue; text written by hand on the website neither repeats nor contradicts the role files.
+- Pages are Server Components that read the catalogue at build time and are pre-generated (`generateStaticParams` for pages with parameters). No state library; `"use client"` only where an interaction needs it (today the Base UI components).
 
-## 7. Confini: catalogo e file di ruolo
+## 7. Boundaries: catalogue and role files
 
-- I file di ruolo si chiamano `NN-nome.md` (dal 01, senza buchi); `00-common-rules.md` sono le regole comuni del reparto.
-- Un ruolo nuovo richiede il suo nome in codice in `departments.ts`: altrimenti il catalogo si ferma.
-- Un nome in codice, una volta pubblicato, non cambia: è un identificativo anche per il server MCP.
+- Role files are named `NN-name.md` (from 01, no gaps); `00-common-rules.md` holds the department's common rules.
+- A new role needs its code name in `departments.ts`: otherwise the catalogue stops.
+- Once published, a code name never changes: it is also an identifier for the MCP server.
 
-## 8. Interazioni
+## 8. Interactions
 
-- Link e pulsanti sono elementi nativi (`<a>`, `<button>`); la navigazione funziona senza JavaScript.
-- Ogni invito all'azione dice dove porta; una funzione non ancora disponibile (es. il server MCP) si dichiara come futura, senza link finti.
+- Links and buttons are native elements (`<a>`, `<button>`); navigation works without JavaScript.
+- Every call to action says where it leads; a feature not yet available is declared as future, without fake links.
 
-## 9. Componenti
+## 9. Components
 
-- Un componente React fa una cosa e riceve dati già pronti dal catalogo come props; Server Component salvo bisogno di stato o eventi.
-- Prima di creare un componente si usa quello di shadcn (`npx shadcn add <nome>` nel repository del sito, poi adattato ai token); i file in `src/components/ui/` importano `cn` da `@/lib/utils`.
-- Le chiavi delle liste sono stabili: l'`id` dell'agente o la sigla del reparto.
-- Niente framework UI nel browser (React, Vue…) senza una decisione in `plan/README.md`.
+- A React component does one thing and receives data already prepared from the catalogue as props; Server Component unless it needs state or events.
+- Before creating a component, use the shadcn one (`npx shadcn add <name>` in the website repository, then adapted to the tokens); the files in `src/components/ui/` import `cn` from `@/lib/utils`.
+- List keys are stable: the agent's `id` or the department's acronym.
+- No UI framework in the browser (React, Vue…) without a decision in `plan/README.md`.
 
-## 10. Accesso e protezione
+## 10. Access and protection
 
-- Nessun segreto nel codice né nei log. I file `.env*` non entrano in git.
-- Il sito è pubblico e statico: niente form, cookie o tracciamento senza una decisione in `plan/README.md` e il passaggio dalla privacy.
+- No secrets in code or logs. `.env*` files stay out of git.
+- The website is public and static: no forms, cookies or tracking without a decision in `plan/README.md` and a privacy review.
 
-## 11. Interfaccia, coerenza e accessibilità
+## 11. Interface, consistency and accessibility
 
-- Si usano i token di `src/app/globals.css` del sito, mai colori scritti a mano; ogni reparto ha il suo colore d'accento.
-- Lo stato non si affida mai al solo colore: c'è sempre un segno, una forma o un testo (la sigla accanto al colore del reparto).
-- HTML semantico: un `h1` per pagina, titoli di sezione, liste per gli elenchi, etichette sui controlli.
-- Tastiera: ogni azione è raggiungibile, il focus è visibile.
-- Contrasto WCAG 2.2 AA: almeno 4,5:1 per il testo, 3:1 per gli elementi grafici; vale per ogni accento sul fondo scuro.
-- Responsive da 360 px senza scorrimento orizzontale della pagina.
-- `prefers-reduced-motion` rispettato: animazioni solo decorative e spente se richiesto.
-- Testi in italiano, brevi, con il glossario di `plan/README.md`.
+- Use the tokens in the website's `src/app/globals.css`, never hand-written colours; each department has its accent colour.
+- State is never conveyed by colour alone: there is always a sign, a shape or a text (the acronym next to the department colour).
+- Semantic HTML: one `h1` per page, section headings, lists for lists, labels on controls.
+- Keyboard: every action is reachable, focus is visible.
+- WCAG 2.2 AA contrast: at least 4.5:1 for text, 3:1 for graphical elements; this applies to every accent on the dark background.
+- Responsive from 360 px with no horizontal page scroll.
+- `prefers-reduced-motion` respected: animations are decorative only and off when requested.
+- Website texts short, in both languages, with the glossary of `plan/README.md` for Italian.
 
-## 12. Prestazioni e affidabilità
+## 12. Performance and reliability
 
-- Si ottimizza solo su misure.
-- Le dipendenze nuove richiedono un motivo e l'ok dell'utente; prima si guarda la libreria standard e la piattaforma. Le versioni si fissano esatte.
-- Font di sistema o un solo font self-hosted (`next/font`); immagini con `next/image`; nessuno script di terze parti.
+- Optimise only on measurements.
+- New dependencies need a reason and the user's ok; look at the standard library and the platform first. Versions are pinned exactly.
+- System fonts or a single self-hosted font (`next/font`); images with `next/image`; no third-party scripts.
 
-## 13. Test e controlli
+## 13. Tests and checks
 
-### 13.1 Cosa testare
-Si testano il comportamento e i rischi: il catalogo (conteggi, nomi in codice unici, numerazione, file malformati), il server MCP e, nel repository del sito, che il sito mostri i dati del catalogo. Un bug corretto ha il suo test di regressione.
+### 13.1 What to test
+Test behaviour and risks: the catalogue (counts, unique code names, numbering, malformed files), the MCP server and, in the website repository, that the website shows the catalogue data. A fixed bug gets its regression test.
 
-### 13.2 Test unitari
-Con `node --test` accanto al codice (`packages/*/src/*.test.ts`, `scripts/*.test.ts`; `npm test`), senza dipendenze in più.
+### 13.2 Unit tests
+With `node --test` next to the code (`packages/*/src/*.test.ts`, `scripts/*.test.ts`; `npm test`), with no extra dependencies.
 
-### 13.3 Schema e migrazioni
-Non ci sono database. Il «formato» da proteggere è quello dei file di ruolo (§7).
+### 13.3 Schema and migrations
+There are no databases. The «format» to protect is the role file format (§7).
 
-### 13.4 Test end-to-end
-Con Playwright in `e2e/` del repository del sito, sul sito costruito (da F1; da F17 solo lì). L'accessibilità si controlla con axe: nessuna violazione serious o critical, salvo i rilievi aperti elencati.
+### 13.4 End-to-end tests
+With Playwright in `e2e/` of the website repository, on the built site (since F1; since F17 only there). Accessibility is checked with axe: no serious or critical violations, except the listed open findings.
 
-### 13.5 Controlli prima del commit e del merge
-- `npm run verify`: typecheck (catalogo, server MCP e script con `tsc`), lint e test unitari. Prima di ogni commit.
-- `npm run verify:e2e`: test end-to-end, da F17 solo nel repository del sito (lì `verify` aggiunge `next typegen` e la build). Prima del merge di una fase che tocca il sito.
+### 13.5 Checks before commit and merge
+- `npm run verify`: typecheck (catalogue, MCP server and scripts with `tsc`), lint and unit tests. Before every commit.
+- `npm run verify:e2e`: end-to-end tests, since F17 only in the website repository (there `verify` adds `next typegen` and the build). Before merging a phase that touches the website.
 
-La CI esegue gli stessi due script: se uno manca, quel passo della CI si salta.
+CI runs the same two scripts: if one is missing, that CI step is skipped.
 
-### 13.6 Riferire i risultati
-Si riportano i comandi eseguiti e l'esito reale, e si dice esplicitamente cosa non è stato verificato.
+### 13.6 Reporting results
+Report the commands run and the real outcome, and say explicitly what was not verified.
 
-### 13.7 Chiusura di una fase
-Si lavora su `fase/fN-nome` (o `fix/nome` per una correzione fuori fase), partendo da `develop`. Quando i criteri di accettazione sono soddisfatti, la fase si chiude con questi passi, in quest'ordine:
+### 13.7 Closing a phase
+Work happens on `phase/fN-name` (or `fix/name` for a fix outside a phase), starting from `develop`. When the acceptance criteria are met, the phase is closed with these steps, in this order:
 
-1. **Piano.** Il file della fase passa a «completata» con «Fatto», «Verifiche» e «Rilievi aperti»; si aggiornano la riga in «Fasi» e, se servono, «Decisioni» e «Glossario» di `plan/README.md`, e la tabella «Stato» del `README.md`. In `learn/fasi.md` si aggiunge la riga della fase: le lezioni di «Impara» che la usano come esempio, aggiornate in italiano e in inglese, oppure la nota «nessun concetto nuovo»; il `verify` del sito, che legge il piano, fallisce se manca (F53, F56).
-2. **Controlli.** `npm run verify` e `npm run verify:e2e` (da quando esiste), con l'esito reale.
-3. **Proposta.** All'utente si presentano il riepilogo (§19) e la sequenza dei passi 4–7, con un'unica domanda di conferma. Senza l'ok non si va avanti; se l'utente chiede modifiche, si riparte dal passo 1.
-4. **Commit** sul branch della fase, in ogni repository toccato (il piano sta in quello del sito), con il messaggio che dice cosa cambia.
-5. **Merge** in `develop` con `--no-ff` e messaggio «Merge fase/fN-nome in develop».
-6. **Push** di `develop` e del branch della fase; la CI (`.github/workflows/ci.yml`) deve diventare verde (`gh run list`, `gh run watch`). Se è rossa, la si corregge su un `fix/…` prima di aprire la fase successiva.
-7. **Indice.** `tokensave sync` dalla root di ogni repository toccato.
-8. **Sessione nuova.** Si dice all'utente che lo stato è completo in `plan/` e in git e che può fare `/clear`; la fase successiva riparte leggendo `plan/README.md` e il suo file.
+1. **Plan.** The phase file becomes «completata» with «Fatto», «Verifiche» and «Rilievi aperti»; update the row in «Fasi» and, if needed, «Decisioni» and «Glossario» in `plan/README.md`, and the «Status» table of `README.md`. Add the phase's row to `learn/fasi.md`: the «Impara» lessons that use it as an example, updated in Italian and English, or the note «nessun concetto nuovo»; the website's `verify`, which reads the plan, fails if it is missing (F53, F56).
+2. **Checks.** `npm run verify` and `npm run verify:e2e` (where it exists), with the real outcome.
+3. **Proposal.** Present the user with the summary (§19) and the sequence of steps 4–7, with a single confirmation question. Without the ok nothing goes further; if the user asks for changes, start again from step 1.
+4. **Commit** on the phase branch, in every repository touched (the plan is in the website one), with a message saying what changes.
+5. **Merge** into `develop` with `--no-ff` and the message «Merge phase/fN-name into develop».
+6. **Push** `develop` and the phase branch; CI (`.github/workflows/ci.yml`) must turn green (`gh run list`, `gh run watch`). If it is red, fix it on a `fix/…` branch before opening the next phase.
+7. **Index.** `tokensave sync` from the root of every repository touched.
+8. **New session.** Tell the user that the state is complete in `plan/` and in git and that they can run `/clear`; the next phase starts again by reading `plan/README.md` and its file.
 
-Se un passo fallisce ci si ferma, si riferisce l'errore e non si salta ai passi successivi. Una correzione `fix/…` segue gli stessi passi; il messaggio del merge è «Merge fix/nome in develop».
+If a step fails, stop, report the error and do not skip to the next steps. A `fix/…` follows the same steps; the merge message is «Merge fix/name into develop».
 
-### 13.8 Rilascio in `main`
-Non fa parte della chiusura di una fase: si fa solo quando l'utente lo chiede, con la CI di `develop` verde.
-1. Pull request da `develop` a `main` (`gh pr create --base main --head develop --title "Rilascio: FN descrizione breve"`), unita con merge commit quando il controllo `verify` è verde (`gh pr merge --merge`). Il ruleset `main` vieta push diretti, force push e altri metodi di unione. **Subito dopo, `develop` torna allo stesso commit di `main`**: `git fetch`, su `develop` `git merge --ff-only origin/main`, push di `develop`, e `origin/develop` e `origin/main` devono avere lo stesso hash. Una nota scritta dopo il rilascio va in `main` con un'altra PR, poi si riallinea di nuovo. `develop` e `main` sono sempre allineati, anche in `aigentrica-site`.
-2. **Sito**: da F17 Vercel pubblica `main` del repository privato `aigentrica-site`, con le stesse regole (PR da `develop`, CI verde). Un rilascio del pacchetto arriva sul sito quando lì si alza la versione di `@aigentrica/mcp`: Dependabot apre la PR verso `develop` di `aigentrica-site` entro un giorno; la si unisce con la CI verde e poi si rilascia il sito in `main`.
-3. **Pacchetto MCP**: con la versione di `packages/mcp/package.json` (e `VERSION` in `prompt.ts`, il comando del sito e le «Versioni» dei README) già aggiornata su `main`, si crea il tag `vX.Y.Z` su `main` e lo si pusha; `.github/workflows/release.yml` controlla e pubblica su npm con provenance, dopo l'approvazione dell'ambiente `npm`. Il ruleset `versioni` lascia creare i tag `v*` solo all'amministratore del repository.
-4. **Eccezione, la prima versione di un pacchetto nuovo**: npm configura il trusted publisher (dalla pagina del pacchetto o con `npm trust`) solo su un pacchetto che esiste già. Per la 0.1.0 di `@agentrica/mcp` la prima versione si pubblicò a mano da `main`, senza provenance e senza tag. Per `@aigentrica/mcp` (F54) si pubblica a mano un segnaposto 0.0.0 senza codice, poi `npm trust github @aigentrica/mcp --file release.yml --repo flgisimone/aigentrica --env npm --allow-publish`, e la 1.0.0 segue il punto 3; il segnaposto si depreca dopo.
+### 13.8 Release to `main`
+It is not part of closing a phase: it happens only when the user asks, with `develop` CI green.
+1. Pull request from `develop` to `main` (`gh pr create --base main --head develop --title "Release: FN short description"`), merged with a merge commit when the `verify` check is green (`gh pr merge --merge`). The `main` ruleset forbids direct pushes, force pushes and other merge methods. **Right after, `develop` goes back to the same commit as `main`**: `git fetch`, on `develop` `git merge --ff-only origin/main`, push `develop`; `origin/develop` and `origin/main` must have the same hash. A note written after the release goes into `main` with another PR, then they are realigned again. `develop` and `main` are always aligned, in `aigentrica-site` too.
+2. **Website**: since F17 Vercel publishes `main` of the private repository `aigentrica-site`, with the same rules (PR from `develop`, green CI). A package release reaches the website when the `@aigentrica/mcp` version is raised there: Dependabot opens the PR to `develop` of `aigentrica-site` within a day; merge it with green CI and then release the website to `main`.
+3. **MCP package**: with the version in `packages/mcp/package.json` (and `VERSION` in `prompt.ts`, the website command and the «Versions» of the READMEs) already updated on `main`, create the tag `vX.Y.Z` on `main` and push it; `.github/workflows/release.yml` checks and publishes to npm with provenance, after approval of the `npm` environment. The `versioni` ruleset lets only the repository administrator create `v*` tags.
+4. **Exception, the first version of a new package**: npm configures the trusted publisher (from the package page or with `npm trust`) only on a package that already exists. For 0.1.0 of `@agentrica/mcp` the first version was published by hand from `main`, without provenance and without a tag. For `@aigentrica/mcp` (F54) a 0.0.0 placeholder without code is published by hand, then `npm trust github @aigentrica/mcp --file release.yml --repo flgisimone/aigentrica --env npm --allow-publish`, and 1.0.0 follows point 3; the placeholder is deprecated afterwards.
 
-Deploy e pubblicazioni partono sempre con un ok esplicito, a parte da quello della fase.
+Deploys and publications always start with an explicit ok, separate from the phase one.
 
-## 14. Perimetro e difetti esistenti
+## 14. Scope and existing defects
 
-- Si fa ciò che la fase chiede. Un difetto direttamente collegato si corregge nella stessa attività e si segnala; gli altri diventano voci del backlog in `plan/`, non modifiche di passaggio.
-- Il comportamento esistente si preserva, salvo che la fase lo cambi.
+- Do what the phase asks. A directly related defect is fixed in the same task and reported; the others become backlog items in `plan/`, not changes in passing.
+- Existing behaviour is preserved unless the phase changes it.
 
-## 15. Configurazione del repository
+## 15. Repository configuration
 
 ### 15.1 Monorepo
-npm workspaces (`packages/*`); le dipendenze di sviluppo comuni (TypeScript, ESLint) stanno nella root, quelle di un pacchetto nel suo `package.json`. Node dalla versione di `.nvmrc`. Gli script si lanciano dalla root (`npm run verify`).
+npm workspaces (`packages/*`); the common development dependencies (TypeScript, ESLint) live at the root, a package's own in its `package.json`. Node from the version in `.nvmrc`. Scripts run from the root (`npm run verify`).
 
-### 15.2 TypeScript ed ESLint
-`tsconfig.base.json` strict per catalogo, server MCP e script; il sito ha il suo `tsconfig.json` strict (con il plugin di Next e `@/*`). TypeScript resta alla 6 finché typescript-eslint non supporta la 7. `eslint.config.js` usa le regole consigliate di `typescript-eslint` e vieta Next e React nel catalogo; il sito usa `eslint-config-next`.
+### 15.2 TypeScript and ESLint
+`tsconfig.base.json` strict for catalogue, MCP server and scripts; the website has its own strict `tsconfig.json` (with the Next plugin and `@/*`). TypeScript stays at 6 until typescript-eslint supports 7. `eslint.config.js` uses the recommended `typescript-eslint` rules and forbids Next and React in the catalogue; the website uses `eslint-config-next`.
 
-### 15.3 Next.js e Tailwind (repository del sito)
-Next.js 16 con App Router e Turbopack. Questa versione cambia API e convenzioni: prima di scrivere codice si legge la guida pertinente in `node_modules/next/dist/docs/` (lo ricorda l'`AGENTS.md` del sito, scritto da `next dev`). Niente `output: export`: le pagine sono pre-generate, ma restano possibili route server.
+### 15.3 Next.js and Tailwind (website repository)
+Next.js 16 with App Router and Turbopack. This version changes APIs and conventions: before writing code, read the relevant guide in `node_modules/next/dist/docs/` (the website's `AGENTS.md`, written by `next dev`, says so). No `output: export`: pages are pre-generated, but server routes remain possible.
 
-Il sito legge il catalogo da `@aigentrica/mcp/catalog`, che trova `agents/` accanto al proprio file (`import.meta.dirname`): per questo `next.config.ts` ha `serverExternalPackages: ["@aigentrica/mcp"]`, che lo carica da `node_modules` invece di impacchettarlo. In questo repository il catalogo trova `agents/` risalendo dalla cartella corrente (`findAgentsDir`), per i test e gli script.
+The website reads the catalogue from `@aigentrica/mcp/catalog`, which finds `agents/` next to its own file (`import.meta.dirname`): this is why `next.config.ts` has `serverExternalPackages: ["@aigentrica/mcp"]`, which loads it from `node_modules` instead of bundling it. In this repository the catalogue finds `agents/` by walking up from the current folder (`findAgentsDir`), for tests and scripts.
 
-Tailwind 4 con `@theme inline` in `src/app/globals.css`: i token di shadcn (`--background`, `--card`, `--muted-foreground`…) hanno i valori del tema scuro; gli accenti dei reparti sono `--aibpd` … `--aiwda` e `--dept`, che `[data-dept="SIGLA"]` imposta per il sottoalbero (classi `text-dept`, `border-dept`, `bg-dept`). shadcn con lo stile base-nova su Base UI (`components.json`).
+Tailwind 4 with `@theme inline` in `src/app/globals.css`: the shadcn tokens (`--background`, `--card`, `--muted-foreground`…) hold the dark theme values; the department accents are `--aibpd` … `--aiwda` and `--dept`, which `[data-dept="ACRONYM"]` sets for the subtree (classes `text-dept`, `border-dept`, `bg-dept`). shadcn with the base-nova style on Base UI (`components.json`).
 
-### 15.4 Agenzie
-Ruoli, attivazione e coordinamento delle agenzie sono in `AGENTS.md`, sezione «Agenzie», e in `starter/docs/AI Multi-Agency System.md`. Le regole delle agenzie si aggiungono a questo documento, non lo sostituiscono.
+### 15.4 Agencies
+Roles, activation and coordination of the agencies are in `AGENTS.md`, section «Agencies», and in `starter/en/docs/AI Multi-Agency System.md`. The agency rules add to this document, they do not replace it.
 
-## 16. Istruzioni e conflitti
+## 16. Instructions and conflicts
 
-L'ordine di precedenza è: richiesta esplicita dell'utente, poi decisioni registrate in `plan/`, poi questo documento, poi `AGENTS.md` e i file di ruolo delle agenzie. Se due regole si contraddicono si segnala il conflitto all'utente invece di sceglierne una in silenzio. `CLAUDE.md` importa `AGENTS.md`.
+The order of precedence is: the user's explicit request, then decisions recorded in `plan/`, then this document, then `AGENTS.md` and the agencies' role files. If two rules contradict each other, report the conflict to the user instead of silently choosing one. `CLAUDE.md` imports `AGENTS.md`.
 
 ## 17. Definition of Done
 
-**Implementazione**: criteri di accettazione soddisfatti, codice secondo queste regole, nessun codice morto, nessun segreto.
+**Implementation**: acceptance criteria met, code following these rules, no dead code, no secrets.
 
-**Esperienza e affidabilità**: tastiera e contrasto; 360 px; contenuti dal catalogo; nessuna affermazione inventata.
+**Experience and reliability**: keyboard and contrast; 360 px; content from the catalogue; no invented claims.
 
-**Verifica**: `npm run verify` superato; `npm run verify:e2e` superato per il merge; test nuovi per il comportamento nuovo; revisione del Code Reviewer.
+**Verification**: `npm run verify` passed; `npm run verify:e2e` passed for the merge; new tests for new behaviour; Code Reviewer review.
 
-**Comunicazione**: file della fase aggiornato; rilievi aperti elencati; conferma dell'utente per commit, merge e push.
+**Communication**: phase file updated; open findings listed; user confirmation for commit, merge and push.
 
-## 18. Eccezioni
+## 18. Exceptions
 
-Un'eccezione a queste regole si scrive nella tabella «Decisioni» di `plan/README.md` o nel file della fase, con il motivo, prima del codice.
+An exception to these rules is written in the «Decisioni» table of `plan/README.md` or in the phase file, with the reason, before the code.
 
-## 19. Risposta finale
+## 19. Final answer
 
-Chi chiude un'attività riferisce, in quest'ordine: cosa è stato fatto, file toccati, controlli eseguiti con l'esito reale, ruoli delle agenzie consultati, rilievi rimasti aperti e decisioni che servono all'utente.
+Whoever closes a task reports, in this order: what was done, files touched, checks run with the real outcome, agency roles consulted, findings still open and decisions the user needs to take.

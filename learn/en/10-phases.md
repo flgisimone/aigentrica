@@ -27,7 +27,7 @@ The biggest benefit is trust. When the agent says «done», you can check a prec
 ## In AIgentrica
 AIgentrica was built this way, from the first phase to the latest. The plan holds the decisions with date and reason and the table of phases; each phase has its own file, with «Fatto» (done), «Verifiche» (checks) and «Rilievi aperti» (open findings) at closure. The closing procedure is in [CONVENTIONS.md](../../CONVENTIONS.md), section 13.7: updated plan, `npm run verify`, a single confirmation question for commit, merge and push, then a new session. Since phase F16 the method is written there; findings phases, such as F15, close the problems left open by earlier ones.
 
-The method reaches your projects too. Since phase F18 the `init` command copies a template with the plan already set up, [starter/plan/README.md](../../starter/plan/README.md); since F35 `init --existing` adds it to a project already under way, with the plan created by reading the code. Since F42 the `check` tool checks the shape of `plan/` without models, and the local panel shows phases, backlog and findings.
+The method reaches your projects too. Since phase F18 the `init` command copies a template with the plan already set up, [starter/it/plan/README.md](../../starter/it/plan/README.md); since F35 `init --existing` adds it to a project already under way, with the plan created by reading the code. Since F42 the `check` tool checks the shape of `plan/` without models, and the local panel shows phases, backlog and findings.
 
 This course follows the phases too: at every closure the affected lesson is updated and the phase's row is added to [learn/fasi.md](../../learn/fasi.md), and `npm run verify` fails if a completed phase does not have one.
 

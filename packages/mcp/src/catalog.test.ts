@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { AGENTS_DIR, loadCatalog, subagentIds } from "./catalog.ts";
+import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
 
 test("loadCatalog: gli agents/ tre livelli sopra, cinque reparti e 56 agenti", () => {
   assert.equal(AGENTS_DIR, join(import.meta.dirname, "..", "..", "..", "agents"));
@@ -23,8 +23,10 @@ test("exports: ./catalog porta a JavaScript e tipi di src/catalog.ts dentro dist
 });
 
 test("subagentIds: ognuno dei 56 subagent porta al suo agente", () => {
-  const ids = subagentIds(loadCatalog());
-  assert.equal(ids.size, 56);
-  assert.equal(new Set(ids.values()).size, 56);
-  assert.equal(ids.get("sw-architect"), "AISA-02");
+  for (const lang of ["it", "en"] as const) {
+    const ids = subagentIds(loadCatalog(), subagentsDir(lang));
+    assert.equal(ids.size, 56, lang);
+    assert.equal(new Set(ids.values()).size, 56, lang);
+    assert.equal(ids.get("sw-architect"), "AISA-02", lang);
+  }
 });

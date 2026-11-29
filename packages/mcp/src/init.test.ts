@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { AGENTS_DIR } from "./catalog.ts";
+import { AGENTS_DIR, subagentsDir } from "./catalog.ts";
 import { existingFiles, projectFiles, reminderCommand, subagentProject } from "./init.ts";
 import { checkProject } from "./check.ts";
 import { readPlan } from "./project.ts";
@@ -24,14 +24,13 @@ const init = (...args: string[]) =>
 test("i subagent di AIgentrica nominano il progetto una volta sola, nella frase che init sostituisce", () => {
   const files = [...projectFiles("X", "/x", "2026-01-01", "linux", "it", true).keys()].filter((file) => file.startsWith(".claude/agents/"));
   assert.equal(files.length, 56);
-  const dir = join(AGENTS_DIR, "..");
-  for (const file of files) assert.equal(readFileSync(join(dir, file), "utf8").split(subagentProject("it")).length, 2, file);
+  for (const file of files) assert.equal(readFileSync(join(subagentsDir("it"), file.slice(".claude/agents/".length)), "utf8").split(subagentProject("it")).length, 2, file);
 });
 
 test("file del progetto: starter, agents/ del pacchetto, subagent e .mcp.json, senza segnaposto", () => {
   const files = projectFiles("Prova App", "/tmp/prova", "2026-01-01", "linux", "it", true);
-  // I file di ruolo, le schede della biblioteca e i fonti.json dei reparti (F25).
-  const agents = readdirSync(AGENTS_DIR, { recursive: true }).filter((f) => /\.md$|(^|[\\/])fonti\.json$/.test(String(f))).length;
+  // Role files, library cards and the departments' sources.json (F25).
+  const agents = readdirSync(AGENTS_DIR, { recursive: true }).filter((f) => /\.md$|(^|[\\/])sources\.json$/.test(String(f))).length;
   assert.equal([...files.keys()].filter((file) => file.startsWith("agents/")).length, agents);
   assert.ok(files.has(".gitignore") && !files.has("gitignore"));
   assert.match(files.get("AGENTS.md")!, /graph_root: "\/tmp\/prova"/);

@@ -14,13 +14,15 @@ dist/
 .vscode/*
 !.vscode/extensions.json
 
-# env: mai in git
+# env: never in git
 .env*
-# Caso di prova AICA-04 (F24): il .env finto è parte del difetto da trovare.
+# The starter's .env.example only holds variable names; init copies it into new projects (found missing in F59).
+!starter/*/.env.example
+# Test case AICA-04 (F24): the fake .env is part of the defect to find.
 !examples/progetti/config-deploy/.env
 !examples/progetti/config-deploy/.env.example
 
-# indice locale di tokensave
+# local tokensave index
 .tokensave/
 
 

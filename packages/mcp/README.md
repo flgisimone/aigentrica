@@ -307,7 +307,7 @@ How the totals are handled: [legal notes](https://aigentrica.it/note-legali#cons
 A model's knowledge stops at its training date. Each department has a library of cards with recent knowledge (standards, laws, releases), each one checked against an allowed source of level 1 (standards bodies, authorities, legal texts) or 2 (official vendor documentation), with version, verification date and a date by which to recheck it. For example OWASP Top 10:2025, TypeScript 7.0, the AI Act dates after the AI Omnibus, WCAG 2.2. Cards exist in English and in Italian, like the agent files.
 
 - Every agent's text contains, after the role file, the index of its department's cards; the model reads the ones the task needs with `library` and cites source and date. A card past its date is flagged for rechecking.
-- Cards ship in the package (`agents/<department>/biblioteca/`, in English in `agents/<department>/en/biblioteca/`) and follow the same rules as role files: no links, HTML or commands. Source addresses live in `agents/<department>/fonti.json` and never reach the model. The server stays offline: the library opens no connection.
+- Cards ship in the package (`agents/<department>/biblioteca/`, in English in `agents/<department>/en/biblioteca/`) and follow the same rules as role files: no links, HTML or commands. Source addresses live in `agents/<department>/sources.json` and never reach the model. The server stays offline: the library opens no connection.
 - It is updated with package versions: a weekly detector, with no model, reads the sources' feeds and lists what is new; new cards go in only after the owner's review.
 
 ## Local panel

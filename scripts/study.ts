@@ -1,7 +1,7 @@
 // `npm run study`: il rilevatore delle novità della biblioteca (F25-08). Legge i feed RSS o Atom e le release di
-// GitHub delle fonti ammesse (agents/*/fonti.json), confronta con le date delle schede e stampa in Markdown il testo
+// GitHub delle fonti ammesse (agents/*/sources.json), confronta con le date delle schede e stampa in Markdown il testo
 // della issue «Novità da studiare»: novità, schede scadute o in scadenza, fonti non lette. Nessun modello, nessuna
-// chiave: solo richieste GET a indirizzi di fonti.json, con timeout e limite di dimensione; il contenuto scaricato
+// chiave: solo richieste GET a indirizzi di sources.json, con timeout e limite di dimensione; il contenuto scaricato
 // non viene mai eseguito. La GitHub Action settimanale (.github/workflows/study.yml) pubblica questo testo nella issue.
 // Uso: npm run study [-- --today AAAA-MM-GG]
 import { parseArgs } from "node:util";

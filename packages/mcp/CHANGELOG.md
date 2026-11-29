@@ -2,6 +2,14 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.en.md](CHANGELOG.en.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.1.0 — 2026-11-29
+
+### Nuovo
+- CLI di sola lettura, senza avviare il server: `aigentrica-mcp list [REPARTO]`, `agent ID [--task "…"]` e `library ID SCHEDA…` stampano gli stessi testi dei tool `list_agents`, `agent` e `library`, da usare fuori da un client MCP (per esempio `… agent aisa-12 --task "…" | claude -p`). Codici d'uscita: 0 riuscito, 1 non trovato, 2 uso sbagliato. «Dal terminale» nel README. F58.
+
+### Cambiato
+- Istruzioni del server più corte: il formato di `plan/` passa nella descrizione di `check` e nel testo dei direttori (gli agenti -01), dove serve.
+
 ## 1.0.0 — 2026-11-28
 
 ### Incompatibile

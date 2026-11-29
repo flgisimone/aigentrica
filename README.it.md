@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.0.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.1.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -106,6 +106,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F54 | AIgentrica: nuovo nome e dominio https://aigentrica.it; pacchetto `@aigentrica/mcp` dalla 1.0.0 (prima `@agentrica/mcp`, deprecato), configurazione copiata da `~/.agentrica`, `add` e `install` che sostituiscono la vecchia registrazione, redirect 308 dal vecchio indirizzo del sito | completata (1.0.0) |
 | F55 | Interfaccia del sito per il marchio AIgentrica, stessa palette: tagline «Agenti IA con un metodo. Le decisioni restano tue.», wordmark con la I ciano e simbolo «AI», hero con le costellazioni e il testo che si riempie scorrendo, home riordinata | completata |
 | F56 | Piano, audit e documenti di lavoro con la loro storia nel repository privato del sito; formato della biblioteca in `BIBLIOTECA.md`; controllo di `learn/fasi.md` nel sito; badge di mcprush su `aigentrica-mcp` | completata |
+| F58 | Rilievi di F54 e F55 e ritocchi del sito (I ciano del nome in tutto il testo, barra di lettura nelle lezioni, orchestrazione senza animazioni); istruzioni del server più corte; CLI di sola lettura `list`, `agent`, `library` | completata (1.1.0) |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

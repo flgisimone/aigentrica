@@ -63,3 +63,4 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F57 | no new concept |
 | F58 | mcp, context |
 | F59 | no new concept |
+| F60 | models |

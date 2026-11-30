@@ -37,7 +37,7 @@ function why(e: unknown): string {
   return code ?? (e instanceof Error ? e.message : String(e));
 }
 
-const cellsOf = (line: string) => line.trim().replace(/^\||\|$/g, "").split(CELL).map((c) => c.replaceAll("\\|", "|").trim());
+export const cellsOf = (line: string) => line.trim().replace(/^\||\|$/g, "").split(CELL).map((c) => c.replaceAll("\\|", "|").trim());
 
 /** The first table under the `## …` heading: the header and the data rows with their line number (from 1). */
 function tableAt(lines: readonly string[], headings: readonly string[]): { header: string[]; rows: { line: number; cells: string[] }[] } | null {
@@ -125,20 +125,23 @@ function checkPlan(root: string, issues: Issue[]) {
 
 // The schema of a findings file, on keys already brought to one language (normalize): Italian (rilievi, agente,
 // titolo, priorita, stato, evidenza), English (findings, agent, title, priority, status, evidence) and the design
-// department's format (observations). An extra field is not an error: every role has its own.
+// department's format (observations). An extra field is not an error: every role has its own. `file` and `where`
+// (dove) are optional: the eval reports (F60) give them to match a finding with a defect of the case.
 const nonEmpty = z.string().trim().min(1);
-const FindingSchema = z.object({
+export const FindingSchema = z.object({
   id: nonEmpty,
   title: nonEmpty,
   priority: z.string().regex(PRIORITY),
   status: z.string().nullish(),
   evidence: z.unknown(),
+  file: z.string().nullish(),
+  where: z.string().nullish(),
 });
 const AuditSchema = z.object({ agent: nonEmpty, findings: z.array(FindingSchema) });
-type AuditFinding = z.infer<typeof FindingSchema>;
+export type AuditFinding = z.infer<typeof FindingSchema>;
 
 /** The field name in both formats, for the messages: «titolo/title». */
-const FIELD_NAMES: Record<string, string> = {
+export const FIELD_NAMES: Record<string, string> = {
   agent: "agente/agent",
   findings: "rilievi/findings/observations",
   id: "id",
@@ -147,7 +150,7 @@ const FIELD_NAMES: Record<string, string> = {
   status: "stato/status",
 };
 
-function normalize(data: unknown): unknown {
+export function normalize(data: unknown): unknown {
   if (typeof data !== "object" || data === null || Array.isArray(data)) return data;
   const record = data as Record<string, unknown>;
   const list = record.rilievi ?? record.findings ?? record.observations;
@@ -157,7 +160,7 @@ function normalize(data: unknown): unknown {
       ? list.map((item) => {
           if (typeof item !== "object" || item === null) return item;
           const r = item as Record<string, unknown>;
-          return { id: r.id, title: r.titolo ?? r.title, priority: r.priorita ?? r.priority, status: r.stato ?? r.status, evidence: r.evidenza ?? r.evidenze ?? r.evidence };
+          return { id: r.id, title: r.titolo ?? r.title, priority: r.priorita ?? r.priority, status: r.stato ?? r.status, evidence: r.evidenza ?? r.evidenze ?? r.evidence, file: r.file, where: r.dove ?? r.where };
         })
       : list,
   };

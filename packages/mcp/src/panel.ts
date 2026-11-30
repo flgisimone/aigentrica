@@ -10,6 +10,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
+import { readResults } from "./eval.ts";
 import { readProject } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import { MAX_COMMENT, notice, type SendResult } from "./ratings.ts";
@@ -275,6 +276,10 @@ export async function startPanel(
     // Token usage from the project's Claude Code files (F24): read only when the page opens the view.
     if (req.method === "GET" && url.pathname === "/api/usage") {
       return send(res, 200, JSON.stringify(await usageReport(root)), "application/json; charset=utf-8");
+    }
+    // F60-07: the saved results of the eval tool, from ~/.aigentrica/eval/ (only this user's computer).
+    if (req.method === "GET" && url.pathname === "/api/eval") {
+      return send(res, 200, JSON.stringify(readResults()), "application/json; charset=utf-8");
     }
     if (req.method === "GET" && url.pathname === "/api/events") {
       res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });

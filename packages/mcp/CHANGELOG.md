@@ -2,6 +2,16 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.3.0 — 2026-11-30
+
+### Added
+- `eval` tool and command (`aigentrica-mcp eval start|submit|judge`): measures an agent on five test cases in the package, one per department (`aibpd-turnio`, `aica-order-portal`, `aipca-language-school`, `aisa-warehouse-manager`, `aiwda-turnio-dashboard`), with the method of our measurements. `start` copies the case's project into a new temporary folder and returns the agent's text with the task; `submit` matches the report's findings to the expected defects by file and anchor, without a model, and returns the task of a blind evaluator; `judge` counts found, missed, false findings and valid extras, applies the threshold against the Opus reference and saves the result in `~/.aigentrica/eval/`. No models on the server side and no network. F60.
+- The panel shows the measurements under «Usage», with the declared configuration, the counts, the threshold and the tokens.
+- The package contains `examples/` (cases, projects and `cases/references.json` with the counts of our measurements): about 0.85 MB more unpacked.
+
+### Changed
+- The findings read by `check` accept two optional fields, `file` and `where` (`dove`).
+
 ## 1.2.0 — 2026-11-30
 
 ### Breaking

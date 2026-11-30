@@ -30,6 +30,8 @@ Ma la soglia decide ruolo per ruolo. Nella terza ondata, sul design, Sonnet ha t
 
 Il modello consigliato sta nel catalogo, nel campo `models` di [packages/catalog/src/departments.ts](../../packages/catalog/src/departments.ts), solo per i ruoli misurati. Gli altri hanno `inherit`, cioè usano il modello che hai scelto tu, ciascuno con il suo motivo: i direttori e i ruoli di giudizio, come l'architetto o il Code Reviewer, non sono stati misurati perché lì un errore costa caro; gli auditor neppure, perché un loro errore chiude un rilievo non risolto. Il server lo dice nel testo dell'agente, e la scelta resta a te. Il catalogo [/agenti](/agenti) del sito permette di filtrare per modello.
 
+Dalla fase F60 puoi ripetere la misura nel tuo ambiente con il tool `eval` del server, su cinque casi di prova inclusi nel pacchetto, uno per reparto. Copia il progetto, dà il compito a un subagent sul modello da misurare, abbina i rilievi ai difetti attesi senza modello e fa giudicare la causa alla cieca dal modello del tuo client; poi applica la stessa soglia. Vedi [Measuring an agent](../../packages/mcp/README.md#measuring-an-agent), in inglese.
+
 ## Prova
 Scegli un compito ripetitivo che fai spesso con il tuo assistente, per esempio «trova le funzioni senza test in questa cartella». Prepara una cartella di prova in cui sai già la risposta.
 

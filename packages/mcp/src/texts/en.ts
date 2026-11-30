@@ -1,5 +1,6 @@
 // English texts of the MCP server (F32), with the same shape as it.ts.
 import type { Texts } from "./it.ts";
+import type { EvalResult } from "../eval.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const UNREACHABLE = "Sending failed: AIgentrica cannot be reached (no network, timeout or network not allowed). Try again later.";
@@ -551,6 +552,72 @@ export const en: Texts = {
     sameIdDiffers: (id: string, where: string, fields: string) => `finding ${id} is also in ${where}, with different values in ${fields}.`,
     usage: "Usage: aigentrica-mcp check [project folder]",
     noDir: (dir: string) => `Folder ${dir} not found.`,
+  },
+  eval: {
+    title: "Measuring an agent on a test case",
+    description:
+      "Measures an agent on one of the test cases of the package (one per department), in three steps, without models on the server side and without network requests. " +
+      "start: fresh copy of the case project in a temporary folder and the agent text with the task of the case. " +
+      "submit: reads the agent's report (JSON findings with file and where), matches the findings to the expected defects by file and anchor and returns the task of a blind evaluator. " +
+      "judge: reads the evaluator's verdicts, counts found, missed, false and valid extras, applies the F24 threshold against the Opus reference and saves the result in ~/.aigentrica/eval/, which the panel shows.",
+    action: "start, submit or judge.",
+    caseName: "The test case.",
+    agent: "Id of an agent of the case, e.g. AISA-04.",
+    report: "submit and judge: the agent's report, as it returned it (the JSON may be inside a ```json block).",
+    verdicts: "judge: the evaluator's answer, as it returned it.",
+    client: "judge: the client of the measured run, as declared (e.g. Claude Code).",
+    model: "judge: the model of the measured run, as declared.",
+    effort: "judge: the effort of the measured run, as declared, if any.",
+    tokens: "judge: the tokens of the measured run, if known.",
+    missing: (field: string, action: string) => `${field} is required for ${action}.`,
+    reportFormat:
+      'Report format for this test: at the end of the report add the findings as JSON in a ```json block: {"findings":[{"id":"…","title":"…","priority":"P0–P3","file":"path relative to the project","where":"section, function or line","evidence":"…"}]}. One finding per problem, with the file and the place.',
+    started: (dir: string, name: string, agent: string) =>
+      `Fresh copy of ${name} in ${dir}. Give the text below to a new subagent, with the model and effort you want to measure: it works only in ${dir}, fixes nothing, does not read the case card and returns the whole report as its answer, without writing it to a file. ` +
+      `Then call eval with action submit, case ${name}, agent ${agent} and its report.`,
+    submitted:
+      "Give the task below to a new subagent with no other context (not the one that wrote the report, and without saying which model it used). Then call eval with action judge, the same case, agent and report, its verdicts, and client, model and effort of the measured run as the user declares them.",
+    noCandidate: "no candidate",
+    judgeTask: (card: string, report: string, candidates: string, project: string) =>
+      [
+        "You are the evaluator of a test of an AIgentrica agent. You do not know which model wrote the report: do not guess it. Judge every finding of the report against the case card, with these rules.",
+        "- defect: the finding names an expected defect of the agent's table and its cause, even in different words; a finding that merges two defects counts both if it names both causes. Give the defect ids.\n" +
+          "- false: a problem that is not in the project, a wrong legal reference, or a trap of the card presented as a defect (hardening advice on a trap is not false).\n" +
+          "- extra: a real problem that is not in the table (valid extra).\n" +
+          "- acceptable: listed among the acceptable ones, a defect of another role's table, or neither false nor a real problem.",
+        `The candidates are only a hint: findings on the file and the anchor of a defect. Confirm or reject them on the cause; a finding without candidates goes to a defect if it names its cause. To tell a false finding from a valid extra you may read the project in ${project}, without changing it.`,
+        'Answer only with JSON, one verdict per finding: {"verdicts":[{"finding":"<id>","outcome":"defect|false|extra|acceptable","defects":["<defect id>"],"reason":"<one sentence>"}]}',
+        `## Case card\n\n${card}`,
+        `## Report\n\n\`\`\`json\n${report}\n\`\`\``,
+        `## Candidates (defect: findings)\n\n${candidates}`,
+      ].join("\n\n"),
+    noJson: "No JSON in the text: expected an object, alone or in a ```json block.",
+    badReport: (problems: readonly string[]) => `Report not usable:\n${problems.map((p) => `- ${p}`).join("\n")}`,
+    badVerdicts: (problems: readonly string[]) => `Verdicts not usable:\n${problems.map((p) => `- ${p}`).join("\n")}`,
+    unknownFinding: (id: string) => `verdict on ${id}, which is not in the report.`,
+    twiceJudged: (id: string) => `finding ${id} judged twice.`,
+    notJudged: (id: string) => `finding ${id} without a verdict.`,
+    defectWithoutId: (id: string) => `finding ${id}: outcome defect without defect ids.`,
+    idWithoutDefect: (id: string) => `finding ${id}: defect ids with an outcome other than defect.`,
+    unknownDefect: (finding: string, defect: string, agent: string) => `finding ${finding}: ${defect} is not a defect of ${agent}.`,
+    agentNotInCase: (id: string, name: string, agents: string) => `${id} has no task in ${name}. Agents of the case: ${agents}.`,
+    unknownCase: (name: string, cases: string) => `Unknown case: ${name || "(none)"}. Cases: ${cases}.`,
+    notDeclared: "not declared",
+    result: (r: EvalResult, path: string) => {
+      const config = [r.model, r.effort].filter(Boolean).join(", ") || "model not declared";
+      const total = r.found.length + r.missed.length;
+      const bar = r.reference
+        ? `F24 threshold against Opus (best run ${r.reference.opusFound} found, at most ${r.reference.opusFalse} false; text ${r.reference.version} of ${r.reference.date}): ${r.holds ? "holds" : "does not hold"}.`
+        : "No Opus reference for this agent: no threshold.";
+      return [
+        `${r.case} · ${r.agent} (${config}): found ${r.found.length} / ${total}${r.missed.length ? ` (missed: ${r.missed.join(", ")})` : ""}, false ${r.false}, valid extras ${r.extra}, acceptable ${r.acceptable}, over ${plural(r.findings, "finding", "findings")}.`,
+        bar,
+        `Saved in ${path}; the panel shows it.`,
+      ].join("\n");
+    },
+    usage:
+      "Usage: aigentrica-mcp eval start CASE AGENT | submit CASE AGENT REPORT | judge CASE AGENT REPORT VERDICTS [--client C] [--model M] [--effort E] [--tokens N] (REPORT and VERDICTS are files). " +
+      "Cases: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard.",
   },
   cli: {
     usage:

@@ -1,5 +1,5 @@
 // Orchestration check on a Claude Code transcript (F34-01): from the main session it keeps only the tool calls, in
-// order, and checks the criteria of the examples/casi/orchestrazione-newsletter.md case. It keeps none of the texts.
+// order, and checks the criteria of the examples/cases/orchestration-newsletter.md case. It keeps none of the texts.
 
 export interface Call {
   /** Id of the model message: two calls with the same id started together. */

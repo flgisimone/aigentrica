@@ -15,7 +15,7 @@ const LABELS: Record<Component, string> = {
 };
 
 /**
- * The orchestrazione-newsletter flow as the F34 test went through it (examples/README.md, «F34: orchestration»):
+ * The orchestration-newsletter flow as the F34 test went through it (examples/README.md, «F34: orchestration»):
  * the business, design and privacy directors, then the software director and the specialist who writes the code.
  */
 export const FLOW = ["AIBPD-01", "AIWDA-01", "AIPCA-01", "AISA-01", "AISA-06"] as const;
@@ -100,7 +100,7 @@ function section(lang: Lang, date: string): string {
   const list = Buffer.byteLength(agentList(catalog));
   const instr = Buffer.byteLength(instructions(catalog, true, true));
   out.push(
-    "### orchestrazione-newsletter flow (panel on, rating with the form, without task)",
+    "### orchestration-newsletter flow (panel on, rating with the form, without task)",
     table(
       ["Text", "Bytes", "~tokens", ...COMPONENTS.map((c) => LABELS[c]), "Repeated"],
       [

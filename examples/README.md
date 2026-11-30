@@ -6,20 +6,20 @@ They are an internal test: they compare models, reasoning levels (effort) and ve
 
 | Case | Agent | Project |
 |---|---|---|
-| [aisa-09-api-note](casi/aisa-09-api-note.md) | AISA-09 · REGULUS, Application Security | [api-note](progetti/api-note/) |
-| [aiwda-08-form-iscrizione](casi/aiwda-08-form-iscrizione.md) | AIWDA-08 · GACRUX, Accessibility | [form-iscrizione](progetti/form-iscrizione/) |
-| [aipca-02-prenotazioni-palestra](casi/aipca-02-prenotazioni-palestra.md) | AIPCA-02 · ALIOTH, GDPR | [prenotazioni-palestra](progetti/prenotazioni-palestra/) |
-| [aisa-09-api-fatture](casi/aisa-09-api-fatture.md) | AISA-09 · REGULUS, Application Security | [api-fatture](progetti/api-fatture/) |
-| [aibpd-05-requisiti-abbonamenti](casi/aibpd-05-requisiti-abbonamenti.md) | AIBPD-05 · ALGIEBA, Business Analyst | [requisiti-abbonamenti](progetti/requisiti-abbonamenti/) |
-| [aica-04-config-deploy](casi/aica-04-config-deploy.md) | AICA-04 · ALNILAM, Cloud Security | [config-deploy](progetti/config-deploy/) |
-| [aisa-08-calcolo-sconti](casi/aisa-08-calcolo-sconti.md) | AISA-08 · DENEB, QA | [calcolo-sconti](progetti/calcolo-sconti/) |
-| [aica-portale-ordini](casi/aica-portale-ordini.md) | AICA-03, 05, 06, 07, 09 (one task each) | [portale-ordini](progetti/portale-ordini/) |
-| [aipca-scuola-lingue](casi/aipca-scuola-lingue.md) | AIPCA-05, 06, 07, 08 (one task each) | [scuola-lingue](progetti/scuola-lingue/) |
-| [aisa-gestionale-magazzino](casi/aisa-gestionale-magazzino.md) | AISA-04, 05, 07, 10, 11 (one task each) | [gestionale-magazzino](progetti/gestionale-magazzino/) |
-| [aibpd-turnio](casi/aibpd-turnio.md) | AIBPD-02, 03, 04, 06–12 (one task each) | [turnio](progetti/turnio/) |
-| [aiwda-turnio-pannello](casi/aiwda-turnio-pannello.md) | AIWDA-02–10 (one task each) | [turnio-pannello](progetti/turnio-pannello/) |
-| [ondata-4-cyber-privacy-software](casi/ondata-4-cyber-privacy-software.md) | AICA-08, 12, AIPCA-03, 09, AISA-03, 06 (one task each); AICA-06 and AISA-04 on the F37 cases | [portale-ordini](progetti/portale-ordini/), [scuola-lingue](progetti/scuola-lingue/), [gestionale-magazzino](progetti/gestionale-magazzino/) |
-| [orchestrazione-newsletter](casi/orchestrazione-newsletter.md) | all of them, chosen by the model | a new project created with `init` |
+| [aisa-09-notes-api](cases/aisa-09-notes-api.md) | AISA-09 · REGULUS, Application Security | [notes-api](projects/notes-api/) |
+| [aiwda-08-signup-form](cases/aiwda-08-signup-form.md) | AIWDA-08 · GACRUX, Accessibility | [signup-form](projects/signup-form/) |
+| [aipca-02-gym-bookings](cases/aipca-02-gym-bookings.md) | AIPCA-02 · ALIOTH, GDPR | [gym-bookings](projects/gym-bookings/) |
+| [aisa-09-invoices-api](cases/aisa-09-invoices-api.md) | AISA-09 · REGULUS, Application Security | [invoices-api](projects/invoices-api/) |
+| [aibpd-05-subscription-requirements](cases/aibpd-05-subscription-requirements.md) | AIBPD-05 · ALGIEBA, Business Analyst | [subscription-requirements](projects/subscription-requirements/) |
+| [aica-04-config-deploy](cases/aica-04-config-deploy.md) | AICA-04 · ALNILAM, Cloud Security | [config-deploy](projects/config-deploy/) |
+| [aisa-08-discount-calculation](cases/aisa-08-discount-calculation.md) | AISA-08 · DENEB, QA | [discount-calculation](projects/discount-calculation/) |
+| [aica-order-portal](cases/aica-order-portal.md) | AICA-03, 05, 06, 07, 09 (one task each) | [order-portal](projects/order-portal/) |
+| [aipca-language-school](cases/aipca-language-school.md) | AIPCA-05, 06, 07, 08 (one task each) | [language-school](projects/language-school/) |
+| [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) | AISA-04, 05, 07, 10, 11 (one task each) | [warehouse-manager](projects/warehouse-manager/) |
+| [aibpd-turnio](cases/aibpd-turnio.md) | AIBPD-02, 03, 04, 06–12 (one task each) | [turnio](projects/turnio/) |
+| [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md) | AIWDA-02–10 (one task each) | [turnio-dashboard](projects/turnio-dashboard/) |
+| [wave-4-cyber-privacy-software](cases/wave-4-cyber-privacy-software.md) | AICA-08, 12, AIPCA-03, 09, AISA-03, 06 (one task each); AICA-06 and AISA-04 on the F37 cases | [order-portal](projects/order-portal/), [language-school](projects/language-school/), [warehouse-manager](projects/warehouse-manager/) |
+| [orchestration-newsletter](cases/orchestration-newsletter.md) | all of them, chosen by the model | a new project created with `init` |
 
 The projects are defective on purpose: do not use them as a model and do not put them online.
 
@@ -28,7 +28,7 @@ The projects are defective on purpose: do not use them as a model and do not put
 1. From the repository root, copy the project outside the repository, so the agent does not read the list of defects:
 
    ```sh
-   D=$(mktemp -d) && cp -R examples/progetti/api-note/. "$D" && cd "$D"
+   D=$(mktemp -d) && cp -R examples/projects/notes-api/. "$D" && cd "$D"
    ```
 
 2. Configure the server with only the agent of the case, at the published version:
@@ -93,7 +93,7 @@ Against Opus at medium effort, on the finished task: low effort −23% of the co
 
 ### F34: orchestration before and after (2026-11-22)
 
-The [orchestrazione-newsletter](casi/orchestrazione-newsletter.md) case, Opus 5.5, Claude Code from the terminal (`claude -p`) and then in the VS Code extension with the panel open.
+The [orchestration-newsletter](cases/orchestration-newsletter.md) case, Opus 5.5, Claude Code from the terminal (`claude -p`) and then in the VS Code extension with the panel open.
 
 - **Before, version 0.9.0**: the model stopped at the F0 choices, then started two Claude Code subagents and never called the server. C1–C3 failed: the roles worked as subagents and the panel saw no agent.
 - **After F34**: `list_agents`, then the business, design and privacy directors one at a time, a question to the user, then the software director and the specialist who writes the code. C1–C6 passed; in the extension the user also checked C7 (the panel shows the chain of agents, with the subagents in their own section).
@@ -101,7 +101,7 @@ The [orchestrazione-newsletter](casi/orchestrazione-newsletter.md) case, Opus 5.
 
 ### F37: first wave, cyber, privacy and software (2026-11-23)
 
-Three multi-role cases ([aica-portale-ordini](casi/aica-portale-ordini.md), [aipca-scuola-lingue](casi/aipca-scuola-lingue.md), [aisa-gestionale-magazzino](casi/aisa-gestionale-magazzino.md)) with 14 roles, agent text of 0.11.1, Opus at medium effort and Sonnet on every role, Haiku on AICA-09: 58 runs, one assessor per role on anonymous reports.
+Three multi-role cases ([aica-order-portal](cases/aica-order-portal.md), [aipca-language-school](cases/aipca-language-school.md), [aisa-warehouse-manager](cases/aisa-warehouse-manager.md)) with 14 roles, agent text of 0.11.1, Opus at medium effort and Sonnet on every role, Haiku on AICA-09: 58 runs, one assessor per role on anonymous reports.
 
 | Configuration | Runs | Requests | Tokens | Cache read | Output | Cost |
 |---|---|---|---|---|---|---|
@@ -116,7 +116,7 @@ Sonnet passes the threshold on 12 roles out of 14 (−58% of the cost, −15% of
 How much text AIgentrica returns, part by part, with the catalogue and server of 0.13.0 (`npm run -s agent-text -- --sizes --date 2026-11-25`; bytes measured, tokens estimated as bytes / 4).
 
 - **One agent** weighs 6.5 to 9.1 KB in Italian and 6.4 to 8.9 KB in English. The department's common rules are the largest part, 49 to 57% of the text; a role file is 0.6 to 1.5 KB on average per department.
-- **The orchestrazione-newsletter flow** (AIBPD-01, AIWDA-01, AIPCA-01, AISA-01, AISA-06) returns 47.7 KB in Italian, about 11,900 tokens: instructions 2.7 KB, `list_agents` 8.5 KB, agents 36.5 KB. 4.3 KB of it is repeated: the AISA rules and library index, sent with AISA-01 and again with AISA-06. Each further specialist of a department already loaded repeats 4 to 5.7 KB.
+- **The orchestration-newsletter flow** (AIBPD-01, AIWDA-01, AIPCA-01, AISA-01, AISA-06) returns 47.7 KB in Italian, about 11,900 tokens: instructions 2.7 KB, `list_agents` 8.5 KB, agents 36.5 KB. 4.3 KB of it is repeated: the AISA rules and library index, sent with AISA-01 and again with AISA-06. Each further specialist of a department already loaded repeats 4 to 5.7 KB.
 - **`list_agents`** weighs 8.5 KB with the whole catalogue, 1.2 to 1.9 KB with one department or team. **One library card** is 0.9 to 2.3 KB.
 
 ### F41: compact context (2026-11-25)
@@ -140,7 +140,7 @@ Below the threshold: Code Mode stays deferred. Most bytes are agent instructions
 
 ### F49: second wave, business (2026-11-27)
 
-The [aibpd-turnio](casi/aibpd-turnio.md) case with ten AIBPD specialists, agent text of 0.17.1, Opus at medium effort and Sonnet, two runs each: 40 runs.
+The [aibpd-turnio](cases/aibpd-turnio.md) case with ten AIBPD specialists, agent text of 0.17.1, Opus at medium effort and Sonnet, two runs each: 40 runs.
 
 | Configuration | Runs | Requests | Tokens | Cache read | Output | Cost |
 |---|---|---|---|---|---|---|
@@ -151,7 +151,7 @@ Sonnet passes the threshold on all 10 roles (−49% of the cost, +1% of tokens).
 
 ### F50: third wave, design (2026-11-27)
 
-The [aiwda-turnio-pannello](casi/aiwda-turnio-pannello.md) case with nine AIWDA specialists and fixed screenshots of the pages at 1280 and 390 px, agent text of 0.18.0, Opus at medium effort and Sonnet, Haiku on AIWDA-10: 38 runs.
+The [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md) case with nine AIWDA specialists and fixed screenshots of the pages at 1280 and 390 px, agent text of 0.18.0, Opus at medium effort and Sonnet, Haiku on AIWDA-10: 38 runs.
 
 | Configuration | Runs | Requests | Tokens | Cache read | Output | Cost |
 |---|---|---|---|---|---|---|
@@ -163,7 +163,7 @@ Sonnet passes the threshold on 6 roles out of 9 (AIWDA-04, 05, 06, 07, 08, 10; �
 
 ### F51: fourth wave, cyber, privacy and software (2026-11-27)
 
-The [ondata-4-cyber-privacy-software](casi/ondata-4-cyber-privacy-software.md) case for AICA-08, 12, AIPCA-03, 09, AISA-03, 06, and AICA-06 and AISA-04 again on the clarified F37 cases, agent text of 0.19.0, Opus at medium effort and Sonnet, Haiku on AICA-12: 34 runs.
+The [wave-4-cyber-privacy-software](cases/wave-4-cyber-privacy-software.md) case for AICA-08, 12, AIPCA-03, 09, AISA-03, 06, and AICA-06 and AISA-04 again on the clarified F37 cases, agent text of 0.19.0, Opus at medium effort and Sonnet, Haiku on AICA-12: 34 runs.
 
 | Configuration | Runs | Requests | Tokens | Cache read | Output | Cost |
 |---|---|---|---|---|---|---|

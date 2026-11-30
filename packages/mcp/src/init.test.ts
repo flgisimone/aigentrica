@@ -183,7 +183,7 @@ test("reminder (F39-01): UserPromptSubmit hook in .claude/settings.json, which p
     assert.equal(out.stdout.trim(), TEXTS[lang].init.reminder, lang);
   }
   assert.ok(!projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false).has(".claude/settings.json"));
-  assert.throws(() => reminderCommand("l'agente"), /caratteri della shell/);
+  assert.throws(() => reminderCommand("l'agente"), /shell characters/);
   const result = init("senza-promemoria", "--no-reminder");
   assert.equal(result.status, 0, result.stderr);
   assert.throws(() => readFileSync(join(tmp, "senza-promemoria", ".claude", "settings.json")));

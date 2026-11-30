@@ -78,12 +78,12 @@ export function loadLessons(lang: Lang = "it", dir = LEARN_DIR): Lesson[] {
   return files.map((file, position) => {
     const [, number, id] = LESSON_FILE.exec(file)!;
     const path = `learn/${lang}/${file}`;
-    if (Number(number) !== position + 1) throw new Error(`${path}: numero ${number}, atteso ${position + 1}`);
+    if (Number(number) !== position + 1) throw new Error(`${path}: number ${number}, expected ${position + 1}`);
     const { title, intro, sections } = parseRole(read(join(dir, lang, file)));
     const meta = parseMeta(intro, lang, path);
     const headings = sections.map((s) => s.heading);
     if (headings.join("|") !== LESSON_SECTIONS[lang].join("|"))
-      throw new Error(`${path}: sezioni «${headings.join(", ")}», attese «${LESSON_SECTIONS[lang].join(", ")}»`);
+      throw new Error(`${path}: sections «${headings.join(", ")}», expected «${LESSON_SECTIONS[lang].join(", ")}»`);
     const words = sections.reduce((sum, s) => sum + s.body.split(/\s+/).filter(Boolean).length, 0);
     return {
       id: id!,
@@ -110,7 +110,7 @@ function parseMeta(intro: string, lang: Lang, path: string): { slug: string; des
   const slug = fields.get(labels.slug) ?? "";
   const description = fields.get(labels.description) ?? "";
   if (!SLUG.test(slug)) throw new Error(`${path}: «${labels.slug}: …» missing or invalid`);
-  if (!description) throw new Error(`${path}: «${labels.description}: …» mancante`);
+  if (!description) throw new Error(`${path}: «${labels.description}: …» missing`);
   return { slug, description };
 }
 
@@ -147,5 +147,5 @@ export function linkKind(target: string, lang: Lang): LinkKind {
   const lesson = LESSON_FILE.exec(target);
   if (lesson) return { kind: "lesson", id: lesson[2]! };
   if (target.startsWith("../../")) return { kind: "repo", path: target.slice("../../".length) };
-  throw new Error(`link non riconosciuto: ${target}`);
+  throw new Error(`link not recognised: ${target}`);
 }

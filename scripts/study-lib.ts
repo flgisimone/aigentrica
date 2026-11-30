@@ -162,7 +162,7 @@ export function report(findings: readonly Finding[], today: string): string {
     empty = false;
     lines.push("", `## ${finding.department}`);
     for (const { source, since, items } of finding.news) {
-      lines.push("", `### ${source.name} (${source.id}), after ${since}`, "");
+      lines.push("", `### ${source.nameEn ?? source.name} (${source.id}), after ${since}`, "");
       for (const item of items) lines.push(`- ${item.date} · ${item.title}${item.link ? ` · ${item.link}` : ""}`);
     }
     if (finding.due.length > 0) {
@@ -178,5 +178,5 @@ export function report(findings: readonly Finding[], today: string): string {
   }
   if (empty) lines.push("", "Nothing new: no news in the sources with feeds and no cards to recheck.");
   const body = `${lines.join("\n")}\n`;
-  return body.length <= MAX_BODY ? body : `${body.slice(0, MAX_BODY)}\n\n(Elenco troncato: esegui npm run study in locale per vederlo tutto.)\n`;
+  return body.length <= MAX_BODY ? body : `${body.slice(0, MAX_BODY)}\n\n(List truncated: run npm run study locally to see all of it.)\n`;
 }

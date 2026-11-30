@@ -51,7 +51,7 @@ export function serverSubagent(text: string, id: string, lang: Lang): string {
  * quotes inside double ones, and non-ASCII characters become \uXXXX, which no shell touches.
  */
 export function reminderCommand(text: string): string {
-  if (/['"$`%!\\]/.test(text)) throw new Error(`promemoria con caratteri della shell: ${text}`);
+  if (/['"$`%!\\]/.test(text)) throw new Error(`reminder with shell characters: ${text}`);
   const ascii = text.replace(/[^\x20-\x7e]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
   return `node -e "console.log('${ascii}')"`;
 }

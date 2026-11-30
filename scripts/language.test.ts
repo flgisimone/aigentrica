@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 /** Localized product content: Italian on purpose (CONVENTIONS §3, «Language»). */
@@ -27,7 +28,7 @@ const LOCALIZED_LINES: [RegExp, RegExp][] = [[/^agents\/[^/]+\/sources\.json$/, 
 const NAMES = [/Banca d'Italia/g, /Garante per la protezione dei dati personali/g, /Codice del consumo/g, /Codice della privacy/g, /via dell'Indipendenza/g];
 
 const CODE = /\.(ts|js|mjs|css)$/;
-const TEXT = /\.(md|json|ya?ml|html|txt|sql|example)$|(^|\/)(\.gitignore|gitignore|\.nvmrc|LICENSE)$/;
+const TEXT = /\.(md|json|ya?ml|html|txt|sql|example|sh|conf|csv|log|env)$|(^|\/)(\.gitignore|gitignore|\.gitattributes|\.nvmrc|LICENSE|Dockerfile)$/;
 
 // Words that are Italian and (almost) never English. Two of them make a line Italian; one of STRONG is enough.
 const WORDS = new Set(
@@ -64,7 +65,7 @@ function codeText(line: string, inBlock: boolean): { text: string; inBlock: bool
 }
 
 /** Italian lines of the repository as «path:line: text». */
-export function italianLines(root = "."): string[] {
+export function italianLines(root = join(import.meta.dirname, "..")): string[] {
   const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
   const found: string[] = [];
   for (const file of files) {

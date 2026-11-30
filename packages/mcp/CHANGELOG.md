@@ -2,6 +2,17 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.2.0 — 2026-11-30
+
+### Changed
+- The repository and the package are in English, with one folder per language for the localized content: `agents/<department>/it/` and `agents/<department>/en/`, with the library in `library/` (formerly `biblioteca/`) and the sources in `sources.json` (formerly `fonti.json`, with the values `free`, `paid` and `cited`); the Italian starter in `starter/it/` next to `starter/en/`. Tools, prompts, ids, code names and the texts given to the model do not change. F59.
+- `CHANGELOG.md` is now in English and `CHANGELOG.it.md` in Italian, like the READMEs; the package exports both (`CHANGELOG.en.md` is gone). The «Learn» phase index is `learn/phases.md` (formerly `learn/fasi.md`).
+- Messages that are not localized (some errors of the server and of the commands) are in English.
+
+### Fixed
+- `init` creates `.env.example` again: the published packages did not contain the starter's `.env.example`.
+- `init --subagents` in Italian copies subagents that point to the project's `plan/` and `docs/`, instead of the paths of AIgentrica's own repository.
+
 ## 1.1.0 — 2026-11-29
 
 ### Added

@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.2.0 — 2026-11-30
+
+### Cambiato
+- Repository e pacchetto sono in inglese, con una cartella per lingua per i contenuti localizzati: `agents/<reparto>/it/` e `agents/<reparto>/en/`, con la biblioteca in `library/` (prima `biblioteca/`) e le fonti in `sources.json` (prima `fonti.json`, con i valori `free`, `paid` e `cited`); lo starter italiano in `starter/it/` accanto a `starter/en/`. Tool, prompt, id, nomi in codice e testi dati al modello non cambiano. F59.
+- `CHANGELOG.md` ora è in inglese e `CHANGELOG.it.md` in italiano, come i README; il pacchetto li esporta tutti e due (`CHANGELOG.en.md` non c'è più). L'indice delle fasi di «Impara» è `learn/phases.md` (prima `learn/fasi.md`).
+- I messaggi non localizzati (alcuni errori del server e dei comandi) sono in inglese.
+
+### Corretto
+- `init` crea di nuovo `.env.example`: i pacchetti pubblicati non contenevano quello dello starter.
+- `init --subagents` in italiano copia subagent che puntano a `plan/` e `docs/` del progetto, invece che ai percorsi del repository di AIgentrica.
+
 ## 1.1.0 — 2026-11-29
 
 ### Nuovo

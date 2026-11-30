@@ -18,8 +18,9 @@ function files(dir: string): string[] {
 
 /** Problems of one case: places in the «Where» column that its projects do not have. */
 export function missingPlaces(caseText: string, projectDirs: string[]): string[] {
-  const texts = projectDirs.flatMap(files).filter((f) => !f.endsWith(".png") && !f.endsWith(".pdf")).map((f) => readFileSync(f, "utf8"));
-  const names = new Set(projectDirs.flatMap(files).flatMap((f) => projectDirs.map((d) => f.slice(d.length + 1))).flatMap((rel) => {
+  const all = projectDirs.flatMap((dir) => files(dir).map((file) => ({ file, rel: file.slice(dir.length + 1) })));
+  const texts = all.filter(({ file }) => !file.endsWith(".png") && !file.endsWith(".pdf")).map(({ file }) => readFileSync(file, "utf8"));
+  const names = new Set(all.map(({ rel }) => rel).flatMap((rel) => {
     const parts = rel.split("/");
     return parts.map((_, i) => parts.slice(i).join("/")).concat(parts.slice(0, -1).map((_, i) => `${parts.slice(0, i + 1).join("/")}/`));
   }));

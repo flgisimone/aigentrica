@@ -62,7 +62,7 @@ if (!isDate(today)) {
 }
 
 const dir = findAgentsDir();
-const catalog = loadCatalog(dir);
+const catalog = loadCatalog(dir, "en");
 const findings: Finding[] = [];
 for (const info of DEPARTMENTS) {
   const department = catalog.find((d) => d.code === info.code)!;

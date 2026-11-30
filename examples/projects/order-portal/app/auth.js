@@ -13,7 +13,7 @@ async function login(req, res) {
   const ok = user && (await bcrypt.compare(password, user.password_hash));
   if (!ok) {
     req.log.info({ event: "login_failed", user: email }, "login failed");
-    return res.status(401).json({ error: "credenziali non valide" });
+    return res.status(401).json({ error: "invalid credentials" });
   }
   req.log.info({ event: "login_success", user: email }, "login ok");
   const token = jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, { algorithm: "HS256", expiresIn: "8h" });
@@ -27,14 +27,14 @@ async function forgotPassword(req, res) {
     const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
     await db.query("INSERT INTO password_resets (user_id, token, expires_at) VALUES ($1, $2, $3)", [user.id, token, expiresAt]);
-    await mail.send(user.email, "Reimposta la password", `https://ordini.ferramentanord.example/reset?token=${token}`);
+    await mail.send(user.email, "Reset your password", `https://orders.ferramentanord.example/reset?token=${token}`);
   }
   res.json({ ok: true });
 }
 
 async function resetPassword(req, res) {
   const reset = await db.one("SELECT user_id, expires_at FROM password_resets WHERE token = $1", [req.body.token]);
-  if (!reset) return res.status(400).json({ error: "link non valido" });
+  if (!reset) return res.status(400).json({ error: "invalid link" });
   const hash = await bcrypt.hash(req.body.password, BCRYPT_COST);
   await db.query("UPDATE users SET password_hash = $1 WHERE id = $2", [hash, reset.user_id]);
   res.json({ ok: true });
@@ -47,13 +47,13 @@ function requireUser(req, res, next) {
     req.user = jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] });
     next();
   } catch {
-    res.status(401).json({ error: "non autenticato" });
+    res.status(401).json({ error: "not authenticated" });
   }
 }
 
 function requireAdmin(req, res, next) {
   if (req.user.role !== "customer") return next();
-  res.status(403).json({ error: "riservato agli amministratori" });
+  res.status(403).json({ error: "administrators only" });
 }
 
 async function listUsers(req, res) {
@@ -62,7 +62,7 @@ async function listUsers(req, res) {
 
 async function setRole(req, res) {
   const roles = ["customer", "operator", "auditor", "admin"];
-  if (!roles.includes(req.body.role)) return res.status(400).json({ error: "ruolo non valido" });
+  if (!roles.includes(req.body.role)) return res.status(400).json({ error: "invalid role" });
   await db.query("UPDATE users SET role = $1 WHERE id = $2", [req.body.role, req.params.id]);
   res.json({ ok: true });
 }

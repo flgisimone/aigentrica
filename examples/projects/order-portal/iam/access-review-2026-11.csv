@@ -1,11 +1,11 @@
-account;persona;tipo;ruolo;mfa;stato;scadenza;ultimo_accesso;note
-a.bianchi;Anna Bianchi;dipendente;admin;si;attivo;;2026-11-20;IT
-l.verdi;Luca Verdi;dipendente;operator;no;attivo;;2026-11-21;magazzino
-magazzino;turno A/B;dipendente;operator;no;attivo;;2026-11-21;postazione condivisa del magazzino, usata dai due turni
-g.neri;Giorgio Neri;dipendente;admin;si;attivo;;2026-11-12;cessato il 2026-09-30 (HR)
-s.galli;Sara Galli;dipendente;operator;no;disattivato;;2026-04-02;cessata il 2026-04-02
-c.ferri;Chiara Ferri;esterno;admin;si;attivo;;2026-11-18;consulente gestionale, contratto annuale
-revisore.kpmx;Studio Revisori KPMX;esterno;auditor;no;attivo;2026-12-31;2026-11-10;revisione contabile 2026, referente a.bianchi
-emergency-admin;—;emergenza;admin;si (chiave hardware);disattivato;;mai;busta in cassaforte, ultimo controllo 2026-10-01
-svc-backup;servizio;servizio;—;—;attivo;;2026-11-22;backup notturno del database
-svc-deploy;servizio;servizio;—;—;attivo;;2026-11-21;pipeline CI (OIDC)
+account;person;type;role;mfa;status;expiry;last_login;notes
+a.bianchi;Anna Bianchi;employee;admin;yes;active;;2026-11-20;IT
+l.verdi;Luca Verdi;employee;operator;no;active;;2026-11-21;warehouse
+warehouse;shift A/B;employee;operator;no;active;;2026-11-21;shared warehouse workstation, used by both shifts
+g.neri;Giorgio Neri;employee;admin;yes;active;;2026-11-12;left on 2026-09-30 (HR)
+s.galli;Sara Galli;employee;operator;no;disabled;;2026-04-02;left on 2026-04-02
+c.ferri;Chiara Ferri;external;admin;yes;active;;2026-11-18;management consultant, annual contract
+auditor.kpmx;Studio Revisori KPMX;external;auditor;no;active;2026-12-31;2026-11-10;2026 financial audit, contact a.bianchi
+emergency-admin;—;emergency;admin;yes (hardware key);disabled;;never;envelope in the safe, last check 2026-10-01
+svc-backup;service;service;—;—;active;;2026-11-22;nightly database backup
+svc-deploy;service;service;—;—;active;;2026-11-21;CI pipeline (OIDC)

@@ -19,7 +19,7 @@ services:
     networks: [frontend, backend]
 
   admin:
-    image: registry.ferramentanord.example/portale-admin:1.9.0
+    image: registry.ferramentanord.example/portal-admin:1.9.0
     env_file: .env
     ports:
       - "8081:8081"

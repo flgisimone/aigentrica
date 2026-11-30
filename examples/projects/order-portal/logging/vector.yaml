@@ -1,4 +1,4 @@
-# Raccolta dei log del portale e invio al SIEM
+# Collection of the portal's logs and delivery to the SIEM
 sources:
   app:
     type: docker_logs
@@ -42,4 +42,4 @@ sinks:
     type: file
     inputs: [app_parsed, nginx_parsed]
     path: /var/log/archive/%Y-%m-%d.log
-    # rotazione: logrotate, maxage 7
+    # rotation: logrotate, maxage 7

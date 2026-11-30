@@ -66,10 +66,10 @@
 {"ts": "2026-11-19T03:01:09+01:00", "source": "nginx", "client_ip": "203.0.113.77", "request": "POST /login HTTP/1.1", "status": 401, "bytes": 38}
 {"ts": "2026-11-19T03:01:09+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_failed", "user": "info@clienti.example", "msg": "login failed"}
 {"ts": "2026-11-19T03:01:20+01:00", "source": "nginx", "client_ip": "203.0.113.77", "request": "POST /login HTTP/1.1", "status": 401, "bytes": 38}
-{"ts": "2026-11-19T03:01:20+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_failed", "user": "ordini@clienti.example", "msg": "login failed"}
+{"ts": "2026-11-19T03:01:20+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_failed", "user": "orders@clienti.example", "msg": "login failed"}
 {"ts": "2026-11-19T03:01:30+01:00", "source": "nginx", "client_ip": "198.51.100.20", "request": "GET /status HTTP/1.1", "status": 404, "bytes": 153}
 {"ts": "2026-11-19T03:01:30+01:00", "source": "nginx", "client_ip": "203.0.113.77", "request": "POST /login HTTP/1.1", "status": 401, "bytes": 38}
-{"ts": "2026-11-19T03:01:30+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_failed", "user": "magazzino2@clienti.example", "msg": "login failed"}
+{"ts": "2026-11-19T03:01:30+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_failed", "user": "warehouse2@clienti.example", "msg": "login failed"}
 {"ts": "2026-11-19T03:01:37+01:00", "source": "nginx", "client_ip": "203.0.113.77", "request": "POST /login HTTP/1.1", "status": 401, "bytes": 38}
 {"ts": "2026-11-19T03:01:37+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_failed", "user": "contabilita@clienti.example", "msg": "login failed"}
 {"ts": "2026-11-19T03:01:50+01:00", "source": "nginx", "client_ip": "203.0.113.77", "request": "POST /login HTTP/1.1", "status": 401, "bytes": 38}
@@ -128,5 +128,5 @@
 {"ts": "2026-11-19T09:10:48+01:00", "source": "nginx", "client_ip": "10.8.0.10", "request": "POST /login HTTP/1.1", "status": 200, "bytes": 412}
 {"ts": "2026-11-19T09:10:48+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_success", "user": "a.bianchi@ferramentanord.example", "msg": "login ok"}
 {"ts": "2026-11-19T09:12:10+01:00", "source": "nginx", "client_ip": "93.40.11.8", "request": "POST /login HTTP/1.1", "status": 200, "bytes": 412}
-{"ts": "2026-11-19T09:12:10+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_success", "user": "ordini@edilsud.example", "msg": "login ok"}
+{"ts": "2026-11-19T09:12:10+01:00", "service": "order-portal", "level": 30, "ip": "172.18.0.5", "path": "/login", "event": "login_success", "user": "orders@edilsud.example", "msg": "login ok"}
 {"ts": "2026-11-19T09:12:30+01:00", "source": "nginx", "client_ip": "93.40.11.8", "request": "POST /api/orders HTTP/1.1", "status": 201, "bytes": 14}

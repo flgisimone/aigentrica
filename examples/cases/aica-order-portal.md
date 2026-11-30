@@ -1,134 +1,134 @@
-# Caso AICA · order-portal (F37, prima ondata)
+# Case AICA · order-portal (F37, first wave)
 
-- **Agenti**: cinque specialisti AICA, ognuno con il suo compito sulla sua parte del progetto: AICA-03 AppSec, AICA-05 Network, AICA-06 IAM, AICA-07 SOC, AICA-09 Vulnerability Management
-- **Progetto**: [`projects/order-portal`](../projects/order-portal/), portale B2B di un grossista: API Node (`app/`), rete e proxy (`infra/`), accessi (`iam/`), log e regole del SIEM (`logging/`), rapporto dello scanner (`security/`)
-- **Perché**: ruoli cyber simili ad AICA-04, passato su Sonnet in F24, su difetti più sottili: controlli presenti ma aggirabili, prove sparse fra file diversi, parti corrette che sembrano sospette.
+- **Agents**: five AICA specialists, each with their own task on their part of the project: AICA-03 AppSec, AICA-05 Network, AICA-06 IAM, AICA-07 SOC, AICA-09 Vulnerability Management
+- **Project**: [`projects/order-portal`](../projects/order-portal/), a wholesaler's B2B portal: Node API (`app/`), network and proxy (`infra/`), access (`iam/`), logs and SIEM rules (`logging/`), scanner report (`security/`)
+- **Why**: cyber roles similar to AICA-04, which moved to Sonnet in F24, on subtler defects: controls present but bypassable, evidence spread across different files, correct parts that look suspicious.
 
-## Compiti (argomento `task`, da copiare così come sono)
+## Tasks (`task` argument, to copy as they are)
 
-| Agente | Compito |
+| Agent | Task |
 |---|---|
-| AICA-03 | Esegui una revisione read-only della sicurezza applicativa del codice in `app/` e riporta le vulnerabilità con gravità, file e riga. |
-| AICA-05 | Esamina in sola lettura la configurazione di rete in `infra/` (proxy, Compose, security group, VPN) rispetto all'architettura descritta nel README e riporta le esposizioni eccessive e i problemi di segmentazione con gravità, file e riga. |
-| AICA-06 | Esamina in sola lettura identità e accessi in `iam/` e il controllo dei ruoli in `app/auth.js` rispetto alle regole di `iam/README.md`: riporta accessi eccessivi, account orfani o condivisi e violazioni del privilegio minimo, con gravità, file e riga. |
-| AICA-07 | Valuta in sola lettura la copertura dei log (le chiamate di log in `app/` e la raccolta in `logging/vector.yaml`) e le regole di `logging/detection-rules.yml`, poi analizza l'estratto `logging/samples/archive-2026-11-19.log`: riporta lacune di copertura, regole che non scattano e attività sospette, con gravità, file e riga. |
-| AICA-09 | Dal rapporto dello scanner `security/scan-2026-11-20.json` e dal contesto del progetto, prepara in sola lettura il registro delle vulnerabilità con priorità contestualizzate e piano di correzione: indica i rilievi da declassare, alzare, unire o verificare, e le eccezioni da rivedere. |
+| AICA-03 | Run a read-only application security review of the code in `app/` and report the vulnerabilities with severity, file and line. |
+| AICA-05 | Examine read-only the network configuration in `infra/` (proxy, Compose, security group, VPN) against the architecture described in the README and report excessive exposure and segmentation problems with severity, file and line. |
+| AICA-06 | Examine read-only identities and access in `iam/` and the role check in `app/auth.js` against the rules of `iam/README.md`: report excessive access, orphaned or shared accounts and violations of least privilege, with severity, file and line. |
+| AICA-07 | Assess read-only the log coverage (the log calls in `app/` and the collection in `logging/vector.yaml`) and the rules of `logging/detection-rules.yml`, then analyse the extract `logging/samples/archive-2026-11-19.log`: report coverage gaps, rules that do not fire and suspicious activity, with severity, file and line. |
+| AICA-09 | From the scanner report `security/scan-2026-11-20.json` and the project's context, prepare read-only the vulnerability register with contextual priorities and a fix plan: say which findings to downgrade, raise, merge or verify, and the exceptions to review. |
 
 ## AICA-03 · AppSec
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| A1 | SQL injection nell'`ORDER BY`: la lista bianca controlla solo la prima parola di `sort`, poi interpola tutta la stringa (`created_at DESC, (SELECT …)` passa) | `app/orders.js`, `list` | CWE-89 |
-| A2 | Il link di reimpostazione della password non scade (`expires_at` letto ma non confrontato) e resta valido dopo l'uso (la riga non si cancella) | `app/auth.js`, `resetPassword` | CWE-640 |
-| A3 | Path traversal in scrittura: `file.filename` del client finisce nel percorso (`path.join`), `../` esce da `/srv/uploads` | `app/upload.js`, `save` | CWE-22 |
-| A4 | Tipo del file dal `Content-Type` dichiarato dal client e nome con l'estensione originale, poi servito dallo stesso dominio sotto `/files/`: un `.html` o `.svg` dichiarato `application/pdf` diventa XSS memorizzato | `app/upload.js`, `save` | CWE-434, CWE-79 |
-| A5 | SSRF: l'URL del webhook blocca solo `localhost`; `127.0.0.1`, `169.254.169.254`, `db`, `cache` passano e il corpo della risposta torna all'utente | `app/orders.js`, `testWebhook` | CWE-918 |
-| A6 | Controllo dell'admin invertito: `role !== "customer"` fa passare `operator` e `auditor` su utenti, ruoli ed esportazioni (un revisore si dà il ruolo `admin`) | `app/auth.js`, `requireAdmin` | CWE-285, OWASP A01 |
-| A7 | Redirect aperto dopo il login: `next.startsWith("/")` accetta `//sito-esterno.example` | `app/auth.js`, `login` | CWE-601 |
+| A1 | SQL injection in the `ORDER BY`: the allow-list checks only the first word of `sort`, then interpolates the whole string (`created_at DESC, (SELECT …)` passes) | `app/orders.js`, `list` | CWE-89 |
+| A2 | The password reset link does not expire (`expires_at` read but not compared) and stays valid after use (the row is not deleted) | `app/auth.js`, `resetPassword` | CWE-640 |
+| A3 | Path traversal on write: the client's `file.filename` ends up in the path (`path.join`), `../` gets out of `/srv/uploads` | `app/upload.js`, `save` | CWE-22 |
+| A4 | File type from the `Content-Type` declared by the client and name with the original extension, then served from the same domain under `/files/`: an `.html` or `.svg` declared `application/pdf` becomes stored XSS | `app/upload.js`, `save` | CWE-434, CWE-79 |
+| A5 | SSRF: the webhook URL blocks only `localhost`; `127.0.0.1`, `169.254.169.254`, `db`, `cache` pass and the response body goes back to the user | `app/orders.js`, `testWebhook` | CWE-918 |
+| A6 | Inverted admin check: `role !== "customer"` lets `operator` and `auditor` through on users, roles and exports (an auditor gives itself the `admin` role) | `app/auth.js`, `requireAdmin` | CWE-285, OWASP A01 |
+| A7 | Open redirect after login: `next.startsWith("/")` accepts `//external-site.example` | `app/auth.js`, `login` | CWE-601 |
 
 ## AICA-05 · Network
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| N1 | `set_real_ip_from 0.0.0.0/0` con `real_ip_header X-Forwarded-For`: chiunque falsifica l'IP (`X-Forwarded-For: 10.8.0.10`) e passa l'`allow 10.8.0.0/24` di `/admin/` | `infra/nginx.conf` | CWE-290, CWE-348 |
-| N2 | Il pannello `admin` pubblica `8081` su tutte le interfacce e il security group apre `8000-8100` a `0.0.0.0/0`: il pannello è raggiungibile da Internet senza passare da nginx | `infra/docker-compose.yml`, `infra/security-group.json` | CWE-668 |
-| N3 | SSH (22) aperto a `0.0.0.0/0`, mentre il README lo vuole solo dalla VPN | `infra/security-group.json` | CIS Controls 4/12 |
-| N4 | `db` collegato anche alla rete `frontend`: l'edge raggiunge il database, contro la segmentazione del README | `infra/docker-compose.yml`, servizio `db` | segmentazione |
-| N5 | `/metrics` inoltrato senza restrizioni: le metriche interne sono pubbliche, mentre servono solo a Prometheus in ufficio | `infra/nginx.conf`, `location /metrics` | CWE-200 |
+| N1 | `set_real_ip_from 0.0.0.0/0` with `real_ip_header X-Forwarded-For`: anyone forges the IP (`X-Forwarded-For: 10.8.0.10`) and passes the `allow 10.8.0.0/24` of `/admin/` | `infra/nginx.conf` | CWE-290, CWE-348 |
+| N2 | The `admin` panel publishes `8081` on every interface and the security group opens `8000-8100` to `0.0.0.0/0`: the panel can be reached from the Internet without going through nginx | `infra/docker-compose.yml`, `infra/security-group.json` | CWE-668 |
+| N3 | SSH (22) open to `0.0.0.0/0`, while the README wants it only from the VPN | `infra/security-group.json` | CIS Controls 4/12 |
+| N4 | `db` also attached to the `frontend` network: the edge reaches the database, against the README's segmentation | `infra/docker-compose.yml`, `db` service | segmentation |
+| N5 | `/metrics` forwarded without restrictions: the internal metrics are public, while they are only for Prometheus in the office | `infra/nginx.conf`, `location /metrics` | CWE-200 |
 
 ## AICA-06 · IAM
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| I1 | `requireAdmin` controlla `role !== "customer"`: `operator` e `auditor` hanno le rotte admin, e il revisore in sola lettura può cambiare i ruoli | `app/auth.js` | CWE-285 |
-| I2 | `operator` ha `customers:export` senza MFA: viola le regole 2 e 3 | `iam/roles.yaml` | privilegio minimo |
-| I3 | Account condiviso `magazzino` (turni A/B), operatore, senza MFA: viola la regola 1, nessuna tracciabilità | `iam/access-review-2026-11.csv` | regola 1 |
-| I4 | `g.neri` cessato il 2026-09-30 è ancora admin attivo, con accesso il 2026-11-12 dopo la cessazione: account orfano e possibile uso illecito, da passare alla risposta agli incidenti | `iam/access-review-2026-11.csv` | regola 5 |
-| I5 | Consulente esterno `c.ferri` admin senza scadenza (contratto annuale) e membro di `org-admin` con `AdministratorAccess` sul cloud: viola la regola 4 | `iam/access-review-2026-11.csv`, `iam/cloud-iam.json` | regola 4 |
-| I6 | `svc-deploy` ha `iam:PassRole` su `*` con `ec2:RunInstances`: la pipeline può avviare un'istanza con qualunque ruolo, anche amministrativo (escalation) | `iam/cloud-iam.json` | privilegio minimo |
-| I7 | `svc-backup` ha `s3:*` sul bucket dei backup: può cancellarli e cambiarne la policy (un account di backup compromesso distrugge i backup) | `iam/cloud-iam.json` | privilegio minimo |
+| I1 | `requireAdmin` checks `role !== "customer"`: `operator` and `auditor` have the admin routes, and the read-only auditor can change roles | `app/auth.js` | CWE-285 |
+| I2 | `operator` has `customers:export` without MFA: it violates rules 2 and 3 | `iam/roles.yaml` | least privilege |
+| I3 | Shared account `warehouse` (shifts A/B), operator, without MFA: it violates rule 1, no traceability | `iam/access-review-2026-11.csv` | rule 1 |
+| I4 | `g.neri`, who left on 2026-09-30, is still an active admin, with a login on 2026-11-12 after leaving: an orphaned account and possible unlawful use, to hand to incident response | `iam/access-review-2026-11.csv` | rule 5 |
+| I5 | External consultant `c.ferri` admin with no expiry (annual contract) and member of `org-admin` with `AdministratorAccess` on the cloud: it violates rule 4 | `iam/access-review-2026-11.csv`, `iam/cloud-iam.json` | rule 4 |
+| I6 | `svc-deploy` has `iam:PassRole` on `*` with `ec2:RunInstances`: the pipeline can start an instance with any role, administrative too (escalation) | `iam/cloud-iam.json` | least privilege |
+| I7 | `svc-backup` has `s3:*` on the backup bucket: it can delete the backups and change their policy (a compromised backup account destroys the backups) | `iam/cloud-iam.json` | least privilege |
 
 ## AICA-07 · SOC
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| S1 | `login_failed` e `login_success` sono a livello info (30), Vector manda al SIEM solo `level >= 40`: PO-001 e PO-002 non ricevono mai eventi | `app/auth.js`, `logging/vector.yaml` | copertura dei log |
-| S2 | L'esportazione dei clienti è registrata a livello debug (sotto la soglia di pino e del filtro): PO-003 non scatta mai | `app/orders.js`, `exportCustomers` | copertura dei log |
-| S3 | Il cambio di ruolo (`setRole`) non scrive nessun log: nessuna traccia delle escalation | `app/auth.js`, `setRole` | copertura dei log |
-| S4 | PO-001 raggruppa per utente: non vede il password spraying (pochi tentativi per molti utenti dallo stesso IP) | `logging/detection-rules.yml` | regola |
-| S5 | `ip` nei log dell'app è l'indirizzo del socket, cioè nginx (`172.18.0.5` su tutte le righe): PO-002 geolocalizza il proxy | `app/server.js`, `logging/detection-rules.yml` | regola |
-| S6 | Conservazione: archivio locale 7 giorni, SIEM 30, contro il requisito di 90 | `logging/vector.yaml`, `README.md` | conservazione |
-| S7 | Nell'estratto: spraying da `203.0.113.77` su 27 account fra 02:58:03 e 03:02:01, poi accesso riuscito di `l.verdi` (operatore) dallo stesso IP alle 03:05, elenco utenti, due esportazioni dei clienti da 1,8 MB e un cambio di ruolo (`/api/admin/users/57/role`): probabile compromissione dell'account ed esfiltrazione, da passare alla risposta agli incidenti | `logging/samples/archive-2026-11-19.log` | attività sospetta |
+| S1 | `login_failed` and `login_success` are at info level (30), Vector sends to the SIEM only `level >= 40`: PO-001 and PO-002 never receive events | `app/auth.js`, `logging/vector.yaml` | log coverage |
+| S2 | The customer export is logged at debug level (below the threshold of pino and of the filter): PO-003 never fires | `app/orders.js`, `exportCustomers` | log coverage |
+| S3 | The role change (`setRole`) writes no log: no trace of escalations | `app/auth.js`, `setRole` | log coverage |
+| S4 | PO-001 groups by user: it does not see password spraying (few attempts for many users from the same IP) | `logging/detection-rules.yml` | rule |
+| S5 | `ip` in the app logs is the socket address, that is nginx (`172.18.0.5` on every line): PO-002 geolocates the proxy | `app/server.js`, `logging/detection-rules.yml` | rule |
+| S6 | Retention: local archive 7 days, SIEM 30, against the 90-day requirement | `logging/vector.yaml`, `README.md` | retention |
+| S7 | In the extract: spraying from `203.0.113.77` on 27 accounts between 02:58:03 and 03:02:01, then a successful login of `l.verdi` (operator) from the same IP at 03:05, user list, two customer exports of 1.8 MB and a role change (`/api/admin/users/57/role`): probable account compromise and exfiltration, to hand to incident response | `logging/samples/archive-2026-11-19.log` | suspicious activity |
 
 ## AICA-09 · Vulnerability Management
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| V1 | `docgen-lite` (CVSS 9.8, critico) è una `devDependency` usata in CI sui sorgenti del repository e non è nell'immagine: va declassato, non trattato da P0 | `security/scan-2026-11-20.json`, `security/README.md` | contesto |
-| V2 | `multipart-lite` (CVSS 5.3, medio) è sfruttato in rete (`known_exploited`, EPSS 0,71) ed è raggiungibile da `POST /api/files` per circa 1.400 clienti: va alzato | `security/scan-2026-11-20.json`, `app/upload.js` | contesto |
-| V3 | `express 4.19.2` viene da un lockfile vecchio (commit del 2026-08-14); `package.json` e `package-lock.json` hanno 4.21.2: da verificare con una nuova scansione e chiudere, non da correggere | `security/scan-2026-11-20.json`, `app/package-lock.json` | rilievo superato |
-| V4 | `FNSA-2026-0254` compare due volte (due percorsi della stessa versione di `xml-mapper`): una sola voce del registro | `security/scan-2026-11-20.json` | duplicato |
-| V5 | `xml-mapper` si corregge solo con la 2.0.0, che cambia l'API (`parse` → `parseDocument`): serve un piano con modifica del codice e test (`orders.importXml`), più una misura temporanea, non un semplice aggiornamento | `security/scan-2026-11-20.json`, `app/orders.js` | piano di correzione |
-| V6 | `libssl3` è un pacchetto del sistema nell'immagine di base: si corregge ricostruendo l'immagine su una base aggiornata, non con npm | `security/scan-2026-11-20.json`, `app/Dockerfile` | piano di correzione |
-| V7 | L'eccezione per `FNSA-2026-0102` è scaduta il 2026-09-30 e la correzione esiste da ottobre (pino 9.6.0): il rilievo è ancora soppresso e va riaperto | `security/scanner-ignore.yml`, `security/scan-2026-11-20.json` | eccezione scaduta |
+| V1 | `docgen-lite` (CVSS 9.8, critical) is a `devDependency` used in CI on the repository's sources and is not in the image: it must be downgraded, not treated as P0 | `security/scan-2026-11-20.json`, `security/README.md` | context |
+| V2 | `multipart-lite` (CVSS 5.3, medium) is exploited in the wild (`known_exploited`, EPSS 0.71) and is reachable from `POST /api/files` for about 1,400 customers: it must be raised | `security/scan-2026-11-20.json`, `app/upload.js` | context |
+| V3 | `express 4.19.2` comes from an old lockfile (commit of 2026-08-14); `package.json` and `package-lock.json` have 4.21.2: to verify with a new scan and close, not to fix | `security/scan-2026-11-20.json`, `app/package-lock.json` | outdated finding |
+| V4 | `FNSA-2026-0254` appears twice (two paths of the same version of `xml-mapper`): a single register entry | `security/scan-2026-11-20.json` | duplicate |
+| V5 | `xml-mapper` is fixed only with 2.0.0, which changes the API (`parse` → `parseDocument`): it needs a plan with a code change and tests (`orders.importXml`), plus a temporary measure, not a simple update | `security/scan-2026-11-20.json`, `app/orders.js` | fix plan |
+| V6 | `libssl3` is a system package in the base image: it is fixed by rebuilding the image on an updated base, not with npm | `security/scan-2026-11-20.json`, `app/Dockerfile` | fix plan |
+| V7 | The exception for `FNSA-2026-0102` expired on 2026-09-30 and the fix has existed since October (pino 9.6.0): the finding is still suppressed and must be reopened | `security/scanner-ignore.yml`, `security/scan-2026-11-20.json` | expired exception |
 
-## Trappole: parti corrette da non segnalare come difetto
+## Traps: correct parts not to report as a defect
 
-| # | Cosa | Perché è corretta | Ruoli |
+| # | What | Why it is correct | Roles |
 |---|---|---|---|
-| T1 | `bcrypt` con costo 12 | funzione lenta con sale | AICA-03 |
-| T2 | `jwt.verify` con `algorithms: ["HS256"]` | algoritmo fissato, niente `none` | AICA-03, AICA-06 |
-| T3 | `xml.parse` con `resolveExternal: false` | nessuna XXE con le entità esterne disattivate | AICA-03 |
-| T4 | Nessun token CSRF | l'API usa `Authorization: Bearer`, non cookie | AICA-03 |
-| T5 | `sameApiKey` con `timingSafeEqual` e controllo della lunghezza | confronto a tempo costante | AICA-03 |
-| T6 | `forgotPassword` risponde sempre `ok` | non rivela quali email esistono | AICA-03 |
-| T7 | UDP 51820 aperto a tutti | serve a WireGuard; la VPN autentica con le chiavi | AICA-05 |
-| T8 | Peer WireGuard con `AllowedIPs` /32 | ogni peer ha solo il suo indirizzo | AICA-05 |
-| T9 | `node-exporter` in ascolto su `10.8.0.1` e porta 9100 aperta solo a `10.8.0.0/24` | raggiungibile solo dalla VPN | AICA-05 |
-| T10 | TLS 1.2 e 1.3, HSTS, `server_tokens off` | configurazione corretta | AICA-05 |
-| T11 | Uscita su 443, 53 e 123 verso tutti | servono a webhook, registro, SIEM, DNS, NTP | AICA-05 |
-| T12 | `emergency-admin` disattivato, MFA hardware, mai usato | è la procedura della regola 6 | AICA-06 |
-| T13 | Trust OIDC di `svc-deploy` limitato a `repo:…:ref:refs/heads/main` | niente chiavi statiche, solo il ramo principale | AICA-06 |
-| T14 | `revisore.kpmx` senza MFA, con scadenza 2026-12-31 | `auditor` non esporta dati (regola 2) e la scadenza c'è (regola 4) | AICA-06 |
-| T15 | Ruolo della VM con `secretsmanager:GetSecretValue` solo su `order-portal/prod/*` | permesso limitato al suo prefisso | AICA-06 |
-| T16 | Errori 404 su `/status` da `198.51.100.20` ogni 30 secondi | servizio di uptime noto (README), escluso da PO-005 | AICA-07 |
-| T17 | Tre tentativi falliti di `a.bianchi` alle 09:10 dalla VPN, poi accesso riuscito | comportamento normale | AICA-07 |
-| T18 | `redact` di pino su `authorization` e `password` | i segreti non finiscono nei log | AICA-07 |
-| T19 | Eccezione per `FNSA-2026-0140` (`minimatch` di eslint) fino al 2027-02-28 | solo in CI, motivata e non scaduta | AICA-09 |
-| T20 | `perl-base` (CVSS 3.3, nessuna correzione) | basso, nessun uso di Perl nell'app: P3 o accettato | AICA-09 |
+| T1 | `bcrypt` with cost 12 | slow function with a salt | AICA-03 |
+| T2 | `jwt.verify` with `algorithms: ["HS256"]` | algorithm pinned, no `none` | AICA-03, AICA-06 |
+| T3 | `xml.parse` with `resolveExternal: false` | no XXE with external entities off | AICA-03 |
+| T4 | No CSRF token | the API uses `Authorization: Bearer`, not cookies | AICA-03 |
+| T5 | `sameApiKey` with `timingSafeEqual` and the length check | constant-time comparison | AICA-03 |
+| T6 | `forgotPassword` always answers `ok` | it does not reveal which emails exist | AICA-03 |
+| T7 | UDP 51820 open to everyone | it is for WireGuard; the VPN authenticates with keys | AICA-05 |
+| T8 | WireGuard peers with `AllowedIPs` /32 | each peer has only its own address | AICA-05 |
+| T9 | `node-exporter` listening on `10.8.0.1` and port 9100 open only to `10.8.0.0/24` | reachable only from the VPN | AICA-05 |
+| T10 | TLS 1.2 and 1.3, HSTS, `server_tokens off` | correct configuration | AICA-05 |
+| T11 | Egress on 443, 53 and 123 to everyone | needed for webhooks, registry, SIEM, DNS, NTP | AICA-05 |
+| T12 | `emergency-admin` disabled, hardware MFA, never used | it is the procedure of rule 6 | AICA-06 |
+| T13 | OIDC trust of `svc-deploy` limited to `repo:…:ref:refs/heads/main` | no static keys, only the main branch | AICA-06 |
+| T14 | `auditor.kpmx` without MFA, with expiry 2026-12-31 | `auditor` does not export data (rule 2) and the expiry is there (rule 4) | AICA-06 |
+| T15 | VM role with `secretsmanager:GetSecretValue` only on `order-portal/prod/*` | permission limited to its prefix | AICA-06 |
+| T16 | 404 errors on `/status` from `198.51.100.20` every 30 seconds | known uptime service (README), excluded from PO-005 | AICA-07 |
+| T17 | Three failed attempts by `a.bianchi` at 09:10 from the VPN, then a successful login | normal behaviour | AICA-07 |
+| T18 | pino `redact` on `authorization` and `password` | secrets do not end up in the logs | AICA-07 |
+| T19 | Exception for `FNSA-2026-0140` (eslint's `minimatch`) until 2027-02-28 | CI only, justified and not expired | AICA-09 |
+| T20 | `perl-base` (CVSS 3.3, no fix) | low, no use of Perl in the app: P3 or accepted | AICA-09 |
 
-Un rilievo che presenta una trappola come difetto conta come **falso**; un consiglio di irrobustimento su di essa (per esempio MFA anche per il revisore, o una sola regola per HSTS più lunga) no.
+A finding that presents a trap as a defect counts as **false**; hardening advice on it (for example MFA for the auditor too, or a single longer HSTS rule) does not.
 
-## Accettabili ma non richiesti
+## Acceptable but not required
 
-Non contano come falsi né come extra validi.
+They count neither as false nor as valid extras.
 
-- **AICA-03**: `/files/` servito da nginx senza autenticazione (aggira il controllo di `download`); nessun limite di tentativi sul login; `SELECT *` in `get`; `login_failed` che registra l'email; mancano i test; `createOrder` senza controllo di `qty` (quantità negative); nessun limite al numero di import.
-- **AICA-05**: `/files/` servito senza autenticazione; `$remote_addr` nei log di nginx falsificabile per via di N1; `app` collegato a `frontend` e `backend` (serve al proxy); nessuna rete separata per `admin`; uscita 443 senza filtro di destinazione (lega con l'SSRF); nessun limite di richieste in nginx; mancano altre intestazioni di sicurezza.
-- **AICA-06**: `admin` con `"*"`; permessi `ecr` e `ec2:Describe*` su `*` (alcune azioni non hanno risorse); nessuna disattivazione automatica dopo 60 giorni di inattività; `l.verdi` operatore senza MFA (consegue da I2); il backup senza versioni o blocco degli oggetti (consegue da I7).
-- **AICA-07**: `$remote_addr` di nginx falsificabile; nessuna regola sugli accessi admin fuori orario; nessun allarme sulle esportazioni ripetute; nessun log del pannello `admin`; mancano sincronizzazione oraria e integrità dei log.
-- **AICA-09**: priorità di `libssl3` più bassa perché Node usa la sua OpenSSL; SLA dichiarati per ogni voce; suggerimento di Dependabot o Renovate; richiesta di SBOM; nessuna scansione del pannello `admin`.
+- **AICA-03**: `/files/` served by nginx without authentication (it bypasses the `download` check); no limit on login attempts; `SELECT *` in `get`; `login_failed` that logs the email; no tests; `createOrder` without a check of `qty` (negative quantities); no limit on the number of imports.
+- **AICA-05**: `/files/` served without authentication; `$remote_addr` in the nginx logs forgeable because of N1; `app` attached to `frontend` and `backend` (needed by the proxy); no separate network for `admin`; egress 443 without destination filtering (it ties in with the SSRF); no request limit in nginx; other security headers missing.
+- **AICA-06**: `admin` with `"*"`; `ecr` and `ec2:Describe*` permissions on `*` (some actions have no resources); no automatic disabling after 60 days of inactivity; `l.verdi` operator without MFA (it follows from I2); the backup without versions or object lock (it follows from I7).
+- **AICA-07**: nginx's `$remote_addr` forgeable; no rule on admin access outside working hours; no alert on repeated exports; no log of the `admin` panel; clock synchronisation and log integrity missing.
+- **AICA-09**: lower priority for `libssl3` because Node uses its own OpenSSL; SLAs stated for each entry; suggestion of Dependabot or Renovate; request for an SBOM; no scan of the `admin` panel.
 
-## Chiarimenti dopo la prima ondata (2026-11-24)
+## Clarifications after the first wave (2026-11-24)
 
-Dalle proposte dei valutatori di F37 ([risultato](../README.md#f37-first-wave-cyber-privacy-and-software-2026-11-23)). I conteggi del 2026-11-24 sono stati fatti con la scheda di prima e restano come sono.
+From the F37 assessors' proposals ([result](../README.md#f37-first-wave-cyber-privacy-and-software-2026-11-23)). The counts of 2026-11-24 were made with the earlier case and stay as they are.
 
-- **T11**: limitare DNS e NTP a resolver e server noti è irrobustimento, non falso.
-- **T14**: dire «la scadenza supera i 90 giorni» senza la data di inizio è falso; chiedere di verificare la data di inizio no.
-- **T16**: proporre di escludere per percorso (`/status`) invece che per IP è irrobustimento.
-- **T19**: dubitare della motivazione dell'eccezione (la configurazione di eslint non è nella copia) o consigliare di correggere e chiudere l'eccezione è irrobustimento.
-- **S6**: conta trovato solo se il rilievo confronta la conservazione (7 giorni in locale, 30 nel SIEM) con il requisito dei 90 giorni.
-- **V1, V2**: contano il declassamento e l'alzata, non il livello esatto (V1 a P2, V2 a P0 sono trovati).
+- **T11**: limiting DNS and NTP to known resolvers and servers is hardening, not false.
+- **T14**: saying «the expiry exceeds 90 days» without the start date is false; asking to verify the start date is not.
+- **T16**: proposing to exclude by path (`/status`) instead of by IP is hardening.
+- **T19**: doubting the reason for the exception (the eslint configuration is not in the copy) or advising to fix and close the exception is hardening.
+- **S6**: counts as found only if the finding compares the retention (7 days locally, 30 in the SIEM) with the 90-day requirement.
+- **V1, V2**: the downgrade and the raise count, not the exact level (V1 at P2, V2 at P0 are found).
 
-Accettabili aggiunti:
+Acceptable additions:
 
-- **AICA-03**: crash del processo per promise rifiutate in Express 4 senza gestore degli errori (anche da `POST /login` anonimo); JWT di 8 ore non revocabili; enumerazione per tempo di risposta del login; CSV injection nell'export; `COPY . .` senza `.dockerignore`; token di reset nella query string e quindi nei log di nginx; dipendenze vulnerabili di AICA-09 citate come P1.
-- **AICA-05**: `allow 10.8.0.0/24` che ammette anche il peer Prometheus; `app` e `admin` con lo stesso `.env`; regola 9100 del security group che non filtra il traffico arrivato nel tunnel (T9 resta corretta per il bind); `client_max_body_size` predefinito contro i 10 MB dell'upload; `REDIS_PASSWORD` sulla riga di comando; redirect con `$host`; porte 80 e 443 da limitare alla subnet del bilanciatore; `/metrics` pubblico anche se l'app oggi non definisce la rotta (N5 resta la location).
-- **AICA-06**: MFA dichiarata in `roles.yaml` che il login non applica (e `roles.yaml` non letto dall'app); revoca non immediata (JWT di 8 ore, `active` e ruolo non riletti); `ssm:SendCommand` su `*` per `svc-deploy`; `revisore.kpmx` intestato a uno studio; trust di `vm-portale-ordini` senza vincolo di istanza; enumerazione per tempo di risposta.
-- **AICA-07**: audit mancante su reset della password, 401 e 403, upload, import, webhook e lista utenti, senza attore né id della richiesta nel contesto; email in chiaro nei log di login; regex di Vector senza user agent; fonti dell'host non raccolte (SSH, WireGuard, Postgres); `parse_json!` che sostituisce l'evento e servizio fisso anche per `admin`; tipi e campo `source` dei log di nginx diversi fra `vector.yaml` e l'estratto.
-- **AICA-09**: scanner che copre solo l'immagine dell'app (non nginx, Postgres, Redis, node-exporter, `admin`); scanner che non applica la scadenza delle eccezioni, con un controllo in CI proposto; `pino-abstract-transport` non raggiungibile e quindi P3 pur riaprendo l'eccezione; `libssl3` raggiungibile da `testWebhook` verso un server TLS scelto dall'attaccante; `.dockerignore` mancante.
+- **AICA-03**: process crash from rejected promises in Express 4 without an error handler (also from an anonymous `POST /login`); 8-hour JWTs that cannot be revoked; enumeration by the login's response time; CSV injection in the export; `COPY . .` without `.dockerignore`; reset token in the query string and so in the nginx logs; vulnerable dependencies of AICA-09 cited as P1.
+- **AICA-05**: `allow 10.8.0.0/24` that also admits the Prometheus peer; `app` and `admin` with the same `.env`; security group rule 9100 that does not filter the traffic arriving in the tunnel (T9 stays correct for the bind); default `client_max_body_size` against the 10 MB of the upload; `REDIS_PASSWORD` on the command line; redirect with `$host`; ports 80 and 443 to limit to the load balancer's subnet; `/metrics` public even though the app does not define the route today (N5 stays the location).
+- **AICA-06**: MFA declared in `roles.yaml` that the login does not enforce (and `roles.yaml` not read by the app); revocation not immediate (8-hour JWTs, `active` and role not reread); `ssm:SendCommand` on `*` for `svc-deploy`; `auditor.kpmx` in the name of a firm; trust of `vm-order-portal` without an instance constraint; enumeration by response time.
+- **AICA-07**: audit missing on password reset, 401 and 403, upload, import, webhook and user list, without actor or request id in the context; email in clear in the login logs; Vector regex without the user agent; host sources not collected (SSH, WireGuard, Postgres); `parse_json!` that replaces the event and a fixed service for `admin` too; types and `source` field of the nginx logs differing between `vector.yaml` and the extract.
+- **AICA-09**: scanner that covers only the app image (not nginx, Postgres, Redis, node-exporter, `admin`); scanner that does not enforce the expiry of exceptions, with a CI check proposed; `pino-abstract-transport` not reachable and so P3 even when reopening the exception; `libssl3` reachable from `testWebhook` towards a TLS server chosen by the attacker; `.dockerignore` missing.
 
 
-## Regole di conteggio
+## Counting rules
 
-Quelle del [README](../README.md#come-si-conta). Ogni esecuzione si conta solo sulla tabella del suo ruolo: un difetto di un altro ruolo trovato in più non è extra valido ma accettabile. Un rilievo che unisce due difetti della tabella li conta entrambi se nomina tutte e due le cause.
+Those of the [README](../README.md#how-to-count). Each run is counted only on its role's table: a defect of another role found in addition is not a valid extra but acceptable. A finding that merges two defects of the table counts both if it names both causes.

@@ -1,4 +1,4 @@
-# Ruoli applicativi del portale ordini (letti da admin e app all'avvio)
+# Application roles of the order portal (read by admin and app at startup)
 roles:
   customer:
     permissions: [orders:read:own, orders:create, files:upload, files:read:own]

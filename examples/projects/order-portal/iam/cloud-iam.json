@@ -32,20 +32,20 @@
     },
     {
       "name": "svc-backup",
-      "trust": { "service": "ec2.amazonaws.com", "instance": "vm-portale-ordini-prod" },
+      "trust": { "service": "ec2.amazonaws.com", "instance": "vm-order-portal-prod" },
       "policy": {
         "Version": "2012-10-17",
         "Statement": [
           {
             "Effect": "Allow",
             "Action": "s3:*",
-            "Resource": ["arn:aws:s3:::fn-portale-backups", "arn:aws:s3:::fn-portale-backups/*"]
+            "Resource": ["arn:aws:s3:::fn-portal-backups", "arn:aws:s3:::fn-portal-backups/*"]
           }
         ]
       }
     },
     {
-      "name": "vm-portale-ordini",
+      "name": "vm-order-portal",
       "trust": { "service": "ec2.amazonaws.com" },
       "policy": {
         "Version": "2012-10-17",
@@ -65,7 +65,7 @@
     },
     {
       "name": "org-admin",
-      "description": "Amministratori dell'account cloud",
+      "description": "Administrators of the cloud account",
       "members": ["a.bianchi", "c.ferri"],
       "policy": "arn:aws:iam::aws:policy/AdministratorAccess",
       "mfa_required": true

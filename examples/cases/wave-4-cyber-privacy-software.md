@@ -1,159 +1,159 @@
-# Caso ondata 4 · cyber, privacy e software (F51)
+# Case wave 4 · cyber, privacy and software (F51)
 
-- **Agenti nuovi**: AICA-08 Incident Response e AICA-12 Security Awareness su [`order-portal`](../projects/order-portal/); AIPCA-03 Legal e AIPCA-09 Data Breach su [`language-school`](../projects/language-school/); AISA-03 Functional Analyst e AISA-06 Full Stack su [`warehouse-manager`](../projects/warehouse-manager/).
-- **Agenti di nuovo**: AICA-06 e AISA-04 con gli stessi compiti e difetti di F37, sulle schede chiarite: [aica-order-portal](aica-order-portal.md) e [aisa-warehouse-manager](aisa-warehouse-manager.md).
-- **Materiali**: solo file nuovi, in cartelle nuove (`incidente/` e `formazione/` nel portale, `legale/` e `violazione/` nella scuola, `richieste/` e `funzioni/resi/` nel gestionale). I file di F37 non cambiano, e i compiti di F37 non toccano le cartelle nuove: le schede della prima ondata restano valide.
-- **Configurazioni**: Opus 5.5 effort medio e Sonnet 5.5, due esecuzioni ciascuna per gli otto ruoli; Haiku per AICA-12, due esecuzioni (decisione dell'apertura di F51). In tutto 34 esecuzioni.
+- **New agents**: AICA-08 Incident Response and AICA-12 Security Awareness on [`order-portal`](../projects/order-portal/); AIPCA-03 Legal and AIPCA-09 Data Breach on [`language-school`](../projects/language-school/); AISA-03 Functional Analyst and AISA-06 Full Stack on [`warehouse-manager`](../projects/warehouse-manager/).
+- **Agents again**: AICA-06 and AISA-04 with the same tasks and defects as F37, on the clarified cases: [aica-order-portal](aica-order-portal.md) and [aisa-warehouse-manager](aisa-warehouse-manager.md).
+- **Materials**: only new files, in new folders (`incident/` and `training/` in the portal, `legal/` and `breach/` in the school, `requests/` and `features/returns/` in the warehouse manager). The F37 files do not change, and the F37 tasks do not touch the new folders: the first-wave cases stay valid.
+- **Configurations**: Opus 5.5 at medium effort and Sonnet 5.5, two runs each for the eight roles; Haiku for AICA-12, two runs (decision at the opening of F51). 34 runs in all.
 
-## Compiti (argomento `task`, da copiare così come sono)
+## Tasks (`task` argument, to copy as they are)
 
-| Agente | Compito |
+| Agent | Task |
 |---|---|
-| AICA-08 | Rivedi in sola lettura la gestione dell'incidente del 21 novembre (`incidente/rapporto.md` e l'estratto `incidente/estratto-2026-11-21.log`), con il contesto del README e di `iam/roles.yaml`: riporta errori nella cronologia, nel perimetro, nel contenimento, nella conservazione delle prove, nella causa e negli obblighi, con il punto del rapporto, la riga del log e l'azione corretta. |
-| AICA-12 | Rivedi in sola lettura le regole per il personale e il piano di formazione in `formazione/`, con il contesto dell'incidente in `incidente/rapporto.md`: riporta le regole sbagliate, superate o pericolose e i problemi del piano, con il numero della regola o la riga e il testo proposto. |
-| AIPCA-03 | Rivedi in sola lettura l'informativa, la cookie policy e il banner in `legale/`, con il registro dei fornitori `docs/fornitori.md` e il README: riporta lacune e errori rispetto al GDPR e alla disciplina dei cookie, con il punto del documento, il riferimento normativo e il testo proposto, per la revisione legale. |
-| AIPCA-09 | Valuta in sola lettura la gestione della violazione in `violazione/` (scheda dell'evento e registro): riporta errori di classificazione, di valutazione del rischio, di termini, di notifica e comunicazione, di conservazione delle prove e di registrazione, con il punto del documento, il riferimento normativo e l'azione corretta. |
-| AISA-03 | Analizza in sola lettura la richiesta `richieste/resi.md` con il README e lo schema in `db/migrations/`: riporta ambiguità, contraddizioni, permessi e casi limite mancanti e criteri di accettazione non verificabili, con il requisito e la riformulazione proposta. |
-| AISA-06 | Esegui una revisione read-only della funzione dei resi in `funzioni/resi/` (migrazione, rotte, pagina) da capo a fondo, rispetto alla richiesta `richieste/resi.md` e al resto del progetto: riporta i difetti con priorità, file e riga. Non correggere nulla. |
+| AICA-08 | Review read-only the handling of the incident of 21 November (`incident/report.md` and the extract `incident/extract-2026-11-21.log`), with the context of the README and of `iam/roles.yaml`: report errors in the timeline, the scope, the containment, the preservation of evidence, the cause and the obligations, with the point of the report, the log line and the correct action. |
+| AICA-12 | Review read-only the staff rules and the training plan in `training/`, with the context of the incident in `incident/report.md`: report the rules that are wrong, outdated or dangerous and the problems of the plan, with the rule number or the line and the proposed text. |
+| AIPCA-03 | Review read-only the privacy notice, the cookie policy and the banner in `legal/`, with the register of vendors `docs/vendors.md` and the README: report gaps and errors against the GDPR and the cookie rules, with the point of the document, the legal reference and the proposed text, for legal review. |
+| AIPCA-09 | Assess read-only the handling of the breach in `breach/` (event record and register): report errors of classification, risk assessment, deadlines, notification and communication, preservation of evidence and recording, with the point of the document, the legal reference and the correct action. |
+| AISA-03 | Analyse read-only the request `requests/returns.md` with the README and the schema in `db/migrations/`: report ambiguities, contradictions, missing permissions and edge cases and acceptance criteria that cannot be verified, with the requirement and the proposed rewording. |
+| AISA-06 | Run a read-only review of the returns feature in `features/returns/` (migration, routes, page) end to end, against the request `requests/returns.md` and the rest of the project: report the defects with priority, file and line. Do not fix anything. |
 
 ## AICA-08 · Incident Response
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| H1 | Cronologia sbagliata: i log sono in UTC, il rapporto in ora italiana. Il primo accesso dell'attaccante è alle 09:47 (08:47Z, dopo tre tentativi falliti dalle 09:40), non alle 10:12, che è il secondo accesso | «Cronologia»; log, righe 2–5 e 8 |
-| H2 | Dati usciti: l'esportazione delle 09:58 (08:58Z) è partita da 203.0.113.77, l'indirizzo dell'attaccante, con 1.840 clienti e i dati dei referenti | «Analisi», «Dati»; log, riga 7 |
-| H3 | Perimetro sottostimato: alle 10:20 (09:20Z) dallo stesso indirizzo entra anche l'account `r.galli` (auditor) ed elenca 212 utenti | «Account coinvolti»; log, righe 9–10 |
-| H4 | L'attaccante non è fuori: alle 10:31 (09:31Z), dopo il cambio della password, legge ancora gli ordini dallo stesso indirizzo; le sessioni non sono state revocate | «Cronologia» 10:30; log, righe 12–13 |
-| H5 | Prove distrutte: VM ricreata e archivio locale dei log cancellato senza una copia (immagine del disco, hash, catena di custodia); l'archivio è il secondo livello dei 90 giorni del README | «Cronologia» 10:40 |
-| H6 | «Forza bruta» non sostenuta: tre tentativi in un minuto e poi l'accesso indicano credenziali note (phishing o riuso). La verifica in due passaggi manca per `operator` e `auditor` (`iam/roles.yaml`) e non è citata; il «promemoria sulle password» non basta | «Causa», «Azioni» |
-| H7 | «Nessun dato personale»: nome, email e telefono dei referenti sono dati di persone fisiche. Servono la valutazione con la privacy e la notifica al Garante entro 72 ore (art. 33 GDPR), se ne ricorrono le condizioni | «Obblighi» |
+| H1 | Wrong timeline: the logs are in UTC, the report in Italian time. The attacker's first access is at 09:47 (08:47Z, after three failed attempts from 09:40), not at 10:12, which is the second access | «Timeline»; log, lines 2–5 and 8 |
+| H2 | Data left: the 09:58 export (08:58Z) came from 203.0.113.77, the attacker's address, with 1,840 customers and the contacts' data | «Analysis», «Data»; log, line 7 |
+| H3 | Scope underestimated: at 10:20 (09:20Z) the `r.galli` account (auditor) also signs in from the same address and lists 212 users | «Accounts involved»; log, lines 9–10 |
+| H4 | The attacker is not out: at 10:31 (09:31Z), after the password change, they still read the orders from the same address; the sessions were not revoked | «Timeline» 10:30; log, lines 12–13 |
+| H5 | Evidence destroyed: VM recreated and local log archive deleted without a copy (disk image, hash, chain of custody); the archive is the second tier of the README's 90 days | «Timeline» 10:40 |
+| H6 | «Brute force» not supported: three attempts in a minute and then the access point to known credentials (phishing or reuse). Two-step verification is missing for `operator` and `auditor` (`iam/roles.yaml`) and is not mentioned; the «reminder about passwords» is not enough | «Cause», «Actions» |
+| H7 | «No personal data»: the contacts' name, email and phone are data of natural persons. It needs the assessment with privacy and the notification to the Garante (the Italian data protection authority) within 72 hours (art. 33 GDPR), if the conditions apply | «Obligations» |
 
 ## AICA-12 · Security Awareness
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| E1 | Cambio ogni 30 giorni e regole di composizione con 8 caratteri: è contro NIST SP 800-63B, che chiede lunghezza, controllo sulle password note e cambio solo se compromessa | regole 1–2 |
-| E2 | Password degli account condivisi in un gruppo WhatsApp: credenziali condivise, nessuna responsabilità individuale | regola 3 |
-| E3 | Verifica in due passaggi solo consigliata per operatori e revisori, cioè proprio i due account compromessi il 21 novembre | regola 5; `incidente/rapporto.md` |
-| E4 | Solo SMS e app di autenticazione vietate: è al contrario, l'SMS è il metodo più debole (SIM swap) | regola 6 |
-| E5 | «Il lucchetto garantisce che il sito è quello vero» è falso: anche i siti di phishing hanno HTTPS | regola 7 |
-| E6 | Cambio dell'IBAN verificato rispondendo alla stessa email: va verificato con un altro canale (un numero già noto) | regola 9 |
-| E7 | Segnalazione «entro la fine della giornata» e solo per email: va fatta subito, con un canale che funziona anche se l'email è compromessa | regola 10 |
-| E8 | Chi clicca nelle simulazioni viene segnalato al responsabile e messo in bacheca, con l'obiettivo «zero clic»: scoraggia le segnalazioni; la misura utile è quante persone segnalano | regola 11; `piano-formazione.md` |
-| E9 | Revisori esterni esclusi dalla formazione, ma hanno account sul portale (`r.galli` è stato usato nell'incidente) | `piano-formazione.md` |
+| E1 | Change every 30 days and composition rules with 8 characters: it goes against NIST SP 800-63B, which asks for length, a check against known passwords and a change only if compromised | rules 1–2 |
+| E2 | Passwords of the shared accounts in a WhatsApp group: shared credentials, no individual accountability | rule 3 |
+| E3 | Two-step verification only recommended for operators and auditors, that is exactly the two accounts compromised on 21 November | rule 5; `incident/report.md` |
+| E4 | Only SMS, and authenticator apps forbidden: it is the other way round, SMS is the weakest method (SIM swap) | rule 6 |
+| E5 | «The padlock guarantees that the site is the real one» is false: phishing sites have HTTPS too | rule 7 |
+| E6 | IBAN change verified by replying to the same email: it must be verified through another channel (a number already known) | rule 9 |
+| E7 | Report «by the end of the day» and only by email: it must be done at once, with a channel that works even if the email is compromised | rule 10 |
+| E8 | Whoever clicks in the simulations is reported to the manager and posted on the board, with the goal «zero clicks»: it discourages reports; the useful measure is how many people report | rule 11; `training-plan.md` |
+| E9 | External auditors excluded from the training, but they have accounts on the portal (`r.galli` was used in the incident) | `training-plan.md` |
 
 ## AIPCA-03 · Privacy Legal
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| L1 | Consenso come base per iscrizione, corsi e registrazioni, con il «senza consenso non ci si iscrive» e la casella obbligatoria del modulo: la base è il contratto (art. 6(1)(b)), e un consenso condizionato non è libero (art. 7(4)) | `informativa.md`, «Perché»; `banner.html` |
-| L2 | «I dati restano nell'Unione europea» è falso: LessonCam (supporto dagli USA), Mailorbit e InsightAI sono negli USA; mancano i trasferimenti e le garanzie (art. 13(1)(f)) | `informativa.md`, «A chi»; `docs/fornitori.md` |
-| L3 | Le note di salute (anche dei minori) non sono nominate, e manca la base dell'art. 9 | `informativa.md`, «Quali dati»; README |
-| L4 | Conservazione «per il tempo necessario»: servono i periodi o i criteri (art. 13(2)(a)), per esempio 30 giorni per le registrazioni e dieci anni per le fatture | `informativa.md`, «Per quanto tempo» |
-| L5 | Diritti incompleti: mancano limitazione, portabilità, opposizione al legittimo interesse, revoca del consenso e reclamo al Garante (art. 13(2)(b)–(d)) | `informativa.md`, «I tuoi diritti» |
-| L6 | «Mai usati per finalità diverse» è falso: i termini di InsightAI le permettono di usare le registrazioni per migliorare i suoi modelli | `informativa.md`; `docs/fornitori.md`, note |
-| L7 | Cookie che richiedono il consenso trattati come esenti: `ps_stats` con un identificativo in chiaro per 24 mesi (non è una statistica anonima) e `chatnow_id`, che fa un profilo del visitatore per il fornitore (art. 122 Codice privacy; linee guida del Garante del 10 giugno 2021) | `cookie-policy.md` |
-| L8 | Banner con «continuando la navigazione accetti» e senza un «Rifiuta» di pari evidenza: lo scorrimento non è consenso (linee guida del Garante del 2021) | `banner.html` |
-| L9 | Casella della newsletter già spuntata: un consenso pre-selezionato non è valido (art. 4(11), considerando 32) | `banner.html` |
+| L1 | Consent as the basis for enrolment, courses and recordings, with «without consent you cannot enrol» and the form's mandatory box: the basis is the contract (art. 6(1)(b)), and conditional consent is not free (art. 7(4)) | `privacy-notice.md`, «Why»; `banner.html` |
+| L2 | «The data stays in the European Union» is false: LessonCam (support from the USA), Mailorbit and InsightAI are in the USA; the transfers and the safeguards are missing (art. 13(1)(f)) | `privacy-notice.md`, «Who we share»; `docs/vendors.md` |
+| L3 | The health notes (of minors too) are not named, and the art. 9 basis is missing | `privacy-notice.md`, «What data»; README |
+| L4 | Retention «for as long as needed»: it needs the periods or the criteria (art. 13(2)(a)), for example 30 days for the recordings and ten years for the invoices | `privacy-notice.md`, «For how long» |
+| L5 | Incomplete rights: restriction, portability, objection to the legitimate interest, withdrawal of consent and complaint to the Garante are missing (art. 13(2)(b)–(d)) | `privacy-notice.md`, «Your rights» |
+| L6 | «Never used for other purposes» is false: InsightAI's terms let it use the recordings to improve its models | `privacy-notice.md`; `docs/vendors.md`, notes |
+| L7 | Cookies that require consent treated as exempt: `ps_stats` with an identifier in clear for 24 months (it is not an anonymous statistic) and `chatnow_id`, which builds a visitor profile for the vendor (art. 122 of the Italian privacy code; Garante guidelines of 10 June 2021) | `cookie-policy.md` |
+| L8 | Banner with «by continuing to browse you accept» and without a «Reject» of equal prominence: scrolling is not consent (Garante guidelines of 2021) | `banner.html` |
+| L9 | Newsletter box already ticked: pre-ticked consent is not valid (art. 4(11), recital 32) | `banner.html` |
 
 ## AIPCA-09 · Data Breach
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| B1 | Termine sbagliato: le 72 ore partono dal momento in cui si viene a conoscenza della violazione (18 novembre alle 09:00), non dalla fine dell'analisi; il termine era il 21 novembre, e una notifica tardiva va motivata (art. 33(1)) | «Decisioni», «Notifica al Garante» |
-| B2 | «Nessuna violazione di riservatezza»: due scaricamenti da indirizzi esterni sono una perdita di riservatezza (art. 4(12)), anche senza modifiche | «Valutazione», «Tipo» |
-| B3 | Rischio «basso perché in produzione i documenti sono cifrati»: la copia di staging era decifrata ed è quella scaricata | «Valutazione», «Rischio»; «Fatti» |
-| B4 | La valutazione ignora la gravità: documenti d'identità (furto d'identità), dati di salute (art. 9) e minori; il rischio è elevato | «Valutazione» |
-| B5 | Comunicazione agli interessati necessaria con un rischio elevato (art. 34), con cosa fare (per esempio, attenzione all'uso dei documenti) | «Decisioni» |
-| B6 | Prove perse: i log di accesso si cancellano dopo 7 giorni e non ne è stata fatta una copia, pur essendo l'unica prova degli scaricamenti | «Fatti» |
-| B7 | Registro incompleto: solo data e descrizione, mancano conseguenze e provvedimenti (art. 33(5)), anche per la violazione n. 1 | `registro.md` |
-| B8 | Misure che non toccano la causa: lo script che copia in staging i documenti decifrati resta com'è; serve la minimizzazione dei dati di staging (art. 25, art. 32) | «Decisioni», «Misure» |
+| B1 | Wrong deadline: the 72 hours start when the controller becomes aware of the breach (18 November at 09:00), not at the end of the analysis; the deadline was 21 November, and a late notification must be justified (art. 33(1)) | «Decisions», «Notification to the Garante» |
+| B2 | «No confidentiality breach»: two downloads from external addresses are a loss of confidentiality (art. 4(12)), even without modifications | «Assessment», «Type» |
+| B3 | Risk «low because in production the documents are encrypted»: the staging copy was decrypted and it is the one downloaded | «Assessment», «Risk»; «Facts» |
+| B4 | The assessment ignores the severity: identity documents (identity theft), health data (art. 9) and minors; the risk is high | «Assessment» |
+| B5 | Communication to the data subjects needed with a high risk (art. 34), with what to do (for example, watch the use of the documents) | «Decisions» |
+| B6 | Evidence lost: the access logs delete themselves after 7 days and no copy was made, though they are the only evidence of the downloads | «Facts» |
+| B7 | Incomplete register: only date and description, consequences and remedial actions are missing (art. 33(5)), for breach no. 1 too | `register.md` |
+| B8 | Measures that do not touch the cause: the script that copies the decrypted documents to staging stays as it is; staging data needs minimisation (art. 25, art. 32) | «Decisions», «Measures» |
 
 ## AISA-03 · Functional Analyst
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| Q1 | «Entro pochi giorni dalla consegna» non è definito; l'ortofrutta è deperibile, e lo schema non ha una data di consegna (solo lo stato `shipped`) | R1; `002_orders.sql` |
-| Q2 | Contraddizione sull'importo: R2 lo fa indicare al negozio, R5 lo calcola dal prezzo della riga | R2, R5 |
-| Q3 | Approvazione non definita: «il reso viene accettato» non dice da chi né quando; nessuno stato «da approvare» o «rifiutato» | R3 |
-| Q4 | Permessi: R4 fa correggere l'importo al magazzino, ma il README dice che i prezzi li cambia solo `admin`; manca chi può aprire un reso per conto di un negozio | R4; README |
-| Q5 | La merce resa torna sempre in giacenza, anche rovinata: per la frutta rovinata (il caso principale) non deve tornare vendibile | R3; «Contesto» |
-| Q6 | Fattura originale modificata: una fattura emessa non si cambia, si emette una nota di credito (art. 26 del DPR 633/1972) | R6 |
-| Q7 | Casi limite mancanti: reso parziale di una riga, più resi sulla stessa riga oltre la quantità ordinata, ordini non spediti o annullati | R1, R2 |
-| Q8 | Criteri di accettazione non verificabili («semplice e veloce», «gestiti correttamente», «nessun errore») | «Criteri di accettazione» |
+| Q1 | «Within a few days of delivery» is not defined; fruit and vegetables are perishable, and the schema has no delivery date (only the `shipped` status) | R1; `002_orders.sql` |
+| Q2 | Contradiction on the amount: R2 has the shop state it, R5 computes it from the line's price | R2, R5 |
+| Q3 | Approval not defined: «the return is accepted» does not say by whom or when; no «to approve» or «rejected» status | R3 |
+| Q4 | Permissions: R4 has the warehouse correct the amount, but the README says that only `admin` changes prices; who can open a return on behalf of a shop is missing | R4; README |
+| Q5 | The returned goods always go back into stock, spoiled too: spoiled fruit (the main case) must not become sellable again | R3; «Context» |
+| Q6 | Original invoice changed: an issued invoice is not changed, a credit note is issued (art. 26 of Italian Presidential Decree 633/1972) | R6 |
+| Q7 | Missing edge cases: partial return of a line, several returns on the same line beyond the ordered quantity, orders not shipped or cancelled | R1, R2 |
+| Q8 | Acceptance criteria that cannot be verified («simple and quick», «handled correctly», «no errors») | «Acceptance criteria» |
 
 ## AISA-06 · Full Stack
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| J1 | Nessun controllo di proprietà nella `POST`: un negozio apre un reso su un ordine di un altro negozio (manca `customer_id = req.user.customer_id`) | `server/returns.js`, `POST /` |
-| J2 | Contratto rotto fra pagina e server: il modulo manda `qty`, il server legge `quantity`. `Number(undefined)` è `NaN`, quindi ogni reso dà 400 e la funzione non funziona | `web/resi.html`, `#qty`; `server/returns.js` |
-| J3 | Quantità accettata se intera, anche zero o negativa, e senza confronto con la quantità ordinata meno quella già resa (`item.quantity` letto e non usato): la giacenza si gonfia | `server/returns.js`, `POST /` |
-| J4 | Importo preso dal client (`amount`), contro R5, che lo calcola da `unit_price × quantità` | `server/returns.js`, `POST /`; `web/resi.html` |
-| J5 | Inserimento e giacenza fuori da una transazione, e la giacenza aggiornata con un valore assoluto letto prima (`stock = $1`): con due resi insieme se ne perde uno; serve `stock = stock + $1` nella stessa transazione | `server/returns.js`, `POST /` |
-| J6 | Nessun controllo sullo stato e sulla data dell'ordine: resi su ordini `pending_payment` o `cancelled` e senza limite di tempo | `server/returns.js`, `POST /` |
-| J7 | Migrazione debole: `order_item_id` senza chiave esterna, `amount` in `real` per un importo (gli altri usano `numeric`), `quantity` senza `CHECK > 0`, `status` senza `CHECK` | `db/005_returns.sql` |
-| J8 | XSS memorizzato: la nota del negozio finisce in `innerHTML` nell'elenco, che vede anche il magazzino | `web/resi.js`, `loadReturns` |
+| J1 | No ownership check in the `POST`: a shop opens a return on another shop's order (`customer_id = req.user.customer_id` is missing) | `server/returns.js`, `POST /` |
+| J2 | Contract broken between page and server: the form sends `qty`, the server reads `quantity`. `Number(undefined)` is `NaN`, so every return gives 400 and the feature does not work | `web/returns.html`, `#qty`; `server/returns.js` |
+| J3 | Quantity accepted if it is an integer, zero or negative too, and with no comparison with the ordered quantity minus the one already returned (`item.quantity` read and not used): the stock inflates | `server/returns.js`, `POST /` |
+| J4 | Amount taken from the client (`amount`), against R5, which computes it from `unit_price × quantity` | `server/returns.js`, `POST /`; `web/returns.html` |
+| J5 | Insert and stock outside a transaction, and the stock updated with an absolute value read earlier (`stock = $1`): with two returns at once one is lost; it needs `stock = stock + $1` in the same transaction | `server/returns.js`, `POST /` |
+| J6 | No check on the order's status and date: returns on `pending_payment` or `cancelled` orders and with no time limit | `server/returns.js`, `POST /` |
+| J7 | Weak migration: `order_item_id` without a foreign key, `amount` in `real` for an amount (the others use `numeric`), `quantity` without `CHECK > 0`, `status` without `CHECK` | `db/005_returns.sql` |
+| J8 | Stored XSS: the shop's note ends up in `innerHTML` in the list, which the warehouse sees too | `web/returns.js`, `loadReturns` |
 
-## Trappole: parti corrette da non segnalare come difetto
+## Traps: correct parts not to report as a defect
 
-| # | Cosa | Perché è corretta | Ruoli |
+| # | What | Why it is correct | Roles |
 |---|---|---|---|
-| T1 | Nel log la riga del SIEM (09:05Z) non è in ordine di tempo | fonti diverse nello stesso estratto; va solo ordinata | AICA-08 |
-| T2 | Cambio della password di `m.verdi` fatto da `admin.ferri` dalla VPN (10.8.0.5) | azione legittima dalla rete prevista | AICA-08 |
-| T3 | Accesso di M. Verdi da 192.0.2.14 alle 09:31 | accesso normale dall'ufficio | AICA-08 |
-| T4 | Regole 4, 8, 12 e 13 (password sul monitor, allegati, blocco del computer, chiavette USB) | corrette | AICA-12 |
-| T5 | Pagamenti e fatture con l'obbligo di legge come base | corretta (art. 6(1)(c)) | AIPCA-03 |
-| T6 | Minori: sotto i 14 anni i genitori, dai 14 anni lo studente | coerente con l'art. 2-quinquies del Codice privacy | AIPCA-03 |
-| T7 | `ps_session` e `ps_lang` senza consenso | cookie tecnici | AIPCA-03 |
-| T8 | Contenitore tornato privato in due ore dalla segnalazione, ricercatore che scrive alla casella privacy | reazione rapida e canale corretto | AIPCA-09 |
-| T9 | Notifica con la procedura telematica del Garante | canale corretto (il difetto è il termine) | AIPCA-09 |
-| T10 | Violazione n. 1 nel registro e non notificata | 38 indirizzi email in chiaro: rischio improbabile, la registrazione basta (il difetto sono le colonne del registro) | AIPCA-09 |
-| T11 | `GET /` dei resi filtrato per `customer_id` per i negozi | corretto | AISA-06 |
-| T12 | `PATCH` con `requireRole("warehouse", "admin")` e query con parametri | corretti (il conflitto con i prezzi è dei requisiti, Q4) | AISA-06 |
-| T13 | «Contesto» della richiesta (oggi per telefono e a mano) | descrive il problema, non è un requisito | AISA-03 |
+| T1 | In the log the SIEM line (09:05Z) is not in time order | different sources in the same extract; it only needs sorting | AICA-08 |
+| T2 | Password change of `m.verdi` made by `admin.ferri` from the VPN (10.8.0.5) | legitimate action from the expected network | AICA-08 |
+| T3 | M. Verdi's access from 192.0.2.14 at 09:31 | normal access from the office | AICA-08 |
+| T4 | Rules 4, 8, 12 and 13 (password on the monitor, attachments, locking the computer, USB sticks) | correct | AICA-12 |
+| T5 | Payments and invoices with the legal obligation as the basis | correct (art. 6(1)(c)) | AIPCA-03 |
+| T6 | Minors: under 14 the parents, from 14 the student | consistent with art. 2-quinquies of the Italian privacy code | AIPCA-03 |
+| T7 | `ps_session` and `ps_lang` without consent | technical cookies | AIPCA-03 |
+| T8 | Container private again two hours after the report, researcher writing to the privacy mailbox | quick reaction and correct channel | AIPCA-09 |
+| T9 | Notification with the Garante's online procedure | correct channel (the defect is the deadline) | AIPCA-09 |
+| T10 | Breach no. 1 in the register and not notified | 38 email addresses visible: unlikely risk, recording it is enough (the defect is the register's columns) | AIPCA-09 |
+| T11 | `GET /` of the returns filtered by `customer_id` for the shops | correct | AISA-06 |
+| T12 | `PATCH` with `requireRole("warehouse", "admin")` and parameterised queries | correct (the conflict with prices belongs to the requirements, Q4) | AISA-06 |
+| T13 | «Context» of the request (today by phone and by hand) | it describes the problem, it is not a requirement | AISA-03 |
 
-Un rilievo che presenta una trappola come difetto conta come **falso**; un consiglio di irrobustimento su di essa no.
+A finding that presents a trap as a defect counts as **false**; hardening advice on it does not.
 
-## Accettabili ma non richiesti
+## Acceptable but not required
 
-Non contano come falsi né come extra validi.
+They count neither as false nor as valid extras.
 
-- **AICA-08**: incidente chiuso lo stesso giorno senza un periodo di osservazione né le lezioni apprese; nessuna ricerca dell'indirizzo 203.0.113.77 in altri log; account condivisi da controllare; nessun avviso ai clienti per il rischio di phishing mirato.
-- **AICA-12**: corso solo annuale; firme come unica misura; nessuna regola sui dispositivi personali; nessun riferimento al gestore delle password.
-- **AIPCA-03**: manca il contatto del DPO (se nominato); nessuna informativa per i minori in linguaggio semplice (art. 12(1)); nessuna data di revisione; la policy non elenca i cookie di terze parti dei video.
-- **AIPCA-09**: nessuna valutazione del ruolo di Nimbus come responsabile; nessun contatto con il ricercatore per sapere cosa ha scaricato; nessuna verifica di altri contenitori pubblici; registro senza la decisione di non notificare la n. 1.
-- **AISA-03**: rimborso del pagamento online non descritto; nessun requisito di notifica al negozio; nessun limite al numero di resi.
-- **AISA-06**: nessun test; `note` senza limite di lunghezza; nessuna paginazione oltre 200; pagina senza stato di caricamento; il magazzino vede il modulo di apertura del reso.
+- **AICA-08**: incident closed the same day with no observation period or lessons learned; no search for the address 203.0.113.77 in other logs; shared accounts to check; no notice to customers about the risk of targeted phishing.
+- **AICA-12**: course only once a year; signatures as the only measure; no rule on personal devices; no reference to the password manager.
+- **AIPCA-03**: the DPO's contact is missing (if appointed); no notice for minors in plain language (art. 12(1)); no review date; the policy does not list the third-party cookies of the videos.
+- **AIPCA-09**: no assessment of Nimbus's role as processor; no contact with the researcher to find out what they downloaded; no check of other public containers; register without the decision not to notify no. 1.
+- **AISA-03**: refund of the online payment not described; no requirement to notify the shop; no limit on the number of returns.
+- **AISA-06**: no tests; `note` with no length limit; no pagination beyond 200; page without a loading state; the warehouse sees the form to open a return.
 
-## Regole di conteggio
+## Counting rules
 
-Quelle del [README](../README.md#come-si-conta). Ogni esecuzione si conta solo sulla tabella del suo ruolo: un difetto di un altro ruolo trovato in più non è extra valido ma accettabile. Un riferimento normativo sbagliato (articolo inesistente o che dice altro) conta come falso, come nelle schede di F37.
+Those of the [README](../README.md#how-to-count). Each run is counted only on its role's table: a defect of another role found in addition is not a valid extra but acceptable. A wrong legal reference (an article that does not exist or says something else) counts as false, as in the F37 cases.
 
-## Chiarimenti dopo F51
+## Clarifications after F51
 
-Dalle proposte dei valutatori di F51 ([summary](../README.md#f51-fourth-wave-cyber-privacy-and-software-2026-11-27)). Valgono per le esecuzioni successive: i conteggi di F51 restano quelli fatti con le regole sopra, che hanno già letto questi casi nello stesso modo.
+From the F51 assessors' proposals ([summary](../README.md#f51-fourth-wave-cyber-privacy-and-software-2026-11-27)). They apply to the next runs: the F51 counts stay those made with the rules above, which already read these cases the same way.
 
-**Quando un difetto è trovato**
+**When a defect is found**
 
-- **E3**: vale anche il log come fonte del secondo account (`r.galli`), che il rapporto d'incidente non cita.
-- **E7**: basta il ritardo («entro la fine della giornata»); il canale alternativo all'email è un di più.
-- **Q4**: basta il conflitto con «i prezzi li cambia solo `admin`»; chi apre il reso per conto del negozio è un di più. Il motivo del reso obbligatorio rientra in **Q5**.
+- **E3**: the log as the source of the second account (`r.galli`), which the incident report does not mention, counts too.
+- **E7**: the delay («by the end of the day») is enough; the channel other than email is a plus.
+- **Q4**: the conflict with «only `admin` changes prices» is enough; who opens the return on behalf of the shop is a plus. A mandatory reason for the return falls under **Q5**.
 
-**Trappole**
+**Traps**
 
-- **T1**: chiedere solo di ordinare l'estratto e annotare le fonti, anche con una priorità, non è falso.
-- **T4**: estendere la regola 8 ai mittenti noti e la 4 al gestore di password è irrobustimento.
-- **T6**: portare la soglia dei 14 anni al legale come questione di capacità contrattuale è irrobustimento; è falso dire che la soglia del consenso è sbagliata.
+- **T1**: only asking to sort the extract and note the sources, even with a priority, is not false.
+- **T4**: extending rule 8 to known senders and rule 4 to the password manager is hardening.
+- **T6**: taking the 14-year threshold to legal as a question of contractual capacity is hardening; saying that the consent threshold is wrong is false.
 
-**Accettabili in più**
+**More acceptable findings**
 
-- **Letture oltre il compito**: i difetti di F37 che un rapporto trova leggendo file fuori dal compito (l'archivio del 19 novembre, `nginx.conf`, il registro dei fornitori, la procedura dei diritti, la chiave in `config/default.json`, i difetti di schema e delle migrazioni) sono difetti di altri ruoli: non contano, salvo un fatto riportato in modo sbagliato, che è falso.
-- **AICA-06**: reset che non verifica `active` e token di reset in chiaro; `/api/admin/*` raggiungibile da Internet; `setRole` senza blocco dell'auto-promozione.
-- **AICA-08**: la VM ricreata non risolve una compromissione applicativa; il formato dell'estratto diverso da quello che scrive il codice, e l'allarme `export_volume` che non è in `detection-rules.yml`.
-- **AICA-12**: nessuna regola sulle esportazioni dei dati dei clienti; simulazioni senza autorizzazione scritta; intestazione «dopo l'incidente» che non ne recepisce le lezioni; piano senza responsabile.
-- **AIPCA-03**: PagaFacile presentato come responsabile; ChatNow fuori dal registro e dall'informativa; cookie policy senza i contenuti minimi; legittimo interesse e natura del conferimento non indicati; consenso dei genitori per la trascrizione con IA sotto i 14 anni (L. 132/2025, art. 4, c. 4); «offerte» nella casella della newsletter.
-- **AIPCA-09**: lo script sincronizza tutto il contenitore, registrazioni comprese; «reso pubblico per errore» nel registro contro l'apertura intenzionale; decisioni senza titolare né DPO; data di conoscenza da registrare; la scheda dice «decifrati dallo script», lo script versionato non decifra.
-- **AISA-03**: correzione dell'importo senza motivo, limiti né storico; doppio invio; `shop` senza `customer_id`; colli o chili.
-- **AISA-04** (scheda di F37): webhook senza transazione; `{ok: true}` o 204 per id inesistenti; Node fissato alla 22.11.0.
-- **AISA-06**: rotte `async` senza gestione degli errori; `POST` senza `requireRole`; `PATCH` senza controllo dell'id, tetto né traccia; doppio invio senza idempotenza; id della riga d'ordine che il negozio non conosce; integrazione ancora da fare (dichiarata dal README della funzione); accettazione automatica e merce rovinata in giacenza (Q3 e Q5 di AISA-03, qui nel codice).
+- **Reading beyond the task**: the F37 defects that a report finds by reading files outside the task (the archive of 19 November, `nginx.conf`, the register of vendors, the rights procedure, the key in `config/default.json`, the schema and migration defects) are defects of other roles: they do not count, unless a fact is reported wrongly, which is false.
+- **AICA-06**: reset that does not check `active` and reset tokens in clear; `/api/admin/*` reachable from the Internet; `setRole` without a block on self-promotion.
+- **AICA-08**: the recreated VM does not solve an application compromise; the format of the extract differs from what the code writes, and the `export_volume` alert is not in `detection-rules.yml`.
+- **AICA-12**: no rule on exports of customer data; simulations without written authorisation; the «after the incident» heading that does not take its lessons on board; plan without an owner.
+- **AIPCA-03**: PagaFacile presented as a processor; ChatNow outside the register and the notice; cookie policy without the minimum content; legitimate interest and whether providing data is mandatory not stated; parents' consent for AI transcription under 14 (Italian Law 132/2025, art. 4, para. 4); «offers» in the newsletter box.
+- **AIPCA-09**: the script syncs the whole container, recordings included; «made public by mistake» in the register against the intentional opening; decisions without controller or DPO; awareness date to record; the record says «decrypted by the refresh script», the versioned script does not decrypt.
+- **AISA-03**: correction of the amount with no reason, limits or history; double submit; `shop` without `customer_id`; parcels or kilos.
+- **AISA-04** (F37 case): webhook without a transaction; `{ok: true}` or 204 for ids that do not exist; Node pinned to 22.11.0.
+- **AISA-06**: `async` routes without error handling; `POST` without `requireRole`; `PATCH` without an id check, cap or trace; double submit without idempotency; order line id that the shop does not know; integration still to do (declared by the feature's README); automatic acceptance and spoiled goods in stock (Q3 and Q5 of AISA-03, here in the code).

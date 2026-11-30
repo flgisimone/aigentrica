@@ -134,6 +134,11 @@
           <h2 id="h-eval">Agent measurements</h2>
           <p class="hint">Results of the eval tool on the test cases, saved on this computer in ~/.aigentrica/eval/. Client, model and effort are as declared, not verified.</p>
           <div id="eval-results"></div>
+          <div id="eval-share" hidden>
+            <p class="hint">You can send the measurements to the AIgentrica site, which compares them across models. First you see the preview of what is sent; nothing is sent without your confirmation.</p>
+            <button type="button" class="send" id="eval-share-preview">Send the measurements</button>
+            <div id="eval-share-body"></div>
+          </div>
         </section>
         <section aria-labelledby="h-share" class="card" id="share" hidden>
           <h2 id="h-share">Share the totals with AIgentrica</h2>

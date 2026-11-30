@@ -40,12 +40,13 @@ Per ogni tool, comando e pagina, se resta sul tuo computer o cosa esce, verso ch
 | `/mcp__aigentrica__configure` | niente: scrive solo `~/.aigentrica/config.json` |
 | `rate_agent`, `/mcp__aigentrica__rate`, «Valuta gli agenti» nel pannello | voto, commento e versione, ad AIgentrica, dopo l'anteprima e il tuo sì |
 | `share_usage`, «Prepara l'anteprima» nel pannello | totali di token per giorno, agente, modello ed effort, ad AIgentrica, dopo l'anteprima e il codice di conferma |
+| `share_usage` con `what: "measurements"`, «Invia le misure» nel pannello | i risultati di `eval`: caso, agente, modello, effort e client da elenchi chiusi, difetti trovati e conteggi, ad AIgentrica, dopo l'anteprima e il codice di conferma |
 | `submit_project`, `/mcp__aigentrica__project` | i campi del modulo, ad AIgentrica, dopo la tua conferma |
 | controllo della versione | all'avvio una richiesta senza dati al registro npm; `--no-update-check` la spegne |
 | `init`, `reminder` e il [promemoria](#promemoria) che scrivono | niente: scrive i file del progetto; l'hook stampa una riga in locale |
 | `add`, `install` | `install` scarica il pacchetto da npm (`npm install -g`), come `npx`; poi registrano il server con `claude mcp add` |
 
-`--no-ratings` toglie le tre righe che inviano ad AIgentrica: con `--no-ratings --no-update-check` non esce niente.
+`--no-ratings` toglie le righe che inviano ad AIgentrica: con `--no-ratings --no-update-check` non esce niente.
 
 ## Installazione
 
@@ -162,7 +163,7 @@ Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` 
 | `check` | nessuno | gli errori di formato e le contraddizioni di `plan/` e `audit/` della cartella del progetto, con file e riga (vedi [Controllo del formato](#controllo-del-formato)) |
 | `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent`; `report` per `submit` e `judge`; `verdicts` e facoltativi `client`, `model`, `effort`, `tokens` per `judge` | la copia e il testo dell'agente, il compito del valutatore, i conteggi e la soglia di F24 (vedi [Misurare un agente](#misurare-un-agente)) |
 | `rate_agent` | `id`, `rating` da 1 a 5, `comment` e `publish` facoltativi; poi `code` | l'anteprima della valutazione e un codice; con il codice, l'invio (vedi [Valutazioni](#valutazioni)) |
-| `share_usage` | nessuno; poi `code` | l'anteprima dei totali di token del progetto e un codice; con il codice, l'invio (vedi [Totali di token](#totali-di-token)) |
+| `share_usage` | `what` facoltativo (`totals`, il predefinito, o `measurements`); poi `code` | l'anteprima dei totali di token del progetto, o delle misure di `eval`, e un codice; con il codice, l'invio (vedi [Totali di token](#totali-di-token) e [Inviare le misure](#inviare-le-misure)) |
 | `submit_project` | `name`, `url`, `description`, `departments`, `agents` e `author` (gli ultimi due facoltativi), `consent`, `license`; poi `code` | l'anteprima della proposta di un progetto e un codice; con il codice, l'invio (vedi [Mostra il tuo progetto](#mostra-il-tuo-progetto)) |
 
 Per esempio: «Usa list_agents, scegli l'agente di AIgentrica adatto e verifica l'accessibilità del form di login».
@@ -293,6 +294,16 @@ npx -y @aigentrica/mcp@1.3.0 eval judge aisa-warehouse-manager AISA-04 rapporto.
 ```
 
 Il codice di uscita è 1 se il rapporto o i verdetti non si possono usare, 2 per argomenti sbagliati. I casi sono pubblici e possono finire nei dati di addestramento di un modello: un risultato è un'indicazione, non una certificazione.
+
+### Inviare le misure
+
+Puoi inviare i tuoi risultati ad AIgentrica: il sito li confronta fra modelli, effort e client nella [pagina delle misure](https://aigentrica.it/it/misure) e nella pagina di ogni agente misurato, accanto ai nostri.
+
+- **Come.** Chiedilo all'agente («invia le mie misure di eval ad AIgentrica»): `share_usage` con `what: "measurements"` mostra l'anteprima, risultato per risultato, e un codice valido 10 minuti; il modello invia solo con il codice, esattamente quei risultati. Nel [pannello](#pannello-locale) fa lo stesso il pulsante «Invia le misure» sotto «Misure degli agenti»: la conferma dalla pagina vale come sì.
+- **Cosa parte.** I risultati degli ultimi 12 mesi, al più 100, i più recenti: giorno, caso, agente, famiglia del modello, effort e client, versione del pacchetto, numero di difetti attesi, id dei difetti trovati, conteggi dei falsi, degli extra validi e degli accettabili. Modello, effort e client sono ricondotti sul tuo computer a elenchi chiusi (modello `opus`, `sonnet`, `haiku`, `fable`, `gpt`, `gemini`; client `claude-code`, `claude-desktop`, `cursor`, `codex`, `copilot`); il resto diventa `altro` e il testo che hai dichiarato non parte. Ogni risultato ha una chiave, lo SHA-256 del nome del suo file (senza la cartella): reinviarlo lo sostituisce. Niente testo del rapporto, token, ora, percorsi né nomi di file.
+- **Sul sito** compaiono solo mediane, per agente e configurazione, indicate come dichiarate dagli utenti, da 10 invii in 12 mesi e 3 risultati per configurazione; il sito ricalcola se un risultato regge la soglia. Al più 5 invii al giorno dalla stessa rete. `--no-ratings` toglie anche questo invio.
+
+Come trattiamo le misure: [note legali](https://aigentrica.it/it/note-legali#misure).
 
 ## Valutazioni
 

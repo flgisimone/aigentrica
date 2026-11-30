@@ -120,6 +120,11 @@ test("share_usage: without Claude Code files nothing to send; an unknown code is
   assert.equal(unknown.isError, true);
   assert.match(text(unknown), /scaduto o già usato/);
   assert.equal((await client.callTool({ name: "share_usage", arguments: { code: "NO" } })).isError, true);
+  // F61: the measurements of ~/.aigentrica/eval/, which the server cannot read here.
+  const measurements = await client.callTool({ name: "share_usage", arguments: { what: "measurements" } });
+  assert.notEqual(measurements.isError, true);
+  assert.match(text(measurements), /Nessuna misura di eval negli ultimi 12 mesi/);
+  assert.equal((await client.callTool({ name: "share_usage", arguments: { what: "everything" } })).isError, true);
 });
 
 test("rate_agent: preview with code, then sending; without network a clear error and the work goes on", async () => {
@@ -258,7 +263,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "check.ts", "eval.ts", "catalog.ts", "config.ts", "prompt.ts", "panel.ts", "project.ts", "ratings.ts", "share.ts", "showcase.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "cases.ts", "check.ts", "eval.ts", "catalog.ts", "config.ts", "prompt.ts", "panel.ts", "project.ts", "ratings.ts", "share.ts", "showcase.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "texts"));
     for (const file of ["index.ts", "it.ts", "en.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
     const catalogSrc = join(import.meta.dirname, "..", "..", "catalog", "src");

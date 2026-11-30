@@ -19,7 +19,7 @@
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
-import { EVAL_CASES, EvalError, judgeRun, loadCase, startRun, submitRun } from "./eval.ts";
+import { EVAL_CASES, EvalError, judgeRun, loadCase, readResultFiles, shareResults, startRun, submitRun } from "./eval.ts";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -28,7 +28,7 @@ import { z } from "zod";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { agentList, agentSummary, agentText, cardText, codeName, findAgent, introLine, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { createRatings, formMessage, MAX_COMMENT, parseForm, previewText, ratingForm, RATINGS_URL, REMINDER_AFTER_MS, type RatingInput, type Ratings } from "./ratings.ts";
-import { createShare, SHARE_URL, sharePreviewText, type Share } from "./share.ts";
+import { createShare, EVAL_SHARE_URL, evalPreviewText, SHARE_URL, sharePreviewText, type Share } from "./share.ts";
 import { createShowcase, parseProjectFields, projectForm, PROJECTS_URL, projectFormMessage, projectPreviewText, sentText, type Showcase } from "./showcase.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
 import { claudeProjectDir, readUsage, shareRows, subagentRuns, type Usage } from "./usage.ts";
@@ -159,7 +159,9 @@ const local = (name: string, fixed: string) => {
   return url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url) ? url : fixed;
 };
 const ratings: Ratings | undefined = withRatings ? createRatings({ version: VERSION, url: local("AIGENTRICA_RATINGS_URL", RATINGS_URL) }) : undefined;
-const share: Share | undefined = withRatings ? createShare({ version: VERSION, url: local("AIGENTRICA_USAGE_URL", SHARE_URL) }) : undefined;
+const share: Share | undefined = withRatings
+  ? createShare({ version: VERSION, url: local("AIGENTRICA_USAGE_URL", SHARE_URL), evalUrl: local("AIGENTRICA_EVAL_URL", EVAL_SHARE_URL) })
+  : undefined;
 const showcase: Showcase | undefined = withRatings ? createShowcase({ version: VERSION, url: local("AIGENTRICA_PROJECTS_URL", PROJECTS_URL) }) : undefined;
 // Departments and agents of the whole catalogue, not only of the team: a project may have used others.
 const known = { departments: new Set(full.map((d) => d.code)), agents: new Set(full.flatMap((d) => d.agents.map((a) => a.id))) };
@@ -180,6 +182,12 @@ async function draftShare(share: Share) {
   }
   const { rows, omitted } = shareRows(records, agentIds, new Date().toISOString().slice(0, 10));
   return { ...share.draft(rows), omitted };
+}
+
+/** The eval measurements of ~/.aigentrica/eval/ (F61), fixed in a draft like the totals. */
+function draftEvalShare(share: Share) {
+  const { rows, omitted } = shareResults(readResultFiles(), new Date().toISOString().slice(0, 10));
+  return { ...share.draftEval(rows), omitted };
 }
 
 // Sentences for the model queued after the answer of the next AIgentrica tool: the new version notice (once) and the
@@ -206,6 +214,7 @@ if (withPanel && (panelAllowed || flags.panel)) {
       isRated: ratings.isRated,
       rate: (input: RatingInput) => ratings.send(ratings.build(input)),
       previewShare: () => draftShare(share),
+      previewEvalShare: () => draftEvalShare(share),
       confirmShare: (code: string) => share.confirm(code),
     };
     const root = realpathSync(process.cwd());
@@ -659,14 +668,19 @@ function registerShareTool(share: Share) {
       description: T.server.share.description,
       inputSchema: {
         code: z.string().regex(/^[0-9a-f]{8}$/).optional().describe(T.server.share.code),
+        what: z.enum(["totals", "measurements"]).optional().describe(T.server.share.what),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
-    async ({ code }) => {
+    async ({ code, what }) => {
       if (code) {
         const result = await share.confirm(code);
         if (!result.ok) return { isError: true, content: [{ type: "text", text: result.message }] };
-        return { content: [{ type: "text", text: T.server.share.sent(result.rows) }] };
+        return { content: [{ type: "text", text: (result.kind === "totals" ? T.server.share.sent : T.server.share.sentEval)(result.rows) }] };
+      }
+      if (what === "measurements") {
+        const draft = draftEvalShare(share);
+        return { content: [{ type: "text", text: evalPreviewText(draft.code, draft.payload, draft.omitted) }] };
       }
       const draft = await draftShare(share);
       return { content: [{ type: "text", text: sharePreviewText(draft.code, draft.payload, draft.omitted) }] };

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { caseDefects, caseKey } from "./cases.ts";
 import { loadCatalog } from "./catalog.ts";
 import {
   anonymous,
@@ -16,8 +18,10 @@ import {
   matchFindings,
   parseReport,
   places,
+  readResultFiles,
   readResults,
   runEval,
+  shareResults,
   startRun,
   submitRun,
   threshold,
@@ -114,11 +118,10 @@ test("countVerdicts: found, missed, false and extras; every finding exactly once
 
 test("threshold: Opus's best minus one, no false finding more than Opus's worst", () => {
   const reference = { date: "d", version: "v", defects: 6, runs: [{ model: "opus", effort: "medium", found: 6, false: 0, extra: 3 }, { model: "opus", effort: "medium", found: 5, false: 1, extra: 3 }] };
-  const counts = (found: number, f: number) => ({ found: Array.from({ length: found }, (_, i) => `B${i}`), missed: [], false: f, extra: 0, acceptable: 0, findings: found });
-  assert.equal(threshold(reference, counts(5, 1))?.holds, true);
-  assert.equal(threshold(reference, counts(4, 0))?.holds, false);
-  assert.equal(threshold(reference, counts(6, 2))?.holds, false);
-  assert.equal(threshold(undefined, counts(6, 0)), undefined);
+  assert.equal(threshold(reference, 5, 1)?.holds, true);
+  assert.equal(threshold(reference, 4, 0)?.holds, false);
+  assert.equal(threshold(reference, 6, 2)?.holds, false);
+  assert.equal(threshold(undefined, 6, 0), undefined);
 });
 
 test("start: a fresh copy outside the repository, without the card and without the model in the path", () => {
@@ -145,6 +148,58 @@ test("judge: the result in ~/.aigentrica/eval/, read back by readResults, with t
   assert.deepEqual(readResults(home), [result]);
   assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), result);
   assert.deepEqual(readResults(tmp()), []);
+});
+
+test("caseDefects (F61): from the cards alone, the same ids as the full cases", () => {
+  const defects = caseDefects();
+  const full = EVAL_CASES.flatMap((name) => loadCase(name).agents.map((a) => [caseKey(name, a.id), a.defects.map((d) => d.id)] as const));
+  assert.deepEqual([...defects].sort(), full.sort());
+  assert.equal(defects.size, 33);
+});
+
+test("shareResults (F61): closed lists, key from the file name only, no tokens, time, paths or free text", () => {
+  const home = tmp();
+  const run = (who: Parameters<typeof judgeRun>[4], date: string) => judgeRun(warehouse, "AISA-04", REPORT, VERDICTS, who, home, new Date(date));
+  run({ client: "Claude Code (VS Code)", model: "claude-sonnet-5-5 secret-project", effort: "Medium", tokens: 987654 }, "2026-11-30T10:11:12Z");
+  run({ client: "Zed", model: "my own model", effort: "turbo" }, "2026-06-01T08:00:00Z");
+  run({}, "2025-11-29T08:00:00Z"); // older than 12 months
+  const files = readResultFiles(home);
+  const { rows, omitted } = shareResults(files, "2026-11-30");
+  assert.equal(omitted, 0);
+  assert.equal(rows.length, 2);
+  const [latest, other] = rows;
+  assert.deepEqual(latest, {
+    key: createHash("sha256").update(files[0]!.name).digest("hex"),
+    day: "2026-11-30",
+    case: "aisa-warehouse-manager",
+    agent: "AISA-04",
+    model: "sonnet",
+    effort: "medium",
+    client: "claude-code",
+    version: files[0]!.result.version,
+    defects: 6,
+    found: files[0]!.result.found,
+    false: files[0]!.result.false,
+    extra: files[0]!.result.extra,
+    acceptable: files[0]!.result.acceptable,
+  });
+  assert.deepEqual([other!.model, other!.effort, other!.client], ["altro", "altro", "altro"]);
+  const sent = JSON.stringify(rows);
+  for (const leak of ["987654", "secret", "T10", "10-11-12", home, "Zed", "turbo", "tokens", "missed"]) assert.ok(!sent.includes(leak), leak);
+  assert.equal(shareResults(files, "2026-11-30").rows[0]!.key, latest!.key, "the same result keeps its key");
+});
+
+test("shareResults: at most 100, the most recent; a result whose card changed stays out", () => {
+  const result = readResultFiles(join(tmp()))[0];
+  assert.equal(result, undefined);
+  const base = { date: "2026-11-30T00:00:00.000Z", version: "1.4.0", case: "aisa-warehouse-manager", agent: "AISA-04", client: null, model: null, effort: null, tokens: null, found: ["B1"], missed: ["B2", "B3", "B4", "B5", "B6"], false: 0, extra: 0, acceptable: 0, findings: 1, holds: null, reference: null };
+  const files = Array.from({ length: 103 }, (_, i) => ({ name: `r${i}.json`, result: { ...base } }));
+  const { rows, omitted } = shareResults(files, "2026-11-30");
+  assert.deepEqual([rows.length, omitted], [100, 3]);
+  assert.equal(rows[0]!.effort, "predefinito");
+  assert.deepEqual(shareResults([{ name: "x.json", result: { ...base, missed: ["B2"] } }], "2026-11-30").rows, []);
+  assert.deepEqual(shareResults([{ name: "x.json", result: { ...base, found: ["Z1"] } }], "2026-11-30").rows, []);
+  assert.deepEqual(shareResults([{ name: "x.json", result: { ...base, case: "other" } }], "2026-11-30").rows, []);
 });
 
 test("command: 2 on wrong usage, 1 on an unknown case or an unusable report", () => {

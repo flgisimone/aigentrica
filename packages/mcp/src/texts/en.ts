@@ -167,10 +167,13 @@ export const en: Texts = {
       title: "Send token totals to AIgentrica",
       description:
         "Sends AIgentrica, anonymously, this project's token totals for the last 30 days (by day, agent, model and effort), " +
-        "which the site adds to those of other users. In two steps: 1) without code it returns the preview of what is sent and a code; " +
+        "which the site adds to those of other users; with what «measurements» it sends instead the eval measurements saved on the computer (case, agent, model, effort and client from closed lists, defects found), " +
+        "which the site compares across models. In two steps: 1) without code it returns the preview of what is sent and a code; " +
         "2) show the preview to the user, ask whether to send it and only after they say yes call the tool again with that code. Never send without the user's yes.",
       code: CODE_STEP,
+      what: "totals (default) for the token totals, measurements for the eval measurements (first step).",
       sent: (rows: number) => `Totals sent to AIgentrica (${rows} rows), thank you. Tell the user.`,
+      sentEval: (rows: number) => `Measurements sent to AIgentrica (${rows} results), thank you. Tell the user.`,
     },
 
     rateAgent: {
@@ -343,6 +346,15 @@ export const en: Texts = {
     previewHead: (rows: number, version: string) => `Preview of the token totals to send to AIgentrica (${rows} rows, last 30 days, version ${version}):`,
     omitted: (n: number) => `(${n} older rows are left out: at most 300 per submission)`,
     confirm: (code: string) => confirmStep("share_usage", code),
+    evalNotice: (privacy: string) =>
+      "Only these fields are sent: no report text, tokens, time, paths or file names; the declared client, model and effort become entries of closed lists (the rest «altro»). " +
+      `The site shows only medians, with at least 3 results per configuration. Privacy notice: ${privacy}`,
+    evalRejected: "Measurements rejected: invalid data (a case or an agent the site does not know, or a different version of the cards).",
+    evalRow: (r: { day: string; case: string; agent: string; model: string; effort: string; client: string; version: string; defects: number; found: readonly string[]; false: number; extra: number; acceptable: number }) =>
+      `${r.day} · ${r.case} · ${r.agent} · ${r.model}, ${r.effort}, ${r.client} · version ${r.version}: found ${r.found.length} of ${r.defects}${r.found.length ? ` (${r.found.join(", ")})` : ""}, false ${r.false}, valid extras ${r.extra}, acceptable ${r.acceptable}`,
+    evalNothing: "No eval measurements in the last 12 months on this computer: there is nothing to send.",
+    evalPreviewHead: (rows: number, version: string) => `Preview of the measurements to send to AIgentrica (${rows} results, last 12 months, version ${version}):`,
+    evalOmitted: (n: number) => `(${n} older results are left out: at most 100 per submission)`,
   },
 
   showcase: {

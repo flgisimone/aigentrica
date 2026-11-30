@@ -118,6 +118,11 @@ const TEXTS = {
   shareHead: (rows, version) => `${rows} rows from the last 30 days, version ${version}. Exactly these are sent:`,
   shareColumns: ["Day", "Agent", "Model", "Effort", "Input", "Output", "Cache read", "Cache write"],
   shareOmitted: (n) => `${n} older rows are left out: at most 300 per submission.`,
+  nothingToShareEval: "No measurements in the last 12 months: there is nothing to send.",
+  sharedEval: (rows) => `Measurements sent (${rows} results), thank you.`,
+  shareEvalHead: (rows, version) => `${rows} results from the last 12 months, version ${version}. Exactly these are sent:`,
+  shareEvalColumns: ["Day", "Case · agent", "Model", "Effort", "Client", "Version", "Found", "False", "Valid extras", "Acceptable"],
+  shareEvalOmitted: (n) => `${n} older results are left out: at most 100 per submission.`,
   linked: "Session connected",
   unlinked: "Connection with the session lost. Restart the Claude Code session to reopen the panel.",
 };

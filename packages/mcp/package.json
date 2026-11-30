@@ -21,6 +21,10 @@
       "types": "./dist/mcp/src/learn.d.ts",
       "default": "./dist/mcp/src/learn.js"
     },
+    "./eval": {
+      "types": "./dist/mcp/src/cases.d.ts",
+      "default": "./dist/mcp/src/cases.js"
+    },
     "./package.json": "./package.json",
     "./CHANGELOG.md": "./CHANGELOG.md",
     "./CHANGELOG.it.md": "./CHANGELOG.it.md"

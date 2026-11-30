@@ -6,127 +6,49 @@
 // counts. The case card in Markdown is the only source of tasks and defects; the measured references are in
 // examples/cases/references.json. Results in ~/.aigentrica/eval/, one JSON per run, which the panel reads.
 // Used by the `eval` MCP tool and the `aigentrica-mcp eval` command.
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { AGENTS_DIR, loadCatalog } from "./catalog.ts";
-import { cellsOf, FIELD_NAMES, FindingSchema, normalize, type AuditFinding } from "./check.ts";
+import {
+  AGENT_HEADING,
+  caseDefects,
+  caseKey,
+  EVAL_CASES,
+  EVAL_CLIENTS,
+  EVAL_EFFORTS,
+  EVAL_MODELS,
+  EXAMPLES_DIR,
+  isCaseName,
+  loadCase,
+  loadReferences,
+  MAX_EVAL_RESULTS,
+  sections,
+  threshold,
+  type CaseAgent,
+  type CaseName,
+  type Defect,
+  type EvalCase,
+  type EvalShareRow,
+  type Reference,
+} from "./cases.ts";
+import { loadCatalog } from "./catalog.ts";
+import { FIELD_NAMES, FindingSchema, normalize, type AuditFinding } from "./check.ts";
 import { agentText, findAgent, selectSquad, VERSION, type Found } from "./prompt.ts";
 import { lang, T } from "./texts/index.ts";
 
-/** The five cases in the package, one per department (F60, user's decision of 2026-11-29). */
-export const EVAL_CASES = ["aibpd-turnio", "aica-order-portal", "aipca-language-school", "aisa-warehouse-manager", "aiwda-turnio-dashboard"] as const;
-export type CaseName = (typeof EVAL_CASES)[number];
-export const isCaseName = (value: string): value is CaseName => (EVAL_CASES as readonly string[]).includes(value);
+export { EVAL_CASES, EXAMPLES_DIR, isCaseName, loadCase, places, threshold, type CaseName, type EvalCase } from "./cases.ts";
 
-/** examples/ next to agents/: at the repository root in development, at the package root once published. */
-export const EXAMPLES_DIR = join(dirname(AGENTS_DIR), "examples");
 /** The results of the runs, one JSON each; the path comes only from os.homedir(), like the configuration. */
 export const evalDir = (home = homedir()) => join(home, ".aigentrica", "eval");
-
-export interface Defect {
-  id: string;
-  text: string;
-  /** The «Where» cell as the card writes it. */
-  where: string;
-  /** Files and folders of the project named in backticks (globs too). */
-  files: string[];
-  /** Everything else in the cell: symbols, routes, «headings», plain references (R3, point 2). */
-  anchors: string[];
-}
-export interface CaseAgent {
-  id: string;
-  task: string;
-  defects: Defect[];
-}
-export interface EvalCase {
-  name: CaseName;
-  project: string;
-  text: string;
-  agents: CaseAgent[];
-}
 
 /** A report, verdicts or arguments the step cannot use: the message says why, the command exits with 1. */
 export class EvalError extends Error {}
 
-function listFiles(dir: string, base = dir): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    return statSync(path).isDirectory() ? listFiles(path, base) : [path.slice(base.length + 1).replaceAll("\\", "/")];
-  });
-}
-
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const globRe = (glob: string) => new RegExp(glob.split("*").map(escape).join("[^/\\s]*"));
-
-/** Splits the «Where» cell into project files (a path or name the project has, or a glob) and anchors. */
-export function places(where: string, files: readonly string[]): { files: string[]; anchors: string[] } {
-  const names = new Set(
-    files.flatMap((rel) => {
-      const parts = rel.split("/");
-      return [...parts.map((_, i) => parts.slice(i).join("/")), ...parts.slice(0, -1).map((_, i) => parts.slice(0, i + 1).join("/"))];
-    }),
-  );
-  const found: string[] = [];
-  const anchors: string[] = [];
-  // A part with `…` or «…» gives only those (in «`build` job» the anchor is build); a plain part is an anchor as it is
-  // (R3, point 2), if it is longer than one letter.
-  for (const part of where.split(/[,;]/)) {
-    const ticks = [...part.matchAll(/`([^`]+)`/g)].map((m) => (/\s/.test(m[1]!) ? m[1]! : m[1]!.replace(/\/$/, "")));
-    const quoted = [...part.matchAll(/«([^»]+)»/g)].map((m) => m[1]!);
-    for (const token of ticks) (token.includes("*") || names.has(token) ? found : anchors).push(token);
-    anchors.push(...quoted);
-    const plain = part.trim().replace(/^(?:and|or)\b\s*/, "");
-    if (ticks.length + quoted.length === 0 && plain.length >= 2 && /\w/.test(plain)) anchors.push(plain);
-  }
-  return { files: found, anchors };
-}
-
-/** The `## …` sections of the card, with their lines. */
-function sections(text: string): { heading: string; lines: string[] }[] {
-  const out: { heading: string; lines: string[] }[] = [];
-  for (const line of text.split("\n")) {
-    if (line.startsWith("## ")) out.push({ heading: line.slice(3).trim(), lines: [] });
-    else out.at(-1)?.lines.push(line);
-  }
-  return out;
-}
-
-/** The first table of the lines: header and data rows. */
-function firstTable(lines: readonly string[]): { header: string[]; rows: string[][] } {
-  const rows = lines.filter((line) => line.trim().startsWith("|")).map(cellsOf);
-  return { header: rows[0] ?? [], rows: rows.slice(2) };
-}
-
-const AGENT_HEADING = /^([A-Z]+-\d{2}) · /;
-
-/** Reads a case card: project, tasks and, for each agent, the table of expected defects. */
-export function parseCase(name: CaseName, text: string, projectFiles: readonly string[]): EvalCase {
-  const project = /\]\(\.\.\/projects\/([\w-]+)\/\)/.exec(text)?.[1];
-  if (!project) throw new Error(`${name}: no project link`);
-  const all = sections(text);
-  const tasks = new Map(firstTable(all.find((s) => s.heading.startsWith("Tasks"))?.lines ?? []).rows.map(([id = "", task = ""]) => [id, task]));
-  const agents = all.flatMap(({ heading, lines }) => {
-    const id = AGENT_HEADING.exec(heading)?.[1];
-    if (!id) return [];
-    const { header, rows } = firstTable(lines);
-    const [at, defect, where] = ["#", "Defect", "Where"].map((h) => header.indexOf(h));
-    if (at === -1 || defect === -1 || where === -1) throw new Error(`${name}: ${id} without a «# | Defect | Where» table`);
-    const task = tasks.get(id);
-    if (!task) throw new Error(`${name}: ${id} without a task`);
-    return [{ id, task, defects: rows.map((cells) => ({ id: cells[at!]!, text: cells[defect!]!, where: cells[where!]!, ...places(cells[where!]!, projectFiles) })) }];
-  });
-  return { name, project, text, agents };
-}
-
-/** A case of the package, read from examples/. */
-export function loadCase(name: CaseName, root = EXAMPLES_DIR): EvalCase {
-  const text = readFileSync(join(root, "cases", `${name}.md`), "utf8");
-  const project = /\]\(\.\.\/projects\/([\w-]+)\/\)/.exec(text)?.[1] ?? "";
-  return parseCase(name, text, listFiles(join(root, "projects", project)));
-}
 
 /** The agent of the case, or an error that lists the case's agents. */
 function caseAgent(c: EvalCase, id: string): CaseAgent {
@@ -286,32 +208,8 @@ export function countVerdicts(agent: CaseAgent, findings: readonly AuditFinding[
   };
 }
 
-const RunSchema = z.object({ model: z.string(), effort: z.string().nullable(), found: z.number(), false: z.number(), extra: z.number() });
-const ReferenceSchema = z.object({ date: z.string(), version: z.string(), defects: z.number(), runs: z.array(RunSchema) });
-const ReferencesSchema = z.record(z.string(), z.record(z.string(), ReferenceSchema));
-export type Reference = z.infer<typeof ReferenceSchema>;
-
 /** The runs measured by the maintainers (F37, F49–F51) for a case and an agent. */
-export function loadReference(c: CaseName, agentId: string, root = EXAMPLES_DIR): Reference | undefined {
-  const all = ReferencesSchema.parse(JSON.parse(readFileSync(join(root, "cases", "references.json"), "utf8")));
-  return all[c]?.[agentId];
-}
-
-export interface Threshold {
-  holds: boolean;
-  /** The best Opus run found that many defects, the worst had that many false findings. */
-  opusFound: number;
-  opusFalse: number;
-}
-
-/** The F24 threshold: at least Opus's defects minus one, no false finding more than Opus. Without an Opus reference, undefined. */
-export function threshold(reference: Reference | undefined, counts: Counts): Threshold | undefined {
-  const opus = reference?.runs.filter((r) => r.model === "opus") ?? [];
-  if (opus.length === 0) return undefined;
-  const opusFound = Math.max(...opus.map((r) => r.found));
-  const opusFalse = Math.max(...opus.map((r) => r.false));
-  return { holds: counts.found.length >= opusFound - 1 && counts.false <= opusFalse, opusFound, opusFalse };
-}
+export const loadReference = (c: CaseName, agentId: string, root = EXAMPLES_DIR): Reference | undefined => loadReferences(root)[c]?.[agentId];
 
 /** Client, model and effort as the user declares them: they cannot be verified outside Claude Code (F60, risks). */
 export interface Declared {
@@ -348,7 +246,7 @@ export function judgeRun(c: EvalCase, agentId: string, report: string, verdicts:
   const agent = caseAgent(c, agentId);
   const counts = countVerdicts(agent, parseReport(report), verdicts);
   const reference = loadReference(c.name, agent.id);
-  const bar = threshold(reference, counts);
+  const bar = threshold(reference, counts.found.length, counts.false);
   const result: EvalResult = {
     date: now.toISOString(),
     version: VERSION,
@@ -369,8 +267,8 @@ export function judgeRun(c: EvalCase, agentId: string, report: string, verdicts:
   return { result, path };
 }
 
-/** The saved results, the latest first; a file that cannot be read or is not a result is skipped. */
-export function readResults(home = homedir()): EvalResult[] {
+/** The saved results with their file name, the latest first; a file that cannot be read or is not a result is skipped. */
+export function readResultFiles(home = homedir()): { name: string; result: EvalResult }[] {
   let names: string[];
   try {
     names = readdirSync(evalDir(home)).filter((n) => n.endsWith(".json"));
@@ -381,12 +279,67 @@ export function readResults(home = homedir()): EvalResult[] {
     .flatMap((name) => {
       try {
         const parsed = ResultSchema.safeParse(JSON.parse(readFileSync(join(evalDir(home), name), "utf8")));
-        return parsed.success ? [parsed.data] : [];
+        return parsed.success ? [{ name, result: parsed.data }] : [];
       } catch {
         return [];
       }
     })
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => b.result.date.localeCompare(a.result.date));
+}
+
+export const readResults = (home = homedir()): EvalResult[] => readResultFiles(home).map((f) => f.result);
+
+/** A declared value on a closed list (F61, PRIV-F61-01): the first entry the lowercase text contains, otherwise «altro». */
+function closed<const L extends readonly string[]>(list: L, value: string | null): L[number] {
+  const text = (value ?? "").toLowerCase().replace(/[\s_]+/g, "-");
+  return list.find((entry) => entry !== "altro" && text.includes(entry)) ?? "altro";
+}
+
+/** Effort as in F27: one of the list as it is, empty or «default» → predefinito, the rest → altro. */
+function closedEffort(value: string | null): (typeof EVAL_EFFORTS)[number] {
+  const text = (value ?? "").trim().toLowerCase();
+  if (text === "" || text === "default") return "predefinito";
+  return (EVAL_EFFORTS as readonly string[]).includes(text) ? (text as (typeof EVAL_EFFORTS)[number]) : "altro";
+}
+
+const SHARE_MONTHS = 12;
+
+/**
+ * The measurements to send (F61): the results of the last 12 months up to `today` (YYYY-MM-DD) of a case and an
+ * agent the package still has, the most recent first, at most MAX_EVAL_RESULTS (`omitted` says how many stay out).
+ * Only the EvalShareRow fields: declared client, model and effort on the closed lists, no tokens, no time, no paths.
+ * The key is the SHA-256 of the file name alone, never of the folder (PRIV-F61-03).
+ */
+export function shareResults(files: readonly { name: string; result: EvalResult }[], today: string, root = EXAMPLES_DIR): { rows: EvalShareRow[]; omitted: number } {
+  const from = new Date(`${today}T00:00:00Z`);
+  from.setUTCMonth(from.getUTCMonth() - SHARE_MONTHS);
+  const since = from.toISOString().slice(0, 10);
+  const defects = caseDefects(root);
+  const rows = files.flatMap(({ name, result: r }): EvalShareRow[] => {
+    const day = r.date.slice(0, 10);
+    const ids = defects.get(caseKey(r.case, r.agent));
+    // ponytail: a result of a case card that changed since the run (other defects) stays out, the site would reject it.
+    const same = ids !== undefined && ids.length === r.found.length + r.missed.length && [...r.found, ...r.missed].every((id) => ids.includes(id));
+    if (!isCaseName(r.case) || !same || day < since || day > today) return [];
+    return [
+      {
+        key: createHash("sha256").update(basename(name)).digest("hex"),
+        day,
+        case: r.case,
+        agent: r.agent,
+        model: closed(EVAL_MODELS, r.model),
+        effort: closedEffort(r.effort),
+        client: closed(EVAL_CLIENTS, r.client),
+        version: r.version,
+        defects: ids.length,
+        found: r.found,
+        false: r.false,
+        extra: r.extra,
+        acceptable: r.acceptable,
+      },
+    ];
+  });
+  return { rows: rows.slice(0, MAX_EVAL_RESULTS), omitted: Math.max(0, rows.length - MAX_EVAL_RESULTS) };
 }
 
 const usage = () => (process.stderr.write(`${T.eval.usage}\n`), 2);

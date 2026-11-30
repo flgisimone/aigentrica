@@ -118,6 +118,11 @@ const TEXTS = {
   shareHead: (rows, version) => `${rows} righe degli ultimi 30 giorni, versione ${version}. Partono esattamente queste:`,
   shareColumns: ["Giorno", "Agente", "Modello", "Effort", "Ingresso", "Uscita", "Letti dalla cache", "Scritti in cache"],
   shareOmitted: (n) => `${n} righe più vecchie restano fuori: al più 300 per invio.`,
+  nothingToShareEval: "Nessuna misura negli ultimi 12 mesi: non c'è nulla da inviare.",
+  sharedEval: (rows) => `Misure inviate (${rows} risultati), grazie.`,
+  shareEvalHead: (rows, version) => `${rows} risultati degli ultimi 12 mesi, versione ${version}. Partono esattamente questi:`,
+  shareEvalColumns: ["Giorno", "Caso · agente", "Modello", "Effort", "Client", "Versione", "Trovati", "Falsi", "Extra validi", "Accettabili"],
+  shareEvalOmitted: (n) => `${n} risultati più vecchi restano fuori: al più 100 per invio.`,
   linked: "Sessione collegata",
   unlinked: "Collegamento con la sessione interrotto. Riavvia la sessione di Claude Code per riaprire il pannello.",
 };

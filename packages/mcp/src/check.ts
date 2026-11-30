@@ -7,7 +7,8 @@ import { readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { CELL, HEADINGS, isClosedFinding, linkTarget, phaseState, PRIORITY, readInside, section } from "./project.ts";
+import { cellsOf } from "./cases.ts";
+import { HEADINGS, isClosedFinding, linkTarget, phaseState, PRIORITY, readInside, section } from "./project.ts";
 import { T } from "./texts/index.ts";
 
 export interface Issue {
@@ -37,7 +38,7 @@ function why(e: unknown): string {
   return code ?? (e instanceof Error ? e.message : String(e));
 }
 
-export const cellsOf = (line: string) => line.trim().replace(/^\||\|$/g, "").split(CELL).map((c) => c.replaceAll("\\|", "|").trim());
+export { cellsOf };
 
 /** The first table under the `## …` heading: the header and the data rows with their line number (from 1). */
 function tableAt(lines: readonly string[], headings: readonly string[]): { header: string[]; rows: { line: number; cells: string[] }[] } | null {

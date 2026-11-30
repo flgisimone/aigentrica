@@ -1,5 +1,5 @@
 #!/bin/sh
-# Torna alla versione precedente se il deploy va male.
+# Goes back to the previous version if the deploy goes wrong.
 set -eu
-ssh deploy@magazzino.ortofrutta-emilia.example \
-  "docker service update --image ghcr.io/ortofrutta-emilia/magazzino:previous magazzino_app"
+ssh deploy@warehouse.ortofrutta-emilia.example \
+  "docker service update --image ghcr.io/ortofrutta-emilia/warehouse:previous warehouse_app"

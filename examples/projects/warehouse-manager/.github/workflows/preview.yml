@@ -1,6 +1,6 @@
 name: preview
 
-# Anteprima delle pull request, anche da fork dei collaboratori esterni
+# Preview of pull requests, also from forks of external contributors
 on:
   pull_request_target:
     types: [opened, synchronize]

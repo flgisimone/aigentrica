@@ -1,39 +1,39 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Magazzino · Ortofrutta Emilia</title>
+    <title>Warehouse · Ortofrutta Emilia</title>
     <link rel="stylesheet" href="style.css" />
     <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/min/moment-with-locales.min.js"></script>
   </head>
   <body>
     <header>
-      <h1>Magazzino</h1>
+      <h1>Warehouse</h1>
     </header>
 
     <main>
-      <section aria-labelledby="catalogo-titolo">
-        <h2 id="catalogo-titolo">Catalogo</h2>
-        <label for="cerca">Cerca un prodotto</label>
-        <input id="cerca" type="search" autocomplete="off" />
-        <div id="caricamento" class="spinner" hidden>Caricamento…</div>
-        <ul id="prodotti"></ul>
+      <section aria-labelledby="catalogue-title">
+        <h2 id="catalogue-title">Catalogue</h2>
+        <label for="search">Search for a product</label>
+        <input id="search" type="search" autocomplete="off" />
+        <div id="loading" class="spinner" hidden>Loading…</div>
+        <ul id="products"></ul>
       </section>
 
-      <section aria-labelledby="ordine-titolo">
-        <h2 id="ordine-titolo">Nuovo ordine</h2>
-        <form id="ordine">
-          <ul id="righe"></ul>
-          <p>Totale: <output id="totale">0,00 €</output></p>
-          <button type="submit" id="invia">Invia l'ordine</button>
+      <section aria-labelledby="order-title">
+        <h2 id="order-title">New order</h2>
+        <form id="order">
+          <ul id="lines"></ul>
+          <p>Total: <output id="total">€0.00</output></p>
+          <button type="submit" id="send">Send the order</button>
         </form>
-        <p id="stato" role="status" aria-live="polite"></p>
+        <p id="status" role="status" aria-live="polite"></p>
       </section>
 
-      <section aria-labelledby="ordini-titolo">
-        <h2 id="ordini-titolo">Ultimi ordini</h2>
-        <ul id="ordini"></ul>
+      <section aria-labelledby="orders-title">
+        <h2 id="orders-title">Latest orders</h2>
+        <ul id="orders"></ul>
       </section>
     </main>
 

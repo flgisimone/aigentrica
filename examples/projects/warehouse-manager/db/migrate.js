@@ -1,4 +1,4 @@
-// Applica in ordine le migrazioni non ancora applicate (tabella schema_migrations).
+// Applies in order the migrations not yet applied (schema_migrations table).
 const fs = require("fs");
 const path = require("path");
 const { pool } = require("../server/db");
@@ -12,7 +12,7 @@ async function main() {
     if (rows[0]) continue;
     await pool.query(fs.readFileSync(path.join(dir, f), "utf8"));
     await pool.query("INSERT INTO schema_migrations (name) VALUES ($1)", [f]);
-    console.log(`applicata ${f}`);
+    console.log(`applied ${f}`);
   }
   await pool.end();
 }

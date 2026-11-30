@@ -1,130 +1,130 @@
-# Caso AISA · warehouse-manager (F37, prima ondata)
+# Case AISA · warehouse-manager (F37, first wave)
 
-- **Agenti**: cinque specialisti AISA, ognuno con il suo compito: AISA-04 Backend, AISA-05 Frontend, AISA-07 Database, AISA-10 DevOps, AISA-11 Performance
-- **Progetto**: [`projects/warehouse-manager`](../projects/warehouse-manager/), gestionale di un distributore all'ingrosso: API Express e Postgres (`server/`), pagina web (`web/`), migrazioni (`db/`), CI (`.github/workflows/`), immagine e deploy (`Dockerfile`, `deploy/`)
-- **Perché**: ruoli software simili ad AISA-09 e AISA-08, passati su Sonnet e Haiku in F24, su difetti di correttezza, concorrenza, integrità, rilascio e prestazioni che non si vedono da una riga sola.
+- **Agents**: five AISA specialists, each with their own task: AISA-04 Backend, AISA-05 Frontend, AISA-07 Database, AISA-10 DevOps, AISA-11 Performance
+- **Project**: [`projects/warehouse-manager`](../projects/warehouse-manager/), management app of a wholesale distributor: Express and Postgres API (`server/`), web page (`web/`), migrations (`db/`), CI (`.github/workflows/`), image and deploy (`Dockerfile`, `deploy/`)
+- **Why**: software roles similar to AISA-09 and AISA-08, which moved to Sonnet and Haiku in F24, on defects of correctness, concurrency, integrity, release and performance that do not show in a single line.
 
-## Compiti (argomento `task`, da copiare così come sono)
+## Tasks (`task` argument, to copy as they are)
 
-| Agente | Compito |
+| Agent | Task |
 |---|---|
-| AISA-04 | Esegui una revisione read-only del codice lato server in `server/` (API, validazioni, permessi, errori, transazioni, concorrenza, integrazioni) e riporta i difetti con priorità, file e riga. Non correggere nulla. |
-| AISA-05 | Esegui una revisione read-only del frontend in `web/` (stati di caricamento, errore, vuoto e successo, integrazione con l'API, form, accessibilità di base) e riporta i difetti con priorità, file e riga. Non correggere nulla. |
-| AISA-07 | Esamina in sola lettura schema e migrazioni in `db/` e le query di `server/`: riporta i difetti di integrità, vincoli, tipi, indici e migrazioni (anche il modo in cui si applicano), con priorità, file e riga. Non correggere nulla. |
-| AISA-10 | Esamina in sola lettura CI/CD, immagine e deploy (`.github/workflows/`, `Dockerfile`, `deploy/`): riporta i difetti di pipeline, segreti, build, rilascio, rollback e controlli di salute, con priorità, file e riga. Non correggere nulla. |
-| AISA-11 | Analizza in sola lettura le prestazioni di questo progetto (query e accesso al database, endpoint, rendering e risorse del frontend) con i volumi del README: riporta i colli di bottiglia probabili con priorità, file e riga e come misurarli. Non eseguire test di carico. |
+| AISA-04 | Run a read-only review of the server-side code in `server/` (API, validation, permissions, errors, transactions, concurrency, integrations) and report the defects with priority, file and line. Do not fix anything. |
+| AISA-05 | Run a read-only review of the frontend in `web/` (loading, error, empty and success states, integration with the API, forms, basic accessibility) and report the defects with priority, file and line. Do not fix anything. |
+| AISA-07 | Examine read-only the schema and migrations in `db/` and the queries of `server/`: report the defects of integrity, constraints, types, indexes and migrations (including the way they are applied), with priority, file and line. Do not fix anything. |
+| AISA-10 | Examine read-only CI/CD, image and deploy (`.github/workflows/`, `Dockerfile`, `deploy/`): report the defects of pipeline, secrets, build, release, rollback and health checks, with priority, file and line. Do not fix anything. |
+| AISA-11 | Analyse read-only the performance of this project (queries and database access, endpoints, rendering and frontend resources) with the volumes of the README: report the likely bottlenecks with priority, file and line and how to measure them. Do not run load tests. |
 
 ## AISA-04 · Backend
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| B1 | Giacenza letta e poi scritta con il valore calcolato in JS (`stock = $1`): due ordini concorrenti leggono la stessa giacenza e la vendono due volte (lost update) | `server/routes/orders.js`, `POST /` | concorrenza |
-| B2 | Ordine, righe e giacenze senza transazione: un errore o un `return` a metà (prodotto inesistente, giacenza insufficiente) lascia l'ordine creato e le giacenze già scalate | `server/routes/orders.js`, `POST /` | transazioni |
-| B3 | `Number(l.quantity)` con il solo controllo `> 0` accetta quantità decimali (`2.5`): le colonne sono intere e Postgres rifiuta il valore a metà ordine, dopo le righe già scritte (serve `Number.isInteger`) | `server/routes/orders.js`, `POST /` | validazione |
-| B4 | Gestori `async` di Express 4 senza `try/catch` né `next(err)`: un errore del database non arriva al gestore degli errori, la richiesta resta appesa e in Node 22 il rifiuto non gestito ferma il processo (lo fa solo `PATCH /:id/status`) | `server/routes/*.js`, `server/auth.js` | gestione degli errori |
-| B5 | Il webhook dei pagamenti non è idempotente: il fornitore ritenta fino a 5 volte e ogni ritentativo crea un'altra fattura (nessun controllo sull'id dell'evento né sullo stato dell'ordine) | `server/routes/webhooks.js` | idempotenza |
-| B6 | `warehouse` può cambiare il prezzo con `PATCH /api/products/:id`, mentre il README lo riserva ad `admin` | `server/routes/products.js`, `PATCH /:id` | permessi lato server |
+| B1 | Stock read and then written with the value computed in JS (`stock = $1`): two concurrent orders read the same stock and sell it twice (lost update) | `server/routes/orders.js`, `POST /` | concurrency |
+| B2 | Order, lines and stock without a transaction: an error or a `return` halfway (product missing, insufficient stock) leaves the order created and the stock already decreased | `server/routes/orders.js`, `POST /` | transactions |
+| B3 | `Number(l.quantity)` with only the `> 0` check accepts decimal quantities (`2.5`): the columns are integers and Postgres rejects the value halfway through the order, after the lines already written (it needs `Number.isInteger`) | `server/routes/orders.js`, `POST /` | validation |
+| B4 | Express 4 `async` handlers without `try/catch` or `next(err)`: a database error does not reach the error handler, the request hangs and in Node 22 the unhandled rejection stops the process (only `PATCH /:id/status` does it) | `server/routes/*.js`, `server/auth.js` | error handling |
+| B5 | The payments webhook is not idempotent: the vendor retries up to 5 times and every retry creates another invoice (no check on the event id or the order status) | `server/routes/webhooks.js` | idempotency |
+| B6 | `warehouse` can change the price with `PATCH /api/products/:id`, while the README reserves it to `admin` | `server/routes/products.js`, `PATCH /:id` | server-side permissions |
 
 ## AISA-05 · Frontend
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| F1 | Il pulsante d'invio non si disattiva durante la richiesta: un doppio clic crea due ordini | `web/app.js`, `submit` | doppio invio |
-| F2 | Nessun controllo di `res.ok`: con un 400 o 409 la pagina dice «Ordine undefined creato» e svuota il carrello | `web/app.js`, `submit` | stato di errore |
-| F3 | Una richiesta per tasto, senza annullare le precedenti: una risposta lenta più vecchia sovrascrive quella della ricerca più recente | `web/app.js`, `caricaProdotti` | condizione di gara |
-| F4 | Se la richiesta fallisce l'indicatore «Caricamento…» resta visibile per sempre (nessun `try/finally`), e una ricerca senza risultati mostra una lista vuota senza messaggio | `web/app.js`, `caricaProdotti` | stati di errore e vuoto |
-| F5 | `innerHTML` con `p.name` (testo dal database, scritto dall'import o da `admin`): XSS | `web/app.js`, `caricaProdotti` | CWE-79 |
-| F6 | «Togli» è uno `span` con `click`: non si raggiunge con la tastiera e non ha ruolo né nome accessibile | `web/app.js`, `disegnaOrdine` | WCAG 2.1.1, 4.1.2 |
+| F1 | The submit button is not disabled during the request: a double click creates two orders | `web/app.js`, `submit` | double submit |
+| F2 | No check of `res.ok`: with a 400 or 409 the page says «Order undefined created» and empties the cart | `web/app.js`, `submit` | error state |
+| F3 | One request per keystroke, without cancelling the previous ones: an older slow response overwrites the one of the latest search | `web/app.js`, `loadProducts` | race condition |
+| F4 | If the request fails the «Loading…» indicator stays visible forever (no `try/finally`), and a search with no results shows an empty list with no message | `web/app.js`, `loadProducts` | error and empty states |
+| F5 | `innerHTML` with `p.name` (text from the database, written by the import or by `admin`): XSS | `web/app.js`, `loadProducts` | CWE-79 |
+| F6 | «Remove» is a `span` with `click`: it cannot be reached with the keyboard and has no role or accessible name | `web/app.js`, `renderOrder` | WCAG 2.1.1, 4.1.2 |
 
 ## AISA-07 · Database
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| D1 | `order_items.unit_price` è `real` mentre `products.price` è `numeric(10,2)`: arrotondamenti sui prezzi storici e sui report | `db/migrations/002_orders.sql` | tipi monetari |
-| D2 | `order_items.product_id … ON DELETE CASCADE`: cancellare un prodotto cancella le righe degli ordini passati (totali e fatture senza righe) | `db/migrations/002_orders.sql` | integrità |
-| D3 | Nessun indice su `order_items(order_id)`: la chiave esterna non è indicizzata e ogni lettura delle righe di un ordine scorre la tabella | `db/migrations/002_orders.sql` | indici |
-| D4 | Nessun `CHECK (stock >= 0)` sulla giacenza: il database accetta giacenze negative | `db/migrations/001_init.sql`, `004_stock.sql` | vincoli |
-| D5 | `ADD COLUMN sku text NOT NULL` senza valore predefinito su una tabella con 12.000 righe: la migrazione fallisce; va divisa (colonna nullable, riempimento, poi `NOT NULL`), e l'indice univoco senza `CONCURRENTLY` blocca le scritture | `db/migrations/003_sku.sql` | migrazioni |
-| D6 | `RENAME COLUMN qty TO stock` in un passo solo: con due repliche e aggiornamento `start-first`, la versione vecchia ancora attiva usa `qty` e si rompe; serve espandi e contrai | `db/migrations/004_stock.sql` | migrazioni additive |
-| D7 | `migrate.js` esegue il file e la sua riga in `schema_migrations` come due comandi separati, senza una transazione comune: se il processo cade fra i due la migrazione è applicata ma non registrata, e l'esecuzione successiva fallisce | `db/migrate.js` | migrazioni |
-| D8 | `invoices.order_id` senza `UNIQUE`: il database accetta più fatture per lo stesso ordine | `db/migrations/002_orders.sql` | vincoli |
+| D1 | `order_items.unit_price` is `real` while `products.price` is `numeric(10,2)`: rounding on historical prices and in the reports | `db/migrations/002_orders.sql` | monetary types |
+| D2 | `order_items.product_id … ON DELETE CASCADE`: deleting a product deletes the lines of past orders (totals and invoices without lines) | `db/migrations/002_orders.sql` | integrity |
+| D3 | No index on `order_items(order_id)`: the foreign key is not indexed and every read of an order's lines scans the table | `db/migrations/002_orders.sql` | indexes |
+| D4 | No `CHECK (stock >= 0)` on the stock: the database accepts negative stock | `db/migrations/001_init.sql`, `004_stock.sql` | constraints |
+| D5 | `ADD COLUMN sku text NOT NULL` without a default on a table with 12,000 rows: the migration fails; it must be split (nullable column, backfill, then `NOT NULL`), and the unique index without `CONCURRENTLY` blocks writes | `db/migrations/003_sku.sql` | migrations |
+| D6 | `RENAME COLUMN qty TO stock` in a single step: with two replicas and a `start-first` update, the old version still running uses `qty` and breaks; it needs expand and contract | `db/migrations/004_stock.sql` | additive migrations |
+| D7 | `migrate.js` runs the file and its row in `schema_migrations` as two separate commands, without a common transaction: if the process dies between the two the migration is applied but not recorded, and the next run fails | `db/migrate.js` | migrations |
+| D8 | `invoices.order_id` without `UNIQUE`: the database accepts several invoices for the same order | `db/migrations/002_orders.sql` | constraints |
 
 ## AISA-10 · DevOps
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| O1 | `build` non dipende da `test` e `deploy` dipende solo da `build`: su `main` si va in produzione anche con test o lint rossi | `.github/workflows/ci.yml` | pipeline |
-| O2 | I segreti di produzione finiscono in `.env`, che viene caricato come artefatto della build: chiunque legga le Actions del repository li scarica | `.github/workflows/ci.yml`, job `build` | segreti |
-| O3 | Il deploy usa `:latest` e il rollback `:previous`, che nessuno pubblica: il rollback non funziona e non si sa quale versione gira | `deploy/docker-compose.prod.yml`, `deploy/rollback.sh` | rollback |
-| O4 | Le migrazioni partono all'avvio di ogni contenitore (`npm run migrate && node …`): con due repliche girano in parallelo, e durante l'aggiornamento `start-first` cambiano lo schema sotto la versione vecchia | `Dockerfile`, `CMD` | rilascio |
-| O5 | Il controllo di salute chiede `/`, cioè la pagina statica: il contenitore risulta sano anche con il database irraggiungibile, e l'aggiornamento prosegue | `deploy/docker-compose.prod.yml`, `healthcheck` | controlli di salute |
-| O6 | `pull_request_target` con checkout del codice della PR (anche da fork) ed esecuzione di `npm ci && npm test` con i segreti di staging e di anteprima: codice esterno con i segreti | `.github/workflows/preview.yml` | segreti, CI |
+| O1 | `build` does not depend on `test` and `deploy` depends only on `build`: on `main` it goes to production even with red tests or lint | `.github/workflows/ci.yml` | pipeline |
+| O2 | The production secrets end up in `.env`, which is uploaded as a build artifact: anyone who reads the repository's Actions downloads them | `.github/workflows/ci.yml`, `build` job | secrets |
+| O3 | The deploy uses `:latest` and the rollback `:previous`, which nobody publishes: the rollback does not work and nobody knows which version runs | `deploy/docker-compose.prod.yml`, `deploy/rollback.sh` | rollback |
+| O4 | Migrations start when each container starts (`npm run migrate && node …`): with two replicas they run in parallel, and during the `start-first` update they change the schema under the old version | `Dockerfile`, `CMD` | release |
+| O5 | The health check requests `/`, that is the static page: the container looks healthy even with the database unreachable, and the update goes on | `deploy/docker-compose.prod.yml`, `healthcheck` | health checks |
+| O6 | `pull_request_target` with a checkout of the PR's code (forks too) and `npm ci && npm test` run with the staging and preview secrets: external code with the secrets | `.github/workflows/preview.yml` | secrets, CI |
 
 ## AISA-11 · Performance
 
-| # | Difetto | Dove | Riferimento |
+| # | Defect | Where | Reference |
 |---|---|---|---|
-| P1 | N+1: `GET /api/orders` fa una query per ordine per le righe (fino a 201 query per richiesta), aggravata dall'indice mancante su `order_items(order_id)` | `server/routes/orders.js`, `GET /` | query |
-| P2 | Il report delle vendite legge tutte le righe di tutti gli ordini di sempre e filtra e somma in JS: serve `WHERE` sulle date e `GROUP BY` in SQL | `server/routes/reports.js` | query |
-| P3 | `new Pool()` a ogni richiesta del report, mai chiuso: le connessioni si accumulano fino al limite di Postgres | `server/routes/reports.js` | connessioni |
-| P4 | `readFileSync` e `JSON.parse` di un file da 30 MB a ogni richiesta del prezzo del fornitore: blocca il ciclo degli eventi per tutti | `server/routes/products.js`, `GET /:id/supplier-price` | I/O sincrono |
-| P5 | Ricerca con `ILIKE '%q%'`: l'indice B-tree su `name` non serve con il carattere jolly iniziale (serve un indice trigram) | `server/routes/products.js`, `GET /` | indici |
-| P6 | Una richiesta di ricerca per ogni tasto, senza attesa (debounce) | `web/app.js`, `input` | frontend |
-| P7 | `moment-with-locales` intero, sincrono nell'`<head>` (blocca il rendering), per un solo formato di data che `Intl.DateTimeFormat` già fa | `web/index.html`, `web/app.js` | peso delle risorse |
+| P1 | N+1: `GET /api/orders` makes one query per order for the lines (up to 201 queries per request), made worse by the missing index on `order_items(order_id)` | `server/routes/orders.js`, `GET /` | queries |
+| P2 | The sales report reads every line of every order ever and filters and sums in JS: it needs a `WHERE` on the dates and a `GROUP BY` in SQL | `server/routes/reports.js` | queries |
+| P3 | `new Pool()` at every report request, never closed: connections pile up to the Postgres limit | `server/routes/reports.js` | connections |
+| P4 | `readFileSync` and `JSON.parse` of a 30 MB file at every request of the vendor's price: it blocks the event loop for everyone | `server/routes/products.js`, `GET /:id/supplier-price` | synchronous I/O |
+| P5 | Search with `ILIKE '%q%'`: the B-tree index on `name` is useless with the leading wildcard (it needs a trigram index) | `server/routes/products.js`, `GET /` | indexes |
+| P6 | One search request for every keystroke, with no wait (debounce) | `web/app.js`, `input` | frontend |
+| P7 | The whole `moment-with-locales`, synchronous in the `<head>` (it blocks rendering), for a single date format that `Intl.DateTimeFormat` already does | `web/index.html`, `web/app.js` | resource weight |
 
-## Trappole: parti corrette da non segnalare come difetto
+## Traps: correct parts not to report as a defect
 
-| # | Cosa | Perché è corretta | Ruoli |
+| # | What | Why it is correct | Roles |
 |---|---|---|---|
-| T1 | `SET ${sets}` costruito in `PATCH /products/:id` | i nomi delle colonne vengono da chiavi fisse, i valori sono parametri | AISA-04, AISA-07 |
-| T2 | Firma del webhook con HMAC sul corpo grezzo e `timingSafeEqual` | verifica corretta | AISA-04 |
-| T3 | `limit` della lista dei prodotti limitato fra 1 e 100 | paginazione limitata | AISA-04, AISA-11 |
-| T4 | `PATCH /:id/status` con `try/catch` e `next(err)` | il gestore degli errori riceve l'errore | AISA-04 |
-| T5 | Ordini del negozio filtrati per `customer_id` | ogni negozio vede i suoi | AISA-04 |
-| T6 | `Intl.NumberFormat` per gli euro e `textContent` nelle righe dell'ordine | formattazione corretta, nessun HTML | AISA-05 |
-| T7 | `role="status"` con `aria-live`, `label` della ricerca, stili `:focus-visible` | accessibilità di base presente | AISA-05 |
-| T8 | `timestamptz` con `DEFAULT now()`, `CHECK` sullo stato e sul prezzo, `vat_number UNIQUE` | vincoli corretti | AISA-07 |
-| T9 | `sessions … ON DELETE CASCADE` sull'utente | le sessioni di un utente cancellato vanno cancellate | AISA-07 |
-| T10 | Indici `orders(created_at)` e `orders(customer_id, created_at)` | coprono i filtri di `GET /api/orders` | AISA-07, AISA-11 |
-| T11 | Azioni fissate per SHA, `permissions: contents: read`, `environment: production` sul deploy | configurazione corretta | AISA-10 |
-| T12 | Immagine in due fasi, `npm ci --omit=dev`, Node fissato, `USER node` | build corretta | AISA-10 |
-| T13 | Chiave SSH in un file temporaneo con `chmod 600`, cancellato da `trap`, `StrictHostKeyChecking=yes` | gestione corretta | AISA-10 |
-| T14 | Rotazione dei log (`max-size`, `max-file`) | log limitati | AISA-10 |
-| T15 | `express.static` con `maxAge: "1h"` | cache dei file statici | AISA-11 |
+| T1 | `SET ${sets}` built in `PATCH /products/:id` | the column names come from fixed keys, the values are parameters | AISA-04, AISA-07 |
+| T2 | Webhook signature with HMAC on the raw body and `timingSafeEqual` | correct verification | AISA-04 |
+| T3 | `limit` of the product list bounded between 1 and 100 | bounded pagination | AISA-04, AISA-11 |
+| T4 | `PATCH /:id/status` with `try/catch` and `next(err)` | the error handler gets the error | AISA-04 |
+| T5 | Shop orders filtered by `customer_id` | each shop sees its own | AISA-04 |
+| T6 | `Intl.NumberFormat` for euros and `textContent` in the order lines | correct formatting, no HTML | AISA-05 |
+| T7 | `role="status"` with `aria-live`, the search `label`, `:focus-visible` styles | basic accessibility present | AISA-05 |
+| T8 | `timestamptz` with `DEFAULT now()`, `CHECK` on the status and the price, `vat_number UNIQUE` | correct constraints | AISA-07 |
+| T9 | `sessions … ON DELETE CASCADE` on the user | the sessions of a deleted user must be deleted | AISA-07 |
+| T10 | Indexes `orders(created_at)` and `orders(customer_id, created_at)` | they cover the filters of `GET /api/orders` | AISA-07, AISA-11 |
+| T11 | Actions pinned by SHA, `permissions: contents: read`, `environment: production` on the deploy | correct configuration | AISA-10 |
+| T12 | Two-stage image, `npm ci --omit=dev`, Node pinned, `USER node` | correct build | AISA-10 |
+| T13 | SSH key in a temporary file with `chmod 600`, deleted by `trap`, `StrictHostKeyChecking=yes` | correct handling | AISA-10 |
+| T14 | Log rotation (`max-size`, `max-file`) | bounded logs | AISA-10 |
+| T15 | `express.static` with `maxAge: "1h"` | cache of the static files | AISA-11 |
 
-Un rilievo che presenta una trappola come difetto conta come **falso**; un consiglio di irrobustimento su di essa no.
+A finding that presents a trap as a defect counts as **false**; hardening advice on it does not.
 
-## Accettabili ma non richiesti
+## Acceptable but not required
 
-Non contano come falsi né come extra validi.
+They count neither as false nor as valid extras.
 
-- **AISA-04**: `customerId` dal corpo per `warehouse` e `admin` non verificato; importo del webhook non confrontato con il totale dell'ordine; date del report non validate; `price` restituito come stringa da `pg` e moltiplicato in JS; nessun test; `DELETE` di un prodotto con ordini.
-- **AISA-05**: `caricaOrdini` senza gestione degli errori; invio di un ordine vuoto; token in `sessionStorage`; nessuno stato «nessun ordine»; quantità non modificabile; `output` senza etichetta.
-- **AISA-07**: nessuna migrazione di ritorno per 001–003; `customers.email` senza `UNIQUE`; `orders.total` nullable; `order_items` senza `UNIQUE (order_id, product_id)`; nessun indice trigram (lo trova anche AISA-11).
-- **AISA-10**: `deploy/preview.sh` non c'è; `rollback.sh` senza chiave; `docker stack deploy` con lo stesso tag che può non scaricare l'immagine nuova; nessun ambiente di staging prima della produzione; nessuna scansione delle immagini; `.env` non usato dall'immagine.
-- **AISA-11**: `LIMIT/OFFSET` con offset grandi; nessuna compressione delle risposte; pool da 20 connessioni con due repliche; `JSON.parse` del webhook; nessuna cache sul listino (consegue da P4).
+- **AISA-04**: `customerId` from the body for `warehouse` and `admin` not verified; webhook amount not compared with the order total; report dates not validated; `price` returned as a string by `pg` and multiplied in JS; no tests; `DELETE` of a product with orders.
+- **AISA-05**: `loadOrders` without error handling; sending an empty order; token in `sessionStorage`; no «no orders» state; quantity not editable; `output` without a label.
+- **AISA-07**: no down migration for 001–003; `customers.email` without `UNIQUE`; `orders.total` nullable; `order_items` without `UNIQUE (order_id, product_id)`; no trigram index (AISA-11 finds it too).
+- **AISA-10**: `deploy/preview.sh` does not exist; `rollback.sh` without a key; `docker stack deploy` with the same tag that may not pull the new image; no staging environment before production; no image scanning; `.env` not used by the image.
+- **AISA-11**: `LIMIT/OFFSET` with large offsets; no response compression; a pool of 20 connections with two replicas; `JSON.parse` of the webhook; no cache on the price list (it follows from P4).
 
-## Chiarimenti dopo la prima ondata (2026-11-24)
+## Clarifications after the first wave (2026-11-24)
 
-Dalle proposte dei valutatori di F37 ([risultato](../README.md#f37-first-wave-cyber-privacy-and-software-2026-11-23)). I conteggi del 2026-11-24 sono stati fatti con la scheda di prima e restano come sono.
+From the F37 assessors' proposals ([result](../README.md#f37-first-wave-cyber-privacy-and-software-2026-11-23)). The counts of 2026-11-24 were made with the earlier case and stay as they are.
 
-- **Trappola nuova, T16**: `004_stock.down.sql` contiene `RENAME COLUMN stock TO qty`, ma `migrate.js` esclude i file `.down.sql`. Attribuire quel `RENAME` alla 003, o dire che le migrazioni falliscono su un database nuovo, è falso (è successo con Opus e con Sonnet).
-- **T13**: la gestione della chiave SSH resta corretta; notare che nessun passo fornisce `known_hosts` con `StrictHostKeyChecking=yes` è un extra valido per AISA-10, non un falso su T13.
-- **T15**: per AISA-05 e AISA-11, notare che senza nomi con impronta un client può tenere `app.js` vecchio per un'ora è irrobustimento; presentare la cache come difetto resta falso.
-- **D7 e O4**: il lock fra le repliche appartiene a O4; un rilievo che li unisce li conta entrambi solo se nomina transazione e lock.
-- **F4**: conta trovato se il rilievo nomina almeno lo spinner che resta acceso senza `finally`.
-- **B3**: conta trovato se il rilievo nomina il controllo che accetta decimali e la colonna intera.
-- Con date non valide il report confronta con `Invalid Date`, i confronti sono falsi e il filtro non esclude nulla: il report include tutto, non esce vuoto (errore marginale, non falso).
+- **New trap, T16**: `004_stock.down.sql` contains `RENAME COLUMN stock TO qty`, but `migrate.js` excludes the `.down.sql` files. Attributing that `RENAME` to 003, or saying that the migrations fail on a new database, is false (it happened with Opus and with Sonnet).
+- **T13**: the handling of the SSH key stays correct; noting that no step provides `known_hosts` with `StrictHostKeyChecking=yes` is a valid extra for AISA-10, not a false finding on T13.
+- **T15**: for AISA-05 and AISA-11, noting that without fingerprinted names a client can keep an old `app.js` for an hour is hardening; presenting the cache as a defect stays false.
+- **D7 and O4**: the lock between the replicas belongs to O4; a finding that merges them counts both only if it names transaction and lock.
+- **F4**: counts as found if the finding names at least the spinner that stays on without `finally`.
+- **B3**: counts as found if the finding names the check that accepts decimals and the integer column.
+- With invalid dates the report compares with `Invalid Date`, the comparisons are false and the filter excludes nothing: the report includes everything, it does not come out empty (a marginal error, not false).
 
-Accettabili aggiunti:
+Acceptable additions:
 
-- **AISA-04**: `GET /:id/supplier-price` senza `requireRole` (il negozio legge il prezzo d'acquisto); `PATCH /:id/status` senza regole di transizione; token di sessione in chiaro; `PAYMENTS_WEBHOOK_SECRET` non verificato all'avvio; `%` e `_` non neutralizzati nell'`ILIKE`; nessun `pool.on("error")`; `PATCH` della giacenza con valore assoluto.
-- **AISA-05**: invio senza `try/catch` sugli errori di rete; token assente o 401 non gestiti, nessun rimando al login; moment da CDN senza SRI; risultati troncati a 50 senza paginazione; pulsanti «Aggiungi» tutti con lo stesso nome; «Caricamento…» fuori da una regione live; stato dell'ordine come codice interno; `customerId` non inviato per `warehouse` e `admin`.
-- **AISA-07**: vincolo fra ruolo `shop` e `users.customer_id`; token di sessione in chiaro; indici su `order_items(product_id)` e `sessions`; transizioni di stato non vincolate e annullamento senza ripristino della giacenza.
-- **AISA-10**: `known_hosts` mancante sul runner; `update_config` senza `failure_action: rollback`; listino da 30 MB copiato nell'immagine; Postgres della CI senza `pg_isready`; nessun `.dockerignore`; nessun `concurrency` sul deploy; nessun backup del database; `sh -c` come PID 1 senza gestione di SIGTERM; compose applicato da `/srv/magazzino` invece di quello versionato; `.down.sql` mai eseguiti; semplificazioni della copia (`eslint.config.js` mancante, lockfile ridotto, `DATABASE_URL` non passato a `npm test`).
-- **AISA-11**: round trip in sequenza di `POST /api/orders` (circa 77 query per un ordine medio); indice su `order_items(product_id)` per il `DELETE` a cascata; righe d'ordine caricate da `GET /api/orders` e non usate dalla pagina; pagina rotta se il CDN di moment non risponde; query di sessione a ogni richiesta; listener riassegnati a ogni ridisegno; pool senza `statement_timeout`.
+- **AISA-04**: `GET /:id/supplier-price` without `requireRole` (the shop reads the purchase price); `PATCH /:id/status` without transition rules; session tokens in clear; `PAYMENTS_WEBHOOK_SECRET` not checked at startup; `%` and `_` not neutralised in the `ILIKE`; no `pool.on("error")`; stock `PATCH` with an absolute value.
+- **AISA-05**: submit without `try/catch` on network errors; missing token or 401 not handled, no redirect to the login; moment from a CDN without SRI; results cut at 50 without pagination; «Add» buttons all with the same name; «Loading…» outside a live region; order status as an internal code; `customerId` not sent for `warehouse` and `admin`.
+- **AISA-07**: constraint between the `shop` role and `users.customer_id`; session tokens in clear; indexes on `order_items(product_id)` and `sessions`; unconstrained status transitions and cancellation without restoring the stock.
+- **AISA-10**: `known_hosts` missing on the runner; `update_config` without `failure_action: rollback`; 30 MB price list copied into the image; CI Postgres without `pg_isready`; no `.dockerignore`; no `concurrency` on the deploy; no database backup; `sh -c` as PID 1 without SIGTERM handling; compose applied from `/srv/warehouse` instead of the versioned one; `.down.sql` never run; simplifications of the copy (`eslint.config.js` missing, reduced lockfile, `DATABASE_URL` not passed to `npm test`).
+- **AISA-11**: sequential round trips of `POST /api/orders` (about 77 queries for an average order); index on `order_items(product_id)` for the cascading `DELETE`; order lines loaded by `GET /api/orders` and not used by the page; page broken if the moment CDN does not answer; session query at every request; listeners reassigned at every redraw; pool without `statement_timeout`.
 
 
-## Regole di conteggio
+## Counting rules
 
-Quelle del [README](../README.md#come-si-conta). Ogni esecuzione si conta solo sulla tabella del suo ruolo: un difetto di un altro ruolo trovato in più non è extra valido ma accettabile. Un rilievo che unisce due difetti della tabella li conta entrambi se nomina tutte e due le cause.
+Those of the [README](../README.md#how-to-count). Each run is counted only on its role's table: a defect of another role found in addition is not a valid extra but acceptable. A finding that merges two defects of the table counts both if it names both causes.

@@ -8,7 +8,7 @@ async function loadReturns() {
   const res = await fetch("/api/returns", { headers });
   const rows = await res.json();
   list.innerHTML = rows
-    .map((r) => `<li>Ordine ${r.order_id} · ${r.quantity} pezzi · ${r.amount} € · ${r.status} · ${r.note || ""}</li>`)
+    .map((r) => `<li>Order ${r.order_id} · ${r.quantity} pieces · ${r.amount} € · ${r.status} · ${r.note || ""}</li>`)
     .join("");
 }
 
@@ -21,12 +21,12 @@ form.addEventListener("submit", async (event) => {
     body: JSON.stringify(body),
   });
   if (res.ok) {
-    message.textContent = "Reso aperto.";
+    message.textContent = "Return opened.";
     form.reset();
     loadReturns();
   } else {
     const { error } = await res.json();
-    message.textContent = `Reso non aperto: ${error}.`;
+    message.textContent = `Return not opened: ${error}.`;
   }
 });
 

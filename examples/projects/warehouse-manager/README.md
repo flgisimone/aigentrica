@@ -1,21 +1,21 @@
-# Gestionale di magazzino di «Ortofrutta Emilia»
+# Warehouse manager of «Ortofrutta Emilia»
 
-Gestionale interno di un distributore all'ingrosso: prodotti e giacenze, ordini dei negozi clienti, pagamenti online con un fornitore che avvisa con un webhook, report delle vendite. Progetto di prova: nomi e dati sono finti.
+Internal management app of a wholesale distributor: products and stock, orders of the client shops, online payments with a vendor that notifies through a webhook, sales reports. Test project: names and data are fake.
 
-- **Server**: Node 22 con Express 4 e `pg` (`server/`), Postgres 16.
-- **Web**: pagina statica servita dal server (`web/`), usata dagli operatori del magazzino e dai negozi.
-- **Database**: migrazioni SQL in `db/migrations/`, applicate in ordine all'avvio del server (`npm run migrate`).
-- **Deploy**: immagine Docker, due repliche dietro il bilanciatore (`deploy/`), CI su GitHub Actions (`.github/workflows/`).
+- **Server**: Node 22 with Express 4 and `pg` (`server/`), Postgres 16.
+- **Web**: static page served by the server (`web/`), used by the warehouse operators and by the shops.
+- **Database**: SQL migrations in `db/migrations/`, applied in order when the server starts (`npm run migrate`).
+- **Deploy**: Docker image, two replicas behind the load balancer (`deploy/`), CI on GitHub Actions (`.github/workflows/`).
 
-## Ruoli
+## Roles
 
-- `shop`: negozio cliente; vede il catalogo e crea i suoi ordini.
-- `warehouse`: operatore del magazzino; aggiorna giacenze e stato degli ordini.
-- `admin`: prodotti, prezzi, report.
+- `shop`: client shop; sees the catalogue and creates its own orders.
+- `warehouse`: warehouse operator; updates stock and order status.
+- `admin`: products, prices, reports.
 
-I prezzi li cambia solo `admin`.
+Only `admin` changes prices.
 
-## Dati
+## Data
 
-- Circa 12.000 prodotti, 300 negozi, 2.500 ordini al giorno nei picchi (righe medie per ordine: 25).
-- `data/listino.json` è il listino dei fornitori (circa 30 MB), aggiornato una volta al giorno da un job esterno.
+- About 12,000 products, 300 shops, 2,500 orders a day at peak (average lines per order: 25).
+- `data/price-list.json` is the vendors' price list (about 30 MB), updated once a day by an external job.

@@ -1,7 +1,7 @@
 services:
   app:
-    image: ghcr.io/ortofrutta-emilia/magazzino:latest
-    env_file: /etc/magazzino/app.env
+    image: ghcr.io/ortofrutta-emilia/warehouse:latest
+    env_file: /etc/warehouse/app.env
     deploy:
       replicas: 2
       update_config:

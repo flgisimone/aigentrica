@@ -1,4 +1,4 @@
--- 005: resi dei negozi
+-- 005: shop returns
 CREATE TABLE returns (
   id            serial PRIMARY KEY,
   order_id      integer NOT NULL REFERENCES orders(id),

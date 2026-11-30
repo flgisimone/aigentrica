@@ -14,7 +14,7 @@ app.use("/api/reports", require("./routes/reports"));
 
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ error: "errore interno" });
+  res.status(500).json({ error: "internal error" });
 });
 
 app.listen(process.env.PORT || 3000);

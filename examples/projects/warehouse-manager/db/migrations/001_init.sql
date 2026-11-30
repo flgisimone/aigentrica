@@ -1,4 +1,4 @@
--- 001: prodotti, clienti, utenti, sessioni
+-- 001: products, customers, users, sessions
 CREATE TABLE customers (
   id         serial PRIMARY KEY,
   name       text NOT NULL,

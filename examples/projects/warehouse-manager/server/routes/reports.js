@@ -4,7 +4,7 @@ const { requireRole } = require("../auth");
 
 const router = express.Router();
 
-// Vendite per prodotto in un intervallo di date (pagina «Report» dell'amministrazione).
+// Sales by product over a date range (the administration's «Reports» page).
 router.get("/sales", requireRole("admin"), async (req, res) => {
   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
   const { rows } = await pool.query(

@@ -11,7 +11,7 @@ function validSignature(raw, header) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-// Il fornitore dei pagamenti ritenta l'invio fino a 5 volte se non riceve 2xx entro 10 secondi.
+// The payments vendor retries the delivery up to 5 times if it does not get a 2xx within 10 seconds.
 router.post("/payments", async (req, res) => {
   if (!validSignature(req.body, req.get("x-signature"))) return res.status(400).end();
   const event = JSON.parse(req.body.toString("utf8"));

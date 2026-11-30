@@ -1,12 +1,12 @@
-// Prove di `init` (F18): file del progetto nuovo, segnaposto, subagent con il nome del progetto (con --subagents, F34), conflitti e git.
-// Il comando gira come lo lancia npx: server.ts con «init», da una cartella temporanea.
+// Tests of `init` (F18): files of the new project, placeholders, subagents with the project name (with --subagents, F34), conflicts and git.
+// The command runs as npx launches it: server.ts with «init», from a temporary folder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { AGENTS_DIR } from "./catalog.ts";
+import { AGENTS_DIR, subagentsDir } from "./catalog.ts";
 import { existingFiles, projectFiles, reminderCommand, subagentProject } from "./init.ts";
 import { checkProject } from "./check.ts";
 import { readPlan } from "./project.ts";
@@ -21,17 +21,16 @@ const identity = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_
 const init = (...args: string[]) =>
   spawnSync(process.execPath, [server, "init", "--lang", "it", ...args], { cwd: tmp, encoding: "utf8", env: { ...process.env, ...identity } });
 
-test("i subagent di AIgentrica nominano il progetto una volta sola, nella frase che init sostituisce", () => {
+test("AIgentrica's subagents name the project only once, in the sentence that init replaces", () => {
   const files = [...projectFiles("X", "/x", "2026-01-01", "linux", "it", true).keys()].filter((file) => file.startsWith(".claude/agents/"));
   assert.equal(files.length, 56);
-  const dir = join(AGENTS_DIR, "..");
-  for (const file of files) assert.equal(readFileSync(join(dir, file), "utf8").split(subagentProject("it")).length, 2, file);
+  for (const file of files) assert.equal(readFileSync(join(subagentsDir("it"), file.slice(".claude/agents/".length)), "utf8").split(subagentProject("it")).length, 2, file);
 });
 
-test("file del progetto: starter, agents/ del pacchetto, subagent e .mcp.json, senza segnaposto", () => {
+test("project files: starter, the package's agents/, subagents and .mcp.json, without placeholders", () => {
   const files = projectFiles("Prova App", "/tmp/prova", "2026-01-01", "linux", "it", true);
-  // I file di ruolo, le schede della biblioteca e i fonti.json dei reparti (F25).
-  const agents = readdirSync(AGENTS_DIR, { recursive: true }).filter((f) => /\.md$|(^|[\\/])fonti\.json$/.test(String(f))).length;
+  // Role files, library cards and the departments' sources.json (F25).
+  const agents = readdirSync(AGENTS_DIR, { recursive: true }).filter((f) => /\.md$|(^|[\\/])sources\.json$/.test(String(f))).length;
   assert.equal([...files.keys()].filter((file) => file.startsWith("agents/")).length, agents);
   assert.ok(files.has(".gitignore") && !files.has("gitignore"));
   assert.match(files.get("AGENTS.md")!, /graph_root: "\/tmp\/prova"/);
@@ -47,7 +46,7 @@ test("file del progetto: starter, agents/ del pacchetto, subagent e .mcp.json, s
   }
 });
 
-test("subagent solo con --subagents (F34-05): con il flag caricano il loro agente dal server per primo", () => {
+test("subagents only with --subagents (F34-05): with the flag they load their agent from the server first", () => {
   assert.ok(![...projectFiles("X", "/x", "2026-01-01", "linux", "it").keys()].some((file) => file.startsWith(".claude/agents/")));
   for (const lang of ["it", "en"] as const) {
     const files = [...projectFiles("X", "/x", "2026-01-01", "linux", lang, true)].filter(([file]) => file.startsWith(".claude/agents/"));
@@ -55,7 +54,7 @@ test("subagent solo con --subagents (F34-05): con il flag caricano il loro agent
     for (const [file, text] of files) {
       assert.match(text, /^tools: .+, mcp__aigentrica__agent, mcp__aigentrica__library$/m, file);
       assert.match(text, /^---\n[\s\S]+?\n---\n\n(Primo passo|First step): .+`mcp__aigentrica__agent`.+`A[A-Z]+-\d{2}`.+\n\n\S/, file);
-      // F41-03: un subagent ha un contesto suo, quindi chiede sempre le regole intere.
+      // F41-03: a subagent has its own context, so it always asks for the full rules.
       assert.match(text, /^(Primo passo|First step): .+`A[A-Z]+-\d{2}`, `full_rules` true /m, file);
     }
     const cto = new Map(files).get(".claude/agents/software/sw-cto.md")!;
@@ -63,10 +62,10 @@ test("subagent solo con --subagents (F34-05): con il flag caricano il loro agent
   }
 });
 
-test("init crea il progetto con git su main e develop, e il pannello ne legge il piano", () => {
+test("init creates the project with git on main and develop, and the panel reads its plan", () => {
   const result = init("nuovo", "--name", "Nuovo");
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(readdirSync(join(tmp, "nuovo", ".claude")), ["settings.json"], "senza --subagents in .claude/ solo il promemoria");
+  assert.deepEqual(readdirSync(join(tmp, "nuovo", ".claude")), ["settings.json"], "without --subagents only the reminder in .claude/");
   assert.equal(init("con-subagent", "--subagents").status, 0);
   assert.equal(readdirSync(join(tmp, "con-subagent", ".claude", "agents"), { recursive: true }).filter((f) => String(f).endsWith(".md")).length, 56);
   assert.match(result.stdout, /Progetto «Nuovo» creato/);
@@ -80,7 +79,7 @@ test("init crea il progetto con git su main e develop, e il pannello ne legge il
   assert.equal(plan.phases[0]?.id, "F0");
 });
 
-test("con un file già presente init non scrive nulla e dice quale", () => {
+test("with a file already there init writes nothing and says which", () => {
   const dir = join(tmp, "occupato");
   const first = init("occupato");
   assert.equal(first.status, 0, first.stderr);
@@ -92,12 +91,12 @@ test("con un file già presente init non scrive nulla e dice quale", () => {
   assert.throws(() => readdirSync(join(dir, "plan")));
 });
 
-test("argomenti non validi: due cartelle, nome vuoto", () => {
+test("invalid arguments: two folders, empty name", () => {
   assert.match(init("a", "b").stderr, /uso: aigentrica-mcp init/);
   assert.match(init("c", "--name", " ").stderr, /--name/);
 });
 
-test("init in inglese (F32): starter e subagent di starter/en/, agents/ intero, stessi file dell'italiano", () => {
+test("init in English (F32): starter and subagents from starter/en/, agents/ whole, the same files as Italian", () => {
   const it = projectFiles("X", "/x", "2026-01-01", "linux", "it", true);
   const en = projectFiles("Test App", "/tmp/test", "2026-01-01", "linux", "en", true);
   assert.deepEqual([...en.keys()].sort(), [...it.keys()].sort(), "stessi percorsi nelle due lingue");
@@ -117,7 +116,7 @@ test("init in inglese (F32): starter e subagent di starter/en/, agents/ intero, 
   }
 });
 
-test("init --lang en: il pannello legge il piano inglese senza problemi", () => {
+test("init --lang en: the panel reads the English plan without problems", () => {
   const result = spawnSync(process.execPath, [server, "init", "--lang", "en", "english", "--name", "English"], { cwd: tmp, encoding: "utf8", env: { ...process.env, ...identity } });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Project «English» created/);
@@ -128,7 +127,7 @@ test("init --lang en: il pannello legge il piano inglese senza problemi", () => 
   assert.equal(plan.openPhase?.goal.startsWith("a project that starts"), true);
 });
 
-test("init --existing (F35): scrive solo i file mancanti, salta gli altri e li elenca, niente commit", () => {
+test("init --existing (F35): writes only the missing files, skips the others and lists them, no commit", () => {
   const dir = join(tmp, "avviato");
   mkdirSync(join(dir, "agents", "mio"), { recursive: true });
   writeFileSync(join(dir, "CLAUDE.md"), "# Regole mie\n");
@@ -144,7 +143,7 @@ test("init --existing (F35): scrive solo i file mancanti, salta gli altri e li e
   assert.equal(readFileSync(join(dir, "CLAUDE.md"), "utf8"), "# Regole mie\n", "file dell'utente intatti");
   assert.equal(readFileSync(join(dir, ".gitignore"), "utf8"), "node_modules\n");
   assert.match(readFileSync(join(dir, "AGENTS.md"), "utf8"), /^# Regole per gli agenti/);
-  // Niente base tecnica di un progetto nuovo.
+  // No technical base of a new project.
   for (const file of [".github", ".nvmrc", ".env.example", join("plan", "00-base.md")]) assert.throws(() => readFileSync(join(dir, file)), file);
   assert.equal(spawnSync("git", ["log"], { cwd: dir, encoding: "utf8" }).status, 128, "nessun commit");
   const plan = readPlan(realpathSync(dir));
@@ -152,17 +151,17 @@ test("init --existing (F35): scrive solo i file mancanti, salta gli altri e li e
   assert.deepEqual(plan.phases, []);
   assert.match(plan.notice!, /non ha ancora fasi/);
   assert.match(readFileSync(join(dir, "plan", "README.md"), "utf8"), /`npx @aigentrica\/mcp init --existing`[\s\S]+Nessuna fase ancora/);
-  // Una seconda volta non scrive nulla e non si ferma.
+  // A second time it writes nothing and does not stop.
   const again = init("avviato", "--existing");
   assert.equal(again.status, 0, again.stderr);
   assert.match(again.stdout, /0 file nuovi/);
-  assert.match(again.stdout, /agents\/ \(\d+\)/, "i file di agents/ contati per cartella");
-  // F35-R2: un .mcp.json già presente non si dà per scritto.
+  assert.match(again.stdout, /agents\/ \(\d+\)/, "the agents/ files counted per folder");
+  // F35-R2: a .mcp.json already there is not reported as written.
   assert.match(again.stdout, /\.mcp\.json c'era già ed è stato saltato/);
   assert.doesNotMatch(result.stdout, /c'era già/);
 });
 
-test("init --existing in inglese: piano senza fasi con la stessa indicazione", () => {
+test("init --existing in English: plan without phases with the same hint", () => {
   for (const lang of ["it", "en"] as const) {
     const files = existingFiles(projectFiles("X", "/x", "2026-01-01", "linux", lang), lang);
     const plan = files.get("plan/README.md")!;
@@ -173,24 +172,24 @@ test("init --existing in inglese: piano senza fasi con la stessa indicazione", (
   }
 });
 
-test("promemoria (F39-01): hook UserPromptSubmit in .claude/settings.json, che stampa la riga della lingua; --no-reminder lo toglie", () => {
+test("reminder (F39-01): UserPromptSubmit hook in .claude/settings.json, which prints the language line; --no-reminder removes it", () => {
   for (const lang of ["it", "en"] as const) {
     const settings = JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", lang).get(".claude/settings.json")!);
     const command: string = settings.hooks.UserPromptSubmit[0].hooks[0].command;
     assert.equal(settings.hooks.UserPromptSubmit[0].hooks[0].type, "command", lang);
     assert.match(command, /^node -e "console\.log\('[\x20-\x7e]+'\)"$/, `${lang}: solo ASCII, uguale in sh, PowerShell e cmd`);
-    // Lo stesso comando in una shell vera stampa il testo, con gli accenti.
+    // The same command in a real shell prints the text, with the accents.
     const out = spawnSync(command, { shell: true, encoding: "utf8" });
     assert.equal(out.stdout.trim(), TEXTS[lang].init.reminder, lang);
   }
   assert.ok(!projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false).has(".claude/settings.json"));
-  assert.throws(() => reminderCommand("l'agente"), /caratteri della shell/);
+  assert.throws(() => reminderCommand("l'agente"), /shell characters/);
   const result = init("senza-promemoria", "--no-reminder");
   assert.equal(result.status, 0, result.stderr);
   assert.throws(() => readFileSync(join(tmp, "senza-promemoria", ".claude", "settings.json")));
 });
 
-test("reminder (F44-08): crea settings.json o aggiunge l'hook tenendo il resto, una volta sola; un file illeggibile resta com'è", () => {
+test("reminder (F44-08): creates settings.json or adds the hook keeping the rest, only once; an unreadable file stays as it is", () => {
   const reminder = (dir: string, lang = "it") => spawnSync(process.execPath, [server, "reminder", dir, "--lang", lang], { cwd: tmp, encoding: "utf8" });
   const read = (dir: string) => JSON.parse(readFileSync(join(tmp, dir, ".claude", "settings.json"), "utf8"));
   const ours = (lang: "it" | "en") => reminderCommand(TEXTS[lang].init.reminder);
@@ -207,13 +206,13 @@ test("reminder (F44-08): crea settings.json o aggiunge l'hook tenendo il resto, 
   assert.equal(reminder("rem-pieno").status, 0);
   result = reminder("rem-pieno", "en");
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /already in/, "il promemoria italiano conta anche per l'inglese");
+  assert.match(result.stdout, /already in/, "the Italian reminder counts for English too");
   assert.deepEqual(read("rem-pieno"), {
     permissions: { allow: ["Bash(ls)"] },
     hooks: { Stop: [{ hooks: [other] }], UserPromptSubmit: [{ hooks: [other] }, { hooks: [{ type: "command", command: ours("it") }] }] },
   });
 
-  // Rientro, fine riga e a capo finale del file restano quelli di prima: tab e CRLF senza a capo, 4 spazi con a capo.
+  // Indentation, line endings and final newline of the file stay as they were: tab and CRLF without newline, 4 spaces with newline.
   mkdirSync(join(tmp, "rem-stile", ".claude"), { recursive: true });
   const style = join(tmp, "rem-stile", ".claude", "settings.json");
   for (const [indent, eol, end] of [["\t", "\r\n", ""], ["    ", "\n", "\n"]] as const) {
@@ -234,7 +233,7 @@ test("reminder (F44-08): crea settings.json o aggiunge l'hook tenendo il resto, 
   }
 });
 
-test("init --existing con .claude/settings.json già presente: non lo tocca e dice come aggiungere il promemoria", () => {
+test("init --existing with .claude/settings.json already there: it does not touch it and says how to add the reminder", () => {
   const dir = join(tmp, "con-impostazioni");
   mkdirSync(join(dir, ".claude"), { recursive: true });
   writeFileSync(join(dir, ".claude", "settings.json"), "{}\n");

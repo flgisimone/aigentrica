@@ -1,11 +1,11 @@
-// Schermate del pannello locale per la pagina /pannello del sito (F47-02, script aggiunto dopo F48): un progetto di prova
-// creato con `init`, il server di questo repository avviato con un client MCP vero, la pagina fotografata con Playwright.
-// Uso: npm run -s panel-screenshots -- [--site ../aigentrica-site]
-// Scrive <site>/src/assets/pannello/pannello-<vista>-<lingua>.png, sette viste per lingua. Playwright e il Chrome installato
-// vengono dal repository del sito, come per i suoi e2e: qui non c'è una dipendenza in più.
-// Tutto avviene in cartelle temporanee: HOME (configurazione di AIgentrica) e CLAUDE_CONFIG_DIR (file di sessione finti)
-// non sono quelli dell'utente, e un `open` finto nel PATH impedisce al server di aprire il browser.
-// ponytail: il comando finto è uno script sh, quindi lo script gira su macOS e Linux; su Windows serve un open.cmd.
+// Screenshots of the local panel for the site's /pannello page (F47-02, script added after F48): a test project created
+// with `init`, this repository's server started with a real MCP client, the page photographed with Playwright.
+// Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site]
+// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, seven views per language. Playwright and the installed
+// Chrome come from the site repository, as for its e2e: no extra dependency here.
+// Everything happens in temporary folders: HOME (AIgentrica configuration) and CLAUDE_CONFIG_DIR (fake session files)
+// are not the user's, and a fake `open` in the PATH stops the server from opening the browser.
+// ponytail: the fake command is an sh script, so the script runs on macOS and Linux; on Windows an open.cmd is needed.
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,8 +18,8 @@ import { claudeProjectDir } from "../packages/mcp/src/usage.ts";
 
 type Lang = "it" | "en";
 
-// Le poche parti di Playwright che servono: i tipi stanno nel repository del sito.
-// Solo locator: la CSP del pannello non ammette `unsafe-eval`, e un'attesa scritta come stringa non girerebbe.
+// The few parts of Playwright that are needed: the types are in the site repository.
+// Only locators: the panel's CSP does not allow `unsafe-eval`, and a wait written as a string would not run.
 interface Locator {
   filter(options: { hasText: RegExp }): Locator;
   waitFor(options: { state: "visible"; timeout: number }): Promise<void>;
@@ -46,7 +46,7 @@ const out = join(site, "src", "assets", "pannello");
 const server = join(import.meta.dirname, "..", "packages", "mcp", "src", "server.ts");
 const { chromium } = (await import(pathToFileURL(join(site, "node_modules", "playwright", "index.mjs")).href)) as Playwright;
 
-/** I testi del progetto di prova in una lingua: piano, audit, compiti degli agenti, domanda. Nessun dato reale. */
+/** The texts of the test project in one language: plan, audit, agent tasks, question. No real data. */
 function fixture(lang: Lang) {
   const it = lang === "it";
   const row = (id: string, task: string, priority: string) => `| ${id} | ${task} | ${priority} |`;
@@ -142,7 +142,7 @@ const usage = { input_tokens: 50, output_tokens: 1500, cache_read_input_tokens: 
 const reply = (id: string, model: string, timestamp: string) => JSON.stringify({ type: "assistant", requestId: id, timestamp, message: { id: `msg_${id}`, model, content: [], usage } });
 const SUBAGENT_SESSION = "00000003-0000-4000-8000-000000000000";
 
-/** File di sessione finti di Claude Code: solo conteggi di token, modello e giorno, come quelli veri. */
+/** Fake Claude Code session files: only token counts, model and day, like the real ones. */
 function writeSessions(dir: string) {
   mkdirSync(dir, { recursive: true });
   const at = (day: number, i: number) => `2026-11-${day}T${String(9 + (i % 10)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}:00.000Z`;
@@ -152,7 +152,7 @@ function writeSessions(dir: string) {
   });
 }
 
-/** Un subagent finito: il pannello mostra solo quelli avviati dopo il server, quindi si scrive dopo la connessione. */
+/** A finished subagent: the panel shows only those started after the server, so it is written after the connection. */
 function writeSubagent(dir: string, description: string) {
   const sub = join(dir, SUBAGENT_SESSION, "subagents");
   mkdirSync(sub, { recursive: true });
@@ -190,7 +190,7 @@ async function shoot(lang: Lang, browser: Browser) {
     try {
       const opened = (await client.callTool({ name: "open_panel", arguments: {} })) as { content: { text: string }[] };
       const url = /https?:\/\/127\.0\.0\.1:\d+\/\S*/.exec(opened.content[0]!.text)?.[0];
-      if (!url) throw new Error("URL del pannello non trovato");
+      if (!url) throw new Error("panel URL not found");
       const base = new URL(url).origin;
       writeSubagent(claudeProjectDir(project, env), f.subagent);
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: "dark", permissions: ["notifications"] });
@@ -199,7 +199,7 @@ async function shoot(lang: Lang, browser: Browser) {
         await client.callTool({ name: "agent", arguments: { id, task } });
         if (i < f.agents.length - 1) await client.callTool({ name: "report", arguments: { id, summary: f.report } });
       }
-      // La domanda resta aperta: il client la aspetta finché non si chiude, e la pagina la mostra in Sessione.
+      // The question stays open: the client waits for it until it closes, and the page shows it in Session.
       void client.callTool({ name: "ask_user", arguments: f.question }, undefined, { timeout: 600_000 }).catch(() => {});
 
       const view = async (hash: string) => {
@@ -215,10 +215,10 @@ async function shoot(lang: Lang, browser: Browser) {
         await view(hash);
         await save(name);
       }
-      // La mappa a corsie della pagina Agenti (F52-03).
+      // The lane map of the Agents page (F52-03).
       await view("agents/map");
       await save("agents-map", 520);
-      // Avvisi: un id doppio nel backlog, come un errore di formato vero; il pannello lo mostra sopra la vista.
+      // Notices: a duplicate id in the backlog, like a real format error; the panel shows it above the view.
       const phaseFile = join(project, "plan", f.phaseFile);
       writeFileSync(phaseFile, readFileSync(phaseFile, "utf8").replace(f.tasks[3]!, `${f.tasks[3]!}\n${f.tasks[3]!}`));
       await view("plan");

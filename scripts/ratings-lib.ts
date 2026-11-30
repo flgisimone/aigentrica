@@ -1,6 +1,6 @@
-// Calcoli di `npm run ratings` (F20-08, F21-06): dalle righe della tabella `ratings` al riepilogo per agente e per
-// versione, alle anomalie e ai comandi di moderazione. Funzioni pure, senza database: lo script le chiama sulle righe
-// lette con il ruolo in sola lettura o con quello del moderatore.
+// Computations of `npm run ratings` (F20-08, F21-06): from the rows of the `ratings` table to the summary per agent and
+// per version, the anomalies and the moderation commands. Pure functions, without database: the script calls them on
+// the rows read with the read-only role or with the moderator's.
 
 export interface RatingRow {
   usage_id: string;
@@ -11,17 +11,17 @@ export interface RatingRow {
   created_at: string;
   publish_consent: boolean;
   comment_status: "pending" | "approved" | "rejected";
-  /** Voto anomalo escluso dalle medie (F21): resta nel database, non conta. */
+  /** Anomalous rating excluded from the averages (F21): it stays in the database, it does not count. */
   excluded: boolean;
 }
 
 export interface AgentSummary {
   agentId: string;
-  /** Solo i voti non esclusi. */
+  /** Only the ratings not excluded. */
   count: number;
   mean: number;
   excluded: number;
-  /** Voti da 1 a 5: distribution[0] conta gli 1. */
+  /** Ratings from 1 to 5: distribution[0] counts the 1s. */
   distribution: [number, number, number, number, number];
   byVersion: { version: string; count: number; mean: number }[];
   comments: { rating: number; version: string; date: string; status: string; text: string }[];
@@ -29,7 +29,7 @@ export interface AgentSummary {
 
 const mean = (values: number[]) => (values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : 0);
 
-/** Ordine semver semplice (x.y.z), le versioni più nuove prima. */
+/** Simple semver order (x.y.z), newest versions first. */
 function newerFirst(a: string, b: string): number {
   const pa = a.split(".").map(Number);
   const pb = b.split(".").map(Number);
@@ -37,13 +37,13 @@ function newerFirst(a: string, b: string): number {
   return 0;
 }
 
-/** Stato di un commento per il titolare: privato senza consenso, altrimenti lo stato della moderazione. */
+/** Status of a comment for the owner: private without consent, otherwise the moderation status. */
 export function commentStatus(r: Pick<RatingRow, "publish_consent" | "comment_status">): string {
-  if (!r.publish_consent) return "privato";
-  return { pending: "in attesa", approved: "pubblicato", rejected: "rifiutato" }[r.comment_status];
+  if (!r.publish_consent) return "private";
+  return { pending: "pending", approved: "published", rejected: "rejected" }[r.comment_status];
 }
 
-/** Un riepilogo per agente, dalla media più bassa: in cima gli agenti da correggere. I voti esclusi non contano. */
+/** One summary per agent, from the lowest average: the agents to fix at the top. Excluded ratings do not count. */
 export function summarize(rows: readonly RatingRow[]): AgentSummary[] {
   const byAgent = Map.groupBy(rows, (r) => r.agent_id);
   return [...byAgent]
@@ -77,29 +77,29 @@ export function summarize(rows: readonly RatingRow[]): AgentSummary[] {
     .sort((a, b) => a.mean - b.mean || b.count - a.count || a.agentId.localeCompare(b.agentId));
 }
 
-/** Righe di testo per il terminale: una testata per agente, le versioni, poi i commenti (il più recente prima). */
+/** Text lines for the terminal: a header per agent, the versions, then the comments (most recent first). */
 export function formatSummary(summaries: readonly AgentSummary[]): string[] {
-  if (summaries.length === 0) return ["Nessuna valutazione."];
+  if (summaries.length === 0) return ["No ratings."];
   const total = summaries.reduce((sum, s) => sum + s.count, 0);
-  const lines = [`${total} ${total === 1 ? "valutazione" : "valutazioni"} per ${summaries.length} ${summaries.length === 1 ? "agente" : "agenti"}.`];
+  const lines = [`${total} ${total === 1 ? "rating" : "ratings"} for ${summaries.length} ${summaries.length === 1 ? "agent" : "agents"}.`];
   for (const s of summaries) {
-    const excluded = s.excluded ? `  esclusi ${s.excluded}` : "";
+    const excluded = s.excluded ? `  excluded ${s.excluded}` : "";
     const average = s.count ? s.mean.toFixed(2) : "–";
-    lines.push("", `${s.agentId}  media ${average}  su ${s.count}  [${s.distribution.map((n, i) => `${i + 1}★ ${n}`).join("  ")}]${excluded}`);
-    for (const v of s.byVersion) lines.push(`  ${v.version}: media ${v.mean.toFixed(2)} su ${v.count}`);
+    lines.push("", `${s.agentId}  average ${average}  of ${s.count}  [${s.distribution.map((n, i) => `${i + 1}★ ${n}`).join("  ")}]${excluded}`);
+    for (const v of s.byVersion) lines.push(`  ${v.version}: average ${v.mean.toFixed(2)} of ${v.count}`);
     for (const c of s.comments) lines.push(`  - ${c.date} ${c.rating}★ (${c.version}) [${c.status}] ${c.text.replace(/\s+/g, " ")}`);
   }
   return lines;
 }
 
-// --- Anomalie (F21): da controllare a mano ed eventualmente escludere con --exclude. Nessuna esclusione automatica.
+// --- Anomalies (F21): to check by hand and possibly exclude with --exclude. No automatic exclusion.
 
-/** Picco: almeno SPIKE_VOTES voti allo stesso agente entro SPIKE_WINDOW_MS. */
+/** Spike: at least SPIKE_VOTES ratings to the same agent within SPIKE_WINDOW_MS. */
 export const SPIKE_VOTES = 5;
 export const SPIKE_WINDOW_MS = 60 * 60 * 1000;
 
 export interface Anomaly {
-  kind: "picco" | "commento duplicato";
+  kind: "spike" | "duplicate comment";
   detail: string;
   usageIds: string[];
 }
@@ -110,7 +110,7 @@ const normalize = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-/** Picchi di voti per agente e commenti uguali dopo la normalizzazione, fra i voti non ancora esclusi. */
+/** Rating spikes per agent and comments equal after normalization, among the ratings not yet excluded. */
 export function findAnomalies(rows: readonly RatingRow[]): Anomaly[] {
   const valid = rows.filter((r) => !r.excluded);
   const anomalies: Anomaly[] = [];
@@ -123,8 +123,8 @@ export function findAnomalies(rows: readonly RatingRow[]): Anomaly[] {
       while (j + 1 < sorted.length && time[j + 1]! - time[i]! < SPIKE_WINDOW_MS) j++;
       if (j - i + 1 >= SPIKE_VOTES) {
         anomalies.push({
-          kind: "picco",
-          detail: `${agentId}: ${j - i + 1} voti dalle ${sorted[i]!.created_at.slice(0, 16).replace("T", " ")} in meno di un'ora`,
+          kind: "spike",
+          detail: `${agentId}: ${j - i + 1} ratings from ${sorted[i]!.created_at.slice(0, 16).replace("T", " ")} in less than an hour`,
           usageIds: sorted.slice(i, j + 1).map((r) => r.usage_id),
         });
         i = j + 1;
@@ -137,8 +137,8 @@ export function findAnomalies(rows: readonly RatingRow[]): Anomaly[] {
     if (list.length < 2) continue;
     const agents = [...new Set(list.map((r) => r.agent_id))].join(", ");
     anomalies.push({
-      kind: "commento duplicato",
-      detail: `${list.length} volte (${agents}): «${text.slice(0, 60)}»`,
+      kind: "duplicate comment",
+      detail: `${list.length} times (${agents}): «${text.slice(0, 60)}»`,
       usageIds: list.map((r) => r.usage_id),
     });
   }
@@ -147,7 +147,7 @@ export function findAnomalies(rows: readonly RatingRow[]): Anomaly[] {
 
 export function formatAnomalies(anomalies: readonly Anomaly[]): string[] {
   if (anomalies.length === 0) return [];
-  const lines = ["", `Anomalie da controllare (${anomalies.length}): per escludere un voto, npm run ratings -- --exclude <codice>`];
+  const lines = ["", `Anomalies to check (${anomalies.length}): to exclude a rating, npm run ratings -- --exclude <code>`];
   for (const a of anomalies) {
     lines.push(`  ${a.kind}: ${a.detail}`);
     for (const id of a.usageIds) lines.push(`    ${id}`);
@@ -155,7 +155,7 @@ export function formatAnomalies(anomalies: readonly Anomaly[]): string[] {
   return lines;
 }
 
-// --- Comandi (F21): moderazione con il ruolo ratings_moderator, che può solo chiamare moderate_rating.
+// --- Commands (F21): moderation with the ratings_moderator role, which can only call moderate_rating.
 
 export type Action = "approve" | "reject" | "exclude" | "include" | "revoke" | "delete";
 
@@ -183,25 +183,25 @@ export function parseCommand(args: readonly string[]): Command {
 }
 
 export const USAGE = [
-  "Uso:",
-  "  npm run ratings                           riepilogo e anomalie (DATABASE_URL_READONLY)",
-  "  npm run ratings -- --moderate             commenti in attesa, uno per volta (DATABASE_URL_MODERATOR)",
-  "  npm run ratings -- --exclude <codice>     esclude un voto anomalo dalle medie",
-  "  npm run ratings -- --include <codice>     lo rimette nelle medie",
-  "  npm run ratings -- --revoke <codice>      l'utente ritira il consenso: il commento non si pubblica, il voto resta",
-  "  npm run ratings -- --delete <codice>      l'utente chiede di cancellare la valutazione",
+  "Usage:",
+  "  npm run ratings                           summary and anomalies (DATABASE_URL_READONLY)",
+  "  npm run ratings -- --moderate             pending comments, one at a time (DATABASE_URL_MODERATOR)",
+  "  npm run ratings -- --exclude <code>       excludes an anomalous rating from the averages",
+  "  npm run ratings -- --include <code>       puts it back in the averages",
+  "  npm run ratings -- --revoke <code>        the user withdraws consent: the comment is not published, the rating stays",
+  "  npm run ratings -- --delete <code>        the user asks to delete the rating",
 ];
 
-/** Esito di moderate_rating (aigentrica-site/db/002-reputation.sql) in italiano. */
+/** Outcome of moderate_rating (aigentrica-site/db/002-reputation.sql) as a message. */
 export function resultMessage(result: unknown): string {
   switch (result) {
     case "ok":
-      return "Fatto. Il sito si aggiorna entro un'ora.";
+      return "Done. The site updates within an hour.";
     case "not_found":
-      return "Nessuna valutazione con questo codice.";
+      return "No rating with this code.";
     case "not_publishable":
-      return "Questa valutazione non ha un commento con il consenso alla pubblicazione.";
+      return "This rating has no comment with consent to publication.";
     default:
-      return `Esito inatteso: ${String(result)}`;
+      return `Unexpected outcome: ${String(result)}`;
   }
 }

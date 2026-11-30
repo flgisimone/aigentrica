@@ -4,13 +4,13 @@ import { loadCatalog } from "../packages/mcp/src/catalog.ts";
 import { selectSquad } from "../packages/mcp/src/prompt.ts";
 import { flowSizes, sizesReport, tokens } from "./agent-text-lib.ts";
 
-test("flowSizes: ripetuti solo regole e biblioteca di un reparto già caricato (AISA-06 dopo AISA-01)", () => {
+test("flowSizes: only rules and library of a department already loaded are repeated (AISA-06 after AISA-01)", () => {
   const flow = flowSizes(selectSquad(loadCatalog()), "2026-11-25");
   assert.deepEqual(flow.map((f) => f.id), ["AIBPD-01", "AIWDA-01", "AIPCA-01", "AISA-01", "AISA-06"]);
   assert.deepEqual(flow.filter((f) => f.repeated > 0).map((f) => f.id), ["AISA-06"]);
   const last = flow.at(-1)!;
   assert.equal(last.repeated, last.sizes.rules + last.sizes.library);
-  // F41: AISA-06 riceve il riferimento, gli altri il testo intero di prima.
+  // F41: AISA-06 receives the reference, the others the whole text as before.
   assert.ok(last.total < last.before - 3000);
   for (const f of flow.slice(0, -1)) assert.equal(f.total, f.before, f.id);
 });

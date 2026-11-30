@@ -1,0 +1,65 @@
+# Phases and lessons
+
+Every completed phase of the AIgentrica plan with the lessons that use it as an example, or the note «no new concept». Format in [README.md](README.md).
+
+| Phase | Lessons |
+|---|---|
+| F0 | phases, cost |
+| F1 | no new concept |
+| F2 | no new concept |
+| F3 | orchestration |
+| F4 | prompts |
+| F5 | agents, mcp, safety |
+| F6 | safety |
+| F7 | no new concept |
+| F8 | no new concept |
+| F9 | no new concept |
+| F10 | safety |
+| F11 | no new concept |
+| F12 | context, cost |
+| F13 | language-model, models |
+| F14 | mcp |
+| F15 | phases |
+| F16 | phases |
+| F17 | no new concept |
+| F18 | phases |
+| F20 | safety |
+| F21 | no new concept |
+| F22 | no new concept |
+| F23 | mcp |
+| F24 | models, cost |
+| F25 | safety |
+| F26 | safety |
+| F27 | cost |
+| F28 | no new concept |
+| F29 | no new concept |
+| F30 | safety |
+| F31 | no new concept |
+| F32 | prompts |
+| F33 | no new concept |
+| F34 | orchestration |
+| F35 | phases, context |
+| F36 | no new concept |
+| F37 | models |
+| F38 | no new concept |
+| F39 | agents |
+| F40 | language-model, context, cost |
+| F41 | context, cost |
+| F42 | agents, phases |
+| F43 | no new concept |
+| F44 | no new concept |
+| F45 | mcp |
+| F46 | no new concept |
+| F47 | no new concept |
+| F48 | no new concept |
+| F49 | models |
+| F50 | models |
+| F51 | models |
+| F52 | orchestration |
+| F53 | no new concept |
+| F54 | no new concept |
+| F55 | no new concept |
+| F56 | no new concept |
+| F57 | no new concept |
+| F58 | mcp, context |
+| F59 | no new concept |

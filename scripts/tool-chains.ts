@@ -1,9 +1,9 @@
-// Catene di chiamate ai tool di AIgentrica nelle sessioni di Claude Code (F45-01): quante chiamate in fila fa il modello
-// e quanti byte dei risultati sono intermedi, cioè seguiti da un'altra chiamata. È la misura per decidere su Code Mode.
-// Uso: npm run -s tool-chains -- [<cartella progetto> ...] [--all] [--server <nome>] [--date AAAA-MM-GG]
-// Senza cartelle legge il progetto corrente; --all legge tutti i progetti di Claude Code. Senza --server conta i server
-// con «aigentrica» nel nome; con --server solo quello con quel nome. Stampa Markdown su stdout,
-// solo conteggi e byte.
+// Chains of calls to AIgentrica's tools in Claude Code sessions (F45-01): how many calls in a row the model makes and
+// how many result bytes are intermediate, that is followed by another call. It is the measure to decide on Code Mode.
+// Usage: npm run -s tool-chains -- [<project folder> ...] [--all] [--server <name>] [--date YYYY-MM-DD]
+// Without folders it reads the current project; --all reads all Claude Code projects. Without --server it counts the
+// servers with «aigentrica» in the name; with --server only the one with that name. It prints Markdown on stdout,
+// only counts and bytes.
 import { createReadStream } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { dirname, join } from "node:path";

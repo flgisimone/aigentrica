@@ -10,7 +10,7 @@ const SOURCE: Source = {
   url: "https://owasp.org/Top10/",
   domains: ["owasp.org"],
   update: "page",
-  access: "libero",
+  access: "free",
   checked: "2026-11-19",
 };
 const ROLES = new Set(["AICA-04", "AICA-05"]);
@@ -27,14 +27,14 @@ const CARD = [
   "",
 ].join("\n");
 
-test("le biblioteche dei cinque reparti: schede valide, fonti di livello 1 o 2, ruoli del reparto", () => {
+test("the libraries of the five departments: valid cards, level 1 or 2 sources, the department's roles", () => {
   const catalog = loadCatalog();
   const dir = findAgentsDir();
   for (const department of catalog) {
     const info = DEPARTMENTS.find((d) => d.code === department.code)!;
     const sources = loadSources(dir, info);
-    assert.ok(sources.length > 0, `${department.code}: fonti.json`);
-    assert.ok(department.library.length >= 3, `${department.code}: almeno tre schede`);
+    assert.ok(sources.length > 0, `${department.code}: sources.json`);
+    assert.ok(department.library.length >= 3, `${department.code}: at least three cards`);
     const ids = new Set(department.agents.map((a) => a.id));
     for (const card of department.library) {
       assert.ok(card.roles.every((r) => ids.has(r)), card.path);
@@ -43,8 +43,8 @@ test("le biblioteche dei cinque reparti: schede valide, fonti di livello 1 o 2, 
   }
 });
 
-test("parseCard: metadati, sezioni e fonte senza URL", () => {
-  const card = parseCard(CARD, "01-owasp-top-10-2025.md", "agents/x/biblioteca/01-owasp-top-10-2025.md", [SOURCE], ROLES);
+test("parseCard: metadata, sections and source without URL", () => {
+  const card = parseCard(CARD, "01-owasp-top-10-2025.md", "agents/x/it/library/01-owasp-top-10-2025.md", [SOURCE], ROLES);
   assert.equal(card.id, "owasp-top-10-2025");
   assert.equal(card.title, "OWASP Top 10:2025");
   assert.deepEqual(card.source, { id: "owasp-top10", name: "OWASP Top 10", level: 1 });
@@ -54,57 +54,57 @@ test("parseCard: metadati, sezioni e fonte senza URL", () => {
   assert.ok(!JSON.stringify(card).includes("https"));
 });
 
-test("parseCard: gli errori nominano il problema", () => {
-  const parse = (text: string, sources: Source[] = [SOURCE], file = "01-prova.md") => () => parseCard(text, file, "p", sources, ROLES);
-  assert.throws(parse(CARD, [SOURCE], "prova.md"), /NN-nome\.md/);
-  assert.throws(parse(CARD.replace("owasp-top10 ·", "altra ·")), /fonte «altra» non in fonti\.json/);
-  assert.throws(parse(CARD, [{ ...SOURCE, level: 3 }]), /livello 3: serve una fonte di livello 1 o 2/);
-  assert.throws(parse(CARD.replace("AICA-05", "AISA-02")), /ruoli non del reparto: AISA-02/);
-  assert.throws(parse(CARD.replace("2027-05-19", "2026-11-01")), /deve venire dopo/);
-  assert.throws(parse(CARD.replace("2027-05-19", "2027-02-30")), /AAAA-MM-GG/);
-  assert.throws(parse(CARD.replace(" · Ruoli: AICA-04, AICA-05", "")), /riga dei metadati/);
-  assert.throws(parse(CARD.replace("## Come si applica", "## Uso")), /sezioni/);
-  assert.throws(parse(CARD.replace("Sintesi.", "Vedi https://owasp.org")), /URL o link/);
+test("parseCard: errors name the problem", () => {
+  const parse = (text: string, sources: Source[] = [SOURCE], file = "01-test.md") => () => parseCard(text, file, "p", sources, ROLES);
+  assert.throws(parse(CARD, [SOURCE], "test.md"), /NN-name\.md/);
+  assert.throws(parse(CARD.replace("owasp-top10 ·", "other ·")), /source «other» not in sources\.json/);
+  assert.throws(parse(CARD, [{ ...SOURCE, level: 3 }]), /level 3: a level 1 or 2 source is needed/);
+  assert.throws(parse(CARD.replace("AICA-05", "AISA-02")), /roles not of the department: AISA-02/);
+  assert.throws(parse(CARD.replace("2027-05-19", "2026-11-01")), /must come after/);
+  assert.throws(parse(CARD.replace("2027-05-19", "2027-02-30")), /YYYY-MM-DD/);
+  assert.throws(parse(CARD.replace(" · Ruoli: AICA-04, AICA-05", "")), /metadata line/);
+  assert.throws(parse(CARD.replace("## Come si applica", "## Use")), /sections/);
+  assert.throws(parse(CARD.replace("Sintesi.", "See https://owasp.org")), /URL or link/);
 });
 
-test("urlProblems: solo https nei domini ammessi, senza credenziali né parametri segreti", () => {
+test("urlProblems: https only within the allowed domains, no credentials or secret parameters", () => {
   assert.deepEqual(urlProblems("https://owasp.org/Top10/", ["owasp.org"]), []);
   assert.deepEqual(urlProblems("https://cheatsheetseries.owasp.org/x", ["owasp.org"]), []);
   assert.deepEqual(urlProblems("https://example.org/feed?page=2", ["example.org"]), []);
   const cases: [string, RegExp][] = [
     ["http://owasp.org/", /https/],
-    ["https://owasp.org.evil.test/", /fuori/],
-    ["https://evilowasp.org/", /fuori/],
-    ["https://user:pw@owasp.org/", /credenziali/],
-    ["https://owasp.org:8443/", /porta/],
-    ["https://owasp.org/feed?api_key=x", /parametro/],
-    ["https://owasp.org/feed?access_token=x", /parametro/],
-    ["non un url", /non valido/],
+    ["https://owasp.org.evil.test/", /outside/],
+    ["https://evilowasp.org/", /outside/],
+    ["https://user:pw@owasp.org/", /credentials/],
+    ["https://owasp.org:8443/", /port/],
+    ["https://owasp.org/feed?api_key=x", /parameter/],
+    ["https://owasp.org/feed?access_token=x", /parameter/],
+    ["not a url", /invalid/],
   ];
   for (const [url, expected] of cases) assert.ok(urlProblems(url, ["owasp.org"]).some((p) => expected.test(p)), url);
 });
 
-test("sourceProblems: campi, livelli, accesso, feed e id unici", () => {
+test("sourceProblems: fields, levels, access, feeds and unique ids", () => {
   assert.deepEqual(sourceProblems([SOURCE]), []);
-  assert.deepEqual(sourceProblems([{ id: "iso-27001", name: "ISO/IEC 27001", level: "citata", domains: ["iso.org"], update: "page", access: "pagamento", checked: "2026-11-19" }]), []);
+  assert.deepEqual(sourceProblems([{ id: "iso-27001", name: "ISO/IEC 27001", level: "cited", domains: ["iso.org"], update: "page", access: "paid", checked: "2026-11-19" }]), []);
   const github = { ...SOURCE, id: "node", url: "https://nodejs.org/", domains: ["nodejs.org", "api.github.com"], update: "github", feed: "https://api.github.com/repos/nodejs/node/releases" };
   assert.deepEqual(sourceProblems([github]), []);
   const cases: [unknown, RegExp][] = [
-    [{}, /elenco/],
-    [[SOURCE, SOURCE], /id ripetuto/],
-    [[{ ...SOURCE, level: 4 }], /livello/],
-    [[{ ...SOURCE, access: "pagamento" }], /solo citata/],
-    [[{ ...SOURCE, url: undefined }], /url mancante/],
-    [[{ ...SOURCE, name: "Vedi www.x.test" }], /name con URL/],
-    [[{ ...SOURCE, nameEn: "See www.x.test" }], /nameEn con URL/],
-    [[{ ...SOURCE, nameEn: "" }], /nameEn mancante/],
-    [[{ ...SOURCE, extra: 1 }], /campo sconosciuto/],
-    [[{ ...SOURCE, update: "rss" }], /feed mancante/],
-    [[{ ...SOURCE, update: "rss", feed: "https://altro.test/rss" }], /feed dominio/],
-    [[{ ...github, feed: "https://api.github.com/repos/nodejs/node/tags" }], /feed github/],
-    [[{ ...SOURCE, feed: "https://owasp.org/rss" }], /feed senza/],
-    [[{ ...SOURCE, domains: ["https://owasp.org"] }], /domini/],
-    [[{ ...SOURCE, checked: "ieri" }], /checked/],
+    [{}, /list/],
+    [[SOURCE, SOURCE], /repeated id/],
+    [[{ ...SOURCE, level: 4 }], /level/],
+    [[{ ...SOURCE, access: "paid" }], /only cited/],
+    [[{ ...SOURCE, url: undefined }], /url missing/],
+    [[{ ...SOURCE, name: "See www.x.test" }], /name with URL/],
+    [[{ ...SOURCE, nameEn: "See www.x.test" }], /nameEn with URL/],
+    [[{ ...SOURCE, nameEn: "" }], /nameEn missing/],
+    [[{ ...SOURCE, extra: 1 }], /unknown field/],
+    [[{ ...SOURCE, update: "rss" }], /feed missing/],
+    [[{ ...SOURCE, update: "rss", feed: "https://other.test/rss" }], /feed domain/],
+    [[{ ...github, feed: "https://api.github.com/repos/nodejs/node/tags" }], /github feed/],
+    [[{ ...SOURCE, feed: "https://owasp.org/rss" }], /feed without/],
+    [[{ ...SOURCE, domains: ["https://owasp.org"] }], /domains/],
+    [[{ ...SOURCE, checked: "yesterday" }], /checked/],
   ];
   for (const [data, expected] of cases) {
     const problems = sourceProblems(data);
@@ -112,14 +112,14 @@ test("sourceProblems: campi, livelli, accesso, feed e id unici", () => {
   }
 });
 
-test("isDate e isExpired", () => {
+test("isDate and isExpired", () => {
   assert.ok(isDate("2028-02-29"));
   assert.ok(!isDate("2027-02-29"));
   assert.ok(!isExpired({ review: "2027-05-19" }, "2027-05-19"));
   assert.ok(isExpired({ review: "2027-05-19" }, "2027-05-20"));
 });
 
-test("parseCard in inglese: etichette inglesi, quelle italiane non valgono", () => {
+test("parseCard in English: English labels, the Italian ones are not valid", () => {
   const en = CARD.replace("Fonte:", "Source:").replace("Versione:", "Version:").replace("Verificata il:", "Verified on:")
     .replace("Da ricontrollare entro:", "Recheck by:").replace("Ruoli:", "Roles:").replace("## Nozione", "## Notion").replace("## Come si applica", "## How it applies");
   const card = parseCard(en, "01-owasp-top-10-2025.md", "p", [SOURCE], ROLES, "en");
@@ -128,11 +128,11 @@ test("parseCard in inglese: etichette inglesi, quelle italiane non valgono", () 
   assert.throws(() => parseCard(CARD, "01-x.md", "p", [SOURCE], ROLES, "en"), /Source · Version/);
 });
 
-test("nameEn (F32): le schede inglesi usano il nome inglese della fonte, quelle italiane il nome", () => {
+test("nameEn (F32): English cards use the source's English name, Italian cards the name", () => {
   const source = { ...SOURCE, name: "OWASP, progetto", nameEn: "OWASP, project" };
   const en = CARD.replace("Fonte:", "Source:").replace("Versione:", "Version:").replace("Verificata il:", "Verified on:")
     .replace("Da ricontrollare entro:", "Recheck by:").replace("Ruoli:", "Roles:").replace("## Nozione", "## Notion").replace("## Come si applica", "## How it applies");
   assert.equal(parseCard(en, "01-x.md", "p", [source], ROLES, "en").source.name, "OWASP, project");
   assert.equal(parseCard(CARD, "01-x.md", "p", [source], ROLES).source.name, "OWASP, progetto");
-  assert.equal(parseCard(en, "01-x.md", "p", [SOURCE], ROLES, "en").source.name, "OWASP Top 10", "senza nameEn vale name");
+  assert.equal(parseCard(en, "01-x.md", "p", [SOURCE], ROLES, "en").source.name, "OWASP Top 10", "without nameEn, name applies");
 });

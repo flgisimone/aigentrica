@@ -1,4 +1,4 @@
-// Catalogo di AIgentrica: reparti e agenti letti dai file di agents/.
+// AIgentrica's catalogue: departments and agents read from the files in agents/.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DEPARTMENTS, type DepartmentCode, type DepartmentInfo, type Lang, type Model } from "./departments.ts";
@@ -10,122 +10,121 @@ export { isExpired, type Card, type Source, type SourceLevel } from "./library.t
 export type { Section } from "./markdown.ts";
 
 export interface Agent {
-  /** Es. «AISA-02». */
+  /** E.g. «AISA-02». */
   id: string;
-  /** Es. «ALTAIR». */
+  /** E.g. «ALTAIR». */
   star: string;
-  /** Numero del file di ruolo: 1 è il direttore. */
+  /** Number of the role file: 1 is the director. */
   number: number;
-  /** Nome del file senza numero ed estensione, es. «senior-software-architect». */
+  /** File name without number and extension, e.g. «senior-software-architect». */
   slug: string;
   department: DepartmentCode;
-  /** Titolo del ruolo, dal «# …» del file. */
+  /** Role title, from the file's «# …». */
   role: string;
   intro: string;
   sections: Section[];
-  /** Percorso del file rispetto alla root del repository. */
+  /** Path of the file relative to the repository root. */
   source: string;
-  /** Modello consigliato (F24); «inherit» se il ruolo non è stato misurato. */
+  /** Recommended model (F24); «inherit» if the role has not been measured. */
   model: Model;
 }
 
 export interface Department extends Omit<DepartmentInfo, "stars" | "models" | "summary"> {
-  /** Cosa fa il reparto, in una riga, nella lingua del catalogo. */
+  /** What the department does, in one line, in the catalogue's language. */
   summary: string;
-  /** Sigla in minuscolo, per l'indirizzo della pagina: es. «aisa». */
+  /** Lowercase acronym, for the page address: e.g. «aisa». */
   slug: string;
-  /** Introduzione del README. */
+  /** README introduction. */
   mission: string;
-  /** «## Flusso di lavoro» («## Workflow» in inglese) del README, in Markdown. */
+  /** The README's «## Workflow» («## Flusso di lavoro» in Italian), in Markdown. */
   workflow: string;
-  /** «## Collaborazione con le altre agenzie» («## Collaboration with the other agencies») del README, in Markdown. */
+  /** The README's «## Collaboration with the other agencies» («## Collaborazione con le altre agenzie»), in Markdown. */
   collaboration: string;
-  /** 00-common-rules.md: introduzione e sezioni. */
+  /** 00-common-rules.md: introduction and sections. */
   rules: { intro: string; sections: Section[] };
   agents: Agent[];
   director: Agent;
-  /** Schede della biblioteca (F25), in ordine di numero; vuota se il reparto non ha biblioteca/. */
+  /** Library cards (F25), in number order; empty if the department has no library/. */
   library: Card[];
 }
 
-// Sezioni del README che il catalogo legge, per lingua.
+// README sections the catalogue reads, per language.
 const README_SECTIONS: Record<Lang, { workflow: string; collaboration: string }> = {
   it: { workflow: "Flusso di lavoro", collaboration: "Collaborazione con le altre agenzie" },
   en: { workflow: "Workflow", collaboration: "Collaboration with the other agencies" },
 };
-/** Sottocartella dei file inglesi in ogni agenzia, con gli stessi nomi di quelli italiani. */
-const EN_FOLDER = "en";
 
 const ROLE_FILE = /^(\d{2})-([a-z0-9-]+)\.md$/;
 
 /**
- * Cerca la cartella agents/ risalendo da `from`.
- * Serve dentro il repository (sito, test, sviluppo). Il server MCP non la usa: passa a loadCatalog una cartella
- * fissa, perché la cartella corrente è il progetto dell'utente (packages/mcp/src/server.ts).
+ * Finds the agents/ folder walking up from `from`.
+ * Used inside the repository (website, tests, development). The MCP server does not use it: it passes loadCatalog a
+ * fixed folder, because the current folder is the user's project (packages/mcp/src/server.ts).
  */
 export function findAgentsDir(from: string = process.cwd()): string {
-  // turbopackIgnore: il sito legge il catalogo solo al build (pagine pre-generate), quindi Next non deve tracciare
-  // l'intero repository nel pacchetto server. Un MCP remoto in Next dovrà includere agents/ esplicitamente.
+  // turbopackIgnore: the website reads the catalogue only at build time (pre-generated pages), so Next must not trace
+  // the whole repository into the server bundle. A remote MCP in Next will have to include agents/ explicitly.
   let dir = resolve(/*turbopackIgnore: true*/ from);
   for (;;) {
     const candidate = join(dir, "agents");
     if (existsSync(join(candidate, DEPARTMENTS[0]!.folder))) return candidate;
     const parent = dirname(dir);
-    if (parent === dir) throw new Error(`cartella agents/ non trovata risalendo da ${from}`);
+    if (parent === dir) throw new Error(`agents/ folder not found walking up from ${from}`);
     dir = parent;
   }
 }
 
 /**
- * Reparti e agenti nella lingua `lang`. In inglese legge anche l'italiano e si ferma se un file non ha il gemello o se i
- * due gemelli non hanno la stessa struttura (twinProblems).
+ * Departments and agents in the language `lang`. In English it also reads Italian and stops if a file has no twin or
+ * if the two twins do not have the same structure (twinProblems).
  */
 export function loadCatalog(agentsDir: string = findAgentsDir(), lang: Lang = "it"): Department[] {
   const catalog = DEPARTMENTS.map((info) => loadDepartment(agentsDir, info, lang));
   if (lang === "en") {
     const problems = twinProblems(DEPARTMENTS.map((info) => loadDepartment(agentsDir, info, "it")), catalog);
-    if (problems.length > 0) throw new Error(`file inglesi diversi dagli italiani: ${problems.join("; ")}`);
+    if (problems.length > 0) throw new Error(`English files differ from the Italian ones: ${problems.join("; ")}`);
   }
   return catalog;
 }
 
-/** Le differenze di struttura fra il catalogo italiano e quello inglese; vuoto se ogni file ha il gemello giusto. */
+/** The structural differences between the Italian and English catalogues; empty if every file has the right twin. */
 export function twinProblems(it: readonly Department[], en: readonly Department[]): string[] {
   const problems: string[] = [];
   const differ = (where: string, what: string, a: unknown, b: unknown) => {
-    if (JSON.stringify(a) !== JSON.stringify(b)) problems.push(`${where}: ${what} diversi (${JSON.stringify(a)} / ${JSON.stringify(b)})`);
+    if (JSON.stringify(a) !== JSON.stringify(b)) problems.push(`${where}: different ${what} (${JSON.stringify(a)} / ${JSON.stringify(b)})`);
   };
   it.forEach((dIt, index) => {
     const dEn = en[index]!;
-    differ(dIt.code, "regole comuni: numero di sezioni", dIt.rules.sections.length, dEn.rules.sections.length);
+    differ(dIt.code, "number of common rules sections", dIt.rules.sections.length, dEn.rules.sections.length);
     dIt.agents.forEach((aIt, i) => {
       const aEn = dEn.agents[i]!;
-      differ(aEn.source, "nome del file", aIt.slug, aEn.slug);
-      differ(aEn.source, "numero di sezioni", aIt.sections.length, aEn.sections.length);
+      differ(aEn.source, "file name", aIt.slug, aEn.slug);
+      differ(aEn.source, "number of sections", aIt.sections.length, aEn.sections.length);
     });
-    // La versione no: è un testo, a volte con parole («Decreto legislativo …») che si traducono.
+    // Not the version: it is a text, sometimes with words («Decreto legislativo …») that get translated.
     const shape = (cards: readonly Card[]) => cards.map((c) => [c.id, c.source.id, c.verified, c.review, c.roles]);
-    differ(dIt.code, "schede della biblioteca (id, fonte, date, ruoli)", shape(dIt.library), shape(dEn.library));
+    differ(dIt.code, "library cards (id, source, dates, roles)", shape(dIt.library), shape(dEn.library));
   });
   return problems;
 }
 
 function loadDepartment(agentsDir: string, info: DepartmentInfo, lang: Lang): Department {
-  const base = lang === "en" ? `${info.folder}/${EN_FOLDER}` : info.folder;
+  // F59: each language in its own folder, agents/<agency>/it/ and agents/<agency>/en/, with the same file names.
+  const base = `${info.folder}/${lang}`;
   const folder = join(agentsDir, base);
-  if (!existsSync(folder)) throw new Error(`${info.code}: cartella agents/${base}/ mancante`);
+  if (!existsSync(folder)) throw new Error(`${info.code}: folder agents/${base}/ missing`);
   const files = readdirSync(folder)
     .map((file) => ROLE_FILE.exec(file))
     .filter((match): match is RegExpExecArray => match !== null && match[1] !== "00")
     .sort((a, b) => a[1]!.localeCompare(b[1]!));
 
   if (files.length !== info.stars.length) {
-    throw new Error(`${info.code}: ${files.length} file di ruolo in agents/${base}/ ma ${info.stars.length} nomi in codice`);
+    throw new Error(`${info.code}: ${files.length} role files in agents/${base}/ but ${info.stars.length} code names`);
   }
 
   const agents = files.map((match, index): Agent => {
     const number = Number(match[1]);
-    if (number !== index + 1) throw new Error(`${info.code}: numerazione dei file non continua a ${match[0]}`);
+    if (number !== index + 1) throw new Error(`${info.code}: file numbering not continuous at ${match[0]}`);
     const { title, intro, sections } = parseRole(readFileSync(join(folder, match[0]), "utf8"));
     return {
       id: `${info.code}-${match[1]}`,
@@ -143,13 +142,13 @@ function loadDepartment(agentsDir: string, info: DepartmentInfo, lang: Lang): De
 
   const read = (file: string): string => {
     const path = join(folder, file);
-    if (!existsSync(path)) throw new Error(`${info.code}: agents/${base}/${file} mancante`);
+    if (!existsSync(path)) throw new Error(`${info.code}: agents/${base}/${file} missing`);
     return readFileSync(path, "utf8");
   };
   const readme = parseRole(read("README.md"));
   const readmeSection = (heading: string): string => {
     const body = readme.sections.find((s) => s.heading === heading)?.body;
-    if (!body) throw new Error(`${info.code}: README.md senza «## ${heading}»`);
+    if (!body) throw new Error(`${info.code}: README.md without «## ${heading}»`);
     return body;
   };
   const { intro, sections } = parseRole(read("00-common-rules.md"));
@@ -171,10 +170,10 @@ function loadDepartment(agentsDir: string, info: DepartmentInfo, lang: Lang): De
   };
 }
 
-const LIBRARY = "biblioteca";
-const SOURCES = "fonti.json";
+const LIBRARY = "library";
+const SOURCES = "sources.json";
 
-/** Le fonti ammesse di un reparto, da fonti.json; vuoto se il file non c'è. Contengono URL: mai al modello. */
+/** A department's approved sources, from sources.json; empty if the file is missing. They hold URLs: never to the model. */
 export function loadSources(agentsDir: string, info: DepartmentInfo): Source[] {
   const path = join(agentsDir, info.folder, SOURCES);
   if (!existsSync(path)) return [];
@@ -184,14 +183,14 @@ export function loadSources(agentsDir: string, info: DepartmentInfo): Source[] {
 function loadLibrary(agentsDir: string, base: string, info: DepartmentInfo, roles: ReadonlySet<string>, lang: Lang): Card[] {
   const dir = join(agentsDir, base, LIBRARY);
   if (!existsSync(dir)) return [];
-  // fonti.json è uno solo per reparto, nella cartella italiana: le fonti non cambiano con la lingua.
+  // One sources.json per department, at the department root: sources do not change with the language.
   const sources = loadSources(agentsDir, info);
   const files = readdirSync(dir).filter((file) => file.endsWith(".md")).sort();
   const cards = files.map((file) => parseCard(readFileSync(join(dir, file), "utf8"), file, `agents/${base}/${LIBRARY}/${file}`, sources, roles, lang));
   cards.forEach((card, index) => {
-    if (card.number !== index + 1) throw new Error(`${info.code}: numerazione delle schede non continua a ${card.path}`);
+    if (card.number !== index + 1) throw new Error(`${info.code}: card numbering not continuous at ${card.path}`);
   });
   const ids = new Set(cards.map((c) => c.id));
-  if (ids.size !== cards.length) throw new Error(`${info.code}: due schede con lo stesso nome`);
+  if (ids.size !== cards.length) throw new Error(`${info.code}: two cards with the same name`);
   return cards;
 }

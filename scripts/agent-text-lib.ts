@@ -1,6 +1,6 @@
-// Misure di F40 (baseline del contesto): byte dei testi che il server MCP restituisce, dalle stesse funzioni che li
-// compongono. I token sono una stima (byte / 4), scritta come tale accanto al numero: un conteggio esatto chiederebbe
-// il tokenizer di un provider, con una chiave.
+// F40 measurements (context baseline): bytes of the texts the MCP server returns, from the same functions that compose
+// them. Tokens are an estimate (bytes / 4), written as such next to the number: an exact count would need a
+// provider's tokenizer, with a key.
 import { cardText, agentList, agentSizes, COMPONENTS, findAgent, promptName, selectSquad, type Component, type Found, type SquadDepartment } from "../packages/mcp/src/prompt.ts";
 import { loadCatalog } from "../packages/mcp/src/catalog.ts";
 import { setLang, T, type Lang } from "../packages/mcp/src/texts/index.ts";
@@ -9,14 +9,14 @@ const LABELS: Record<Component, string> = {
   frame: "Cornice",
   rules: "Regole comuni",
   role: "Ruolo",
-  library: "Biblioteca",
+  library: "Library",
   task: "Compito",
-  closing: "Resoconto e valutazione",
+  closing: "Report and rating",
 };
 
 /**
- * Il flusso di orchestrazione-newsletter come l'ha percorso la prova di F34 (examples/risultati/2026-11-22-orchestrazione.md):
- * i direttori di business, design e privacy, poi il direttore software e lo specialista che scrive il codice.
+ * The orchestration-newsletter flow as the F34 test went through it (examples/README.md, «F34: orchestration»):
+ * the business, design and privacy directors, then the software director and the specialist who writes the code.
  */
 export const FLOW = ["AIBPD-01", "AIWDA-01", "AIPCA-01", "AISA-01", "AISA-06"] as const;
 
@@ -30,15 +30,15 @@ const table = (head: readonly string[], rows: readonly (readonly (string | numbe
 const total = (sizes: Record<Component, number>) => sum(Object.values(sizes));
 
 /**
- * Byte del testo di ogni agente del flusso, come lo compone il server da F41 (regole e indice di un reparto già caricato
- * come riferimento, `known`), e la quota ripetuta: regole e biblioteca di un reparto già caricato. `before` è lo stesso
- * agente con il testo intero, senza la memoria delle regole.
+ * Bytes of the text of every agent in the flow, as the server composes it since F41 (rules and index of a department
+ * already loaded as a reference, `known`), and the repeated share: rules and library of a department already loaded.
+ * `before` is the same agent with the whole text, without the memory of the rules.
  */
 export function flowSizes(catalog: readonly SquadDepartment[], date: string) {
   const seen = new Set<string>();
   return FLOW.map((id) => {
     const found = findAgent(catalog, id)!;
-    // Le opzioni predefinite del server con un client che ha i moduli (Claude Code): pannello sì, valutazione nel modulo.
+    // The server's default options with a client that has forms (Claude Code): panel on, rating in the form.
     const known = seen.has(found.department.code);
     const sizes = agentSizes(found, undefined, { report: true, date, known });
     const before = total(agentSizes(found, undefined, { report: true, date }));
@@ -66,22 +66,22 @@ function section(lang: Lang, date: string): string {
   const catalog = selectSquad(loadCatalog(lang));
   const out: string[] = [`## ${lang === "it" ? "Italiano" : "Inglese"}`];
 
-  // Il caso più pesante, come la soglia dei 10 KB: resoconto e valutazione nel testo, nessun compito.
+  // The heaviest case, like the 10 KB threshold: report and rating in the text, no task.
   const agents = catalog.flatMap((department) =>
     department.agents.map((agent) => ({ department, agent, sizes: agentSizes({ department, agent }, undefined, { ratings: true, report: true, date }) })),
   );
   out.push(
-    "### Per agente (byte; resoconto e valutazione inclusi, senza compito)",
+    "### Per agent (bytes; report and rating included, without task)",
     table(
-      ["Agente", "Totale", "~token", ...COMPONENTS.map((c) => LABELS[c])],
+      ["Agent", "Total", "~tokens", ...COMPONENTS.map((c) => LABELS[c])],
       agents.map(({ agent, sizes }) => [agent.id, total(sizes), tokens(total(sizes)), ...COMPONENTS.map((c) => sizes[c])]),
     ),
   );
 
   out.push(
-    "### Per reparto (media sugli agenti)",
+    "### Per department (average over the agents)",
     table(
-      ["Reparto", "Agenti", "Totale medio", "~token", "Regole comuni", "Quota delle regole", "Ruolo medio", "Biblioteca media"],
+      ["Department", "Agents", "Average total", "~tokens", "Common rules", "Rules share", "Average role", "Average library"],
       catalog.map((d) => {
         const mine = agents.filter((a) => a.department.code === d.code);
         const avg = (pick: (s: Record<Component, number>) => number) => Math.round(sum(mine.map((a) => pick(a.sizes))) / mine.length);
@@ -95,16 +95,16 @@ function section(lang: Lang, date: string): string {
   const flowTotal = sum(flow.map((f) => f.total));
   const repeated = sum(flow.map((f) => f.repeated));
   const before = sum(flow.map((f) => f.before));
-  // Le istruzioni della 0.13.0 non sono più nel codice: il numero viene dalla baseline di F40 (it 2658, en 2590 byte).
+  // The 0.13.0 instructions are no longer in the code: the number comes from the F40 baseline (it 2658, en 2590 bytes).
   const instr0 = lang === "it" ? 2658 : 2590;
   const list = Buffer.byteLength(agentList(catalog));
   const instr = Buffer.byteLength(instructions(catalog, true, true));
   out.push(
-    "### Flusso di orchestrazione-newsletter (pannello sì, valutazione con il modulo, senza compito)",
+    "### orchestration-newsletter flow (panel on, rating with the form, without task)",
     table(
-      ["Testo", "Byte", "~token", ...COMPONENTS.map((c) => LABELS[c]), "Ripetuto"],
+      ["Text", "Bytes", "~tokens", ...COMPONENTS.map((c) => LABELS[c]), "Repeated"],
       [
-        ["Istruzioni del server", instr, tokens(instr), ...COMPONENTS.map(() => ""), ""],
+        ["Server instructions", instr, tokens(instr), ...COMPONENTS.map(() => ""), ""],
         ["list_agents", list, tokens(list), ...COMPONENTS.map(() => ""), ""],
         ...flow.map((f) => [`agent ${f.id}`, f.total, tokens(f.total), ...COMPONENTS.map((c) => f.sizes[c]), f.repeated]),
         [
@@ -116,14 +116,14 @@ function section(lang: Lang, date: string): string {
         ],
       ],
     ),
-    `Testo degli agenti nel flusso: ${flowTotal} byte, di cui regole comuni ${sum(flow.map((f) => f.sizes.rules))} (${pct(sum(flow.map((f) => f.sizes.rules)), flowTotal)}) e ripetuti ${repeated} (${pct(repeated, flowTotal)}: il riferimento a regole e biblioteca di un reparto già caricato). Le schede lette con \`library\` dipendono dal modello e non sono contate.`,
-    `Senza la memoria delle regole (ogni agente con il testo intero, gli altri testi come oggi): agenti ${before} byte, flusso ${instr + list + before} byte (~${tokens(instr + list + before)} token). Differenza: ${before - flowTotal} byte (${pct(before - flowTotal, instr + list + before)} del flusso). Rispetto alla baseline di F40 (0.13.0) le istruzioni del server pesano ${instr - instr0} byte in più, per la frase su full_rules e i passaggi di consegne.`,
+    `Text of the agents in the flow: ${flowTotal} bytes, of which common rules ${sum(flow.map((f) => f.sizes.rules))} (${pct(sum(flow.map((f) => f.sizes.rules)), flowTotal)}) and repeated ${repeated} (${pct(repeated, flowTotal)}: the reference to rules and library of a department already loaded). The cards read with \`library\` depend on the model and are not counted.`,
+    `Without the memory of the rules (every agent with the whole text, the other texts as today): agents ${before} bytes, flow ${instr + list + before} bytes (~${tokens(instr + list + before)} tokens). Difference: ${before - flowTotal} bytes (${pct(before - flowTotal, instr + list + before)} of the flow). Compared with the F40 baseline (0.13.0) the server instructions weigh ${instr - instr0} bytes more, for the sentence on full_rules and the handovers.`,
   );
 
   out.push(
-    "### Uno specialista in più di un reparto già caricato (media sugli specialisti)",
+    "### One more specialist of a department already loaded (average over the specialists)",
     table(
-      ["Reparto", "Testo intero", "Con le regole già inviate", "Differenza", "~token risparmiati"],
+      ["Department", "Whole text", "With the rules already sent", "Difference", "~tokens saved"],
       catalog.map((d) => {
         const specialists = d.agents.filter((a) => a.number !== 1).map((agent) => ({ department: d, agent }));
         const avg = (known: boolean) => Math.round(sum(specialists.map((f) => total(agentSizes(f, undefined, { report: true, date, known })))) / specialists.length);
@@ -135,22 +135,22 @@ function section(lang: Lang, date: string): string {
 
   const chars = (panel: boolean, ratings: boolean) => instructions(catalog, panel, ratings).length;
   out.push(
-    "### Altri testi del server",
+    "### Other server texts",
     table(
-      ["Testo", "Byte", "~token", "Nota"],
+      ["Text", "Bytes", "~tokens", "Note"],
       [
-        ["Istruzioni, pannello e valutazioni", instr, tokens(instr), `${chars(true, true)} caratteri su 4096`],
-        ["Istruzioni, senza pannello né valutazioni", Buffer.byteLength(instructions(catalog, false, false)), tokens(Buffer.byteLength(instructions(catalog, false, false))), `${chars(false, false)} caratteri su 4096`],
-        ["list_agents, tutto il catalogo", list, tokens(list), `${catalog.length} reparti`],
+        ["Instructions, panel and ratings", instr, tokens(instr), `${chars(true, true)} characters out of 4096`],
+        ["Instructions, without panel or ratings", Buffer.byteLength(instructions(catalog, false, false)), tokens(Buffer.byteLength(instructions(catalog, false, false))), `${chars(false, false)} characters out of 4096`],
+        ["list_agents, the whole catalogue", list, tokens(list), `${catalog.length} departments`],
         ...catalog.map((d) => {
           const bytes = Buffer.byteLength(agentList(catalog, d.code));
-          return [`list_agents, ${d.code} (o squadra di un reparto)`, bytes, tokens(bytes), `${d.agents.length} agenti`];
+          return [`list_agents, ${d.code} (or a one-department team)`, bytes, tokens(bytes), `${d.agents.length} agents`];
         }),
       ],
     ),
-    "### Schede della biblioteca (tool library, una scheda)",
+    "### Library cards (library tool, one card)",
     table(
-      ["Reparto", "Schede", "Minimo", "Medio", "Massimo", "~token medi"],
+      ["Department", "Cards", "Minimum", "Average", "Maximum", "~average tokens"],
       catalog.map((d) => {
         const bytes = d.library.map((card) => Buffer.byteLength(cardText(card, date)));
         const mean = bytes.length ? Math.round(sum(bytes) / bytes.length) : 0;
@@ -161,10 +161,10 @@ function section(lang: Lang, date: string): string {
   return out.join("\n\n");
 }
 
-/** Il resoconto di --sizes: le stesse tabelle in italiano e in inglese, alla data `date`. */
+/** The --sizes report: the same tables in Italian and in English, at the date `date`. */
 export function sizesReport(date: string): string {
   const report = [
-    `Misure del ${date} con \`npm run -s agent-text -- --sizes --date ${date}\`. Byte misurati (UTF-8); «~token» è una stima, byte / 4.`,
+    `Measurements of ${date} with \`npm run -s agent-text -- --sizes --date ${date}\`. Measured bytes (UTF-8); «~tokens» is an estimate, bytes / 4.`,
     section("it", date),
     section("en", date),
   ].join("\n\n");

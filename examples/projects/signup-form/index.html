@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Workshop sign-up</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <img src="logo.svg" width="120" height="40" />
+    </header>
+    <main>
+      <h1>Sign up for Saturday's workshop</h1>
+      <p class="hint">There are 30 places. We send you a confirmation within a day.</p>
+      <form id="signup" novalidate>
+        <input id="name" name="name" type="text" placeholder="Full name" />
+        <input id="email" name="email" type="email" placeholder="Email" />
+        <select id="session" name="session">
+          <option value="">Session</option>
+          <option value="am">Morning (10–13)</option>
+          <option value="pm">Afternoon (15–18)</option>
+        </select>
+        <div class="button" id="submit">Sign me up</div>
+      </form>
+      <p id="done" hidden>Thank you, you are signed up.</p>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

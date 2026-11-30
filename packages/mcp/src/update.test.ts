@@ -4,7 +4,7 @@ import { fetchLatest, installKind, isNewer, updateMessage } from "./update.ts";
 
 const reply = (body: string, status = 200): typeof fetch => async () => new Response(body, { status });
 
-test("isNewer: confronto numerico di x.y.z, formati diversi mai più nuovi", () => {
+test("isNewer: numeric comparison of x.y.z, different formats never newer", () => {
   assert.equal(isNewer("0.6.1", "0.6.0"), true);
   assert.equal(isNewer("0.10.0", "0.9.9"), true);
   assert.equal(isNewer("1.0.0", "0.99.0"), true);
@@ -13,7 +13,7 @@ test("isNewer: confronto numerico di x.y.z, formati diversi mai più nuovi", () 
   for (const bad of ["0.7.0-beta.1", "v0.7.0", "0.7", "", "0.7.0\n", "9999999.0.0"]) assert.equal(isNewer(bad, "0.6.0"), false, bad);
 });
 
-test("fetchLatest: solo una versione x.y.z dal campo latest", async () => {
+test("fetchLatest: only an x.y.z version from the latest field", async () => {
   assert.equal(await fetchLatest("http://x", reply('{"latest":"0.7.0","next":"0.8.0-rc.1"}')), "0.7.0");
   for (const body of ['{"latest":"0.7.0 <script>"}', '{"latest":7}', '{"next":"0.7.0"}', "[]", "null", "non json", '"0.7.0"']) {
     assert.equal(await fetchLatest("http://x", reply(body)), undefined, body);
@@ -31,7 +31,7 @@ test("fetchLatest: risposta troppo grande, rete assente o timeout → undefined"
   assert.equal(await fetchLatest("http://x", aborted), undefined);
 });
 
-test("installKind: cartella globale di npm, cache di npx o clone, su Mac, Linux e Windows", () => {
+test("installKind: npm global folder, npx cache or clone, on Mac, Linux and Windows", () => {
   assert.equal(installKind("/opt/homebrew/lib/node_modules/@aigentrica/mcp/dist/mcp/src/server.js"), "global");
   assert.equal(installKind("C:\\Users\\Ada Rossi\\AppData\\Roaming\\npm\\node_modules\\@aigentrica\\mcp\\dist\\mcp\\src\\server.js"), "global");
   assert.equal(installKind("/home/ada/.npm/_npx/1a2b/node_modules/@aigentrica/mcp/dist/mcp/src/server.js"), "npx");
@@ -39,7 +39,7 @@ test("installKind: cartella globale di npm, cache di npx o clone, su Mac, Linux 
   assert.equal(installKind("/Users/ada/aigentrica/packages/mcp/src/server.ts"), "source");
 });
 
-test("updateMessage: versioni e comando per come è installato il server", () => {
+test("updateMessage: versions and command for how the server is installed", () => {
   assert.match(updateMessage("0.6.0", "0.7.0", "global"), /versione 0\.7\.0 .*in uso la 0\.6\.0.*npx -y @aigentrica\/mcp@0\.7\.0 install/);
   assert.match(updateMessage("0.6.0", "0.7.0", "npx"), /@aigentrica\/mcp@0\.7\.0 nel comando del server/);
   assert.match(updateMessage("0.6.0", "0.7.0", "source"), /git pull/);

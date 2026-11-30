@@ -1,4 +1,4 @@
-// Testi inglesi del server MCP (F32), con la stessa forma di it.ts.
+// English texts of the MCP server (F32), with the same shape as it.ts.
 import type { Texts } from "./it.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -490,7 +490,7 @@ export const en: Texts = {
     step2: "  2. ask to open phase F0 (plan/00-base.md): stack, active agencies, «to fill in» sections",
     added: (name: string, dir: string, count: number) => `AIgentrica's rules added to «${name}» in ${dir}: ${count} new files.`,
     skipped: (files: string) => `Skipped because they already exist: ${files}`,
-    /** Il promemoria dell'hook UserPromptSubmit (F39-01), a ogni richiesta: niente ' " $ ` % ! \ perché passa dalla shell. */
+    /** The reminder of the UserPromptSubmit hook (F39-01), at every request: no ' " $ ` % ! \ because it goes through the shell. */
     reminder: "AIgentrica: if this request is work on the project, first load the right agent with the AIgentrica agent tool (choose it with list_agents); work without agents only if the user asks.",
     reminderSkipped: "The reminder was not added because .claude/settings.json already existed: to add it without touching the rest, run npx @aigentrica/mcp reminder.",
     reminderUsage: "usage: aigentrica-mcp reminder [folder] [--lang it|en]",

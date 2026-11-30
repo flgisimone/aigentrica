@@ -1,6 +1,6 @@
 {
-  // Build del pacchetto npm (prepack): server e catalogo in JavaScript dentro dist/, senza i test.
-  // rootDir è packages/ perché il server importa il catalogo per percorso relativo: escono dist/mcp e dist/catalog.
+  // Build of the npm package (prepack): server and catalogue in JavaScript inside dist/, without the tests.
+  // rootDir is packages/ because the server imports the catalogue by relative path: dist/mcp and dist/catalog come out.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turnio</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <nav class="nav" aria-label="Main menu">
+    <a href="settings.html" aria-current="page">Impostazioni</a>
+    <a href="index.html">Cruscotto</a>
+    <a href="employees.html">Team</a>
+    <a href="shifts.html">Shifts</a>
+  </nav>
+
+  <main id="main">
+    <h1>Settings</h1>
+    <p class="muted">Changes save themselves.</p>
+
+    <details>
+      <summary>Venue</summary>
+      <div class="field"><label for="store-name">Store name</label><input id="store-name" value="Trattoria Il Ponte"></div>
+      <div class="field"><label for="opening">Opening hours</label><input id="opening" value="11:00–15:00, 18:00–23:30"></div>
+
+      <details>
+        <summary>Export</summary>
+        <details>
+          <summary>Attendance for the consultant</summary>
+          <p>Month <select id="export-month"><option>October 2026</option><option>September 2026</option></select></p>
+          <p><a class="btn btn-secondary" href="#" id="export">Click here</a></p>
+        </details>
+        <details>
+          <summary>Labour cost report</summary>
+          <p><a class="btn btn-secondary" href="#">Download the report</a></p>
+        </details>
+      </details>
+    </details>
+
+    <details>
+      <summary>Swaps to approve <span class="badge badge-warning">3</span></summary>
+      <table>
+        <thead><tr><th scope="col">Shift</th><th scope="col">From</th><th scope="col">To</th><th scope="col"></th></tr></thead>
+        <tbody>
+          <tr><td>2026-11-07 18:00–00:30</td><td>Giulia R.</td><td>Marta F.</td><td><button class="btn btn-secondary">OK</button> <button class="btn btn-secondary">No</button></td></tr>
+          <tr><td>2026-11-08 11:00–15:00</td><td>Sara M.</td><td>Paolo D.</td><td><button class="btn btn-secondary">OK</button> <button class="btn btn-secondary">No</button></td></tr>
+          <tr><td>2026-11-10 17:00–23:00</td><td>Luca B.</td><td>Andrea C.</td><td><button class="btn btn-secondary">OK</button> <button class="btn btn-secondary">No</button></td></tr>
+        </tbody>
+      </table>
+    </details>
+
+    <h2>Danger zone</h2>
+    <p><button class="btn btn-danger" id="delete-store">Delete venue</button></p>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+  <script src="js/app.js"></script>
+</body>
+</html>

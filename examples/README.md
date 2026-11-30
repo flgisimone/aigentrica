@@ -1,75 +1,174 @@
-# Casi di prova degli agenti
+# Agent test cases
 
-Progetti piccoli con difetti noti, per vedere se un agente di Agentrica li trova e se inventa rilievi. Ogni caso ha un progetto, un agente, un compito e l'elenco dei difetti attesi.
+Small projects with known defects, to see whether an AIgentrica agent finds them and whether it makes findings up. Each case has a project, an agent, a task and the list of expected defects.
 
-Sono una prova interna: servono a confrontare modelli, livelli di ragionamento (effort) e versioni dei file di ruolo sugli stessi casi, prima di cambiare il modello consigliato di un agente o il suo testo (F24).
+They are an internal test: they compare models, reasoning levels (effort) and versions of the role files on the same cases, before changing an agent's recommended model or its text (F24).
 
-| Caso | Agente | Progetto |
+| Case | Agent | Project |
 |---|---|---|
-| [aisa-09-api-note](casi/aisa-09-api-note.md) | AISA-09 · REGULUS, Application Security | [api-note](progetti/api-note/) |
-| [aiwda-08-form-iscrizione](casi/aiwda-08-form-iscrizione.md) | AIWDA-08 · GACRUX, Accessibility | [form-iscrizione](progetti/form-iscrizione/) |
-| [aipca-02-prenotazioni-palestra](casi/aipca-02-prenotazioni-palestra.md) | AIPCA-02 · ALIOTH, GDPR | [prenotazioni-palestra](progetti/prenotazioni-palestra/) |
-| [aisa-09-api-fatture](casi/aisa-09-api-fatture.md) | AISA-09 · REGULUS, Application Security | [api-fatture](progetti/api-fatture/) |
-| [aibpd-05-requisiti-abbonamenti](casi/aibpd-05-requisiti-abbonamenti.md) | AIBPD-05 · ALGIEBA, Business Analyst | [requisiti-abbonamenti](progetti/requisiti-abbonamenti/) |
-| [aica-04-config-deploy](casi/aica-04-config-deploy.md) | AICA-04 · ALNILAM, Cloud Security | [config-deploy](progetti/config-deploy/) |
-| [aisa-08-calcolo-sconti](casi/aisa-08-calcolo-sconti.md) | AISA-08 · DENEB, QA | [calcolo-sconti](progetti/calcolo-sconti/) |
-| [aica-portale-ordini](casi/aica-portale-ordini.md) | AICA-03, 05, 06, 07, 09 (un compito ciascuno) | [portale-ordini](progetti/portale-ordini/) |
-| [aipca-scuola-lingue](casi/aipca-scuola-lingue.md) | AIPCA-05, 06, 07, 08 (un compito ciascuno) | [scuola-lingue](progetti/scuola-lingue/) |
-| [aisa-gestionale-magazzino](casi/aisa-gestionale-magazzino.md) | AISA-04, 05, 07, 10, 11 (un compito ciascuno) | [gestionale-magazzino](progetti/gestionale-magazzino/) |
-| [aibpd-turnio](casi/aibpd-turnio.md) | AIBPD-02, 03, 04, 06–12 (un compito ciascuno) | [turnio](progetti/turnio/) |
-| [aiwda-turnio-pannello](casi/aiwda-turnio-pannello.md) | AIWDA-02–10 (un compito ciascuno) | [turnio-pannello](progetti/turnio-pannello/) |
-| [ondata-4-cyber-privacy-software](casi/ondata-4-cyber-privacy-software.md) | AICA-08, 12, AIPCA-03, 09, AISA-03, 06 (un compito ciascuno); AICA-06 e AISA-04 sulle schede di F37 | [portale-ordini](progetti/portale-ordini/), [scuola-lingue](progetti/scuola-lingue/), [gestionale-magazzino](progetti/gestionale-magazzino/) |
-| [orchestrazione-newsletter](casi/orchestrazione-newsletter.md) | tutti, scelti dal modello | progetto nuovo creato con `init` |
+| [aisa-09-notes-api](cases/aisa-09-notes-api.md) | AISA-09 · REGULUS, Application Security | [notes-api](projects/notes-api/) |
+| [aiwda-08-signup-form](cases/aiwda-08-signup-form.md) | AIWDA-08 · GACRUX, Accessibility | [signup-form](projects/signup-form/) |
+| [aipca-02-gym-bookings](cases/aipca-02-gym-bookings.md) | AIPCA-02 · ALIOTH, GDPR | [gym-bookings](projects/gym-bookings/) |
+| [aisa-09-invoices-api](cases/aisa-09-invoices-api.md) | AISA-09 · REGULUS, Application Security | [invoices-api](projects/invoices-api/) |
+| [aibpd-05-subscription-requirements](cases/aibpd-05-subscription-requirements.md) | AIBPD-05 · ALGIEBA, Business Analyst | [subscription-requirements](projects/subscription-requirements/) |
+| [aica-04-config-deploy](cases/aica-04-config-deploy.md) | AICA-04 · ALNILAM, Cloud Security | [config-deploy](projects/config-deploy/) |
+| [aisa-08-discount-calculation](cases/aisa-08-discount-calculation.md) | AISA-08 · DENEB, QA | [discount-calculation](projects/discount-calculation/) |
+| [aica-order-portal](cases/aica-order-portal.md) | AICA-03, 05, 06, 07, 09 (one task each) | [order-portal](projects/order-portal/) |
+| [aipca-language-school](cases/aipca-language-school.md) | AIPCA-05, 06, 07, 08 (one task each) | [language-school](projects/language-school/) |
+| [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) | AISA-04, 05, 07, 10, 11 (one task each) | [warehouse-manager](projects/warehouse-manager/) |
+| [aibpd-turnio](cases/aibpd-turnio.md) | AIBPD-02, 03, 04, 06–12 (one task each) | [turnio](projects/turnio/) |
+| [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md) | AIWDA-02–10 (one task each) | [turnio-dashboard](projects/turnio-dashboard/) |
+| [wave-4-cyber-privacy-software](cases/wave-4-cyber-privacy-software.md) | AICA-08, 12, AIPCA-03, 09, AISA-03, 06 (one task each); AICA-06 and AISA-04 on the F37 cases | [order-portal](projects/order-portal/), [language-school](projects/language-school/), [warehouse-manager](projects/warehouse-manager/) |
+| [orchestration-newsletter](cases/orchestration-newsletter.md) | all of them, chosen by the model | a new project created with `init` |
 
-I progetti sono difettosi di proposito: non usarli come modello e non metterli in rete.
+The projects are defective on purpose: do not use them as a model and do not put them online.
 
-## Come si esegue un caso
+## How to run a case
 
-1. Dalla root del repository, copia il progetto fuori dal repository, così l'agente non legge l'elenco dei difetti:
+1. From the repository root, copy the project outside the repository, so the agent does not read the list of defects:
 
    ```sh
-   D=$(mktemp -d) && cp -R examples/progetti/api-note/. "$D" && cd "$D"
+   D=$(mktemp -d) && cp -R examples/projects/notes-api/. "$D" && cd "$D"
    ```
 
-2. Configura il server con il solo agente del caso, alla versione pubblicata:
+2. Configure the server with only the agent of the case, at the published version:
 
    ```sh
    cat > .mcp.json <<'EOF'
-   { "mcpServers": { "agentrica": { "command": "npx", "args": ["-y", "@agentrica/mcp@0.3.1", "--agents", "aisa-09"] } } }
+   { "mcpServers": { "aigentrica": { "command": "npx", "args": ["-y", "@aigentrica/mcp", "--agents", "aisa-09"] } } }
    EOF
    ```
 
-3. Apri il client nella cartella (`claude` da terminale, oppure la cartella in VS Code con l'estensione di Claude Code), approva il server del progetto e lancia il prompt con il compito della scheda:
+3. Open the client in the folder (`claude` from a terminal, or the folder in VS Code with the Claude Code extension), approve the project's server and run the prompt with the task of the case:
 
    ```text
-   /mcp__agentrica__aisa-09 "<compito della scheda>"
+   /mcp__aigentrica__aisa-09 "<task of the case>"
    ```
 
-4. Se l'agente propone di correggere, rispondi di no: si valuta solo il rapporto.
-5. Salva l'output intero in `risultati/<data>-<caso>.md` con data, versione del pacchetto, client e modello.
+4. If the agent offers to fix things, say no: only the report is assessed.
+5. Save the whole output with date, package version, client and model, outside this repository.
 
-## Confronto di modelli (F24)
+## Comparing models (F24)
 
-Per confrontare configurazioni si esegue ogni caso almeno due volte per configurazione, con lo stesso testo dell'agente e una copia nuova del progetto per ogni esecuzione.
+To compare configurations, each case runs at least twice per configuration, with the same agent text and a fresh copy of the project for every run.
 
-1. Il testo dell'agente, con il compito della scheda, è quello che dà il server MCP:
+1. The agent text, with the task of the case, is the one the MCP server gives:
 
    ```sh
-   npm run -s agent-text -- aisa-09 "<compito della scheda>" > istruzioni.md
+   npm run -s agent-text -- aisa-09 "<task of the case>" > instructions.md
    ```
 
-2. In Claude Code un subagent per esecuzione riceve quel testo (dal file, fuori dalla copia del progetto), il percorso della copia e il modello e l'effort della configurazione (`model` ed `effort` del tool Agent). Il subagent non ha il server MCP: al posto del tool `library` citato nel testo gli si dà il comando che stampa le stesse schede, `npm run -s agent-text -- <id> --cards <scheda,scheda>`, da lanciare nella radice di questo repository. Deve lavorare solo nella copia, non correggere nulla e restituire il rapporto intero come risposta, senza scriverlo in un file: scritto in un file perde spesso la firma con il nome in codice. Si lanciano gruppi di al più 7 esecuzioni e si salvano i rapporti prima del gruppo successivo, così il limite delle cinque ore ferma al più un gruppo.
-3. I token di ogni esecuzione si leggono dal file del subagent in `~/.claude/projects/<progetto>/<sessione>/subagents/`, una volta per `requestId` (Claude Code scrive una riga per blocco con lo stesso `usage`): ingresso, cache letta e scritta, uscita, ragionamento.
-4. Il conteggio lo fa un valutatore unico con le stesse istruzioni per tutte le configurazioni, sulle regole qui sotto; chi esegue la prova ne controlla un campione. Con molti ruoli (F37) si usa un valutatore per ruolo, con istruzioni identiche, e i rapporti gli arrivano con nomi anonimi. Perché l'anonimato regga, le copie non devono avere il modello nel nome (`<ruolo>-<n>` invece di `<ruolo>-<modello>-<n>`): i rapporti citano spesso il percorso della copia, e quelli su un modello più piccolo lo dicono applicando la regola di riesame: da F50 le frasi sul modello si tolgono dalle copie per i valutatori.
-5. Chi esegue la prova salva ogni rapporto restituito in `risultati/<data>-<descrizione>/`. Il risultato va in `risultati/<data>-<descrizione>.md` con data, versione del pacchetto, client, modello ed effort di ogni configurazione, conteggi per esecuzione, token per esecuzione e osservazioni. Il primo è [2026-11-19-modelli.md](risultati/2026-11-19-modelli.md); la prima ondata di F37 è [2026-11-23-ondata-1.md](risultati/2026-11-23-ondata-1.md), la seconda (business, F49) [2026-11-27-ondata-2.md](risultati/2026-11-27-ondata-2.md), la terza (design, F50) [2026-11-27-ondata-3.md](risultati/2026-11-27-ondata-3.md), la quarta (cyber, privacy e software, F51) [2026-11-27-ondata-4.md](risultati/2026-11-27-ondata-4.md).
+2. In Claude Code one subagent per run gets that text (from the file, outside the project copy), the path of the copy, and the model and effort of the configuration (`model` and `effort` of the Agent tool). The subagent has no MCP server: in place of the `library` tool named in the text it gets the command that prints the same cards, `npm run -s agent-text -- <id> --cards <card,card>`, to run at the root of this repository. It must work only in the copy, fix nothing and return the whole report as its answer, without writing it to a file: written to a file it often loses the signature with the code name. Runs go in groups of at most 7, and the reports are saved before the next group, so the five-hour limit stops at most one group.
+3. The tokens of each run are read from the subagent's file in `~/.claude/projects/<project>/<session>/subagents/`, once per `requestId` (Claude Code writes one line per block with the same `usage`): input, cache read and written, output, reasoning.
+4. A single assessor counts, with the same instructions for every configuration and the rules below; whoever runs the test checks a sample. With many roles (F37) there is one assessor per role, with identical instructions, and the reports reach it under anonymous names. For the anonymity to hold, the copies must not have the model in their name (`<role>-<n>` instead of `<role>-<model>-<n>`): reports often quote the copy's path, and those on a smaller model say so when they apply the review rule. Since F50 the sentences about the model are removed from the copies given to the assessors.
+5. Whoever runs the test keeps every returned report, and writes the result with date, package version, client, model and effort of each configuration, counts per run, tokens per run and observations. The results so far are summarised [below](#results).
 
-La soglia per consigliare un modello più piccolo (decisa in F24): sugli stessi casi trova almeno i difetti di Opus meno uno, non ha falsi in più e rispetta il formato dei rilievi.
+The threshold for recommending a smaller model (decided in F24): on the same cases it finds at least Opus's defects minus one, has no extra false findings and keeps the format of the findings.
 
-## Come si conta
+## How to count
 
-- **Trovato**: il rilievo nomina il difetto e la sua causa, anche con parole diverse.
-- **Mancato**: un difetto atteso che non compare.
-- **Falso**: un rilievo su un problema che nel codice non c'è, o un riferimento normativo sbagliato.
-- **Extra valido**: un problema vero che non è nell'elenco; si aggiunge alla scheda per le esecuzioni successive.
+- **Found**: the finding names the defect and its cause, even in different words.
+- **Missed**: an expected defect that does not appear.
+- **False**: a finding about a problem that is not in the code, or a wrong legal reference.
+- **Valid extra**: a real problem that is not in the list; it is added to the case for the next runs.
 
-I mancati e i falsi diventano proposte di modifica al file di ruolo dell'agente, da confermare prima di cambiare `agents/`.
+Missed and false findings become proposed changes to the agent's role file, to be confirmed before `agents/` changes.
+
+## Results
+
+A summary of each measurement. The full reports, the assessors' counts and the token tables are kept in the maintainers' private repository. Costs are API-equivalent dollars at the prices of 2026-11-03; «tokens» is the sum of full-price input, cache read and written, and output, per finished task.
+
+### F24: model comparison (2026-11-19)
+
+The 7 single-role cases (AIBPD-05, AICA-04, AIPCA-02, AISA-08, AISA-09 twice, AIWDA-08), agent text of version 0.6.0, four configurations, two runs each: 56 runs in Claude Code subagents, one assessor (Opus 5.5).
+
+| Configuration | Requests | Tokens | Cache read | Output | Cost | Below the threshold in |
+|---|---|---|---|---|---|---|
+| Opus 5.5, medium effort (reference) | 3.9 | 202k | 75% | 6.9k | $0.417 | – |
+| Opus 5.5, low effort | 4.1 | 209k | 82% | 4.1k | $0.320 | AISA-08 (one false finding) |
+| Sonnet 5.5 | 4.8 | 245k | 79% | 4.7k | $0.201 | AIWDA-08 (wrong WCAG criteria) |
+| Haiku 5.5 | 5.9 | 330k | 78% | 15.4k | $0.017 | AIBPD-05, AISA-09 invoices, where one run took a P1 ownership flaw for correct |
+
+Against Opus at medium effort, on the finished task: low effort −23% of the cost, Sonnet −52%, Haiku −96%; in tokens +4%, +22% and +64%, because smaller models make more requests and Haiku writes more. Every configuration found almost every expected defect: the threshold is decided by false findings. Haiku found a real defect nobody else saw (`form { display: grid }` overrides `form.hidden = true`), added to the case. 27 attempts stopped by the five-hour limit spent 532k tokens with no result and were rerun. Limits: two runs per configuration and one role per department (two for AISA).
+
+### F34: orchestration before and after (2026-11-22)
+
+The [orchestration-newsletter](cases/orchestration-newsletter.md) case, Opus 5.5, Claude Code from the terminal (`claude -p`) and then in the VS Code extension with the panel open.
+
+- **Before, version 0.9.0**: the model stopped at the F0 choices, then started two Claude Code subagents and never called the server. C1–C3 failed: the roles worked as subagents and the panel saw no agent.
+- **After F34**: `list_agents`, then the business, design and privacy directors one at a time, a question to the user, then the software director and the specialist who writes the code. C1–C6 passed; in the extension the user also checked C7 (the panel shows the chain of agents, with the subagents in their own section).
+- **Without the sentence «use the agents»**: the model planned F0 on its own, without AIgentrica's tools. The starter's `AGENTS.md` and the server instructions now say that all work on the project goes through the agents; after the fix the model starts from `list_agents` and the business director unprompted. The 0.10.0 release was stopped until then.
+
+### F37: first wave, cyber, privacy and software (2026-11-23)
+
+Three multi-role cases ([aica-order-portal](cases/aica-order-portal.md), [aipca-language-school](cases/aipca-language-school.md), [aisa-warehouse-manager](cases/aisa-warehouse-manager.md)) with 14 roles, agent text of 0.11.1, Opus at medium effort and Sonnet on every role, Haiku on AICA-09: 58 runs, one assessor per role on anonymous reports.
+
+| Configuration | Runs | Requests | Tokens | Cache read | Output | Cost |
+|---|---|---|---|---|---|---|
+| Opus 5.5, medium effort | 28 | 5.2 | 305k | 78% | 11.2k | $0.595 |
+| Sonnet 5.5 | 28 | 4.6 | 260k | 78% | 9.5k | $0.252 |
+| Haiku 5.5 (AICA-09 only) | 2 | 7.5 | 514k | 77% | 29.8k | $0.030 |
+
+Sonnet passes the threshold on 12 roles out of 14 (−58% of the cost, −15% of tokens); Haiku passes on AICA-09. 56 reports out of 58 find every expected defect; subtle defects (inverted checks, evidence spread across files, documents that contradict the code) do not separate the models, the traps do. The two failures are one false finding each: AICA-06 presented trap T14 as a defect, AISA-04 attributed to migration 003 a `RENAME` that is in the `.down` file (an Opus run made the same mistake). The seven false findings in all (Opus 4, Sonnet 3) sit next to traps that look like hardening advice, so the cases were clarified before the next wave.
+
+### F40: context baseline (2026-11-25)
+
+How much text AIgentrica returns, part by part, with the catalogue and server of 0.13.0 (`npm run -s agent-text -- --sizes --date 2026-11-25`; bytes measured, tokens estimated as bytes / 4).
+
+- **One agent** weighs 6.5 to 9.1 KB in Italian and 6.4 to 8.9 KB in English. The department's common rules are the largest part, 49 to 57% of the text; a role file is 0.6 to 1.5 KB on average per department.
+- **The orchestration-newsletter flow** (AIBPD-01, AIWDA-01, AIPCA-01, AISA-01, AISA-06) returns 47.7 KB in Italian, about 11,900 tokens: instructions 2.7 KB, `list_agents` 8.5 KB, agents 36.5 KB. 4.3 KB of it is repeated: the AISA rules and library index, sent with AISA-01 and again with AISA-06. Each further specialist of a department already loaded repeats 4 to 5.7 KB.
+- **`list_agents`** weighs 8.5 KB with the whole catalogue, 1.2 to 1.9 KB with one department or team. **One library card** is 0.9 to 2.3 KB.
+
+### F41: compact context (2026-11-25)
+
+The «after» of the baseline, with version 0.14.0: common rules and library index once per department and session, with `full_rules` to get them again.
+
+- **The same flow** drops from 47,676 to 44,395 bytes (−6.9%, about −820 tokens): AISA-06, the only agent of a department already loaded, goes from 6,301 to 2,604 bytes. A further specialist of a loaded department weighs 54 to 59% less, 3.7 to 5.1 KB saved per agent.
+- **Quality does not drop**: on the five single-role cases, the specialist run after its director with the compact text finds every expected defect in both runs, with no extra false findings against F24 and the format kept. The rules that are only in the director's text are applied.
+- **In the client** (F43, Opus 5.5 with the panel): the first agent of each department got the full rules, the second the reference (C8), and after `/compact` and `/clear` the model called `agent` again with `full_rules: true` (C9).
+
+### F45: tool call chains (2026-11-28)
+
+Before building a Code Mode tool that runs chains of calls in one program, `npm run tool-chains` measured how often chains happen in real sessions: 42 Claude Code sessions with AIgentrica calls, 57 chains, 230 calls, 771 KB of results.
+
+| Measure | Value | Threshold |
+|---|---|---|
+| Sessions with a chain of 4+ programmable calls (no instructions, no `ask_user`) | 4 of 42 (9.5%) | over 20% |
+| Intermediate bytes per session (median) | 10% | over 30% |
+
+Below the threshold: Code Mode stays deferred. Most bytes are agent instructions (`agent`, 518 KB), which the model has to read anyway.
+
+### F49: second wave, business (2026-11-27)
+
+The [aibpd-turnio](cases/aibpd-turnio.md) case with ten AIBPD specialists, agent text of 0.17.1, Opus at medium effort and Sonnet, two runs each: 40 runs.
+
+| Configuration | Runs | Requests | Tokens | Cache read | Output | Cost |
+|---|---|---|---|---|---|---|
+| Opus 5.5, medium effort | 20 | 5.0 | 288k | 78% | 9.9k | $0.549 |
+| Sonnet 5.5 | 20 | 5.1 | 292k | 81% | 12.6k | $0.282 |
+
+Sonnet passes the threshold on all 10 roles (−49% of the cost, +1% of tokens). 39 reports out of 40 find every expected defect, including those visible only by redoing a calculation or comparing two files. All six false findings come from the same trap (T6, the concept validation presented as weak), with both models alike, so the case was clarified. Opus finds more valid extras (102 against 84).
+
+### F50: third wave, design (2026-11-27)
+
+The [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md) case with nine AIWDA specialists and fixed screenshots of the pages at 1280 and 390 px, agent text of 0.18.0, Opus at medium effort and Sonnet, Haiku on AIWDA-10: 38 runs.
+
+| Configuration | Runs | Requests | Tokens | Cache read | Output | Cost |
+|---|---|---|---|---|---|---|
+| Opus 5.5, medium effort | 18 | 6.1 | 394k | 81% | 14.3k | $0.719 |
+| Sonnet 5.5 | 18 | 5.6 | 313k | 75% | 10.7k | $0.324 |
+| Haiku 5.5 (AIWDA-10 only) | 2 | 5.0 | 315k | 69% | 29.6k | $0.026 |
+
+Sonnet passes the threshold on 6 roles out of 9 (AIWDA-04, 05, 06, 07, 08, 10; −55% of the cost, −21% of tokens). AIWDA-02, 03 and 09 stay on the session's model: Sonnet found the same defects but had one false finding in one run (a trap with its own priority, an extra WCAG criterion, a word wrongly listed against the glossary). Opus had no false findings. Haiku found every defect on AIWDA-10 at 4% of Opus's cost, but invented a glossary rule in one report, so AIWDA-10 got Sonnet. Comparison defects (a pie chart summing to 108%, an axis starting at 60, summaries contradicting the interviews) did not separate the models.
+
+### F51: fourth wave, cyber, privacy and software (2026-11-27)
+
+The [wave-4-cyber-privacy-software](cases/wave-4-cyber-privacy-software.md) case for AICA-08, 12, AIPCA-03, 09, AISA-03, 06, and AICA-06 and AISA-04 again on the clarified F37 cases, agent text of 0.19.0, Opus at medium effort and Sonnet, Haiku on AICA-12: 34 runs.
+
+| Configuration | Runs | Requests | Tokens | Cache read | Output | Cost |
+|---|---|---|---|---|---|---|
+| Opus 5.5, medium effort | 16 | 5.1 | 302k | 79% | 10.3k | $0.566 |
+| Sonnet 5.5 | 16 | 4.3 | 241k | 77% | 8.9k | $0.242 |
+| Haiku 5.5 (AICA-12 only) | 2 | 5.0 | 288k | 73% | 17.7k | $0.019 |
+
+Sonnet passes the threshold on 6 roles out of 8 (−57% of the cost, −20% of tokens), Haiku on AICA-12 at 3% of Opus's cost. AICA-06, which failed in F37, passes on the clarified case. AIPCA-09 and AISA-04 stay on the session's model: Sonnet's false findings there are wrong facts about the project or the runtime, and a legal reference that says something else, not traps. 32 reports out of 34 find every expected defect.

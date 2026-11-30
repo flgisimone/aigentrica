@@ -1,6 +1,6 @@
-# Rilascio del server MCP su npm (F10): parte solo da un tag v* che punta a un commit di main e ha la versione
-# di packages/mcp/package.json. Pubblica con trusted publishing (OIDC, nessun token salvato) e provenance.
-# Il sito non si pubblica da qui: lo fa Vercel da main.
+# Release of the MCP server on npm (F10): it starts only from a v* tag that points to a commit of main and has the
+# version of packages/mcp/package.json. It publishes with trusted publishing (OIDC, no stored token) and provenance.
+# The site is not published from here: Vercel does it from main.
 name: Release
 
 on:
@@ -15,12 +15,12 @@ permissions:
   contents: read
 
 jobs:
-  # Controlli senza permessi di pubblicazione: qui girano gli script di installazione delle dipendenze.
+  # Checks without publishing permissions: the dependencies' install scripts run here.
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      # Action fissate per SHA nei job di rilascio.
+      # Actions pinned by SHA in the release jobs.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -30,32 +30,32 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Tag su main e uguale alla versione del pacchetto
+      - name: Tag on main and equal to the package version
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "il tag $TAG non è su main"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "tag $TAG is not on main"; exit 1; }
           version="v$(node -p "require('./packages/mcp/package.json').version")"
-          [ "$TAG" = "$version" ] || { echo "tag $TAG diverso dalla versione $version"; exit 1; }
+          [ "$TAG" = "$version" ] || { echo "tag $TAG differs from version $version"; exit 1; }
 
       - run: npm ci
 
-      - name: Dipendenze di produzione senza vulnerabilità
+      - name: Production dependencies without vulnerabilities
         run: npm audit --omit=dev
 
-      - name: Firme e attestazioni del registro
+      - name: Registry signatures and attestations
         run: npm audit signatures
 
-      # Comprende il controllo del contenuto di agents/ (packages/catalog/src/content.test.ts).
+      # Includes the check of the content of agents/ (packages/catalog/src/content.test.ts).
       - run: npm run verify
 
-  # Pubblicazione: l'unico job con il token OIDC. Installa senza script di installazione, così nessuna dipendenza
-  # esegue codice mentre il token è disponibile; prepack (tsc e copia di agents/) è uno script del pacchetto.
+  # Publishing: the only job with the OIDC token. It installs without install scripts, so no dependency runs code
+  # while the token is available; prepack (tsc and the copy of agents/) is a script of the package.
   publish:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Su GitHub l'ambiente «npm» può chiedere l'approvazione prima di pubblicare; npm accetta solo questo workflow.
+    # On GitHub the «npm» environment can ask for approval before publishing; npm accepts only this workflow.
     environment: npm
     permissions:
       contents: read
@@ -72,5 +72,5 @@ jobs:
 
       - run: npm ci --ignore-scripts
 
-      - name: Pubblicazione con provenance
+      - name: Publish with provenance
         run: npm publish -w @aigentrica/mcp --provenance --access public

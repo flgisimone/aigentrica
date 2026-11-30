@@ -12,7 +12,7 @@ after(() => {
   rmSync(outside, { recursive: true, force: true });
 });
 
-// Una risposta come la scrive Claude Code, con il testo della conversazione che non deve uscire.
+// An answer as Claude Code writes it, with the conversation text that must not leave.
 const reply = (requestId: string, model: string, usage: object, extra: object = {}) =>
   JSON.stringify({
     type: "assistant",
@@ -39,20 +39,20 @@ writeFileSync(
   [
     JSON.stringify({ type: "user", message: { content: "testo dell'utente" } }),
     reply("req_a", "claude-opus-5-5", opusUsage),
-    // La stessa risposta, un altro blocco di contenuto: si conta una volta.
+    // The same answer, another content block: it counts once.
     reply("req_a", "claude-opus-5-5", opusUsage),
-    "riga non JSON",
+    "not a JSON line",
     reply("req_s", "<synthetic>", opusUsage),
   ].join("\n"),
 );
 writeFileSync(join(dir, "s1", "subagents", "agent-x1.jsonl"), reply("req_b", "claude-haiku-5-5", haikuUsage, { isSidechain: true }));
 writeFileSync(join(dir, "s1", "subagents", "agent-x1.meta.json"), JSON.stringify({ agentType: "sw-qa-engineer", description: "testo" }));
-// Un link simbolico che esce dalla cartella non si segue.
+// A symbolic link that leads out of the folder is not followed.
 writeFileSync(join(outside, "fuori.jsonl"), reply("req_c", "claude-opus-5-5", opusUsage));
 symlinkSync(join(outside, "fuori.jsonl"), join(dir, "link.jsonl"));
 
-test("cartella di Claude Code del progetto", () => {
-  // Il separatore è quello del sistema (join): su Windows «\c\projects\…».
+test("Claude Code folder of the project", () => {
+  // The separator is the system's (join): on Windows «\c\projects\…».
   assert.equal(claudeProjectDir("/Users/a/lavoro/aigentrica", { CLAUDE_CONFIG_DIR: "/c" }), join("/c", "projects", "-Users-a-lavoro-aigentrica"));
   assert.equal(claudeProjectDir("C:\\Users\\a b\\x.y", { CLAUDE_CONFIG_DIR: "/c" }), join("/c", "projects", "C--Users-a-b-x-y"));
 });
@@ -63,7 +63,7 @@ test("famiglia del modello", () => {
   assert.equal(family("gpt-x"), undefined);
 });
 
-test("una riga dà solo numeri, modello, effort e giorno", () => {
+test("a row gives only numbers, model, effort and day", () => {
   const parsed = parseLine(reply("req_a", "claude-opus-5-5", opusUsage), "s1", MAIN);
   assert.deepEqual(parsed, [
     "req_a",
@@ -84,11 +84,11 @@ test("una riga dà solo numeri, modello, effort e giorno", () => {
   assert.ok(!JSON.stringify(parsed).includes("SEGRETO"));
   assert.equal(parseLine(JSON.stringify({ type: "user" }), "s1", MAIN), null);
   assert.equal(parseLine("{", "s1", MAIN), null);
-  // Valori negativi o non numerici valgono 0.
+  // Negative or non-numeric values count as 0.
   assert.equal(parseLine(reply("r", "claude-opus-5-5", { input_tokens: -5, output_tokens: "9" }), "s", MAIN)![1].input, 0);
 });
 
-test("lettura: righe deduplicate, subagent con il tipo, link simbolici saltati", async () => {
+test("reading: rows deduplicated, subagents with their type, symbolic links skipped", async () => {
   const { records, skipped } = await readUsage(dir);
   assert.equal(skipped, 1);
   assert.deepEqual(records.map((r) => [r.agent, r.model]).sort(), [
@@ -98,7 +98,7 @@ test("lettura: righe deduplicate, subagent con il tipo, link simbolici saltati",
   assert.deepEqual(await readUsage(join(dir, "manca")), { dir: join(dir, "manca"), records: [], skipped: 0 });
 });
 
-test("somme e risparmi coincidono con il calcolo a mano", async () => {
+test("sums and savings match the calculation by hand", async () => {
   const { records } = await readUsage(dir);
   const opus = totals(records.filter((r) => r.agent === MAIN));
   // Opus: 10×4 + 1000×20 + 100000×0,4 + 20000×8 = 220040 $/M → 0,22004 $.
@@ -132,7 +132,7 @@ const usage = (over: Partial<Usage>): Usage => ({
 });
 const ids = new Map([["sw-architect", "AISA-02"]]);
 
-test("shareRows: una riga per sessione, giorno, agente, modello ed effort, con le somme e la chiave", () => {
+test("shareRows: one row per session, day, agent, model and effort, with the sums and the key", () => {
   const { rows, omitted } = shareRows(
     [usage({}), usage({ input: 10 }), usage({ session: "s2" }), usage({ agent: "sw-architect", model: "claude-haiku-5-5", effort: "low" })],
     ids,
@@ -147,17 +147,17 @@ test("shareRows: una riga per sessione, giorno, agente, modello ed effort, con l
   assert.match(s1.key, /^[0-9a-f]{64}$/);
   assert.notEqual(main[0]!.key, main[1]!.key);
   assert.deepEqual(rows.find((r) => r.agent === "AISA-02")!.model, "haiku");
-  // La stessa riga ha la stessa chiave a ogni lettura: il sito la sostituisce invece di sommarla.
+  // The same row has the same key at every reading: the site replaces it instead of adding it.
   assert.equal(shareRows([usage({})], ids, "2026-11-19").rows[0]!.key, shareRows([usage({ input: 99 })], ids, "2026-11-19").rows[0]!.key);
 });
 
-test("shareRows: nomi dei subagent dell'utente, modelli ed effort sconosciuti diventano «altro»; niente session id", () => {
-  const { rows } = shareRows([usage({ agent: "il-mio-progetto-segreto", model: "gpt-x", effort: "turbo", session: "abc-123" })], ids, "2026-11-19");
+test("shareRows: the user's subagent names, unknown models and efforts become «altro»; no session id", () => {
+  const { rows } = shareRows([usage({ agent: "my-secret-project", model: "gpt-x", effort: "turbo", session: "abc-123" })], ids, "2026-11-19");
   assert.deepEqual([rows[0]!.agent, rows[0]!.model, rows[0]!.effort], ["altro", "altro", "altro"]);
-  assert.ok(!JSON.stringify(rows).includes("segreto") && !JSON.stringify(rows).includes("abc-123"));
+  assert.ok(!JSON.stringify(rows).includes("secret") && !JSON.stringify(rows).includes("abc-123"));
 });
 
-test("shareRows: solo gli ultimi 30 giorni, senza righe vuote, al più 300 dalle più recenti", () => {
+test("shareRows: only the last 30 days, without empty rows, at most 300 from the most recent", () => {
   const { rows } = shareRows(
     [usage({ day: "2026-10-20" }), usage({ day: "2026-10-21" }), usage({ day: "2026-11-20" }), usage({ day: "sconosciuto" }), usage({ day: "2026-11-01", input: 0, output: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 })],
     ids,
@@ -168,10 +168,10 @@ test("shareRows: solo gli ultimi 30 giorni, senza righe vuote, al più 300 dalle
   const cut = shareRows(many, ids, "2026-11-19");
   assert.equal(cut.rows.length, MAX_SHARE_ROWS);
   assert.equal(cut.omitted, 5);
-  assert.ok(cut.rows.every((r) => r.day === "2026-11-18"), "restano fuori le più vecchie");
+  assert.ok(cut.rows.every((r) => r.day === "2026-11-18"), "the oldest stay out");
 });
 
-test("subagentRuns (F34-06, R3, R4): dai transcript della sessione, con tipo, descrizione corta e stato se il .meta.json si riconosce", async () => {
+test("subagentRuns (F34-06, R3, R4): from the session transcripts, with type, short description and status if the .meta.json is recognised", async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-runs-")));
   try {
     const sub = join(dir, "sessione-1", "subagents");
@@ -179,21 +179,21 @@ test("subagentRuns (F34-06, R3, R4): dai transcript della sessione, con tipo, de
     const meta = (name: string, body: object) => writeFileSync(join(sub, `${name}.meta.json`), JSON.stringify(body));
     const transcript = (name: string, timestamp: string) => writeFileSync(join(sub, `${name}.jsonl`), `${JSON.stringify({ type: "user", timestamp })}\n{}\n`);
     const start = new Date(Date.now() - 10_000).toISOString();
-    meta("agent-a1", { agentType: "design-ux-writer", description: "Testi\ndel modulo", finished: true, prompt: "segreto" });
+    meta("agent-a1", { agentType: "design-ux-writer", description: "Form\ntexts", finished: true, prompt: "secret" });
     transcript("agent-a1", start);
     meta("agent-b2", { agentType: "general-purpose", description: "x".repeat(300) });
     transcript("agent-b2", start);
-    // Formato cambiato (F34-R3): il subagent compare lo stesso, non riconosciuto.
+    // Format changed (F34-R3): the subagent still appears, not recognised.
     meta("agent-c3", { kind: "Explore", done: true });
     transcript("agent-c3", start);
-    // .meta.json mancante, e tipo non ammesso: non riconosciuti.
+    // .meta.json missing, and type not allowed: not recognised.
     transcript("agent-e5", start);
     meta("agent-f6", { agentType: "<script>", description: "x", finished: true });
     transcript("agent-f6", start);
-    // Avviato prima della sessione, .meta.json scritto dopo (F34-R4): l'ora è quella del transcript, quindi resta fuori.
+    // Started before the session, .meta.json written after (F34-R4): the time is the transcript's, so it stays out.
     meta("agent-d4", { agentType: "Explore", finished: true });
     transcript("agent-d4", "2020-01-01T00:00:00.000Z");
-    // Un .meta.json senza transcript non è un subagent avviato.
+    // A .meta.json without a transcript is not a started subagent.
     meta("agent-g7", { agentType: "Plan" });
     const old = join(dir, "vecchia", "subagents");
     mkdirSync(old, { recursive: true });
@@ -210,12 +210,12 @@ test("subagentRuns (F34-06, R3, R4): dai transcript della sessione, con tipo, de
       ["subagent", false, false],
     ]);
     const writer = runs.find((r) => r.type === "design-ux-writer")!;
-    assert.equal(writer.description, "Testi del modulo");
-    assert.equal(writer.time, start, "ora di avvio dal transcript");
+    assert.equal(writer.description, "Form texts");
+    assert.equal(writer.time, start, "start time from the transcript");
     assert.equal(runs.find((r) => r.type === "general-purpose")!.description.length, 120);
     assert.ok(runs.filter((r) => !r.recognized).every((r) => r.description === ""));
-    assert.ok(!JSON.stringify(runs).includes("segreto"), "il prompt non esce");
-    assert.deepEqual(await subagentRuns(dir, Date.now() + 60_000), [], "avviati prima della sessione");
+    assert.ok(!JSON.stringify(runs).includes("secret"), "the prompt does not leave");
+    assert.deepEqual(await subagentRuns(dir, Date.now() + 60_000), [], "started before the session");
     assert.deepEqual(await subagentRuns(join(dir, "manca"), 0), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });

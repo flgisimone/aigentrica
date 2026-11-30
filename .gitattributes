@@ -1,3 +1,3 @@
-# A capo LF su tutti i sistemi (F23): catalogo, prove e pacchetto leggono i file di testo così come sono nel repository,
-# anche nella CI su Windows, dove git convertirebbe in CRLF.
+# LF line endings on every system (F23): catalogue, tests and package read the text files as they are in the repository,
+# also in CI on Windows, where git would convert them to CRLF.
 * text=auto eol=lf

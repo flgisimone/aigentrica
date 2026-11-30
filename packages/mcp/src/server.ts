@@ -1,23 +1,23 @@
 #!/usr/bin/env node
-// Server MCP di AIgentrica su stdio: un prompt per agente e tre tool in sola lettura (list_agents, agent e, da F25,
-// library, che dà le schede della biblioteca del reparto; gli URL delle fonti restano in fonti.json, mai al modello).
-// Con --agents (es. --agents aisa,aiwda-08) prompt e tool vedono solo la squadra; senza, tutti gli agenti.
-// Legge i file di agents/ all'avvio e non registra dati. Da F29 legge e, solo dopo il modulo, scrive la configurazione
-// in ~/.aigentrica/config.json (config.ts): le scelte senza flag vengono da lì; i comandi rate e configure sono prompt
-// e il modulo della configurazione compare alla prima chiamata se il file manca. Due tipi di connessione:
-// l'invio di una valutazione (F20, ratings.ts) o, da F27, dei totali di token (share.ts), solo dopo la conferma
-// dell'utente, e da F23 il controllo della versione sul registro npm all'avvio (update.ts). --no-ratings toglie i tool
-// di invio, il modulo e i promemoria; --no-update-check il controllo.
-// Da F23 la valutazione la chiede il server con il modulo dell'elicitation MCP, se il client lo supporta: quando si
-// carica un altro agente (per il precedente) e dopo 30 minuti d'uso, una volta per agente.
-// Da F29 apre di predefinito (prima solo con --panel, F14; --no-panel lo spegne) il pannello locale su 127.0.0.1 (panel.ts), che legge plan/, audit/ e lo stato di git
-// della cartella corrente e aggiunge i tool open_panel e ask_user; le chiamate agli agenti restano solo in memoria.
-// Da F32 nomi e parametri di tool e prompt sono in inglese (0.9.0, senza alias) e i testi sono nella lingua scelta con
-// --lang, con «lang» del file di configurazione o con quella del sistema (texts/): istruzioni, risposte, agenti, pannello.
+// AIgentrica's MCP server on stdio: one prompt per agent and three read-only tools (list_agents, agent and, since F25,
+// library, which gives the department library cards; the source URLs stay in sources.json, never to the model).
+// With --agents (e.g. --agents aisa,aiwda-08) prompts and tools see only the team; without it, all agents.
+// It reads the agents/ files at startup and records no data. Since F29 it reads and, only after the form, writes the
+// configuration in ~/.aigentrica/config.json (config.ts): the choices without flags come from there; the rate and
+// configure commands are prompts and the configuration form appears at the first call if the file is missing. Two kinds
+// of connection: sending a rating (F20, ratings.ts) or, since F27, the token totals (share.ts), only after the user's
+// confirmation, and since F23 the version check on the npm registry at startup (update.ts). --no-ratings removes the
+// sending tools, the form and the reminders; --no-update-check the check.
+// Since F23 the server asks for the rating with the MCP elicitation form, if the client supports it: when another agent
+// is loaded (for the previous one) and after 30 minutes of use, once per agent.
+// Since F29 it opens by default (before only with --panel, F14; --no-panel turns it off) the local panel on 127.0.0.1 (panel.ts), which reads plan/, audit/ and the git status
+// of the current folder and adds the open_panel and ask_user tools; the agent calls stay only in memory.
+// Since F32 the names and parameters of tools and prompts are in English (0.9.0, without aliases) and the texts are in the
+// language chosen with --lang, with «lang» of the configuration file or with the system's (texts/): instructions, answers, agents, panel.
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
-import { AGENTS_DIR, loadCatalog, subagentIds, type Department, type DepartmentCode } from "./catalog.ts";
+import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -31,8 +31,8 @@ import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
 import { claudeProjectDir, readUsage, shareRows, subagentRuns, type Usage } from "./usage.ts";
 import { fetchLatest, installKind, isNewer, REGISTRY_URL, updateMessage } from "./update.ts";
 
-// Un errore all'avvio ferma il server con una riga sola su stderr, che il client mostra nei log. Il messaggio può
-// contenere argomenti della configurazione del client: i caratteri di controllo (a capo, escape) diventano \uXXXX.
+// An error at startup stops the server with a single line on stderr, which the client shows in its logs. The message may
+// contain arguments from the client's configuration: control characters (newline, escape) become \uXXXX.
 function fail(message: string): never {
   const safe = message.replace(/\p{Cc}/gu, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
   process.stderr.write(`aigentrica: ${safe}\n`);
@@ -40,8 +40,8 @@ function fail(message: string): never {
 }
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// La lingua (F32) si sceglie prima di tutto, anche per init, add e install: --lang, poi il file salvato, poi il sistema.
-// Qui --lang si cerca a mano fra gli argomenti; il valore lo controllano poi parseArgs dei comandi.
+// The language (F32) is chosen before anything else, for init, add and install too: --lang, then the saved file, then the
+// system. Here --lang is looked up by hand among the arguments; the commands' parseArgs then check its value.
 {
   const args = process.argv.slice(2);
   const at = args.findIndex((arg) => arg === "--lang" || arg.startsWith("--lang="));
@@ -52,23 +52,23 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
   setLang(chooseLang(isLang(flag) ? flag : undefined, read && "config" in read ? read.config.lang : undefined));
 }
 
-// `init` (F18) crea un progetto e termina, senza avviare il server: scrive i file del progetto (init.ts).
-// `add` e `install` (F23) registrano il server in Claude Code e terminano (setup.ts).
+// `init` (F18) creates a project and exits, without starting the server: it writes the project files (init.ts).
+// `add` and `install` (F23) register the server in Claude Code and exit (setup.ts).
 if (process.argv[2] === "init") {
   const { runInit } = await import("./init.ts");
   process.exit(runInit(process.argv.slice(3)));
 }
-// `check` (F42) controlla il formato di plan/ e audit/ e termina: 1 se trova problemi, per la CI (check.ts).
+// `check` (F42) checks the format of plan/ and audit/ and exits: 1 if it finds problems, for CI (check.ts).
 if (process.argv[2] === "check") {
   const { runCheck } = await import("./check.ts");
   process.exit(runCheck(process.argv.slice(3)));
 }
-// `reminder` (F44-08) aggiunge il promemoria a .claude/settings.json di un progetto già avviato e termina (init.ts).
+// `reminder` (F44-08) adds the reminder to .claude/settings.json of an existing project and exits (init.ts).
 if (process.argv[2] === "reminder") {
   const { runReminder } = await import("./init.ts");
   process.exit(runReminder(process.argv.slice(3)));
 }
-// `list`, `agent` e `library` (F58-07): la CLI di sola lettura del catalogo, stampa e termina (cli.ts).
+// `list`, `agent` and `library` (F58-07): the read-only CLI of the catalogue, prints and exits (cli.ts).
 if (process.argv[2] === "list" || process.argv[2] === "agent" || process.argv[2] === "library") {
   const { runCli } = await import("./cli.ts");
   process.exit(runCli(process.argv[2], process.argv.slice(3)));
@@ -77,7 +77,7 @@ if (process.argv[2] === "add" || process.argv[2] === "install") {
   const { runSetup } = await import("./setup.ts");
   process.exit(runSetup(process.argv[2], process.argv.slice(3)));
 }
-// I flag fissano una scelta; quelle senza flag vengono dal file salvato (F29, config.ts) o dai predefiniti.
+// Flags fix a choice; those without a flag come from the saved file (F29, config.ts) or from the defaults.
 const flags: Partial<Config> = {};
 try {
   const { values } = parseArgs({
@@ -109,14 +109,14 @@ let full: Department[];
 try {
   full = loadCatalog(lang);
 } catch (error) {
-  // Senza catalogo completo il server non parte: niente contenuti parziali.
+  // Without the complete catalogue the server does not start: no partial content.
   fail(T.server.catalogUnreadable(AGENTS_DIR, reason(error)));
 }
 
 const configFile = configPath();
 const configUsable = canUseConfig(configFile);
-// Il file salvato, se c'è ed è valido (anche la squadra). Uno non valido vale come mancante: una riga su stderr, senza
-// il contenuto, e il modulo lo riscrive (SEC-CFG-02).
+// The saved file, if present and valid (the team too). An invalid one counts as missing: one line on stderr, without
+// the content, and the form rewrites it (SEC-CFG-02).
 let saved: Config | undefined;
 if (configUsable) {
   const read = readConfig(configFile);
@@ -144,8 +144,8 @@ try {
 const all = catalog.flatMap((department) => department.agents.map((agent) => ({ department, agent })));
 const codes = catalog.map((d) => d.code) as [DepartmentCode, ...DepartmentCode[]];
 
-// AIGENTRICA_RATINGS_URL e AIGENTRICA_REGISTRY_URL servono solo ai test (endpoint finti) e valgono solo su 127.0.0.1:
-// un .mcp.json di un progetto non può dirottare le connessioni verso un altro server. In uso restano gli URL fissi.
+// AIGENTRICA_RATINGS_URL and AIGENTRICA_REGISTRY_URL serve only the tests (fake endpoints) and apply only on 127.0.0.1:
+// a project's .mcp.json cannot divert the connections to another server. In use the fixed URLs remain.
 const local = (name: string, fixed: string) => {
   const url = process.env[name];
   return url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url) ? url : fixed;
@@ -153,28 +153,29 @@ const local = (name: string, fixed: string) => {
 const ratings: Ratings | undefined = withRatings ? createRatings({ version: VERSION, url: local("AIGENTRICA_RATINGS_URL", RATINGS_URL) }) : undefined;
 const share: Share | undefined = withRatings ? createShare({ version: VERSION, url: local("AIGENTRICA_USAGE_URL", SHARE_URL) }) : undefined;
 const showcase: Showcase | undefined = withRatings ? createShowcase({ version: VERSION, url: local("AIGENTRICA_PROJECTS_URL", PROJECTS_URL) }) : undefined;
-// Reparti e agenti di tutto il catalogo, non solo della squadra: un progetto può averne usati altri.
+// Departments and agents of the whole catalogue, not only of the team: a project may have used others.
 const known = { departments: new Set(full.map((d) => d.code)), agents: new Set(full.flatMap((d) => d.agents.map((a) => a.id))) };
 
 /**
- * Le righe dei totali del progetto, fissate in una bozza con il codice per inviarle (tool e pannello). La cartella si
- * legge solo qui: con il permission model di Node senza lettura del progetto restano zero righe.
+ * The project's total rows, fixed in a draft with the code to send them (tool and panel). The folder is read only
+ * here: with the Node permission model without read access to the project zero rows remain.
  */
 async function draftShare(share: Share) {
   let records: Usage[] = [];
   let agentIds = new Map<string, string>();
   try {
     records = (await readUsage(claudeProjectDir(realpathSync(process.cwd())))).records;
-    agentIds = subagentIds(full);
+    // Subagent names are the same in both languages (F59): one folder is enough.
+    agentIds = subagentIds(full, subagentsDir("en"));
   } catch {
-    // Lettura non permessa: nulla da inviare.
+    // Reading not allowed: nothing to send.
   }
   const { rows, omitted } = shareRows(records, agentIds, new Date().toISOString().slice(0, 10));
   return { ...share.draft(rows), omitted };
 }
 
-// Frasi per il modello in coda alla risposta del prossimo tool di AIgentrica: l'avviso di versione nuova (una volta) e
-// l'esito di un modulo di valutazione mostrato fuori da una chiamata.
+// Sentences for the model queued after the answer of the next AIgentrica tool: the new version notice (once) and the
+// outcome of a rating form shown outside a call.
 const notes: string[] = [];
 let update: string | undefined;
 if (withUpdateCheck) {
@@ -185,9 +186,9 @@ if (withUpdateCheck) {
   });
 }
 
-// Il pannello serve rete locale e git (processo figlio). Con il permission model senza questi permessi, se non l'ha
-// chiesto un flag, si salta in silenzio: il modo con i permessi minimi del README resta com'è. Con --panel un errore
-// ferma il server come prima; acceso dal file o dal predefinito, una riga su stderr e il server continua.
+// The panel needs local network and git (child process). With the permission model without these permissions, unless a
+// flag asked for it, it is skipped silently: the README's minimum-permission mode stays as it is. With --panel an error
+// stops the server as before; turned on by the file or the default, one line on stderr and the server goes on.
 const permission = (process as { permission?: { has(scope: string): boolean } }).permission;
 const panelAllowed = !permission || (permission.has("net") && permission.has("child"));
 let panel: Panel | undefined;
@@ -211,14 +212,14 @@ if (withPanel && (panelAllowed || flags.panel)) {
 let current: string | undefined;
 
 /**
- * Un agente è stato caricato: lo registra nel pannello (id, nome in codice, ruolo, reparto e l'inizio del compito) e,
- * se prima ne era in uso un altro, chiede la valutazione di quello, che ha finito. Restituisce l'esito del modulo.
+ * An agent was loaded: it records it in the panel (id, code name, role, department and the start of the task) and, if
+ * another one was in use before, asks for that one's rating, as it has finished. Returns the form's outcome.
  */
 async function used({ department, agent }: Found, task: string | undefined): Promise<string | undefined> {
   const previous = current;
   current = agent.id;
   if (ratings && !ratings.isRated(agent.id) && canAsk()) {
-    // Il timer dei 30 minuti (unref: non tiene vivo il processo). Solo al primo caricamento dell'agente.
+    // The 30-minute timer (unref: it does not keep the process alive). Only at the agent's first load.
     if (!timers.has(agent.id)) timers.set(agent.id, setTimeout(() => void askLater(agent.id), REMINDER_AFTER_MS).unref());
   }
   ratings?.loaded(agent.id);
@@ -228,14 +229,14 @@ async function used({ department, agent }: Found, task: string | undefined): Pro
     role: agent.role,
     department: `${department.code} · ${department.short}`,
     director: agent.number === 1,
-    // Il compito intero (fino a 20.000 caratteri, il limite di TASK): la pagina mostra la prima riga e il resto a richiesta.
+    // The whole task (up to 20,000 characters, the TASK limit): the page shows the first line and the rest on request.
     task: (task ?? "").trim(),
   });
   if (!previous || previous === agent.id) return undefined;
   try {
     return await askRating(previous);
   } catch {
-    // Il client non ha mostrato il modulo (errore o tempo scaduto): l'agente si carica lo stesso, resta il promemoria.
+    // The client did not show the form (error or timeout): the agent loads anyway, the reminder stays.
     ratings?.unclaimAsk(previous);
     return undefined;
   }
@@ -244,31 +245,31 @@ async function used({ department, agent }: Found, task: string | undefined): Pro
 const timers = new Map<string, NodeJS.Timeout>();
 const FORM_TIMEOUT_MS = 5 * 60_000;
 
-// Un client può dichiarare i moduli e chiuderli senza mostrarli: l'estensione VS Code di Claude Code gira in «print
-// mode» e risponde cancel in pochi millisecondi (prova F29-07, 2026-11-21). Un modulo chiuso prima di UNSEEN_MS non
-// l'ha visto nessuno: vale come non mostrato, e per il resto della sessione si usano i flussi senza moduli.
+// A client may declare forms and close them without showing them: Claude Code's VS Code extension runs in «print
+// mode» and answers cancel within a few milliseconds (test F29-07, 2026-11-21). A form closed before UNSEEN_MS was seen
+// by nobody: it counts as not shown, and for the rest of the session the flows without forms are used.
 const UNSEEN_MS = 300;
 let formsShown = true;
 
-/** Il client mostra moduli (elicitation MCP)? Senza, resta il flusso di F20: rate_agent proposto dal modello. */
+/** Does the client show forms (MCP elicitation)? Without them, the F20 flow stays: rate_agent offered by the model. */
 function canAsk(): boolean {
   return formsShown && Boolean(server.server.getClientCapabilities()?.elicitation?.form);
 }
 
-/** Mostra un modulo. Se torna chiuso troppo presto per una persona, lancia un errore come un modulo non mostrato. */
+/** Shows a form. If it comes back closed too early for a person, it throws an error like a form not shown. */
 async function elicit(params: Parameters<typeof server.server.elicitInput>[0]) {
   const started = Date.now();
   const result = await server.server.elicitInput(params, { timeout: FORM_TIMEOUT_MS });
   if (result.action !== "accept" && Date.now() - started < UNSEEN_MS) {
     formsShown = false;
-    throw new Error("modulo chiuso dal client senza mostrarlo");
+    throw new Error("form closed by the client without showing it");
   }
   return result;
 }
 
 /**
- * Mostra il modulo di valutazione per un agente, una volta; restituisce la frase per il modello con l'esito. Con
- * `asked` (il comando rate) lo mostra anche per un agente non caricato o per cui era già comparso.
+ * Shows the rating form for an agent, once; returns the sentence for the model with the outcome. With `asked` (the
+ * rate command) it shows it also for an agent not loaded or for which it already appeared.
  */
 async function askRating(agentId: string, asked = false): Promise<string | undefined> {
   const found = findAgent(catalog, agentId);
@@ -286,7 +287,7 @@ async function askRating(agentId: string, asked = false): Promise<string | undef
   return sent.ok ? T.server.ratingSent(name, sent.usageId) : T.server.ratingFailed(name, sent.message);
 }
 
-/** Il modulo dei 30 minuti, fuori da una chiamata. Se il client non lo accetta, resta il promemoria in coda (remind). */
+/** The 30-minute form, outside a call. If the client does not accept it, the queued reminder stays (remind). */
 async function askLater(agentId: string) {
   try {
     const note = await askRating(agentId);
@@ -296,13 +297,13 @@ async function askLater(agentId: string) {
   }
 }
 
-// Il modulo della configurazione alla prima chiamata della sessione: solo se il file manca (o non è valido), se si può
-// salvare e se resta almeno una scelta senza flag.
+// The configuration form at the first call of the session: only if the file is missing (or invalid), if it can be saved
+// and if at least one choice without a flag remains.
 let configAsked = !configUsable || saved !== undefined || fixed.size === KEYS.length;
 
 /**
- * Mostra il modulo della configurazione e salva le scelte. Alla prima chiamata (`first`) un modulo chiuso salva i
- * valori proposti, così non ricompare; dal comando configure non salva nulla. Restituisce la frase per il modello.
+ * Shows the configuration form and saves the choices. At the first call (`first`) a closed form saves the proposed
+ * values, so it does not appear again; from the configure command it saves nothing. Returns the sentence for the model.
  */
 async function askConfig(first: boolean): Promise<string> {
   configAsked = true;
@@ -325,14 +326,14 @@ async function askConfig(first: boolean): Promise<string> {
   return result.action === "accept" ? T.server.configSaved(shownPath) : T.server.configDefaultsSaved(shownPath);
 }
 
-/** Alla prima chiamata di AIgentrica nella sessione, il modulo della configurazione se serve. */
+/** At AIgentrica's first call in the session, the configuration form if needed. */
 async function firstCall(): Promise<string | undefined> {
   if (configAsked || !canAsk()) return undefined;
   configAsked = true;
   try {
     return await askConfig(true);
   } catch {
-    // Il client non ha mostrato il modulo: si riprova alla prossima sessione.
+    // The client did not show the form: it is tried again at the next session.
     return undefined;
   }
 }
@@ -355,14 +356,14 @@ const server = new McpServer(
 
 const TASK = z.string().max(20_000).optional().describe(T.server.task);
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
-// Id ammesso: una sigla di tutto il catalogo (non solo della squadra, così fuori squadra è «non trovato») e due cifre.
+// Allowed id: an acronym of the whole catalogue (not only of the team, so outside the team is «not found») and two digits.
 const ID = new RegExp(`^(?:${full.map((d) => d.code).join("|")})-\\d{2}$`, "i");
 const AGENT_ID = z.string().regex(ID, T.server.agentIdFormat).describe(T.server.agentId);
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
 /**
- * In coda alla risposta di un tool: le frasi in attesa (versione nuova, esito di un modulo) e il promemoria di F20
- * (agenti in uso da 30 minuti e non valutati, una volta per agente) per i client senza moduli.
+ * Queued after a tool's answer: the pending sentences (new version, outcome of a form) and the F20 reminder (agents in
+ * use for 30 minutes and not rated, once per agent) for clients without forms.
  */
 function remind<T extends ToolResult>(result: T, ...extra: (string | undefined)[]): T {
   const lines = [...extra.filter((line) => line !== undefined), ...notes.splice(0)];
@@ -375,14 +376,14 @@ function remind<T extends ToolResult>(result: T, ...extra: (string | undefined)[
   return { ...result, content: [...result.content, ...lines.map((text) => ({ type: "text" as const, text }))] };
 }
 
-/** La proposta di valutazione nel testo dell'agente serve solo ai client senza moduli. */
+/** The rating offer in the agent text serves only clients without forms. */
 const textOptions = () => ({ ratings: Boolean(ratings) && !canAsk(), report: Boolean(panel) });
 
-// F41-01: i reparti di cui questa sessione ha già ricevuto regole comuni e indice della biblioteca interi. Un server
-// stdio vive quanto la sessione; i subagent e i contesti dopo /compact li richiedono con full_rules.
+// F41-01: the departments for which this session already received whole common rules and library index. A stdio
+// server lives as long as the session; subagents and contexts after /compact ask for them with full_rules.
 const rulesSent = new Set<string>();
 
-/** Le opzioni del testo di un agente; `full` forza regole e indice interi. Il reparto resta segnato come inviato. */
+/** The options of an agent's text; `full` forces whole rules and index. The department stays marked as sent. */
 function agentOptions({ department }: Found, full: boolean) {
   const known = !full && rulesSent.has(department.code);
   rulesSent.add(department.code);
@@ -395,18 +396,18 @@ for (const found of all) {
     promptName(found),
     { title, description: agentSummary(found), argsSchema: { task: TASK } },
     async ({ task }) => {
-      // Un prompt non ha una risposta di tool: l'esito dei moduli va alla prossima.
+      // A prompt has no tool answer: the forms' outcome goes to the next one.
       for (const note of [await firstCall(), await used(found, task)]) if (note) notes.push(note);
       return {
         description: title,
-        // Un prompt si invoca a mano, uno alla volta: testo sempre intero (F41).
+        // A prompt is invoked by hand, one at a time: always the whole text (F41).
         messages: [{ role: "user", content: { type: "text", text: agentText(found, task, agentOptions(found, true)) } }],
       };
     },
   );
 }
 
-/** La risposta di un comando (rate, project, configure): un messaggio per il modello. */
+/** The answer of a command (rate, project, configure): a message for the model. */
 const said = (title: string, text: string) => ({ description: title, messages: [{ role: "user" as const, content: { type: "text" as const, text } }] });
 
 if (ratings) {
@@ -440,7 +441,7 @@ if (ratings) {
 
 if (showcase) registerShowcase(showcase);
 
-/** Il comando project e il tool submit_project (F29-08): proporre un progetto senza account GitHub, o ritirarlo. */
+/** The project command and the submit_project tool (F29-08): submit a project without a GitHub account, or withdraw it. */
 function registerShowcase(showcase: Showcase) {
   const t = T.server.project;
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -581,7 +582,7 @@ server.registerTool(
   },
 );
 
-// F42: il formato di plan/ e audit/ della cartella del progetto, senza modelli; legge e basta.
+// F42: the format of plan/ and audit/ of the project folder, without models; it only reads.
 server.registerTool(
   "check",
   { title: T.server.check.title, description: T.server.check.description, annotations: READ_ONLY },
@@ -658,7 +659,7 @@ if (panel) registerPanelTools(panel);
 
 function registerPanelTools(panel: Panel) {
   const PROGRESS_MS = 30_000;
-  // Claude Code interrompe un tool stdio dopo 30 minuti senza risposta né avanzamento (plan/14-pannello.md, F14-01).
+  // Claude Code interrupts a stdio tool after 30 minutes without answer or progress (plan/14-pannello.md, F14-01).
   const WAIT_WITH_PROGRESS_MS = 4 * 60 * 60_000;
   const WAIT_WITHOUT_PROGRESS_MS = 25 * 60_000;
 
@@ -689,7 +690,7 @@ function registerPanelTools(panel: Panel) {
     ({ id, summary }) => {
       const found = findAgent(catalog, id);
       if (!found || !panel.report(found.agent.id, summary.trim())) return { isError: true, content: [{ type: "text", text: r.notLoaded }] };
-      // F42: un passaggio di consegne senza una delle tre parti si salva lo stesso, con un avviso per il modello.
+      // F42: a handover without one of the three parts is saved anyway, with a warning for the model.
       const missing = missingHandoff(summary).map((part) => r.parts[part]);
       return remind({ content: [{ type: "text", text: r.saved(codeName(found.agent)) }] }, missing.length ? r.missing(missing.join(", ")) : undefined);
     },
@@ -753,5 +754,5 @@ function registerPanelTools(panel: Panel) {
 }
 
 await server.connect(new StdioServerTransport());
-// Con il pannello, una pagina aperta tiene vivo il processo: quando il client chiude stdio, il server esce.
+// With the panel, an open page keeps the process alive: when the client closes stdio, the server exits.
 if (panel) process.stdin.on("close", () => process.exit(0));

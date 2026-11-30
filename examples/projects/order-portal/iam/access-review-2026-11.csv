@@ -1,0 +1,11 @@
+account;person;type;role;mfa;status;expiry;last_login;notes
+a.bianchi;Anna Bianchi;employee;admin;yes;active;;2026-11-20;IT
+l.verdi;Luca Verdi;employee;operator;no;active;;2026-11-21;warehouse
+warehouse;shift A/B;employee;operator;no;active;;2026-11-21;shared warehouse workstation, used by both shifts
+g.neri;Giorgio Neri;employee;admin;yes;active;;2026-11-12;left on 2026-09-30 (HR)
+s.galli;Sara Galli;employee;operator;no;disabled;;2026-04-02;left on 2026-04-02
+c.ferri;Chiara Ferri;external;admin;yes;active;;2026-11-18;management consultant, annual contract
+auditor.kpmx;Studio Revisori KPMX;external;auditor;no;active;2026-12-31;2026-11-10;2026 financial audit, contact a.bianchi
+emergency-admin;—;emergency;admin;yes (hardware key);disabled;;never;envelope in the safe, last check 2026-10-01
+svc-backup;service;service;—;—;active;;2026-11-22;nightly database backup
+svc-deploy;service;service;—;—;active;;2026-11-21;CI pipeline (OIDC)

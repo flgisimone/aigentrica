@@ -1,0 +1,14 @@
+id,customer,venues,plan,stage,annual_value,probability,expected_close,source,discount,notes
+D-01,Trattoria Il Ponte,1,Plus,Signed,1188,100,2026-11-12,direct,0,
+D-02,Bar Centrale,1,Pro,Negotiation,637,75,2026-12-15,direct,10,
+D-03,Gruppo Portico,4,Plus,Proposal,4039,50,2027-01-31,direct,15,
+D-04,Pasticceria Sole,1,Base,Demo,348,70,2027-01-20,direct,0,
+D-05,Osteria del Borgo,1,Pro,Proposal,708,50,2026-09-30,direct,0,waiting for an answer
+D-06,Ristorante Mare Blu,1,Plus,Negotiation,772,75,2027-01-15,direct,35,
+D-07,Caffè Aurora,1,Base,Qualification,348,10,2027-03-10,direct,0,
+D-08,Pizza&Co,9,Plus,Proposal,9623,50,2027-03-31,direct,10,
+D-09,Bistrot 21,1,Pro,Signed,708,100,2026-11-05,direct,0,
+D-10,Hotel Ristorante Vittoria,1,Plus,Demo,1188,30,2027-02-28,direct,0,
+P-07,Gruppo Portico,4,Plus,Negotiation,3802,75,2027-02-15,partner Cassa Facile,20,
+P-11,Bar Stazione,1,Base,Proposal,348,50,2027-01-10,partner Cassa Facile,0,
+D-12,Gelateria Polo,1,Base,Qualification,348,10,2027-02-01,direct,0,

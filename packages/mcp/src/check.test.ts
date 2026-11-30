@@ -9,7 +9,7 @@ import { checkProject, checkText, formatIssue, missingHandoff, type Issue } from
 const dirs: string[] = [];
 after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
-/** Un progetto in una cartella nuova con i file dati (percorso → testo). */
+/** A project in a new folder with the given files (path → text). */
 function project(files: Record<string, string>): string {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-check-")));
   dirs.push(root);
@@ -26,7 +26,7 @@ const PHASE = (backlog: string, done = "") =>
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 const where = (issues: Issue[]) => issues.map(formatIssue);
 
-test("un piano e un audit validi passano, in italiano, in inglese e nel formato del design", () => {
+test("a valid plan and audit pass, in Italian, in English and in the design format", () => {
   const root = project({
     "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | completata |\n| F2 | — | Senza file | da fare |"),
     "plan/01-uno.md": PHASE("| F1-01 | A | P0 |\n| F1-02 | B `it\\|en` | P2 (per F6) |", "- **F1-01** fatto."),
@@ -38,14 +38,14 @@ test("un piano e un audit validi passano, in italiano, in inglese e nel formato 
   assert.match(checkText([]), /nessun problema/);
 });
 
-test("senza plan/ né audit/ non c'è niente da segnalare", () => {
+test("without plan/ or audit/ there is nothing to report", () => {
   assert.deepEqual(checkProject(project({})), []);
 });
 
-// chmod non toglie la lettura su Windows né a root: lì il caso lo copre il test del permission model.
+// chmod does not remove read access on Windows or for root: there the permission model test covers the case.
 const noChmod = process.platform === "win32" || process.getuid?.() === 0;
 
-test("un file che c'è ma non si legge è un errore, non un piano assente", { skip: noChmod }, () => {
+test("a file that exists but cannot be read is an error, not a missing plan", { skip: noChmod }, () => {
   const root = project({
     "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | da fare |"),
     "plan/01-uno.md": PHASE("| F1-01 | A | P1 |"),
@@ -62,7 +62,7 @@ test("un file che c'è ma non si legge è un errore, non un piano assente", { sk
   }
 });
 
-test("piano malformato: ogni errore con file, riga e causa", () => {
+test("malformed plan: every error with file, line and cause", () => {
   const root = project({
     "plan/README.md": README(
       ["| F1 | [01-uno.md](01-uno.md) | Uno | in corso |", "| F1 | [02-due.md](02-due.md) | Doppio | |", "|  | x | y | z |", "| F3 | [../fuori.md](../fuori.md) | Fuori | da fare |", "| F4 | [04-manca.md](04-manca.md) | Manca | da fare |"].join("\n"),
@@ -86,7 +86,7 @@ test("piano malformato: ogni errore con file, riga e causa", () => {
   assert.deepEqual(where(checkProject(project({ "plan/README.md": "# Piano\n" }))), ["plan/README.md: manca la tabella «## Fasi» (Fase | File | Contenuto | Stato)."]);
 });
 
-test("backlog senza colonna Priorità (fasi vecchie): la priorità non si controlla", () => {
+test("backlog without a Priority column (old phases): the priority is not checked", () => {
   const root = project({
     "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | completata |"),
     "plan/01-uno.md": "# F1\n\n**Obiettivo**: x.\n\n## Backlog\n\n| ID | Attività | Repository |\n|---|---|---|\n| F1-01 | A | sito |\n",
@@ -94,7 +94,7 @@ test("backlog senza colonna Priorità (fasi vecchie): la priorità non si contro
   assert.deepEqual(checkProject(root), []);
 });
 
-test("audit malformato: JSON rotto con la riga quando Node la dà, campi mancanti con l'id, id doppi", () => {
+test("malformed audit: broken JSON with the line when Node gives it, missing fields with the id, duplicate ids", () => {
   const root = project({
     "audit/a/rotto.json": '{\n  "agente": "AICA-02"\n  "rilievi": []\n}',
     "audit/a/vuoto.json": "",
@@ -113,7 +113,7 @@ test("audit malformato: JSON rotto con la riga quando Node la dà, campi mancant
   ]);
 });
 
-test("contraddizioni: si segnalano entrambe le posizioni, senza scegliere", () => {
+test("contradictions: both places are reported, without choosing", () => {
   const root = project({
     "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | completata (0.1.0) |"),
     "plan/01-uno.md": PHASE("| F1-01 | A | P0 |\n| F1-02 | B | P0 — la più grande |\n| F1-03 | C | P1 |", "- **F1-01** fatto."),
@@ -130,13 +130,13 @@ test("contraddizioni: si segnalano entrambe le posizioni, senza scegliere", () =
   assert.match(checkText(issues), /^3 contraddizioni \(entrambe le posizioni/);
 });
 
-test("passaggio di consegne: le parti che mancano, in italiano o in inglese", () => {
+test("handover: the missing parts, in Italian or in English", () => {
   assert.deepEqual(missingHandoff("Esito: fatto. Rilievi: nessuno. Domande aperte: nessuna."), []);
   assert.deepEqual(missingHandoff("Outcome: done. Findings: none. Open questions: none."), []);
   assert.deepEqual(missingHandoff("Ho scritto il codice e i rilievi sono due."), ["outcome", "questions"]);
 });
 
-test("il comando check: 0 senza problemi, 1 con problemi, 2 con argomenti sbagliati", () => {
+test("the check command: 0 without problems, 1 with problems, 2 with wrong arguments", () => {
   const server = join(import.meta.dirname, "server.ts");
   const run = (...args: string[]) => spawnSync(process.execPath, [server, "check", ...args, "--lang", "it"], { encoding: "utf8" });
   const good = run(project({ "plan/README.md": README("| F1 | — | Uno | da fare |") }));
@@ -147,7 +147,7 @@ test("il comando check: 0 senza problemi, 1 con problemi, 2 con argomenti sbagli
   assert.match(bad.stdout, /^1 errore di formato:\n- plan\/README\.md: manca la tabella/);
   assert.equal(run("a", "b").status, 2);
   assert.equal(run(join(tmpdir(), "aigentrica-non-esiste")).status, 2);
-  // Permission model di Node senza lettura del progetto: non è «non trovo la cartella» (F48-02).
+  // Node permission model without read access to the project: it is not «folder not found» (F48-02).
   const denied = spawnSync(process.execPath, ["--permission", `--allow-fs-read=${join(import.meta.dirname, "..", "..", "..")}`, server, "check", project({}), "--lang", "it"], { encoding: "utf8" });
   assert.equal(denied.status, 2);
   assert.match(denied.stderr, /non si può leggere: accesso negato dal permission model di Node/);

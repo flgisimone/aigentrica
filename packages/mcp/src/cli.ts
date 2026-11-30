@@ -1,7 +1,7 @@
-// CLI di sola lettura del catalogo (F58-07): `list`, `agent` e `library` stampano su stdout gli stessi testi dei tool
-// list_agents, agent e library, senza avviare il server. Servono fuori da un client MCP, per esempio
-// `npx @aigentrica/mcp agent aisa-12 | claude -p "…"`. Il testo dell'agente ha sempre regole comuni e indice interi
-// (ogni comando è una sessione a sé) e niente proposta di valutazione né resoconto, che vivono solo nel server.
+// Read-only CLI of the catalogue (F58-07): `list`, `agent` and `library` print to stdout the same texts as the
+// list_agents, agent and library tools, without starting the server. They serve outside an MCP client, for example
+// `npx @aigentrica/mcp agent aisa-12 | claude -p "…"`. The agent text always has full common rules and index
+// (every command is a session of its own) and no rating offer or report, which live only in the server.
 import { parseArgs } from "node:util";
 import { loadCatalog } from "./catalog.ts";
 import { agentList, agentText, cardText, findAgent, selectSquad, today } from "./prompt.ts";
@@ -13,12 +13,12 @@ export type CliCommand = (typeof CLI_COMMANDS)[number];
 const out = (text: string) => process.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
 const err = (text: string) => process.stderr.write(`${text}\n`);
 
-/** Esegue un comando della CLI e dà il codice d'uscita: 0 riuscito, 1 agente o scheda non trovati, 2 uso sbagliato. */
+/** Runs a CLI command and gives the exit code: 0 success, 1 agent or card not found, 2 wrong usage. */
 export function runCli(command: CliCommand, args: string[]): number {
   let positionals: string[];
   let task: string | undefined;
   try {
-    // --lang l'ha già letto il server all'avvio; qui si accetta e basta.
+    // The server already read --lang at startup; here it is just accepted.
     const parsed = parseArgs({ args, options: { lang: { type: "string" }, task: { type: "string" } }, allowPositionals: true });
     positionals = parsed.positionals;
     task = parsed.values.task;

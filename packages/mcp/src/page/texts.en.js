@@ -1,7 +1,7 @@
-// Testi inglesi della pagina del pannello (F32), con le stesse chiavi di texts.it.js.
+// English texts of the panel page (F32), with the same keys as texts.it.js.
 "use strict";
 
-// Letto da app.js, che la pagina carica dopo: è uno script classico, quindi TEXTS è globale.
+// Read by app.js, which the page loads after it: it is a classic script, so TEXTS is global.
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const TEXTS = {
   locale: "en-GB",

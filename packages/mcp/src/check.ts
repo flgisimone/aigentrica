@@ -1,8 +1,8 @@
-// Validazione deterministica (F42) di plan/ e audit/: controlla la forma dei file che scrivono gli agenti, non il loro
-// contenuto, e non riscrive nulla. Il formato è quello del README del pacchetto («Formato di plan/ e audit/»), lo stesso
-// che legge il pannello (project.ts). Due tipi di segnalazione: errori di formato e contraddizioni fra due punti dei
-// file, delle quali si riportano entrambe le posizioni senza scegliere quale valga. Nessuna chiamata a un modello.
-// Lo usano il comando `check` (CI di questo repository), il tool MCP `check` e il pannello.
+// Deterministic validation (F42) of plan/ and audit/: it checks the shape of the files the agents write, not their
+// content, and rewrites nothing. The format is the one in the package README («Format of plan/ and audit/»), the same
+// the panel reads (project.ts). Two kinds of report: format errors and contradictions between two places in the
+// files, for which both positions are reported without choosing which one holds. No model calls.
+// Used by the `check` command (CI of this repository), the `check` MCP tool and the panel.
 import { readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
@@ -11,23 +11,23 @@ import { CELL, HEADINGS, isClosedFinding, linkTarget, phaseState, PRIORITY, read
 import { T } from "./texts/index.ts";
 
 export interface Issue {
-  /** Percorso relativo alla cartella del progetto, con «/». */
+  /** Path relative to the project folder, with «/». */
   file: string;
-  /** Riga (da 1), se il punto si trova. */
+  /** Line (from 1), if the place is found. */
   line?: number | undefined;
   message: string;
   kind: "error" | "contradiction";
 }
 
-/** «plan/01-uno.md:12: …», la forma dei compilatori: gli editor la rendono cliccabile. */
+/** «plan/01-one.md:12: …», the compilers' form: editors make it clickable. */
 export const formatIssue = (issue: Issue) => `${issue.file}${issue.line ? `:${issue.line}` : ""}: ${issue.message}`;
 
 const COMPLETED = new Set(["completata", "completed"]);
 const SAFE_FILE = /^[\w.-]+\.md$/;
 
-// Un file che non c'è è un'informazione (piano assente, fase senza file); uno che c'è ma non si legge è un errore. Con
-// il permission model di Node (`--permission` senza `--allow-fs-read` per la cartella) anche un file assente dà
-// ERR_ACCESS_DENIED: non si sa se c'è, quindi si dice che non si legge (F48-02).
+// A file that does not exist is information (missing plan, phase without a file); one that exists but cannot be read is
+// an error. With the Node permission model (`--permission` without `--allow-fs-read` for the folder) a missing file
+// also gives ERR_ACCESS_DENIED: whether it exists is unknown, so it is reported as unreadable (F48-02).
 const isAbsent = (e: unknown) => ["ENOENT", "ENOTDIR"].includes((e as NodeJS.ErrnoException | undefined)?.code ?? "");
 function why(e: unknown): string {
   const code = (e as NodeJS.ErrnoException | undefined)?.code;
@@ -39,7 +39,7 @@ function why(e: unknown): string {
 
 const cellsOf = (line: string) => line.trim().replace(/^\||\|$/g, "").split(CELL).map((c) => c.replaceAll("\\|", "|").trim());
 
-/** La prima tabella sotto il titolo `## …`: l'intestazione e le righe di dati con il numero di riga (da 1). */
+/** The first table under the `## …` heading: the header and the data rows with their line number (from 1). */
 function tableAt(lines: readonly string[], headings: readonly string[]): { header: string[]; rows: { line: number; cells: string[] }[] } | null {
   const wanted = new Set(headings.map((h) => `## ${h}`));
   const start = lines.findIndex((line) => wanted.has(line.trim()));
@@ -67,8 +67,8 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   if (!/^\*\*(?:Obiettivo|Goal)\*\*:\s*\S/m.test(text)) error(T.check.noGoal);
   const backlog = tableAt(lines, HEADINGS.backlog);
   if (!backlog) return error(T.check.noBacklog);
-  // La priorità si cerca per intestazione: alcune fasi chiuse hanno al suo posto «Repository» o «Ruoli» (F28, F29), e
-  // lì non c'è una priorità da controllare.
+  // The priority is found by header: some closed phases have «Repository» or «Ruoli» in its place (F28, F29), and
+  // there is no priority to check there.
   const priorityColumn = backlog.header.findIndex((h) => /^(priorità|priority)$/i.test(h));
   const done = (section(text, HEADINGS.done) ?? []).join("\n");
   const seen = new Map<string, number>();
@@ -83,7 +83,7 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
     if (first) error(T.check.duplicate(id, first), line);
     seen.set(id, line);
     if (priorityColumn !== -1 && !PRIORITY.test(priority)) error(T.check.taskPriority(id), line);
-    // Contraddizione: la fase si dice completata e un'attività P0 non ha esito in «Fatto».
+    // Contradiction: the phase says it is completed and a P0 task has no outcome in «Done».
     if (COMPLETED.has(phaseState(phase.status)) && /\bP0\b/.test(priority) && !done.includes(`**${id}**`)) {
       issues.push({ file: path, line, message: T.check.openP0(id, phase.id, phase.line), kind: "contradiction" });
     }
@@ -95,7 +95,7 @@ function checkPlan(root: string, issues: Issue[]) {
   try {
     readme = readInside(root, join(root, "plan", "README.md"));
   } catch (e) {
-    // Un piano che manca è un'informazione del pannello (F35), non un errore di formato.
+    // A missing plan is information for the panel (F35), not a format error.
     if (!isAbsent(e)) issues.push({ file: "plan/README.md", message: T.check.unreadable(why(e)), kind: "error" });
     return;
   }
@@ -123,9 +123,9 @@ function checkPlan(root: string, issues: Issue[]) {
   }
 }
 
-// Lo schema di un file di rilievi, sulle chiavi già ricondotte a una sola lingua (normalize): italiano (rilievi, agente,
-// titolo, priorita, stato, evidenza), inglese (findings, agent, title, priority, status, evidence) e il formato del
-// reparto design (observations). Un campo in più non è un errore: ogni ruolo ha i suoi.
+// The schema of a findings file, on keys already brought to one language (normalize): Italian (rilievi, agente,
+// titolo, priorita, stato, evidenza), English (findings, agent, title, priority, status, evidence) and the design
+// department's format (observations). An extra field is not an error: every role has its own.
 const nonEmpty = z.string().trim().min(1);
 const FindingSchema = z.object({
   id: nonEmpty,
@@ -137,7 +137,7 @@ const FindingSchema = z.object({
 const AuditSchema = z.object({ agent: nonEmpty, findings: z.array(FindingSchema) });
 type AuditFinding = z.infer<typeof FindingSchema>;
 
-/** Il nome del campo nei due formati, per i messaggi: «titolo/title». */
+/** The field name in both formats, for the messages: «titolo/title». */
 const FIELD_NAMES: Record<string, string> = {
   agent: "agente/agent",
   findings: "rilievi/findings/observations",
@@ -170,7 +170,7 @@ const isEmpty = (value: unknown): boolean =>
   (Array.isArray(value) && value.every(isEmpty)) ||
   (typeof value === "object" && !Array.isArray(value) && Object.values(value).every(isEmpty));
 
-/** La riga della `nth`-esima (da 0) comparsa dell'id del rilievo, per portare l'editor al punto. */
+/** The line of the `nth` (from 0) occurrence of the finding id, to bring the editor to the place. */
 const lineOf = (text: string, id: string, nth = 0) => {
   const lines = text.split("\n").flatMap((line, i) => (line.includes(`"${id}"`) ? [i + 1] : []));
   return lines[nth];
@@ -185,7 +185,7 @@ function checkAudit(root: string, issues: Issue[]) {
     if (!isAbsent(e)) issues.push({ file: "audit", message: T.check.unreadable(why(e)), kind: "error" });
     return;
   }
-  // Per le contraddizioni fra file: id → la prima volta che compare.
+  // For contradictions between files: id → the first time it appears.
   const byId = new Map<string, { file: string; line?: number | undefined; finding: AuditFinding }>();
   for (const folder of folders) {
     let names: string[];
@@ -209,8 +209,8 @@ function checkAudit(root: string, issues: Issue[]) {
       try {
         data = JSON.parse(text);
       } catch (e) {
-        // ponytail: la riga solo quando il messaggio di JSON.parse la scrive («line 3 column 2»); «Unexpected token» e
-        // «Unexpected end» di Node 26 non la hanno. Calcolarla da sé chiede un parser: solo se un progetto ne ha bisogno.
+        // ponytail: the line only when JSON.parse's message gives it («line 3 column 2»); Node 26's «Unexpected token»
+        // and «Unexpected end» do not. Computing it ourselves needs a parser: only if a project needs it.
         const line = /\(line (\d+) column \d+\)/.exec(e instanceof Error ? e.message : "")?.[1];
         error(T.check.badJson, line === undefined ? undefined : Number(line));
         continue;
@@ -253,7 +253,7 @@ function checkAudit(root: string, issues: Issue[]) {
   }
 }
 
-/** Controlla plan/ e audit/ di `root` (la cartella del progetto, già risolta con realpath). */
+/** Checks plan/ and audit/ of `root` (the project folder, already resolved with realpath). */
 export function checkProject(root: string): Issue[] {
   const issues: Issue[] = [];
   checkPlan(root, issues);
@@ -261,7 +261,7 @@ export function checkProject(root: string): Issue[] {
   return issues;
 }
 
-/** Il testo del risultato per il comando e il tool: «nessun problema» o le segnalazioni, prima gli errori. */
+/** The result text for the command and the tool: «no problems» or the reports, errors first. */
 export function checkText(issues: readonly Issue[]): string {
   if (issues.length === 0) return T.check.ok;
   const errors = issues.filter((i) => i.kind === "error");
@@ -270,23 +270,23 @@ export function checkText(issues: readonly Issue[]): string {
   return [...block(T.check.errors(errors.length), errors), ...block(T.check.contradictions(contradictions.length), contradictions)].join("\n");
 }
 
-// Le tre parti del passaggio di consegne (F41-05), in italiano o in inglese, qualunque sia la lingua del server.
+// The three parts of the handover (F41-05), in Italian or in English, whatever the server language.
 const HANDOFF_PARTS = [
   ["outcome", /\b(esito|outcome)\b/i],
   ["findings", /\b(rilievi|findings)\b/i],
   ["questions", /\b(domande|questions)\b/i],
 ] as const;
 
-/** Le parti del passaggio di consegne che mancano in un resoconto: il tool report lo dice, ma il testo lo salva. */
+/** The handover parts missing from a report: the report tool says so, but saves the text anyway. */
 export function missingHandoff(summary: string): ("outcome" | "findings" | "questions")[] {
   return HANDOFF_PARTS.filter(([, pattern]) => !pattern.test(summary)).map(([part]) => part);
 }
 
-/** Il comando `aigentrica-mcp check [cartella]`: stampa le segnalazioni; 1 se ce ne sono, 0 se no. */
+/** The `aigentrica-mcp check [folder]` command: prints the reports; 1 if there are any, 0 if not. */
 export function runCheck(args: string[]): number {
   let dir: string;
   try {
-    // --lang l'ha già letto il server all'avvio; qui si accetta e basta.
+    // The server already read --lang at startup; here it is just accepted.
     const { positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error("troppe cartelle");
     dir = positionals[0] ?? ".";

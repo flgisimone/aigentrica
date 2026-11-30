@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book a course</title>
+  </head>
+  <body>
+    <h1>Book a trial class</h1>
+    <form method="post" action="/book">
+      <p>
+        <label for="course">Course</label>
+        <select id="course" name="course" required>
+          <option value="yoga">Yoga</option>
+          <option value="pilates">Pilates</option>
+          <option value="functional">Functional</option>
+        </select>
+      </p>
+      <p><label for="date">Day</label> <input id="date" name="date" type="date" required /></p>
+      <p><label for="name">Full name</label> <input id="name" name="name" required /></p>
+      <p><label for="email">Email</label> <input id="email" name="email" type="email" required /></p>
+      <p><label for="phone">Phone</label> <input id="phone" name="phone" type="tel" required /></p>
+      <p><label for="taxCode">Tax code (codice fiscale)</label> <input id="taxCode" name="taxCode" required /></p>
+      <p><label for="birthDate">Date of birth</label> <input id="birthDate" name="birthDate" type="date" required /></p>
+      <p>
+        <label for="health">Conditions, injuries or medication the instructor should know about</label>
+        <textarea id="health" name="health"></textarea>
+      </p>
+      <p>
+        <input id="newsletter" name="newsletter" type="checkbox" value="yes" checked />
+        <label for="newsletter">I want to receive offers and news</label>
+      </p>
+      <p><button type="submit">Book</button></p>
+    </form>
+  </body>
+</html>

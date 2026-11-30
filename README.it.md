@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.2.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.3.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -108,6 +108,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F56 | Piano, audit e documenti di lavoro con la loro storia nel repository privato del sito; formato della biblioteca in `LIBRARY.md`; controllo di `learn/fasi.md` nel sito; badge di mcprush su `aigentrica-mcp` | completata |
 | F58 | Rilievi di F54 e F55 e ritocchi del sito (I ciano del nome in tutto il testo, barra di lettura nelle lezioni, orchestrazione senza animazioni); istruzioni del server più corte; CLI di sola lettura `list`, `agent`, `library` | completata (1.1.0) |
 | F59 | Repository pubblico in inglese: codice, documenti, casi di prova e CI; una cartella per lingua per i contenuti localizzati (`agents/<reparto>/it/` ed `en/`, `library/`, `starter/it/` ed `en/`); archivio delle misure nel repository privato con un riassunto in inglese in `examples/README.md`; controllo della lingua in `verify` | completata (1.2.0) |
+| F60 | Misura degli agenti: tool e comando `eval` su cinque casi di prova del pacchetto, uno per reparto, con abbinamento senza modello, valutatore alla cieca sul modello del client e soglia di F24; risultati locali nel pannello | completata (1.3.0) |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

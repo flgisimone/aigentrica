@@ -2,6 +2,16 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.3.0 — 2026-11-30
+
+### Nuovo
+- Tool e comando `eval` (`aigentrica-mcp eval start|submit|judge`): misura un agente su cinque casi di prova inclusi nel pacchetto, uno per reparto (`aibpd-turnio`, `aica-order-portal`, `aipca-language-school`, `aisa-warehouse-manager`, `aiwda-turnio-dashboard`), con il metodo delle nostre misure. `start` copia il progetto del caso in una nuova cartella temporanea e restituisce il testo dell'agente con il compito; `submit` abbina i rilievi del rapporto ai difetti attesi per file e ancora, senza modello, e restituisce il compito di un valutatore alla cieca; `judge` conta trovati, mancati, falsi ed extra validi, applica la soglia rispetto al riferimento di Opus e salva il risultato in `~/.aigentrica/eval/`. Nessun modello lato server e nessuna rete. F60.
+- Il pannello mostra le misure in «Consumo», con la configurazione dichiarata, i conteggi, la soglia e i token.
+- Il pacchetto contiene `examples/` (casi, progetti e `cases/references.json` con i conteggi delle nostre misure): circa 0,85 MB in più spacchettato.
+
+### Cambiato
+- I rilievi letti da `check` accettano due campi facoltativi, `file` e `where` (`dove`).
+
 ## 1.2.0 — 2026-11-30
 
 ### Incompatibile

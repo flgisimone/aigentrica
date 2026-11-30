@@ -4,6 +4,9 @@ Each version with its npm publication date and its changes by type: Added, Chang
 
 ## 1.2.0 — 2026-11-30
 
+### Breaking
+- For those who import the package (using the server with `npx` does not change): the `./CHANGELOG.en.md` export is gone and `./CHANGELOG.md` is now in English (Italian in `./CHANGELOG.it.md`); the `source` paths of the agents are under `agents/<department>/<lang>/`; `@aigentrica/mcp/catalog` no longer exports `SUBAGENTS_DIR`, and `subagentIds` takes the subagents folder. F59.
+
 ### Changed
 - The repository and the package are in English, with one folder per language for the localized content: `agents/<department>/it/` and `agents/<department>/en/`, with the library in `library/` (formerly `biblioteca/`) and the sources in `sources.json` (formerly `fonti.json`, with the values `free`, `paid` and `cited`); the Italian starter in `starter/it/` next to `starter/en/`. Tools, prompts, ids, code names and the texts given to the model do not change. F59.
 - `CHANGELOG.md` is now in English and `CHANGELOG.it.md` in Italian, like the READMEs; the package exports both (`CHANGELOG.en.md` is gone). The «Learn» phase index is `learn/phases.md` (formerly `learn/fasi.md`).

@@ -1,46 +1,46 @@
-# Impara
+# Learn
 
-Il percorso di studio sull'IA del sito (`/it/impara`, `/en/learn`), costruito sugli esempi di AIgentrica (F53). Il pacchetto include questa cartella e la esporta con `@aigentrica/mcp/learn`; il sito la legge a versione esatta, senza copie dei testi. Formato e controlli: `packages/mcp/src/learn.ts` e `learn.test.ts`.
+The site's study path on AI (`/it/impara`, `/en/learn`), built on AIgentrica's examples (F53). The package includes this folder and exports it as `@aigentrica/mcp/learn`; the site reads it at the exact version, with no copies of the texts. Format and checks: `packages/mcp/src/learn.ts` and `learn.test.ts`.
 
-## File
+## Files
 
-- `it/NN-id.md` e `en/NN-id.md`: una lezione per file, stesso nome nelle due lingue, numerate da 01 senza buchi.
-- `it/glossario.md` e `en/glossary.md`: il glossario, con gli stessi termini nello stesso ordine.
-- `fasi.md`: ogni fase completata del piano con le lezioni collegate (id separati da virgola) o la nota «nessun concetto nuovo».
+- `it/NN-id.md` and `en/NN-id.md`: one lesson per file, same name in both languages, numbered from 01 with no gaps.
+- `it/glossario.md` and `en/glossary.md`: the glossary, with the same terms in the same order.
+- `phases.md`: every completed phase of the plan with the linked lessons (ids separated by commas) or the note «no new concept».
 
-## Lezione
+## Lesson
 
 ```markdown
-# Titolo
+# Title
 
-Slug: segmento-dell-indirizzo · Descrizione: una riga per l'indice
+Slug: address-segment · Description: one line for the index
 
-## In breve
-## L'idea
+## In short
+## The idea
 ## In AIgentrica
-## Prova
-## Termini
+## Try it
+## Terms
 ```
 
-In inglese le etichette sono `Slug` e `Description`, le sezioni «In short», «The idea», «In AIgentrica», «Try it», «Terms». Fra 600 e 1200 parole; frasi brevi, seconda persona, sigle sciolte, nessun numero di agenti o reparti, fatti sull'IA con fonte e data, nessun risultato inventato (CONVENTIONS §1 e §3).
+In Italian the labels are `Slug` and `Descrizione`, the sections «In breve», «L'idea», «In AIgentrica», «Prova», «Termini». Between 600 and 1200 words; short sentences, second person, acronyms spelled out, no numbers of agents or departments, facts about AI with source and date, no invented results (CONVENTIONS §1 and §3).
 
-Nei corpi solo paragrafi, elenchi, blocchi di codice, grassetto, codice in linea e link. I link, uguali e nello stesso ordine nelle due lingue:
+Bodies hold only paragraphs, lists, code blocks, bold, inline code and links. Links, the same and in the same order in both languages:
 
-- `glossario.md#id` (`glossary.md#id` in inglese): un termine del glossario. «Termini» contiene solo questi.
-- `NN-id.md`: un'altra lezione.
-- `../../percorso`: un file del repository, che deve esistere; «In AIgentrica» ne ha almeno uno. Il sito li porta su GitHub alla versione del pacchetto.
-- `/percorso`: una pagina del sito, nella forma italiana senza lingua (il sito la traduce). L'ultima lezione porta a `/installa`.
-- `https://…`: una fonte esterna.
+- `glossary.md#id` (`glossario.md#id` in Italian): a glossary term. «Terms» holds only these.
+- `NN-id.md`: another lesson.
+- `../../path`: a file of the repository, which must exist; «In AIgentrica» has at least one. The site points them to GitHub at the package version.
+- `/path`: a page of the site, in the Italian form without the language (the site translates it). The last lesson leads to `/installa`.
+- `https://…`: an external source.
 
-## Glossario
+## Glossary
 
 ```markdown
-## Termine
-Id: id-uguale-nelle-due-lingue
+## Term
+Id: id-equal-in-both-languages
 
-Definizione.
+Definition.
 ```
 
-## Aggiornamento
+## Updating
 
-A ogni chiusura di fase (CONVENTIONS §13.7) si aggiunge la riga della fase in `fasi.md` e si aggiorna la lezione toccata, in tutte e due le lingue; il `verify` del sito, dove sta il piano, fallisce se manca la riga di una fase completata (F56).
+At every phase close (CONVENTIONS §13.7) the phase's row is added to `phases.md` and the affected lesson is updated, in both languages; the site's `verify`, where the plan is, fails if the row of a completed phase is missing (F56).

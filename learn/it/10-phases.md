@@ -29,7 +29,7 @@ AIgentrica è stata costruita così, dalla prima fase all'ultima. Il piano ha le
 
 Il metodo arriva anche nei tuoi progetti. Dalla fase F18 il comando `init` copia un modello con il piano già impostato, [starter/it/plan/README.md](../../starter/it/plan/README.md); dalla F35 `init --existing` lo aggiunge a un progetto già avviato, con il piano creato leggendo il codice. Dalla F42 il tool `check` controlla la forma di `plan/` senza modelli, e il pannello locale mostra fasi, backlog e rilievi.
 
-Anche questo percorso segue le fasi: a ogni chiusura si aggiorna la lezione toccata e si aggiunge la riga in [learn/fasi.md](../../learn/fasi.md), e `npm run verify` fallisce se una fase completata non ce l'ha.
+Anche questo percorso segue le fasi: a ogni chiusura si aggiorna la lezione toccata e si aggiunge la riga in [learn/phases.md](../../learn/phases.md), e `npm run verify` fallisce se una fase completata non ce l'ha.
 
 ## Prova
 Scegli la prossima cosa che vuoi fare nel tuo progetto e scrivila come fase, in un file `plan/01-nome.md`:

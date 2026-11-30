@@ -29,7 +29,7 @@ AIgentrica was built this way, from the first phase to the latest. The plan hold
 
 The method reaches your projects too. Since phase F18 the `init` command copies a template with the plan already set up, [starter/it/plan/README.md](../../starter/it/plan/README.md); since F35 `init --existing` adds it to a project already under way, with the plan created by reading the code. Since F42 the `check` tool checks the shape of `plan/` without models, and the local panel shows phases, backlog and findings.
 
-This course follows the phases too: at every closure the affected lesson is updated and the phase's row is added to [learn/fasi.md](../../learn/fasi.md), and `npm run verify` fails if a completed phase does not have one.
+This course follows the phases too: at every closure the affected lesson is updated and the phase's row is added to [learn/phases.md](../../learn/phases.md), and `npm run verify` fails if a completed phase does not have one.
 
 ## Try it
 Pick the next thing you want to do in your project and write it as a phase, in a `plan/01-name.md` file:

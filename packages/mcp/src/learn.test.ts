@@ -1,5 +1,5 @@
 // «Learn» (F53): format of lessons and glossary, same sections and same links in Italian and English, links to the
-// repository that exist, terms in the glossary, and learn/fasi.md leading to existing lessons.
+// repository that exist, terms in the glossary, and learn/phases.md leading to existing lessons.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -79,12 +79,12 @@ test("glossary: same ids in both languages, unique, and the links of the definit
   }
 });
 
-// That every completed phase of the plan is in learn/fasi.md is checked by the site's verify, where the plan is (F56).
-test("phases: every phase in learn/fasi.md leads to lessons that exist, and every lesson has at least one phase", () => {
+// That every completed phase of the plan is in learn/phases.md is checked by the site's verify, where the plan is (F56).
+test("phases: every phase in learn/phases.md leads to lessons that exist, and every lesson has at least one phase", () => {
   const index = loadPhaseIndex();
   const ids = new Set(lessons.it.map((l) => l.id));
   assert.ok(index.size > 50);
-  for (const [phase, lessonIds] of index) for (const id of lessonIds) assert.ok(ids.has(id), `learn/fasi.md: ${phase} → ${id} is not a lesson`);
+  for (const [phase, lessonIds] of index) for (const id of lessonIds) assert.ok(ids.has(id), `learn/phases.md: ${phase} → ${id} is not a lesson`);
   assert.ok(lessons.it.every((l) => l.phases.length > 0), "every lesson has at least one linked phase");
 });
 

@@ -19,8 +19,8 @@ export const LESSON_SECTIONS: Record<Lang, readonly string[]> = {
 /** The glossary file per language: lessons cite it in «glossario.md#id» links. */
 export const GLOSSARY_FILE: Record<Lang, string> = { it: "glossario.md", en: "glossary.md" };
 
-/** The note in learn/fasi.md for a phase that brings no new concepts. */
-export const NO_NEW_CONCEPT = "nessun concetto nuovo";
+/** The note in learn/phases.md for a phase that brings no new concepts. */
+export const NO_NEW_CONCEPT = "no new concept";
 
 const META: Record<Lang, { slug: string; description: string }> = {
   it: { slug: "Slug", description: "Descrizione" },
@@ -41,7 +41,7 @@ export interface Lesson {
   description: string;
   /** The five sections of LESSON_SECTIONS, in order; the bodies in Markdown. */
   sections: Section[];
-  /** The linked phases, from learn/fasi.md. */
+  /** The linked phases, from learn/phases.md. */
   phases: string[];
   words: number;
   minutes: number;
@@ -58,14 +58,14 @@ export interface Term {
 
 const read = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 
-/** learn/fasi.md: phase → ids of the linked lessons, or empty with the «no new concept» note. */
+/** learn/phases.md: phase → ids of the linked lessons, or empty with the «no new concept» note. */
 export function loadPhaseIndex(dir = LEARN_DIR): Map<string, string[]> {
   const index = new Map<string, string[]>();
-  for (const line of read(join(dir, "fasi.md")).split("\n")) {
+  for (const line of read(join(dir, "phases.md")).split("\n")) {
     const row = /^\| (F\d+) \| (.+?) \|$/.exec(line);
     if (!row) continue;
     const [, phase, value] = row as unknown as [string, string, string];
-    if (index.has(phase)) throw new Error(`learn/fasi.md: ${phase} due volte`);
+    if (index.has(phase)) throw new Error(`learn/phases.md: ${phase} twice`);
     index.set(phase, value === NO_NEW_CONCEPT ? [] : value.split(",").map((id) => id.trim()));
   }
   return index;

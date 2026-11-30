@@ -146,7 +146,7 @@ Report the commands run and the real outcome, and say explicitly what was not ve
 ### 13.7 Closing a phase
 Work happens on `phase/fN-name` (or `fix/name` for a fix outside a phase), starting from `develop`. When the acceptance criteria are met, the phase is closed with these steps, in this order:
 
-1. **Plan.** The phase file becomes «completata» with «Fatto», «Verifiche» and «Rilievi aperti»; update the row in «Fasi» and, if needed, «Decisioni» and «Glossario» in `plan/README.md`, and the «Status» table of `README.md`. Add the phase's row to `learn/fasi.md`: the «Impara» lessons that use it as an example, updated in Italian and English, or the note «nessun concetto nuovo»; the website's `verify`, which reads the plan, fails if it is missing (F53, F56).
+1. **Plan.** The phase file becomes «completata» with «Fatto», «Verifiche» and «Rilievi aperti»; update the row in «Fasi» and, if needed, «Decisioni» and «Glossario» in `plan/README.md`, and the «Status» table of `README.md`. Add the phase's row to `learn/phases.md`: the «Learn» lessons that use it as an example, updated in Italian and English, or the note «no new concept»; the website's `verify`, which reads the plan, fails if it is missing (F53, F56).
 2. **Checks.** `npm run verify` and `npm run verify:e2e` (where it exists), with the real outcome.
 3. **Proposal.** Present the user with the summary (§19) and the sequence of steps 4–7, with a single confirmation question. Without the ok nothing goes further; if the user asks for changes, start again from step 1.
 4. **Commit** on the phase branch, in every repository touched (the plan is in the website one), with a message saying what changes.

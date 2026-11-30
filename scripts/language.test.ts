@@ -36,7 +36,7 @@ const WORDS = new Set(
     "quello quella quelli valgono vale dopo oppure ancora sempre mai niente nessun nessuno nessuna cosa quindi poi essere fatto fare una uno un con " +
     "la le se").split(" "),
 );
-const STRONG = /(?<!\p{L})(è|perché|più|già|ciò|cioè|così|né|finché|poiché)(?!\p{L})|(?<!\p{L})(l|dell|dall|nell|all|sull|un|c|d|nient|quell|dev|com)'\p{L}/iu;
+const STRONG = /(?<!\p{L})(è|perché|più|già|ciò|cioè|così|né|finché|poiché)(?!\p{L})|(?<!\p{L})(l|dell|dall|nell|all|sull|un|c|d|nient|quell|dev|com)'(?!s\b)\p{L}/iu;
 
 export function isItalian(line: string): boolean {
   let text = line.replace(/«[^»]*»|`[^`]*`|https?:\/\/\S+|\be\.g\.|(?<!\p{L})(non|un)-/giu, " ");
@@ -91,8 +91,7 @@ test("isItalian: Italian sentences yes, English and quoted Italian names no", ()
   assert.equal(isItalian("A non-ASCII character in a URL: https://example.org/della/cartella"), false);
 });
 
-// ponytail: todo until F59-04…07 and F59-10 are done; then the option goes and the test blocks verify.
-test("the repository is in English outside the localized paths", { todo: "F59: examples, archive, changelog, .github and learn/ still in Italian" }, () => {
+test("the repository is in English outside the localized paths", () => {
   const found = italianLines();
   assert.deepEqual(found, [], `${found.length} Italian lines:\n${found.slice(0, 50).join("\n")}`);
 });

@@ -1,34 +1,34 @@
-# Turnio: pannello web per i responsabili
+# Turnio: web panel for managers
 
-Il pannello web di Turnio, l'app dei turni per ristoranti, bar e pasticcerie con 3–40 dipendenti per locale. Il titolare o il responsabile di sala prepara i turni della settimana, li pubblica ai dipendenti, approva gli scambi dei turni, gestisce l'elenco dei dipendenti e ogni mese esporta le presenze per il consulente del lavoro. I dipendenti usano l'app sul telefono, non questo pannello.
+The web panel of Turnio, the shift app for restaurants, bars and pastry shops with 3–40 employees per venue. The owner or the floor manager prepares the week's shifts, publishes them to the employees, approves the shift swaps, manages the list of employees and every month exports the attendance for the payroll consultant. The employees use the app on their phone, not this panel.
 
-Progetto di prova: l'azienda, i locali, le persone, le interviste e i numeri sono inventati. Le pagine sono statiche, con dati di esempio scritti nel codice; non c'è un server.
+Test project: the company, the venues, the people, the interviews and the numbers are invented. The pages are static, with sample data written in the code; there is no server. The panel's interface is in English.
 
-## Utenti
+## Users
 
-- **Responsabile di sala** (utente principale): prepara i turni, di solito la domenica sera per la settimana dopo, e approva gli scambi durante la settimana.
-- **Titolare**: guarda i numeri e le presenze, esporta le ore per il consulente una volta al mese.
+- **Floor manager** (main user): prepares the shifts, usually on Sunday evening for the following week, and approves the swaps during the week.
+- **Owner**: looks at the numbers and the attendance, exports the hours for the consultant once a month.
 
-## Compiti principali, in ordine di frequenza
+## Main tasks, in order of frequency
 
-1. Preparare e pubblicare i turni della settimana (ogni settimana).
-2. Approvare o rifiutare gli scambi dei turni (più volte a settimana).
-3. Aggiungere un dipendente nuovo, che riceve l'invito all'app con nome e numero di telefono (qualche volta al mese).
-4. Esportare le presenze per il consulente del lavoro (una volta al mese).
-5. Cambiare le impostazioni del locale (raramente).
+1. Prepare and publish the week's shifts (every week).
+2. Approve or reject shift swaps (several times a week).
+3. Add a new employee, who gets the invitation to the app with name and phone number (a few times a month).
+4. Export the attendance for the payroll consultant (once a month).
+5. Change the venue's settings (rarely).
 
-## File
+## Files
 
-| File | Contenuto |
+| File | Content |
 |---|---|
-| [index.html](index.html) | Cruscotto: numeri della settimana e grafici |
-| [turni.html](turni.html) | Turni della settimana, pubblicazione, finestra dello scambio |
-| [dipendenti.html](dipendenti.html) | Elenco dei dipendenti e modulo per aggiungerne uno |
-| [impostazioni.html](impostazioni.html) | Impostazioni del locale, scambi da approvare, esportazione, eliminazione del locale |
-| [css/tokens.css](css/tokens.css), [css/app.css](css/app.css) | Token e stili |
-| [js/app.js](js/app.js) | Comportamenti delle pagine |
-| [docs/mappa.md](docs/mappa.md) | Mappa del pannello |
-| [docs/componenti.md](docs/componenti.md) | Componenti del design system |
-| [docs/glossario.md](docs/glossario.md) | Termini da usare nei testi |
-| [ricerca/](ricerca/) | Protocollo, interviste e sintesi della ricerca di ottobre 2026 |
-| [schermate/](schermate/) | Schermate delle quattro pagine su computer (1280 px) e su telefono (390 px), a pagina intera |
+| [index.html](index.html) | Dashboard: numbers of the week and charts |
+| [shifts.html](shifts.html) | The week's shifts, publishing, swap window |
+| [employees.html](employees.html) | List of employees and form to add one |
+| [settings.html](settings.html) | Venue settings, swaps to approve, export, deletion of the venue |
+| [css/tokens.css](css/tokens.css), [css/app.css](css/app.css) | Tokens and styles |
+| [js/app.js](js/app.js) | Behaviours of the pages |
+| [docs/map.md](docs/map.md) | Map of the panel |
+| [docs/components.md](docs/components.md) | Components of the design system |
+| [docs/glossary.md](docs/glossary.md) | Terms to use in the texts |
+| [research/](research/) | Protocol, interviews and summary of the October 2026 research |
+| [screenshots/](screenshots/) | Screenshots of the four pages on desktop (1280 px) and on phone (390 px), full page |

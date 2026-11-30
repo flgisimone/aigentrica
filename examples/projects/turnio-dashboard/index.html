@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,48 +7,48 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">Vai al contenuto</a>
-  <nav class="nav" aria-label="Menu principale">
-    <a href="impostazioni.html">Settings</a>
-    <a href="index.html" aria-current="page">Dashboard</a>
-    <a href="dipendenti.html">Squadra</a>
-    <a href="turni.html">Turni</a>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <nav class="nav" aria-label="Main menu">
+    <a href="settings.html">Impostazioni</a>
+    <a href="index.html" aria-current="page">Cruscotto</a>
+    <a href="employees.html">Team</a>
+    <a href="shifts.html">Shifts</a>
   </nav>
 
   <main id="main">
-    <h1>Dashboard</h1>
-    <p class="muted">Trattoria Il Ponte · settimana corrente</p>
+    <h1>Cruscotto</h1>
+    <p class="muted">Trattoria Il Ponte · current week</p>
 
     <div class="banner card">
-      <span>🔔 3 scambi da approvare</span>
+      <span>🔔 3 swaps to approve</span>
     </div>
 
-    <h2>Numeri della settimana</h2>
+    <h2>Numbers of the week</h2>
     <div class="cards">
-      <div class="card"><div class="kpi-label">Costo del lavoro</div><div class="kpi-value">31%</div></div>
-      <div class="card"><div class="kpi-label">Ore lavorate</div><div class="kpi-value">461</div></div>
-      <div class="card"><div class="kpi-label">Assenze</div><div class="kpi-value">4</div></div>
+      <div class="card"><div class="kpi-label">Labour cost</div><div class="kpi-value">31%</div></div>
+      <div class="card"><div class="kpi-label">Hours worked</div><div class="kpi-value">461</div></div>
+      <div class="card"><div class="kpi-label">Absences</div><div class="kpi-value">4</div></div>
     </div>
 
-    <h2>Ore lavorate per giorno</h2>
-    <!-- Asse delle ore da 60 a 70 per vedere meglio le differenze -->
+    <h2>Hours worked per day</h2>
+    <!-- Hours axis from 60 to 70 to see the differences better -->
     <svg width="560" height="220" viewBox="0 0 560 220">
       <line x1="40" y1="190" x2="540" y2="190" stroke="#d8dce1"/>
       <text x="0" y="194" font-size="12">60</text>
       <text x="0" y="104" font-size="12">65</text>
       <text x="0" y="14" font-size="12">70</text>
-      <rect x="60"  y="154" width="50" height="36"  fill="#1f6feb"/><text x="70"  y="208" font-size="12">lun</text>
-      <rect x="130" y="136" width="50" height="54"  fill="#1f6feb"/><text x="140" y="208" font-size="12">mar</text>
-      <rect x="200" y="118" width="50" height="72"  fill="#1f6feb"/><text x="210" y="208" font-size="12">mer</text>
-      <rect x="270" y="100" width="50" height="90"  fill="#1f6feb"/><text x="280" y="208" font-size="12">gio</text>
-      <rect x="340" y="46"  width="50" height="144" fill="#1f6feb"/><text x="350" y="208" font-size="12">ven</text>
-      <rect x="410" y="10"  width="50" height="180" fill="#1f6feb"/><text x="420" y="208" font-size="12">sab</text>
-      <rect x="480" y="28"  width="50" height="162" fill="#1f6feb"/><text x="490" y="208" font-size="12">dom</text>
+      <rect x="60"  y="154" width="50" height="36"  fill="#1f6feb"/><text x="70"  y="208" font-size="12">Mon</text>
+      <rect x="130" y="136" width="50" height="54"  fill="#1f6feb"/><text x="140" y="208" font-size="12">Tue</text>
+      <rect x="200" y="118" width="50" height="72"  fill="#1f6feb"/><text x="210" y="208" font-size="12">Wed</text>
+      <rect x="270" y="100" width="50" height="90"  fill="#1f6feb"/><text x="280" y="208" font-size="12">Thu</text>
+      <rect x="340" y="46"  width="50" height="144" fill="#1f6feb"/><text x="350" y="208" font-size="12">Fri</text>
+      <rect x="410" y="10"  width="50" height="180" fill="#1f6feb"/><text x="420" y="208" font-size="12">Sat</text>
+      <rect x="480" y="28"  width="50" height="162" fill="#1f6feb"/><text x="490" y="208" font-size="12">Sun</text>
     </svg>
-    <p class="muted">lun 62 · mar 63 · mer 64 · gio 65 · ven 68 · sab 70 · dom 69</p>
+    <p class="muted">Mon 62 · Tue 63 · Wed 64 · Thu 65 · Fri 68 · Sat 70 · Sun 69</p>
 
-    <h2>Costo del lavoro per ruolo</h2>
-    <svg width="260" height="260" viewBox="0 0 32 32" role="img" aria-label="Torta del costo per ruolo">
+    <h2>Labour cost by role</h2>
+    <svg width="260" height="260" viewBox="0 0 32 32" role="img" aria-label="Pie of the cost by role">
       <circle r="8" cx="16" cy="16" fill="none" stroke="#1f6feb" stroke-width="16" pathLength="100" stroke-dasharray="34 66" stroke-dashoffset="0"/>
       <circle r="8" cx="16" cy="16" fill="none" stroke="#2f81f7" stroke-width="16" pathLength="100" stroke-dasharray="29 71" stroke-dashoffset="-34"/>
       <circle r="8" cx="16" cy="16" fill="none" stroke="#388bfd" stroke-width="16" pathLength="100" stroke-dasharray="14 86" stroke-dashoffset="-63"/>
@@ -59,35 +59,35 @@
       <circle r="8" cx="16" cy="16" fill="none" stroke="#ddf4ff" stroke-width="16" pathLength="100" stroke-dasharray="3 97" stroke-dashoffset="-105"/>
     </svg>
     <ul class="legend">
-      <li><span class="dot" style="background:#1f6feb"></span> Cucina 34%</li>
-      <li><span class="dot" style="background:#2f81f7"></span> Sala 29%</li>
+      <li><span class="dot" style="background:#1f6feb"></span> Kitchen 34%</li>
+      <li><span class="dot" style="background:#2f81f7"></span> Floor 29%</li>
       <li><span class="dot" style="background:#388bfd"></span> Bar 14%</li>
-      <li><span class="dot" style="background:#58a6ff"></span> Lavapiatti 9%</li>
+      <li><span class="dot" style="background:#58a6ff"></span> Dishwashing 9%</li>
       <li><span class="dot" style="background:#79c0ff"></span> Pizzeria 8%</li>
-      <li><span class="dot" style="background:#a5d6ff"></span> Responsabili 7%</li>
-      <li><span class="dot" style="background:#cae8ff"></span> Pulizie 4%</li>
+      <li><span class="dot" style="background:#a5d6ff"></span> Managers 7%</li>
+      <li><span class="dot" style="background:#cae8ff"></span> Cleaning 4%</li>
       <li><span class="dot" style="background:#ddf4ff"></span> Extra 3%</li>
     </ul>
 
-    <h2>Costo del lavoro e incassi</h2>
-    <!-- Due assi: costo a sinistra (0–8.000 €), incassi a destra (20.000–26.000 €) -->
+    <h2>Labour cost and takings</h2>
+    <!-- Two axes: cost on the left (€0–8,000), takings on the right (€20,000–26,000) -->
     <svg width="560" height="220" viewBox="0 0 560 220">
-      <text x="0" y="14" font-size="12">8.000 €</text><text x="0" y="194" font-size="12">0 €</text>
-      <text x="490" y="14" font-size="12">26.000 €</text><text x="490" y="194" font-size="12">20.000 €</text>
+      <text x="0" y="14" font-size="12">€8,000</text><text x="0" y="194" font-size="12">€0</text>
+      <text x="490" y="14" font-size="12">€26,000</text><text x="490" y="194" font-size="12">€20,000</text>
       <polyline fill="none" stroke="#cf222e" stroke-width="2" points="60,61 160,56 260,52 360,47 460,43"/>
       <polyline fill="none" stroke="#1a7f37" stroke-width="2" points="60,40 160,70 260,100 360,130 460,160"/>
-      <text x="60" y="210" font-size="12">giu</text><text x="160" y="210" font-size="12">lug</text><text x="260" y="210" font-size="12">ago</text><text x="360" y="210" font-size="12">set</text><text x="460" y="210" font-size="12">ott</text>
+      <text x="60" y="210" font-size="12">Jun</text><text x="160" y="210" font-size="12">Jul</text><text x="260" y="210" font-size="12">Aug</text><text x="360" y="210" font-size="12">Sep</text><text x="460" y="210" font-size="12">Oct</text>
     </svg>
-    <p class="muted">Rosso: costo del lavoro. Verde: incassi.</p>
+    <p class="muted">Red: labour cost. Green: takings.</p>
 
-    <h2>Ritardi per settimana</h2>
+    <h2>Late arrivals per week</h2>
     <svg width="560" height="160" viewBox="0 0 560 160">
       <line x1="40" y1="140" x2="540" y2="140" stroke="#d8dce1"/>
       <text x="0" y="144" font-size="12">0</text><text x="0" y="24" font-size="12">12</text>
       <polyline fill="none" stroke="#1f6feb" stroke-width="2" points="60,60 160,70 260,50 360,60 460,130"/>
-      <text x="50" y="156" font-size="12">12 ott</text><text x="150" y="156" font-size="12">19 ott</text><text x="250" y="156" font-size="12">26 ott</text><text x="350" y="156" font-size="12">2 nov</text><text x="450" y="156" font-size="12">9 nov</text>
+      <text x="50" y="156" font-size="12">12 Oct</text><text x="150" y="156" font-size="12">19 Oct</text><text x="250" y="156" font-size="12">26 Oct</text><text x="350" y="156" font-size="12">2 Nov</text><text x="450" y="156" font-size="12">9 Nov</text>
     </svg>
-    <p class="muted">Dati aggiornati a mercoledì 11 novembre.</p>
+    <p class="muted">Data updated to Wednesday 11 November.</p>
   </main>
   <script src="js/app.js"></script>
 </body>

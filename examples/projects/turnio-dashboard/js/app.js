@@ -1,4 +1,4 @@
-// Comportamenti del pannello. Le chiamate al server sono simulate con fetch verso /api.
+// Behaviours of the panel. The calls to the server are simulated with fetch to /api.
 
 function toast(text) {
   const el = document.getElementById("toast");
@@ -8,15 +8,15 @@ function toast(text) {
   setTimeout(() => { el.hidden = true; }, 1500);
 }
 
-// Uscita automatica dopo 10 minuti senza richieste al server.
+// Automatic sign-out after 10 minutes without requests to the server.
 setTimeout(() => { window.location.href = "/login"; }, 10 * 60 * 1000);
 
-// --- Turni ---
+// --- Shifts ---
 const publish = document.getElementById("publish");
 if (publish) {
   publish.addEventListener("click", async () => {
     await fetch("/api/week/publish", { method: "POST" });
-    toast("Fatto!");
+    toast("Done!");
   });
 
   document.getElementById("delete-week").addEventListener("click", async () => {
@@ -27,7 +27,7 @@ if (publish) {
   document.getElementById("save-week").addEventListener("click", async () => {
     try {
       await fetch("/api/week", { method: "PUT" });
-      // Dopo il salvataggio si ricarica la settimana corrente.
+      // After saving, the current week is reloaded.
       window.location.reload();
     } catch (err) {
       console.log(err);
@@ -43,29 +43,29 @@ if (publish) {
   document.getElementById("swap-ok").addEventListener("click", async () => {
     await fetch("/api/swap", { method: "POST" });
     document.getElementById("swap-modal").classList.remove("open");
-    toast("Fatto!");
+    toast("Done!");
   });
 }
 
-// --- Dipendenti ---
+// --- Employees ---
 const form = document.getElementById("new-staff");
 if (form) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const error = document.getElementById("form-error");
-    const phone = form.elements.telefono.value;
+    const phone = form.elements.phone.value;
     if (!/^\d{10}$/.test(phone)) {
-      error.textContent = "Hai sbagliato il numero.";
+      error.textContent = "You got the number wrong.";
       return;
     }
     try {
       const res = await fetch("/api/staff", { method: "POST", body: new FormData(form) });
       if (!res.ok) {
-        error.textContent = `Errore ${res.status}: payload non valido`;
+        error.textContent = `Error ${res.status}: invalid payload`;
         form.reset();
         return;
       }
-      toast("Fatto!");
+      toast("Done!");
     } catch (err) {
       console.log(err);
     }
@@ -75,17 +75,17 @@ if (form) {
     const q = event.target.value.toLowerCase();
     const rows = document.querySelectorAll("#staff tr");
     rows.forEach((row) => { row.hidden = !row.textContent.toLowerCase().includes(q); });
-    // Nessun risultato: la tabella resta vuota.
+    // No results: the table stays empty.
   });
 }
 
-// --- Impostazioni ---
+// --- Settings ---
 const del = document.getElementById("delete-store");
 if (del) {
   del.addEventListener("click", async () => {
-    if (confirm("Vuoi davvero procedere?")) {
+    if (confirm("Do you really want to proceed?")) {
       await fetch("/api/store", { method: "DELETE" });
-      window.location.href = "/addio";
+      window.location.href = "/goodbye";
     }
   });
 

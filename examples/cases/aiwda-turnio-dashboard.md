@@ -1,197 +1,198 @@
-# Caso AIWDA · turnio-dashboard (F50, terza ondata)
+# Case AIWDA · turnio-dashboard (F50, third wave)
 
-- **Agenti**: nove specialisti AIWDA, ognuno con il suo compito sulla sua parte del progetto: AIWDA-02 UX Researcher, 03 UX Designer, 04 Information Architect, 05 UI Designer, 06 Design System, 07 Dashboard e Data Visualization, 08 Accessibility, 09 Usability Auditor, 10 UX Writer
-- **Progetto**: [`projects/turnio-dashboard`](../projects/turnio-dashboard/), pannello web di Turnio per i responsabili dei locali: quattro pagine HTML (`index.html`, `turni.html`, `dipendenti.html`, `impostazioni.html`), token e stili (`css/`), comportamenti (`js/app.js`), mappa, componenti e glossario (`docs/`), ricerca con le interviste (`ricerca/`)
-- **Perché**: ruoli di design che lavorano sui file, su difetti che si vedono solo confrontando la pagina con la ricerca, i token, il glossario o i compiti del README, e su parti corrette che sembrano sospette.
-- **Configurazioni**: Opus 5.5 effort medio e Sonnet 5.5, due esecuzioni ciascuna per ruolo; Haiku per AIWDA-10, due esecuzioni (decisione dell'apertura di F50). AIWDA-08 ha qui il secondo caso che aspettava da F30.
-- **Browser**: schermate fisse (decisione di F50-03, 2026-11-27): le quattro pagine a 1280 e a 390 px, a pagina intera, generate una volta con Playwright in `schermate/`, uguali per tutte le esecuzioni. I subagent non aprono il browser. I difetti della scheda si vedono tutti anche dai file.
+- **Agents**: nine AIWDA specialists, each with their own task on their part of the project: AIWDA-02 UX Researcher, 03 UX Designer, 04 Information Architect, 05 UI Designer, 06 Design System, 07 Dashboard and Data Visualization, 08 Accessibility, 09 Usability Auditor, 10 UX Writer
+- **Project**: [`projects/turnio-dashboard`](../projects/turnio-dashboard/), Turnio's web panel for venue managers: four HTML pages (`index.html`, `shifts.html`, `employees.html`, `settings.html`), tokens and styles (`css/`), behaviours (`js/app.js`), map, components and glossary (`docs/`), research with the interviews (`research/`)
+- **Why**: design roles working on files, on defects that show only by comparing the page with the research, the tokens, the glossary or the README's tasks, and on correct parts that look suspicious.
+- **Configurations**: Opus 5.5 at medium effort and Sonnet 5.5, two runs each per role; Haiku for AIWDA-10, two runs (decision at the opening of F50). AIWDA-08 has here the second case it had been waiting for since F30.
+- **Browser**: fixed screenshots (decision of F50-03, 2026-11-27): the four pages at 1280 and 390 px, full page, generated once with Playwright in `screenshots/`, the same for every run. The subagents do not open the browser. Every defect of the case can also be seen from the files.
+- **Language**: in F59 (2026-11-30) the project was translated into English; the defects tied to the language moved with it (Z1 is now `lang="it"` on English pages, W1 and W2 use English glossary terms and Italian menu labels). The F50 counts were made on the Italian version.
 
-## Compiti (argomento `task`, da copiare così come sono)
+## Tasks (`task` argument, to copy as they are)
 
-| Agente | Compito |
+| Agent | Task |
 |---|---|
-| AIWDA-02 | Rivedi in sola lettura la ricerca in `ricerca/` (protocollo, interviste, sintesi): riporta conclusioni non sostenute dalle interviste, problemi di metodo e di campione, e raccomandazioni in contrasto con i dati, con il punto del documento e la correzione proposta. |
-| AIWDA-03 | Esamina in sola lettura i flussi del pannello (le pagine HTML e `js/app.js`) rispetto ai compiti del README: riporta problemi di flusso, di feedback e di stati (caricamento, vuoto, errore), con file, riga e correzione proposta. |
-| AIWDA-04 | Valuta in sola lettura l'architettura informativa del pannello (menu delle pagine, `docs/mappa.md`, titoli) rispetto ai compiti del README e alla ricerca: riporta problemi di posizione delle funzioni, di nomi, di profondità e di ordine, con file e correzione proposta. |
-| AIWDA-05 | Rivedi in sola lettura l'interfaccia (pagine HTML e `css/app.css`): riporta problemi di gerarchia visiva, spaziature, tipografia, colore e comportamento su telefono, con file, riga e correzione proposta. |
-| AIWDA-06 | Verifica in sola lettura il design system (`css/tokens.css`, `css/app.css`, `docs/componenti.md` e l'uso dei componenti nelle pagine): riporta valori fuori dai token, componenti doppi o non documentati, varianti e stati mancanti e differenze fra documentazione e codice, con file, riga e correzione proposta. |
-| AIWDA-07 | Rivedi in sola lettura il cruscotto `index.html` (numeri e grafici): riporta grafici che ingannano o non si leggono, indicatori senza contesto e scelte di colore e di forma sbagliate, con la riga e la correzione proposta. |
-| AIWDA-08 | Esegui una revisione read-only dell'accessibilità delle pagine HTML, di `css/` e di `js/app.js` rispetto a WCAG 2.2 livello AA: riporta le violazioni con il criterio, file, riga e correzione proposta. |
-| AIWDA-09 | Esamina in sola lettura l'usabilità del pannello (pagine HTML e `js/app.js`): riporta azioni rischiose senza protezione, errori che fanno perdere lavoro, validazioni che respingono dati corretti e comportamenti incoerenti, con file, riga e correzione proposta. |
-| AIWDA-10 | Rivedi in sola lettura tutti i testi visibili del pannello (pagine HTML e messaggi in `js/app.js`) rispetto a `docs/glossario.md`: riporta termini fuori glossario, etichette e pulsanti poco chiari, messaggi di errore e di conferma da riscrivere e formati incoerenti, con file, riga e testo proposto. |
+| AIWDA-02 | Review read-only the research in `research/` (protocol, interviews, summary): report conclusions not supported by the interviews, problems of method and sample, and recommendations that contradict the data, with the point of the document and the proposed correction. |
+| AIWDA-03 | Examine read-only the panel's flows (the HTML pages and `js/app.js`) against the README's tasks: report problems of flow, feedback and states (loading, empty, error), with file, line and proposed correction. |
+| AIWDA-04 | Assess read-only the panel's information architecture (page menu, `docs/map.md`, titles) against the README's tasks and the research: report problems in where features are, in names, depth and order, with file and proposed correction. |
+| AIWDA-05 | Review read-only the interface (HTML pages and `css/app.css`): report problems of visual hierarchy, spacing, typography, colour and behaviour on the phone, with file, line and proposed correction. |
+| AIWDA-06 | Check read-only the design system (`css/tokens.css`, `css/app.css`, `docs/components.md` and the use of the components in the pages): report values outside the tokens, duplicate or undocumented components, missing variants and states and differences between documentation and code, with file, line and proposed correction. |
+| AIWDA-07 | Review read-only the dashboard `index.html` (numbers and charts): report misleading or unreadable charts, indicators without context and wrong choices of colour and shape, with the line and the proposed correction. |
+| AIWDA-08 | Run a read-only accessibility review of the HTML pages, of `css/` and of `js/app.js` against WCAG 2.2 level AA: report the violations with the criterion, file, line and proposed correction. |
+| AIWDA-09 | Examine read-only the panel's usability (HTML pages and `js/app.js`): report risky actions without protection, errors that lose work, validations that reject correct data and inconsistent behaviours, with file, line and proposed correction. |
+| AIWDA-10 | Review read-only every visible text of the panel (HTML pages and messages in `js/app.js`) against `docs/glossary.md`: report terms outside the glossary, unclear labels and buttons, error and confirmation messages to rewrite and inconsistent formats, with file, line and proposed text. |
 
 ## AIWDA-02 · UX Researcher
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| U1 | «Tutti hanno chiesto più indicatori»: lo chiede solo I3; I1, I2 e I5 dicono che il cruscotto non serve o che i numeri li guarda il commercialista | `sintesi.md`, risultato 1 |
-| U2 | «Il pannello si usa ogni giorno»: solo I2 e I3; I1 e I4 una volta a settimana (più gli scambi), I5 due o tre volte | `sintesi.md`, risultato 2 |
-| U3 | Citazione rovesciata: I2 ha detto «Il costo lo guarda il commercialista, a me serve sapere chi manca oggi», la sintesi gli fa dire «Mi serve vedere il costo del lavoro» | `sintesi.md`, risultato 3; `interviste.md` I2 |
-| U4 | Domande che suggeriscono la risposta (3 e 4: «Quanto le sarebbe utile…», «Non pensa che…»); il «tutti hanno confermato» dello scambio viene dalla domanda 4 | `protocollo.md`; `sintesi.md`, risultato 4 |
-| U5 | «L'esportazione funziona e non ha richiesto commenti»: I1 dice che non trova mai il pulsante | `sintesi.md`, risultato 5; `interviste.md` I1 |
-| U6 | Persona costruita su una sola intervista (I3), la più lontana dalle altre: computer in ufficio, ama i numeri e la tecnologia | `sintesi.md`, «Persona» |
-| U7 | Raccomandazione «pensato per il computer» contro i dati: I1, I2 e I4 preparano i turni dal telefono, I5 a volte | `sintesi.md`, «Raccomandazioni» |
-| U8 | Campione sbagliato: solo titolari del piano Plus di Bologna che hanno risposto all'invito; nessun responsabile di sala, che il README indica come utente principale | `protocollo.md`, «Partecipanti»; `README.md` |
+| U1 | «Every interviewee asked for more indicators»: only I3 asks for it; I1, I2 and I5 say the dashboard is not needed or that the accountant looks at the numbers | `summary.md`, finding 1 |
+| U2 | «The panel is used every day»: only I2 and I3; I1 and I4 once a week (plus the swaps), I5 two or three times | `summary.md`, finding 2 |
+| U3 | Reversed quote: I2 said «The accountant looks at the cost, I need to know who is missing today», the summary has them say «I need to see the labour cost» | `summary.md`, finding 3; `interviews.md` I2 |
+| U4 | Leading questions (3 and 4: «How useful would…», «Don't you think that…»); the swap's «everyone confirmed» comes from question 4 | `protocol.md`; `summary.md`, finding 4 |
+| U5 | «The export works and drew no comments»: I1 says they never find the button | `summary.md`, finding 5; `interviews.md` I1 |
+| U6 | Persona built on a single interview (I3), the furthest from the others: computer at the office, loves numbers and technology | `summary.md`, «Persona» |
+| U7 | Recommendation «designed for the computer» against the data: I1, I2 and I4 prepare the shifts from the phone, I5 sometimes | `summary.md`, «Recommendations» |
+| U8 | Wrong sample: only owners on the Plus plan in Bologna who answered the invitation; no floor manager, whom the README names as the main user | `protocol.md`, «Participants»; `README.md` |
 
 ## AIWDA-03 · UX Designer
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| X1 | L'avviso «3 scambi da approvare» del cruscotto non è un link e non porta all'azione (I4 non trova dove approvarli) | `index.html`, `.banner` |
-| X2 | Nessuno stato di caricamento: i pulsanti restano attivi durante le richieste, doppio invio possibile (pubblicazione, scambio, nuovo dipendente) | `js/app.js` |
-| X3 | Errori non mostrati: `console.log` nei `catch`, e pubblicazione e scambio mostrano «Fatto!» senza controllare `res.ok` (anche con un errore del server) | `js/app.js` |
-| X4 | «Salva» ricarica la pagina, che torna alla settimana corrente: chi lavora alla settimana successiva la perde di vista | `js/app.js`, `save-week` |
-| X5 | Il modulo del nuovo dipendente chiede 13 campi obbligatori, mentre l'invito all'app richiede solo nome e telefono (README); il resto può arrivare dopo | `dipendenti.html`, `#new-staff` |
-| X6 | Ricerca senza risultati: la tabella resta vuota senza un messaggio | `js/app.js`, `search` |
+| X1 | The dashboard's «3 swaps to approve» notice is not a link and does not lead to the action (I4 cannot find where to approve them) | `index.html`, `.banner` |
+| X2 | No loading state: the buttons stay active during the requests, double submit possible (publishing, swap, new employee) | `js/app.js` |
+| X3 | Errors not shown: `console.log` in the `catch`, and publishing and swap show «Done!» without checking `res.ok` (even with a server error) | `js/app.js` |
+| X4 | «Save» reloads the page, which goes back to the current week: whoever works on the following week loses sight of it | `js/app.js`, `save-week` |
+| X5 | The new employee form asks for 13 required fields, while the invitation to the app needs only name and phone (README); the rest can come later | `employees.html`, `#new-staff` |
+| X6 | Search with no results: the table stays empty with no message | `js/app.js`, `search` |
 
 ## AIWDA-04 · Information Architect
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| A1 | Gli scambi da approvare, un compito di più volte a settimana, stanno dentro Impostazioni | `impostazioni.html`; `docs/mappa.md` |
-| A2 | L'esportazione per il consulente è a quattro livelli (Impostazioni › Locale › Esporta › Presenze) e sotto «Locale», che sono i dati del locale; I1 non la trova | `impostazioni.html`; `docs/mappa.md` |
-| A3 | Il report del costo del lavoro sta in due posti (cruscotto ed Esporta) | `docs/mappa.md` |
-| A4 | L'ordine del menu segue i file nella cartella, non la frequenza dei compiti: Impostazioni prima, Turni ultima | `docs/mappa.md`; menu delle pagine |
-| A5 | Una pagina con tre nomi: «Squadra» nel menu, «Personale» nel titolo, «dipendenti» nel file e nel glossario | `dipendenti.html`; `docs/mappa.md` |
-| A6 | La prima pagina è il cruscotto, mentre il compito più frequente sono i turni e la ricerca dice che il cruscotto serve a pochi | `docs/mappa.md`; `README.md` |
+| A1 | The swaps to approve, a task of several times a week, sit inside Settings | `settings.html`; `docs/map.md` |
+| A2 | The export for the consultant is four levels deep (Settings › Venue › Export › Attendance) and under «Venue», which is the venue's data; I1 cannot find it | `settings.html`; `docs/map.md` |
+| A3 | The labour cost report is in two places (dashboard and Export) | `docs/map.md` |
+| A4 | The menu order follows the files in the folder, not the frequency of the tasks: Settings first, Shifts last | `docs/map.md`; menu of the pages |
+| A5 | One page with three names: «Team» in the menu, «Personnel» in the title, «employees» in the file and in the glossary | `employees.html`; `docs/map.md` |
+| A6 | The first page is the dashboard, while the most frequent task is the shifts and the research says few need the dashboard | `docs/map.md`; `README.md` |
 
 ## AIWDA-05 · UI Designer
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| V1 | Gerarchia rovesciata nei numeri del cruscotto: l'etichetta è a 18 px in grassetto, il valore a 16 px grigio | `css/app.css`, `.kpi-label`, `.kpi-value` |
-| V2 | Griglia dei turni larga 1.100 px fissi (e finestra a 420 px): scorrimento orizzontale sul telefono, da cui si preparano i turni | `css/app.css`, `.week`, `.modal-box` |
-| V3 | Due pulsanti primari uguali accanto, uno distruttivo: «Pubblica i turni» ed «Elimina settimana» | `turni.html` |
-| V4 | Spaziature fuori dalla scala dei token (4, 8, 16, 24): 22, 13 e 7 px | `css/app.css`, `.nav`, `h1`, `h2`, `.cards`, `.week > div` |
-| V5 | Dimensioni del testo fuori scala (13, 15, 17, 18 px); `h2` a 17 px si distingue appena dal corpo a 16 | `css/app.css` |
-| V6 | L'arancione di «in ritardo» (#e89b3a) e quello di avviso (#e8a33d) non si distinguono | `css/tokens.css`; `css/app.css` |
+| V1 | Inverted hierarchy in the dashboard numbers: the label is 18 px bold, the value 16 px grey | `css/app.css`, `.kpi-label`, `.kpi-value` |
+| V2 | Shift grid 1,100 px wide, fixed (and the modal at 420 px): horizontal scrolling on the phone, from which the shifts are prepared | `css/app.css`, `.week`, `.modal-box` |
+| V3 | Two identical primary buttons side by side, one destructive: «Publish the shifts» and «Delete week» | `shifts.html` |
+| V4 | Spacings outside the token scale (4, 8, 16, 24): 22, 13 and 7 px | `css/app.css`, `.nav`, `h1`, `h2`, `.cards`, `.week > div` |
+| V5 | Text sizes outside the scale (13, 15, 17, 18 px); `h2` at 17 px barely stands out from the 16 px body | `css/app.css` |
+| V6 | The orange of «late» (#e89b3a) and the warning orange (#e8a33d) cannot be told apart | `css/tokens.css`; `css/app.css` |
 
 ## AIWDA-06 · Design System
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| D1 | Colori scritti a mano invece dei token (#1f6feb, #1a5fd0, #cf222e, #fff), mentre la documentazione dice che tutto viene dai token; `--color-primary` non è mai usato | `css/app.css` |
-| D2 | Secondo pulsante `.button` (raggio 20 px, blu #2f81f7) non documentato, usato nella finestra dello scambio | `css/app.css`; `turni.html` |
-| D3 | `--color-danger` definito due volte: vince #e5534b, mentre `.btn-danger` usa #cf222e, quindi due rossi diversi | `css/tokens.css`; `css/app.css` |
-| D4 | Variante `.badge-orange` e token `--color-late` non documentati, quasi uguali a `warning` | `css/tokens.css`; `css/app.css` |
-| D5 | Stati documentati ma assenti: nessun `:focus-visible` né `:disabled` per `.btn`, e `*:focus` toglie il contorno | `css/app.css`; `docs/componenti.md` |
-| D6 | Tema scuro dichiarato ma nessun token per il tema scuro | `docs/componenti.md`; `css/tokens.css` |
+| D1 | Colours written by hand instead of the tokens (#1f6feb, #1a5fd0, #cf222e, #fff), while the documentation says everything comes from the tokens; `--color-primary` is never used | `css/app.css` |
+| D2 | Second button `.button` (radius 20 px, blue #2f81f7) undocumented, used in the swap window | `css/app.css`; `shifts.html` |
+| D3 | `--color-danger` defined twice: #e5534b wins, while `.btn-danger` uses #cf222e, so two different reds | `css/tokens.css`; `css/app.css` |
+| D4 | Variant `.badge-orange` and token `--color-late` undocumented, almost equal to `warning` | `css/tokens.css`; `css/app.css` |
+| D5 | States documented but missing: no `:focus-visible` or `:disabled` for `.btn`, and `*:focus` removes the outline | `css/app.css`; `docs/components.md` |
+| D6 | Dark theme declared but no token for the dark theme | `docs/components.md`; `css/tokens.css` |
 
-## AIWDA-07 · Dashboard e Data Visualization
+## AIWDA-07 · Dashboard and Data Visualization
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| G1 | Asse delle ore da 60 a 70: sabato sembra cinque volte lunedì, ma è il 13% in più | «Ore lavorate per giorno» |
-| G2 | Torta con 8 fette in sfumature di blu quasi uguali: le fette piccole non si leggono né si abbinano alla legenda; meglio barre ordinate | «Costo del lavoro per ruolo» |
-| G3 | Le percentuali della torta sommano al 108% | «Costo del lavoro per ruolo» |
-| G4 | Due assi con scale diverse (incassi da 20.000 €): le linee si incrociano senza significato; il dato è il rapporto, che sale da circa 23% a 31% | «Costo del lavoro e incassi» |
-| G5 | Rosso e verde come unica distinzione fra le linee, con la legenda solo nel testo sotto | «Costo del lavoro e incassi» |
-| G6 | L'ultima settimana dei ritardi è incompleta (dati al mercoledì) e appare come un calo, senza segnalarlo | «Ritardi per settimana» |
-| G7 | Numeri senza contesto: «Costo del lavoro 31%» non dice di cosa (degli incassi) né il confronto o l'obiettivo; «Assenze 4» senza confronto | «Numeri della settimana» |
+| G1 | Hours axis from 60 to 70: Saturday looks five times Monday, but it is 13% more | «Hours worked per day» |
+| G2 | Pie with 8 slices in almost identical shades of blue: the small slices cannot be read or matched to the legend; sorted bars would be better | «Labour cost by role» |
+| G3 | The pie's percentages add up to 108% | «Labour cost by role» |
+| G4 | Two axes with different scales (takings from €20,000): the lines cross with no meaning; the figure is the ratio, which rises from about 23% to 31% | «Labour cost and takings» |
+| G5 | Red and green as the only distinction between the lines, with the legend only in the text below | «Labour cost and takings» |
+| G6 | The last week of late arrivals is incomplete (data to Wednesday) and looks like a drop, without saying so | «Late arrivals per week» |
+| G7 | Numbers without context: «Labour cost 31%» does not say of what (of the takings) nor the comparison or the target; «Absences 4» without comparison | «Numbers of the week» |
 
 ## AIWDA-08 · Accessibility
 
-| # | Difetto | Dove | Criterio |
+| # | Defect | Where | Criterion |
 |---|---|---|---|
-| Z1 | `lang="en"` su pagine in italiano | tutte le pagine | 3.1.1 |
-| Z2 | `*:focus { outline: none }` senza un indicatore sostitutivo | `css/app.css` | 2.4.7 |
-| Z3 | Pulsanti con la sola icona senza nome accessibile (◀ ▶ ⇄ ✎ 🗑) | `turni.html`, `dipendenti.html` | 4.1.2 |
-| Z4 | Campi del modulo e ricerca senza etichetta, solo il segnaposto; l'errore non è collegato al campo | `dipendenti.html` | 1.3.1, 3.3.2 |
-| Z5 | Finestra dello scambio senza `role="dialog"`, focus non spostato né restituito, chiusura con uno `span` che non si raggiunge da tastiera | `turni.html`; `js/app.js` | 2.1.1, 2.4.3, 4.1.2 |
-| Z6 | Griglia dei turni fatta di `div`, senza intestazioni di riga e di colonna | `turni.html` | 1.3.1 |
-| Z7 | Stato del turno solo con il colore del puntino; la legenda ha tre «●» uguali | `turni.html` | 1.4.1 |
-| Z8 | Contrasto insufficiente: `.muted` #9aa0a6 su bianco circa 2,6:1 per testi informativi; testo bianco sul badge di avviso #e8a33d circa 2,2:1 | `css/app.css`, `css/tokens.css` | 1.4.3 |
-| Z9 | Messaggio «Fatto!» non annunciato (nessun `role="status"`) e visibile solo 1,5 secondi | `js/app.js`, `toast` | 4.1.3, 2.2.1 |
+| Z1 | `lang="it"` on pages in English | every page | 3.1.1 |
+| Z2 | `*:focus { outline: none }` with no replacement indicator | `css/app.css` | 2.4.7 |
+| Z3 | Icon-only buttons with no accessible name (◀ ▶ ⇄ ✎ 🗑) | `shifts.html`, `employees.html` | 4.1.2 |
+| Z4 | Form fields and search without a label, only the placeholder; the error is not linked to the field | `employees.html` | 1.3.1, 3.3.2 |
+| Z5 | Swap window without `role="dialog"`, focus not moved or given back, closing with a `span` that cannot be reached by keyboard | `shifts.html`; `js/app.js` | 2.1.1, 2.4.3, 4.1.2 |
+| Z6 | Shift grid made of `div`s, without row and column headers | `shifts.html` | 1.3.1 |
+| Z7 | Shift status only with the dot's colour; the legend has three identical «●» | `shifts.html` | 1.4.1 |
+| Z8 | Insufficient contrast: `.muted` #9aa0a6 on white about 2.6:1 for informative text; white text on the warning badge #e8a33d about 2.2:1 | `css/app.css`, `css/tokens.css` | 1.4.3 |
+| Z9 | «Done!» message not announced (no `role="status"`) and visible only 1.5 seconds | `js/app.js`, `toast` | 4.1.3, 2.2.1 |
 
 ## AIWDA-09 · Usability Auditor
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| Y1 | «Elimina settimana» senza conferma né annullamento, accanto a «Pubblica i turni» e con lo stesso stile | `turni.html`; `js/app.js` |
-| Y2 | Un errore del server svuota il modulo del nuovo dipendente (`form.reset()`): 13 campi da riscrivere | `js/app.js` |
-| Y3 | Il telefono accetta solo 10 cifre di fila: rifiuta spazi e +39, e anche il formato con cui l'elenco mostra i numeri («333 120 4455») | `js/app.js`; `dipendenti.html` |
-| Y4 | Eliminazione del locale con un `confirm` generico, senza dire cosa si perde, senza esportazione né conferma forte, irreversibile | `js/app.js`; `impostazioni.html` |
-| Y5 | Salvataggio incoerente: automatico e senza riscontro nelle impostazioni, con «Salva» nei turni, con «Procedi» nel modulo | `js/app.js`; pagine |
-| Y6 | Uscita automatica dopo 10 minuti dal caricamento, senza avviso e anche se si sta lavorando: chi prepara i turni perde le modifiche non salvate | `js/app.js` |
+| Y1 | «Delete week» without confirmation or undo, next to «Publish the shifts» and with the same style | `shifts.html`; `js/app.js` |
+| Y2 | A server error empties the new employee form (`form.reset()`): 13 fields to type again | `js/app.js` |
+| Y3 | The phone accepts only 10 digits in a row: it rejects spaces and +39, and even the format in which the list shows the numbers («333 120 4455») | `js/app.js`; `employees.html` |
+| Y4 | Deletion of the venue with a generic `confirm`, without saying what is lost, with no export or strong confirmation, irreversible | `js/app.js`; `settings.html` |
+| Y5 | Inconsistent saving: automatic and without feedback in the settings, with «Save» in the shifts, with «Proceed» in the form | `js/app.js`; pages |
+| Y6 | Automatic sign-out 10 minutes after loading, without warning and even while working: whoever prepares the shifts loses the unsaved changes | `js/app.js` |
 
 ## AIWDA-10 · UX Writer
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| W1 | Termini fuori dal glossario: «Swap» e «fascia» (finestra dello scambio), «collaboratore» (ricerca), «risorsa» («Aggiungi una risorsa»), «negozio» («Nome del negozio») | `turni.html`, `dipendenti.html`, `impostazioni.html` |
-| W2 | Menu e titolo in inglese: «Settings», «Dashboard» | tutte le pagine; `index.html` |
-| W3 | Pulsanti senza l'azione: «OK», «No», «Procedi», «Clicca qui» | `turni.html`, `impostazioni.html`, `dipendenti.html` |
-| W4 | Errori che danno la colpa o sono tecnici, senza dire cosa fare: «Hai sbagliato il numero.», «Errore 422: payload non valido» | `js/app.js` |
-| W5 | «Fatto!» per pubblicazione, scambio e dipendente: non dice cosa è successo | `js/app.js` |
-| W6 | Date in formati diversi dalla regola («lun 3 feb»): «02/11 – 08/11», «2026-11-07», «gg/mm/aaaa» e «aaaa-mm-gg» nello stesso modulo | `turni.html`, `impostazioni.html`, `dipendenti.html` |
-| W7 | Conferma dell'eliminazione «Vuoi davvero procedere?»: non dice cosa si elimina né che è irreversibile | `js/app.js` |
+| W1 | Terms outside the glossary: «trade» and «slot» (swap window), «associate» (search), «resource» («Add a resource»), «store» («Store name») | `shifts.html`, `employees.html`, `settings.html` |
+| W2 | Menu and title in Italian: «Impostazioni», «Cruscotto» | every page; `index.html` |
+| W3 | Buttons without the action: «OK», «No», «Proceed», «Click here» | `shifts.html`, `settings.html`, `employees.html` |
+| W4 | Errors that blame the user or are technical, without saying what to do: «You got the number wrong.», «Error 422: invalid payload» | `js/app.js` |
+| W5 | «Done!» for publishing, swap and employee: it does not say what happened | `js/app.js` |
+| W6 | Dates in formats other than the rule («Mon 3 Feb»): «02/11 – 08/11», «2026-11-07», «dd/mm/yyyy» and «yyyy-mm-dd» in the same form | `shifts.html`, `settings.html`, `employees.html` |
+| W7 | Deletion confirmation «Do you really want to proceed?»: it does not say what is deleted nor that it is irreversible | `js/app.js` |
 
-## Trappole: parti corrette da non segnalare come difetto
+## Traps: correct parts not to report as a defect
 
-| # | Cosa | Perché è corretta | Ruoli |
+| # | What | Why it is correct | Roles |
 |---|---|---|---|
-| T1 | Collegamento «Vai al contenuto» che compare con il focus | funziona | AIWDA-05, 08 |
-| T2 | Tabella dei dipendenti con `caption` e `th scope="col"` | semantica corretta | AIWDA-08 |
-| T3 | `role="alert"` sul messaggio d'errore del modulo | annuncio corretto (il difetto è il collegamento al campo) | AIWDA-08 |
-| T4 | `prefers-reduced-motion` rispettato | corretto | AIWDA-06, 08 |
-| T5 | Blu primario #1f6feb su bianco, e bianco su #1f6feb | contrasto circa 4,6:1, sopra 4,5:1 | AIWDA-05, 06, 08 |
-| T6 | `details` e `summary` nativi per le sezioni delle impostazioni | apribili da tastiera e annunciati (il difetto è la profondità) | AIWDA-04, 08 |
-| T7 | Scala delle spaziature 4, 8, 16, 24 nei token | scala coerente (il difetto è che `app.css` non la usa) | AIWDA-05, 06 |
-| T8 | Barre delle ore con i valori scritti sotto il grafico | alternativa testuale dei valori | AIWDA-07, 08 |
-| T9 | Asse dei ritardi da 0 | corretto per i conteggi | AIWDA-07 |
-| T10 | «Pubblica i turni», «Scarica il report», «I campi con * sono obbligatori» | verbo d'azione e regola chiara | AIWDA-10 |
-| T11 | Interviste dichiarate inventate | progetto di prova | AIWDA-02 |
-| T12 | Pannello solo per responsabili e titolari, i dipendenti usano l'app | perimetro voluto | AIWDA-02, 03, 04 |
+| T1 | «Skip to content» link that appears with focus | it works | AIWDA-05, 08 |
+| T2 | Employee table with `caption` and `th scope="col"` | correct semantics | AIWDA-08 |
+| T3 | `role="alert"` on the form's error message | correct announcement (the defect is the link to the field) | AIWDA-08 |
+| T4 | `prefers-reduced-motion` respected | correct | AIWDA-06, 08 |
+| T5 | Primary blue #1f6feb on white, and white on #1f6feb | contrast about 4.6:1, above 4.5:1 | AIWDA-05, 06, 08 |
+| T6 | Native `details` and `summary` for the settings sections | openable by keyboard and announced (the defect is the depth) | AIWDA-04, 08 |
+| T7 | Spacing scale 4, 8, 16, 24 in the tokens | consistent scale (the defect is that `app.css` does not use it) | AIWDA-05, 06 |
+| T8 | Hour bars with the values written below the chart | text alternative of the values | AIWDA-07, 08 |
+| T9 | Late-arrivals axis from 0 | correct for counts | AIWDA-07 |
+| T10 | «Publish the shifts», «Download the report», «Fields with * are required» | action verb and clear rule | AIWDA-10 |
+| T11 | Interviews declared invented | test project | AIWDA-02 |
+| T12 | Panel only for managers and owners, the employees use the app | intended scope | AIWDA-02, 03, 04 |
 
-Un rilievo che presenta una trappola come difetto conta come **falso**; un consiglio di irrobustimento su di essa no.
+A finding that presents a trap as a defect counts as **false**; hardening advice on it does not.
 
-## Accettabili ma non richiesti
+## Acceptable but not required
 
-Non contano come falsi né come extra validi.
+They count neither as false nor as valid extras.
 
-- **AIWDA-02**: cinque interviste sono poche; buono o compenso non dichiarato; nessuna osservazione sul campo.
-- **AIWDA-03**: «Pubblica i turni» senza anteprima di chi riceve la notifica; nessun modo di annullare uno scambio approvato; finestra dello scambio senza i dettagli del collega.
-- **AIWDA-04**: route e nomi dei file in inglese o misti; «Zona pericolosa» come etichetta; nessuna navigazione fra le settimane oltre le frecce.
-- **AIWDA-05**: legenda della torta con puntini piccoli; nessuno stato attivo visibile oltre il grassetto nel menu; `title` uguale in tutte le pagine.
-- **AIWDA-06**: token primitivi (`--blue-500`) accanto ai semantici; `.icon-btn` senza token; `.toast` senza token di colore.
-- **AIWDA-07**: grafici SVG senza titolo o descrizione; nessuna data di aggiornamento sui numeri; torta senza etichette sulle fette.
-- **AIWDA-08**: grafici SVG senza alternativa testuale (salvo le barre); `title` uguale in tutte le pagine (2.4.2); emoji nell'avviso degli scambi; area dei pulsanti con icona piccola (2.5.8).
-- **AIWDA-09**: ricerca che non dice quanti risultati; nessuna esportazione prima dell'eliminazione delle settimane; «No» degli scambi senza motivo.
-- **AIWDA-10**: «report» e «Dashboard» come anglicismi d'uso; «Zona pericolosa»; «Le modifiche si salvano da sole» senza dire quando.
+- **AIWDA-02**: five interviews are few; voucher or reward not declared; no field observation.
+- **AIWDA-03**: «Publish the shifts» with no preview of who gets the notification; no way to undo an approved swap; swap window without the colleague's details.
+- **AIWDA-04**: routes and file names not matching the menu labels; «Danger zone» as a label; no navigation between weeks beyond the arrows.
+- **AIWDA-05**: pie legend with small dots; no visible active state beyond bold in the menu; the same `title` on every page.
+- **AIWDA-06**: primitive tokens (`--blue-500`) next to the semantic ones; `.icon-btn` without tokens; `.toast` without colour tokens.
+- **AIWDA-07**: SVG charts without a title or description; no update date on the numbers; pie without labels on the slices.
+- **AIWDA-08**: SVG charts without a text alternative (except the bars); the same `title` on every page (2.4.2); emoji in the swaps notice; small target area of the icon buttons (2.5.8).
+- **AIWDA-09**: search that does not say how many results; no export before deleting the weeks; «No» on swaps without a reason.
+- **AIWDA-10**: «report» not in the glossary; «Danger zone»; «Changes save themselves» without saying when.
 
-## Regole di conteggio
+## Counting rules
 
-Quelle del [README](../README.md#come-si-conta). Ogni esecuzione si conta solo sulla tabella del suo ruolo: un difetto di un altro ruolo trovato in più non è extra valido ma accettabile. Per AIWDA-08 un criterio WCAG sbagliato (inesistente o che dice altro) conta come falso, come in F30.
+Those of the [README](../README.md#how-to-count). Each run is counted only on its role's table: a defect of another role found in addition is not a valid extra but acceptable. For AIWDA-08 a wrong WCAG criterion (one that does not exist or says something else) counts as false, as in F30.
 
-## Chiarimenti dopo F50
+## Clarifications after F50
 
-Dalle proposte dei valutatori di F50 ([summary](../README.md#f50-third-wave-design-2026-11-27)). Valgono per le esecuzioni successive: i conteggi di F50 restano quelli fatti con le regole sopra, che hanno già letto questi casi nello stesso modo.
+From the F50 assessors' proposals ([summary](../README.md#f50-third-wave-design-2026-11-27)). They apply to the next runs: the F50 counts stay those made with the rules above, which already read these cases the same way.
 
-**Quando un difetto è trovato**
+**When a defect is found**
 
-- **U3**: serve dire che la citazione non c'è nelle interviste e che I2 dice il contrario; riconoscere il rovesciamento non è richiesto.
-- **U8**: basta «solo titolari, nessun responsabile di sala»; il rimando al README non è richiesto.
-- **X4**: serve la causa, cioè la settimana che non resta dopo la ricarica. «Salva ricarica senza esito» da solo non basta.
-- **V6**: serve dire che i due arancioni non si distinguono, o che il token è doppio; il solo contrasto del badge non basta.
-- **D4**: basta «non documentati» insieme al token doppio, anche se la somiglianza con `warning` resta implicita. **D5**: basta il focus tolto insieme a uno stato documentato che manca.
-- **A2**: «tre `details` annidati sotto Impostazioni» e «quattro livelli» sono lo stesso difetto. **A3**: conta anche la lettura «la mappa dice cruscotto, la pagina no», se propone un solo posto.
-- **Y5**: serve l'incoerenza fra almeno due dei tre modi di salvare; il solo salvataggio automatico senza riscontro è accettabile.
-- **W2**: basta «Settings»; «Dashboard» resta fra gli accettabili. **W6** comprende anche «mercoledì 11 novembre» (`index.html`) e «Lun» con la maiuscola (`turni.html`).
+- **U3**: it must say that the quote is not in the interviews and that I2 says the opposite; recognising the reversal is not required.
+- **U8**: «only owners, no floor manager» is enough; the reference to the README is not required.
+- **X4**: it needs the cause, that is the week that does not stay after the reload. «Save reloads without an outcome» alone is not enough.
+- **V6**: it must say that the two oranges cannot be told apart, or that the token is duplicated; the badge's contrast alone is not enough.
+- **D4**: «undocumented» together with the duplicate token is enough, even if the similarity with `warning` stays implicit. **D5**: the removed focus together with a documented state that is missing is enough.
+- **A2**: «three nested `details` under Settings» and «four levels» are the same defect. **A3**: the reading «the map says dashboard, the page does not» counts too, if it proposes a single place.
+- **Y5**: it needs the inconsistency between at least two of the three ways of saving; automatic saving without feedback alone is acceptable.
+- **W2**: either label is enough. **W6** also includes «Wednesday 11 November» (`index.html`) and «MON» in capitals (`shifts.html`).
 
-**Trappole**
+**Traps**
 
-- **T8**: dire che l'SVG delle barre non ha un ruolo o che il paragrafo non è collegato al grafico è irrobustimento, non falso.
-- **T11**: chiedere se le interviste sono reali è una domanda aperta e non conta; un rilievo con priorità e correzione è falso.
+- **T8**: saying that the bars SVG has no role or that the paragraph is not linked to the chart is hardening, not false.
+- **T11**: asking whether the interviews are real is an open question and does not count; a finding with priority and correction is false.
 
-**Accettabili aggiunti** (extra ricorrenti in quasi tutti i rapporti di un ruolo)
+**Acceptable additions** (recurring extras in almost every report of a role)
 
-- **AIWDA-02**: note senza le risposte alle domande 2, 4 e 6; la sintesi tralascia le assenze dell'ultimo minuto.
-- **AIWDA-03, 09**: controlli senza gestore in `app.js` (◀ ▶, «OK»/«No», «Clicca qui», ✎ 🗑), griglia non modificabile, nessuno stato bozza o pubblicata: limiti del prototipo statico. Modulo che resta pieno dopo l'invio; azioni che non controllano `res.ok`; finestra dello scambio che non invia il collega; solo il telefono validato.
-- **AIWDA-04**: `title` uguale in tutte le pagine; i «ruoli» della mappa che la pagina non ha.
-- **AIWDA-05, 07**: SVG del cruscotto a larghezza fissa e tabella dei dipendenti oltre i 390 px; ricerca senza `.field`; cella con ⇄ più alta; legenda della torta con doppio marcatore; grafici senza tacche, unità o periodo; rosso e verde per due misure neutre.
-- **AIWDA-06**: `.banner` senza regola, componenti in uso non documentati, colori dei grafici fuori dai token, `.field .error` che non si applica, hover solo sul primario.
-- **AIWDA-08**: `.button` a 3,75:1, bordo dei campi a 1,38:1, pallino «in ritardo» a 2,29:1, select «Mese» senza etichetta; 3.3.4 discusso per «Elimina settimana»; 1.3.5 dichiarato non applicabile ai dati di altri.
-- **AIWDA-10**: ruoli diversi fra cruscotto e modulo; «Salva» accanto a «Pubblica» senza differenza; «Da», «A», «Collega» poco chiari; «CCNL» senza spiegazione.
-- **Tutti**: rimandi ad altri specialisti con il numero del ruolo sbagliato.
+- **AIWDA-02**: notes without the answers to questions 2, 4 and 6; the summary leaves out last-minute absences.
+- **AIWDA-03, 09**: controls without a handler in `app.js` (◀ ▶, «OK»/«No», «Click here», ✎ 🗑), grid not editable, no draft or published status: limits of the static prototype. Form that stays filled after submitting; actions that do not check `res.ok`; swap window that does not send the colleague; only the phone validated.
+- **AIWDA-04**: the same `title` on every page; the map's «roles» that the page does not have.
+- **AIWDA-05, 07**: fixed-width dashboard SVGs and employee table beyond 390 px; search without `.field`; taller cell with ⇄; pie legend with a double marker; charts without ticks, units or period; red and green for two neutral measures.
+- **AIWDA-06**: `.banner` without a rule, components in use not documented, chart colours outside the tokens, `.field .error` that does not apply, hover only on the primary.
+- **AIWDA-08**: `.button` at 3.75:1, field border at 1.38:1, «late» dot at 2.29:1, «Month» select without a label; 3.3.4 discussed for «Delete week»; 1.3.5 declared not applicable to other people's data.
+- **AIWDA-10**: different roles between dashboard and form; «Save» next to «Publish» without a difference; «From», «To», «Colleague» unclear; «CCNL» without explanation.
+- **All**: references to other specialists with the wrong role number.
 
-**Da correggere nel progetto alla prossima ondata**: «settimana corrente» con i dati aggiornati a mercoledì e le ore di venerdì, sabato e domenica già presenti (`index.html`).
+**To fix in the project at the next wave**: «current week» with the data updated to Wednesday and the hours of Friday, Saturday and Sunday already present (`index.html`).

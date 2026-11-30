@@ -4,7 +4,7 @@
 // and a symbol counts as found if its text appears anywhere in the project.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { test } from "node:test";
 
 const ROOT = join(import.meta.dirname, "..", "examples");
@@ -18,7 +18,7 @@ function files(dir: string): string[] {
 
 /** Problems of one case: places in the «Where» column that its projects do not have. */
 export function missingPlaces(caseText: string, projectDirs: string[]): string[] {
-  const all = projectDirs.flatMap((dir) => files(dir).map((file) => ({ file, rel: file.slice(dir.length + 1) })));
+  const all = projectDirs.flatMap((dir) => files(dir).map((file) => ({ file, rel: file.slice(dir.length + 1).split(sep).join("/") })));
   const texts = all.filter(({ file }) => !file.endsWith(".png") && !file.endsWith(".pdf")).map(({ file }) => readFileSync(file, "utf8"));
   const names = new Set(all.map(({ rel }) => rel).flatMap((rel) => {
     const parts = rel.split("/");

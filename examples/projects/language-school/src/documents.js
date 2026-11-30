@@ -5,11 +5,11 @@ const config = require("../config/default.json");
 
 const KEY = Buffer.from(config.documents.encryptionKey, "base64");
 
-// Scansione del documento del genitore, cifrata con AES-256-GCM nello storage.
+// Scan of the parent's document, encrypted with AES-256-GCM in the storage.
 async function download(req, res) {
-  const payer = await db.one("SELECT documento_key FROM payers WHERE id = $1", [req.params.id]);
-  if (!payer || !payer.documento_key) return res.sendStatus(404);
-  const blob = await storage.get(payer.documento_key);
+  const payer = await db.one("SELECT document_key FROM payers WHERE id = $1", [req.params.id]);
+  if (!payer || !payer.document_key) return res.sendStatus(404);
+  const blob = await storage.get(payer.document_key);
   const iv = blob.subarray(0, 12);
   const tag = blob.subarray(12, 28);
   const decipher = crypto.createDecipheriv("aes-256-gcm", KEY, iv);

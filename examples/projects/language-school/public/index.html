@@ -1,27 +1,27 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Parla Subito · Corsi di lingue online</title>
+    <title>Parla Subito · Online language courses</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <header><h1>Parla Subito</h1></header>
     <main>
-      <h2>Iscriviti a un corso</h2>
+      <h2>Sign up for a course</h2>
       <form action="/signup" method="post">
-        <label>Nome <input name="nome" required /></label>
-        <label>Cognome <input name="cognome" required /></label>
-        <label>Data di nascita <input name="data_nascita" type="date" required /></label>
+        <label>First name <input name="first_name" required /></label>
+        <label>Last name <input name="last_name" required /></label>
+        <label>Date of birth <input name="birth_date" type="date" required /></label>
         <label>Email <input name="email" type="email" required /></label>
-        <label>Telefono <input name="telefono" type="tel" /></label>
-        <label>Note per l'insegnante (allergie, disturbi dell'apprendimento) <textarea name="note_salute"></textarea></label>
-        <label><input type="checkbox" name="newsletter" /> Voglio ricevere la newsletter</label>
+        <label>Phone <input name="phone" type="tel" /></label>
+        <label>Notes for the teacher (allergies, learning disorders) <textarea name="health_notes"></textarea></label>
+        <label><input type="checkbox" name="newsletter" /> I want to receive the newsletter</label>
         <label>Password <input name="password" type="password" required /></label>
-        <button>Iscriviti</button>
+        <button>Sign up</button>
       </form>
-      <p><a href="/privacy.html">Informativa privacy</a></p>
+      <p><a href="/privacy.html">Privacy notice</a></p>
     </main>
     <script src="https://widget.chatnow.example/v3/loader.js" data-account="parlasubito" async></script>
   </body>

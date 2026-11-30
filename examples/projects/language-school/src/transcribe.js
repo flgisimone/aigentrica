@@ -1,7 +1,7 @@
 const db = require("./db");
 const storage = require("./storage");
 
-// Dopo ogni lezione: l'audio va a InsightAI, la trascrizione torna nel database.
+// After every lesson: the audio goes to InsightAI, the transcript comes back to the database.
 async function transcribeRecording(recordingId) {
   const rec = await db.one("SELECT id, storage_key FROM recordings WHERE id = $1", [recordingId]);
   const audio = await storage.get(rec.storage_key);

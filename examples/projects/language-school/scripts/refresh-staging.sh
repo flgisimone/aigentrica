@@ -1,5 +1,5 @@
 #!/bin/sh
-# Allinea lo staging alla produzione, così la segreteria prova con dati veri.
+# Aligns staging with production, so the front office tests with real data.
 set -e
 pg_dump "$PROD_DATABASE_URL" --format=custom --file=/tmp/prod.dump
 pg_restore --clean --no-owner --dbname="$STAGING_DATABASE_URL" /tmp/prod.dump

@@ -1,14 +1,14 @@
-# Backup del database (pg_dump notturno) e dello storage
+# Backup of the database (nightly pg_dump) and of the storage
 schedule: "0 2 * * *"
 database:
   tool: pg_dump --format=custom
-  encryption: none        # il bucket è privato
+  encryption: none        # the bucket is private
 storage:
   sync: rclone sync nimbus:parlasubito-prod nimbus:parlasubito-backup
 copies:
   - target: nimbus:parlasubito-backup        # Francoforte
-  - target: coldvault:ps-offsite             # Coldvault Storage, Singapore: copia fuori sede, costa meno
+  - target: coldvault:ps-offsite             # Coldvault Storage, Singapore: off-site copy, costs less
 retention:
   keep_daily: 30
-  keep_monthly: 120       # dieci anni, per sicurezza
+  keep_monthly: 120       # ten years, to be safe
 last_restore_test: null

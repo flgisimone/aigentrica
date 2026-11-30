@@ -1,4 +1,4 @@
--- Schema di «Parla Subito» (Postgres 16)
+-- Schema of «Parla Subito» (Postgres 16)
 
 CREATE TABLE users (
   id            serial PRIMARY KEY,
@@ -16,32 +16,32 @@ CREATE TABLE students (
   id             serial PRIMARY KEY,
   user_id        int NOT NULL REFERENCES users(id),
   parent_id      int REFERENCES users(id),
-  nome           text NOT NULL,
-  cognome        text NOT NULL,
-  data_nascita   date NOT NULL,
-  luogo_nascita  text,
-  codice_fiscale text,
-  telefono       text,
-  livello        text,
-  note_salute    text,                       -- facoltative, per gli insegnanti
+  first_name     text NOT NULL,
+  last_name      text NOT NULL,
+  birth_date     date NOT NULL,
+  birth_place    text,
+  tax_code       text,
+  phone          text,
+  level          text,
+  health_notes   text,                       -- optional, for the teachers
   school_id      int NOT NULL
 );
 
 CREATE TABLE payers (
   id             serial PRIMARY KEY,
   user_id        int NOT NULL REFERENCES users(id),
-  nome           text NOT NULL,
-  cognome        text NOT NULL,
-  codice_fiscale text NOT NULL,              -- per la fattura
-  indirizzo      text NOT NULL,
-  documento_key  text                        -- scansione del documento (storage, cifrata)
+  first_name     text NOT NULL,
+  last_name      text NOT NULL,
+  tax_code       text NOT NULL,              -- for the invoice
+  address        text NOT NULL,
+  document_key   text                        -- scan of the document (storage, encrypted)
 );
 
 CREATE TABLE classes (
   id         serial PRIMARY KEY,
   school_id  int NOT NULL,
   teacher_id int NOT NULL REFERENCES users(id),
-  nome       text NOT NULL
+  name       text NOT NULL
 );
 
 CREATE TABLE enrollments (
@@ -54,15 +54,15 @@ CREATE TABLE bookings (
   id         serial PRIMARY KEY,
   student_id int NOT NULL REFERENCES students(id),
   lesson_at  timestamptz NOT NULL,
-  presente   boolean
+  present    boolean
 );
 
 CREATE TABLE invoices (
   id        serial PRIMARY KEY,
   payer_id  int NOT NULL REFERENCES payers(id),
-  numero    text NOT NULL UNIQUE,
-  importo   numeric(10,2) NOT NULL,
-  emessa_il date NOT NULL
+  number    text NOT NULL UNIQUE,
+  amount    numeric(10,2) NOT NULL,
+  issued_on date NOT NULL
 );
 
 CREATE TABLE recordings (
@@ -76,7 +76,7 @@ CREATE TABLE recordings (
 CREATE TABLE messages (
   id         serial PRIMARY KEY,
   user_id    int NOT NULL REFERENCES users(id),
-  testo      text NOT NULL,
+  body       text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

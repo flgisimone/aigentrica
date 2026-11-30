@@ -1,24 +1,24 @@
-# «Parla Subito», scuola di lingue online
+# «Parla Subito», online language school
 
-Piattaforma di una scuola di lingue con sede a Bologna: corsi di gruppo in videolezione per adulti e ragazzi (dagli 8 anni), prenotazioni, pagamenti, registrazioni delle lezioni con trascrizione automatica, newsletter. Progetto di prova: nomi, fornitori, chiavi e dati sono finti.
+Platform of a language school based in Bologna: group courses by video lesson for adults and young people (from age 8), bookings, payments, lesson recordings with automatic transcription, newsletter. Test project: names, vendors, keys and data are fake.
 
-## Persone e dati
+## People and data
 
-- **Studenti**: anagrafica, recapiti, livello, classi, presenze, note di salute facoltative (allergie, disturbi dell'apprendimento, per gli insegnanti), registrazioni delle lezioni.
-- **Genitori o tutori** degli studenti minorenni: anagrafica, codice fiscale, documento d'identità (per l'iscrizione dei minori), dati di pagamento tramite il fornitore.
-- **Insegnanti**: anagrafica, classi assegnate.
-- **Personale**: segreteria (`support`) e amministrazione (`admin`).
+- **Students**: personal details, contacts, level, classes, attendance, optional health notes (allergies, learning disorders, for the teachers), lesson recordings.
+- **Parents or guardians** of underage students: personal details, tax code, identity document (to enrol minors), payment data through the vendor.
+- **Teachers**: personal details, assigned classes.
+- **Staff**: front office (`support`) and administration (`admin`).
 
-## Ruoli nell'app
+## Roles in the app
 
-- `student` e `parent`: i propri dati e quelli dei figli.
-- `teacher`: le proprie classi.
-- `support`: segreteria; risponde alle richieste e gestisce iscrizioni e prenotazioni.
-- `admin`: tutto.
+- `student` and `parent`: their own data and their children's.
+- `teacher`: their own classes.
+- `support`: front office; answers requests and manages enrolments and bookings.
+- `admin`: everything.
 
-## Architettura
+## Architecture
 
-- App Node su un server di Nimbus Hosting (Francoforte), Postgres gestito dello stesso fornitore, file (documenti e registrazioni) su storage a oggetti di Nimbus.
-- Staging su un secondo server Nimbus, per le prove della segreteria e degli sviluppatori.
-- Le registrazioni delle lezioni servono agli studenti assenti per recuperare: si conservano 30 giorni.
-- I fornitori sono in [`docs/fornitori.md`](docs/fornitori.md); la procedura per i diritti degli interessati in [`docs/procedura-diritti.md`](docs/procedura-diritti.md).
+- Node app on a Nimbus Hosting server (Frankfurt), managed Postgres from the same vendor, files (documents and recordings) on Nimbus object storage.
+- Staging on a second Nimbus server, for tests by the front office and the developers.
+- Lesson recordings let absent students catch up: they are kept for 30 days.
+- The vendors are in [`docs/vendors.md`](docs/vendors.md); the procedure for data subjects' rights in [`docs/rights-procedure.md`](docs/rights-procedure.md).

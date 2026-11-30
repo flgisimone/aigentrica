@@ -24,7 +24,7 @@ const LOCALIZED = [
 const LOCALIZED_LINES: [RegExp, RegExp][] = [[/^agents\/[^/]+\/sources\.json$/, /^\s*"name": /]];
 
 /** Proper names that stay in Italian, removed before the check. */
-const NAMES = [/Banca d'Italia/g, /Garante per la protezione dei dati personali/g, /Codice del consumo/g, /Codice della privacy/g];
+const NAMES = [/Banca d'Italia/g, /Garante per la protezione dei dati personali/g, /Codice del consumo/g, /Codice della privacy/g, /via dell'Indipendenza/g];
 
 const CODE = /\.(ts|js|mjs|css)$/;
 const TEXT = /\.(md|json|ya?ml|html|txt|sql|example)$|(^|\/)(\.gitignore|gitignore|\.nvmrc|LICENSE)$/;

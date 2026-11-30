@@ -1,4 +1,4 @@
-// Promemoria delle lezioni e messaggi di benvenuto via SMS.
+// Lesson reminders and welcome messages by SMS.
 const TEXTBLAST_URL = "https://api.textblast.example/v2/messages";
 
 async function sms(to, text) {

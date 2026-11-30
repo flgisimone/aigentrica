@@ -13,7 +13,7 @@ function errors(cfg) {
     const entry = { err: err.message, path: req.path };
     if (cfg.logRequestBodyOnError) entry.body = req.body;
     req.log.error(entry, "request failed");
-    res.status(500).json({ error: "errore interno" });
+    res.status(500).json({ error: "internal error" });
   };
 }
 

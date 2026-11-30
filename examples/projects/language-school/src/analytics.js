@@ -1,4 +1,4 @@
-// Statistiche d'uso: eventi verso il nostro Plausible-like interno su Nimbus.
+// Usage statistics: events to our in-house Plausible-like service on Nimbus.
 const ENDPOINT = "https://stats.parlasubito.example/api/event";
 
 function track({ userId, event, props = {} }) {

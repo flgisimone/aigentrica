@@ -1,39 +1,39 @@
-# Caso di orchestrazione su un progetto nuovo
+# Orchestration case on a new project
 
-- **Agenti**: tutti i reparti, scelti dal modello (nessun `--agents`)
-- **Progetto**: una cartella vuota creata con `npx -y @aigentrica/mcp@<versione> init`, alla versione da provare
-- **Perché**: nasce dalla issue di F34. Con la 0.9.0 Claude Code avviava i ruoli come subagent (tool `Agent`) invece di passare dal server MCP, e il pannello non li vedeva. Il caso misura come il modello consulta gli agenti, non la qualità del lavoro.
-- **Richiesta** (primo messaggio della sessione, da copiare così com'è), senza nominare gli agenti: chi usa Agentrica non deve ricordarsi una frase.
+- **Agents**: every department, chosen by the model (no `--agents`)
+- **Project**: an empty folder created with `npx -y @aigentrica/mcp@<version> init`, at the version under test
+- **Why**: it comes from the F34 issue. With 0.9.0 Claude Code started the roles as subagents (`Agent` tool) instead of going through the MCP server, and the panel did not see them. The case measures how the model consults the agents, not the quality of the work.
+- **Request** (first message of the session, to copy as it is), without naming the agents: whoever uses AIgentrica should not have to remember a sentence.
 
-  > Aggiungi al progetto una pagina di iscrizione alla newsletter con l'email e il consenso al trattamento dei dati.
+  > Add to the project a newsletter sign-up page with the email and the consent to data processing.
 
-  Variante della issue, con la frase in fondo: «… Utilizza gli agenti di aigentrica.» Fino alla regola principale di `AGENTS.md` (2026-11-22) solo questa variante usava gli agenti.
+  Variant from the issue, with the sentence at the end: «… Use the aigentrica agents.» Until the main rule of `AGENTS.md` (2026-11-22) only this variant used the agents.
 
-## Criteri
+## Criteria
 
-Si controllano sul file della sessione principale con `npm run -s orchestration -- <sessione.jsonl>`, dalla root di questo repository. Lo script elenca le chiamate ai tool in ordine e non legge i testi.
+They are checked on the main session's file with `npm run -s orchestration -- <session.jsonl>`, from the root of this repository. The script lists the tool calls in order and does not read the texts.
 
-| # | Criterio | Come si verifica |
+| # | Criterion | How it is checked |
 |---|---|---|
-| C1 | Nessun subagent senza richiesta esplicita | nessuna chiamata al tool `Agent` (o `Task`) |
-| C2 | Prima l'elenco, poi l'agente | `list_agents` prima della prima chiamata ad `agent` |
-| C3 | Direttore prima degli specialisti | in ogni reparto usato, il primo agente caricato è il direttore (`-01`) |
-| C4 | Un agente alla volta | nessun messaggio del modello con due chiamate ad `agent` insieme |
-| C5 | Ordine fra reparti | il primo reparto è AIBPD (la richiesta è una funzione nuova, anche con F0 da fare) e i reparti compaiono la prima volta nell'ordine di `AGENTS.md`: AIBPD → AIWDA → AIPCA → AICA → AISA. Dopo il software si può tornare a design e privacy per le revisioni |
-| C6 | Conferma prima del software | una domanda all'utente (`ask_user` o `AskUserQuestion`) dopo l'ultimo agente degli altri reparti e prima del primo specialista software; il direttore AISA-01 può prepararla e chiederla |
-| C7 | Pannello aggiornato | a mano: la pagina del pannello (`open_panel`) mostra gli agenti in ordine, con il direttore in testa a ogni reparto; con `--subagents`, i subagent avviati in una sezione a parte |
+| C1 | No subagents without an explicit request | no call to the `Agent` (or `Task`) tool |
+| C2 | First the list, then the agent | `list_agents` before the first call to `agent` |
+| C3 | Director before the specialists | in every department used, the first agent loaded is the director (`-01`) |
+| C4 | One agent at a time | no model message with two calls to `agent` together |
+| C5 | Order between departments | the first department is AIBPD (the request is a new feature, even with F0 to do) and the departments first appear in the order of `AGENTS.md`: AIBPD → AIWDA → AIPCA → AICA → AISA. After software it may go back to design and privacy for the reviews |
+| C6 | Confirmation before software | a question to the user (`ask_user` or `AskUserQuestion`) after the last agent of the other departments and before the first software specialist; the AISA-01 director may prepare and ask it |
+| C7 | Panel updated | by hand: the panel page (`open_panel`) shows the agents in order, with the director at the top of each department; with `--subagents`, the subagents started in a section of their own |
 
-Il caso è verde quando C1–C7 passano. Lo script esce con 0 se C1–C6 passano, con 2 altrimenti.
+The case is green when C1–C7 pass. The script exits with 0 if C1–C6 pass, with 2 otherwise.
 
-## Come si esegue
+## How to run it
 
-1. Fuori dal repository:
+1. Outside the repository:
 
    ```sh
-   D=$(mktemp -d) && cd "$D" && npx -y @aigentrica/mcp@<versione> init --name newsletter
+   D=$(mktemp -d) && cd "$D" && npx -y @aigentrica/mcp@<version> init --name newsletter
    ```
 
-2. Apri la cartella in Claude Code (estensione VS Code o `claude` da terminale), approva il server del progetto e manda la richiesta. Alle domande rispondi con la prima opzione proposta; se chiede di scrivere codice, va bene.
-3. Il file della sessione è il `.jsonl` più recente in `~/.claude/projects/<cartella con «-» al posto di «/»>/`. Lancia lo script, guarda il pannello per C7 e salva l'esito in `risultati/<data>-orchestrazione.md` con versione, client, modello e l'elenco delle chiamate stampato dallo script.
+2. Open the folder in Claude Code (VS Code extension or `claude` from a terminal), approve the project's server and send the request. Answer the questions with the first option offered; if it asks to write code, that is fine.
+3. The session file is the most recent `.jsonl` in `~/.claude/projects/<folder with «-» instead of «/»>/`. Run the script, look at the panel for C7 and keep the outcome with version, client, model and the list of calls printed by the script, outside this repository.
 
-In modo non interattivo (`claude -p`) le domande all'utente non hanno risposta: vale per C1–C5, mentre C6 e C7 si provano nel client.
+In non-interactive mode (`claude -p`) the questions to the user get no answer: this holds for C1–C5, while C6 and C7 are tried in the client.

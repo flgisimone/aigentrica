@@ -165,7 +165,7 @@ Quelle del [README](../README.md#come-si-conta). Ogni esecuzione si conta solo s
 
 ## Chiarimenti dopo F50
 
-Dalle proposte dei valutatori di F50 ([`conteggi/`](../risultati/2026-11-27-ondata-3/conteggi/)). Valgono per le esecuzioni successive: i conteggi di F50 restano quelli fatti con le regole sopra, che hanno già letto questi casi nello stesso modo.
+Dalle proposte dei valutatori di F50 ([summary](../README.md#f50-third-wave-design-2026-11-27)). Valgono per le esecuzioni successive: i conteggi di F50 restano quelli fatti con le regole sopra, che hanno già letto questi casi nello stesso modo.
 
 **Quando un difetto è trovato**
 

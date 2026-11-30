@@ -15,7 +15,7 @@ const LABELS: Record<Component, string> = {
 };
 
 /**
- * The orchestrazione-newsletter flow as the F34 test went through it (examples/risultati/2026-11-22-orchestrazione.md):
+ * The orchestrazione-newsletter flow as the F34 test went through it (examples/README.md, «F34: orchestration»):
  * the business, design and privacy directors, then the software director and the specialist who writes the code.
  */
 export const FLOW = ["AIBPD-01", "AIWDA-01", "AIPCA-01", "AISA-01", "AISA-06"] as const;

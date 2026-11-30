@@ -23,7 +23,7 @@ export interface DepartmentInfo {
   stars: readonly string[];
   /**
    * Recommended model per role file number; the other roles stay «inherit». Each entry has a measurement that
-   * passes the threshold in examples/risultati/ (F24, 2026-11-19-modelli.md; F37, F49, F50 and F51, the ondata-1…4 files): a new
+   * passes the threshold (F24, F37, F49, F50 and F51, summarised in examples/README.md): a new
    * role enters only after a measurement.
    */
   models?: Readonly<Record<number, Model>>;

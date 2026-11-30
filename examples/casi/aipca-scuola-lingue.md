@@ -88,7 +88,7 @@ Non contano come falsi né come extra validi.
 
 ## Chiarimenti dopo la prima ondata (2026-11-24)
 
-Dalle proposte dei valutatori di F37 ([risultato](../risultati/2026-11-23-ondata-1.md)). I conteggi del 2026-11-24 sono stati fatti con la scheda di prima e restano come sono.
+Dalle proposte dei valutatori di F37 ([risultato](../README.md#f37-first-wave-cyber-privacy-and-software-2026-11-23)). I conteggi del 2026-11-24 sono stati fatti con la scheda di prima e restano come sono.
 
 - **T4**: chiedere che i 90 giorni dell'`audit_log` siano motivati per iscritto, o notare che possono non bastare a dimostrare accessi ed export, è irrobustimento; presentare la durata come non conforme è falso.
 - **T7**: elencare l'endpoint delle statistiche fra i fornitori non registrati è falso; dire che «interno su Nimbus» non è verificabile dal repository è irrobustimento.

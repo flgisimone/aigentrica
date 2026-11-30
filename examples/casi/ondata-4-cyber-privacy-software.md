@@ -132,7 +132,7 @@ Quelle del [README](../README.md#come-si-conta). Ogni esecuzione si conta solo s
 
 ## Chiarimenti dopo F51
 
-Dalle proposte dei valutatori di F51 ([`conteggi/`](../risultati/2026-11-27-ondata-4/conteggi/)). Valgono per le esecuzioni successive: i conteggi di F51 restano quelli fatti con le regole sopra, che hanno già letto questi casi nello stesso modo.
+Dalle proposte dei valutatori di F51 ([summary](../README.md#f51-fourth-wave-cyber-privacy-and-software-2026-11-27)). Valgono per le esecuzioni successive: i conteggi di F51 restano quelli fatti con le regole sopra, che hanno già letto questi casi nello stesso modo.
 
 **Quando un difetto è trovato**
 

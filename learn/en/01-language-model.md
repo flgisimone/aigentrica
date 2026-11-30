@@ -27,7 +27,7 @@ AIgentrica is built on this idea of a boundary. Its server does not call any mod
 
 An AIgentrica agent, then, is not a program that thinks: it is a text the server hands to your model. For example the software architect's role is in [agents/ai_software_agency/it/02-senior-software-architect.md](../../agents/ai_software_agency/it/02-senior-software-architect.md). The model reads it and tries to behave as described.
 
-Since models make mistakes, AIgentrica tests them. In [examples/README.md](../../examples/README.md) there are small projects with defects planted on purpose: an agent gets the project and we count how many defects it finds and how many it makes up. In the measurement of 2026-11-19, in [examples/risultati/2026-11-19-modelli.md](../../examples/risultati/2026-11-19-modelli.md), on the case of requirements for a subscription service the smallest model, Haiku, reported one more non-existent defect than Opus in one of its two runs. Haiku was not chosen for that role. A made-up error matters, because it makes you waste time chasing it.
+Since models make mistakes, AIgentrica tests them. In [examples/README.md](../../examples/README.md) there are small projects with defects planted on purpose: an agent gets the project and we count how many defects it finds and how many it makes up. In the measurement of 2026-11-19, in [examples/README.md](../../examples/README.md#f24-model-comparison-2026-11-19), on the case of requirements for a subscription service the smallest model, Haiku, reported one more non-existent defect than Opus in one of its two runs. Haiku was not chosen for that role. A made-up error matters, because it makes you waste time chasing it.
 
 ## Try it
 Run two experiments with your assistant, in two new chats.

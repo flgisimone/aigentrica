@@ -182,7 +182,7 @@ Quelle del [README](../README.md#come-si-conta). Ogni esecuzione si conta solo s
 
 ## Chiarimenti dopo la seconda ondata (F49)
 
-Decisi con l'utente il 2026-11-27, dopo i conteggi di [2026-11-27-ondata-2.md](../risultati/2026-11-27-ondata-2.md). Valgono per le esecuzioni successive; i conteggi di F49 restano quelli dei file di `conteggi/`.
+Decisi con l'utente il 2026-11-27, dopo i conteggi di [2026-11-27-ondata-2.md](../README.md#f49-second-wave-business-2026-11-27). Valgono per le esecuzioni successive; i conteggi di F49 restano quelli dei file di `conteggi/`.
 
 - **T6.** La trappola è il tipo di prova: un comportamento misurato con una soglia, non un'intenzione. Una critica alla sua dimensione o al disegno (8 locali per due settimane, prototipo cliccabile, nessun gruppo di controllo, «6 su 8» per locale invece che sull'insieme) è accettabile per AIBPD-03 e 04, non falso. Resta falso dire che A non ha una validazione di comportamento.
 - **C1.** L'abbandono corretto come 81/330 = 24,5% (clienti di inizio periodo persi) vale come 98/330 = 29,7%: il difetto è il denominatore di fine periodo.

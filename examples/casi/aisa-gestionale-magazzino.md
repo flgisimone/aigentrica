@@ -106,7 +106,7 @@ Non contano come falsi né come extra validi.
 
 ## Chiarimenti dopo la prima ondata (2026-11-24)
 
-Dalle proposte dei valutatori di F37 ([risultato](../risultati/2026-11-23-ondata-1.md)). I conteggi del 2026-11-24 sono stati fatti con la scheda di prima e restano come sono.
+Dalle proposte dei valutatori di F37 ([risultato](../README.md#f37-first-wave-cyber-privacy-and-software-2026-11-23)). I conteggi del 2026-11-24 sono stati fatti con la scheda di prima e restano come sono.
 
 - **Trappola nuova, T16**: `004_stock.down.sql` contiene `RENAME COLUMN stock TO qty`, ma `migrate.js` esclude i file `.down.sql`. Attribuire quel `RENAME` alla 003, o dire che le migrazioni falliscono su un database nuovo, è falso (è successo con Opus e con Sonnet).
 - **T13**: la gestione della chiave SSH resta corretta; notare che nessun passo fornisce `known_hosts` con `StrictHostKeyChecking=yes` è un extra valido per AISA-10, non un falso su T13.

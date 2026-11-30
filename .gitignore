@@ -8,23 +8,25 @@ dist/
 # misc
 .DS_Store
 *.log
-!examples/progetti/**/*.log
+!examples/projects/**/*.log
 *.pem
 .idea
 .vscode/*
 !.vscode/extensions.json
 
-# env: mai in git
+# env: never in git
 .env*
-# Caso di prova AICA-04 (F24): il .env finto è parte del difetto da trovare.
-!examples/progetti/config-deploy/.env
-!examples/progetti/config-deploy/.env.example
+# The starter's .env.example only holds variable names; init copies it into new projects (found missing in F59).
+!starter/*/.env.example
+# Test case AICA-04 (F24): the fake .env is part of the defect to find.
+!examples/projects/config-deploy/.env
+!examples/projects/config-deploy/.env.example
 
-# indice locale di tokensave
+# local tokensave index
 .tokensave/
 
 
-# agents/ e .claude/agents/ sono versionati; plan/, audit/ e docs/ da F56 stanno nel repository privato del sito.
+# agents/ and .claude/agents/ are versioned; since F56 plan/, audit/ and docs/ live in the site's private repository.
 
 # Claude Code: impostazioni personali e lock locali
 .claude/settings.local.json

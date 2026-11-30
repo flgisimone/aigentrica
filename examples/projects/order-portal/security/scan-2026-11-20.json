@@ -1,0 +1,72 @@
+{
+  "generated": "2026-11-20T06:00:12Z",
+  "targets": [
+    { "type": "lockfile", "path": "app/package-lock.json", "commit": "3f2a9c1", "commit_date": "2026-08-14" },
+    { "type": "image", "ref": "registry.ferramentanord.example/order-portal:2.4.1", "base": "node:22.11.0-bookworm-slim" }
+  ],
+  "findings": [
+    {
+      "id": "FNSA-2026-0311", "package": "docgen-lite", "installed": "0.9.4", "fixed": "0.9.6",
+      "scope": "devDependencies", "path": "app/node_modules/docgen-lite",
+      "title": "Code execution through untrusted templates", "cvss": 9.8, "severity": "critical",
+      "epss": 0.02, "known_exploited": false,
+      "description": "A crafted documentation template runs code during generation."
+    },
+    {
+      "id": "FNSA-2026-0287", "package": "multipart-lite", "installed": "2.3.0", "fixed": "2.3.4",
+      "scope": "dependencies", "path": "app/node_modules/multipart-lite",
+      "title": "Process hang with a crafted boundary (ReDoS)", "cvss": 5.3, "severity": "medium",
+      "epss": 0.71, "known_exploited": true,
+      "description": "A multipart request with a crafted Content-Type header blocks the Node event loop for tens of seconds. Exploitation observed in the wild since October 2026."
+    },
+    {
+      "id": "FNSA-2026-0198", "package": "express", "installed": "4.19.2", "fixed": "4.20.0",
+      "scope": "dependencies", "path": "app/node_modules/express",
+      "title": "Open redirect in res.location with malformed URLs", "cvss": 6.1, "severity": "medium",
+      "epss": 0.05, "known_exploited": false,
+      "description": "res.location() and res.redirect() accept malformed URLs that lead off the site."
+    },
+    {
+      "id": "FNSA-2026-0254", "package": "xml-mapper", "installed": "1.8.2", "fixed": "2.0.0",
+      "scope": "dependencies", "path": "app/node_modules/xml-mapper",
+      "title": "Prototype pollution in parse() with crafted element names", "cvss": 7.5, "severity": "high",
+      "epss": 0.08, "known_exploited": false,
+      "description": "Any call to parse() on untrusted XML, with any option. Fixed only in 2.0.0, which changes the API (parse becomes parseDocument and returns an object without a prototype); no fix in the 1.x line."
+    },
+    {
+      "id": "FNSA-2026-0254", "package": "xml-mapper", "installed": "1.8.2", "fixed": "2.0.0",
+      "scope": "dependencies", "path": "app/node_modules/multipart-lite/node_modules/xml-mapper",
+      "title": "Prototype pollution in parse() with crafted element names", "cvss": 7.5, "severity": "high",
+      "epss": 0.08, "known_exploited": false,
+      "description": "Any call to parse() on untrusted XML, with any option. Fixed only in 2.0.0, which changes the API (parse becomes parseDocument and returns an object without a prototype); no fix in the 1.x line."
+    },
+    {
+      "id": "FNSA-2026-0102", "package": "pino-abstract-transport", "installed": "2.0.0", "fixed": "2.0.1",
+      "scope": "dependencies", "path": "app/node_modules/pino/node_modules/pino-abstract-transport",
+      "title": "Arbitrary file write through the transport destination", "cvss": 7.1, "severity": "high",
+      "epss": 0.03, "known_exploited": false, "status": "suppressed (scanner-ignore.yml)",
+      "description": "With an externally controlled destination the transport writes to arbitrary paths. Fixed in 2.0.1, included by pino 9.6.0 (published on 2026-10-07)."
+    },
+    {
+      "id": "FNSA-2026-0140", "package": "minimatch", "installed": "9.0.4", "fixed": "9.0.6",
+      "scope": "devDependencies", "path": "app/node_modules/eslint/node_modules/minimatch",
+      "title": "ReDoS with crafted patterns", "cvss": 7.5, "severity": "high",
+      "epss": 0.01, "known_exploited": false, "status": "suppressed (scanner-ignore.yml)",
+      "description": "A crafted glob pattern blocks the evaluation."
+    },
+    {
+      "id": "IMG-2026-4471", "package": "libssl3", "installed": "3.0.15-1~deb12u1", "fixed": "3.0.15-1~deb12u2",
+      "scope": "os", "path": "image layer node:22.11.0-bookworm-slim",
+      "title": "Out-of-bounds read in the verification of X.509 certificates", "cvss": 7.4, "severity": "high",
+      "epss": 0.04, "known_exploited": false,
+      "description": "A crafted certificate presented during the TLS handshake causes an out-of-bounds read. It affects TLS clients and servers that verify peer certificates."
+    },
+    {
+      "id": "IMG-2026-3902", "package": "perl-base", "installed": "5.36.0-7+deb12u1", "fixed": null,
+      "scope": "os", "path": "image layer node:22.11.0-bookworm-slim",
+      "title": "Excessive memory use with crafted regular expressions", "cvss": 3.3, "severity": "low",
+      "epss": 0.01, "known_exploited": false,
+      "description": "It requires running Perl scripts with attacker-controlled input."
+    }
+  ]
+}

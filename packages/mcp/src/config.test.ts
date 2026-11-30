@@ -1,5 +1,5 @@
-// F29: configurazione salvata (config.ts) e comandi valuta e configura, con un client MCP vero. Ogni server gira con
-// una cartella personale finta (HOME, USERPROFILE): la configurazione vera dell'utente non si legge e non si tocca.
+// F29: saved configuration (config.ts) and the rate and configure commands, with a real MCP client. Every server runs
+// with a fake home folder (HOME, USERPROFILE): the user's real configuration is neither read nor touched.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,8 +26,8 @@ const newHome = () => {
 
 type Form = { message: string; requestedSchema: { properties: Record<string, { default?: unknown }> } };
 
-// Una persona che chiude il modulo ci mette più di 300 ms (UNSEEN_MS in server.ts): `instant` simula invece un client
-// che dichiara i moduli e li chiude senza mostrarli, come l'estensione VS Code (prova F29-07).
+// A person who closes the form takes more than 300 ms (UNSEEN_MS in server.ts): `instant` instead simulates a client
+// that declares forms and closes them without showing them, like the VS Code extension (test F29-07).
 const human = (ms = 350) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function start(home: string, args: string[] = [], forms?: (params: Form) => ElicitResult, instant = false) {
@@ -66,7 +66,7 @@ test("parseConfig: solo version 1, chiavi note e tipi giusti", () => {
   assert.equal(parseConfig(`{"version":1,"agents":"${" ".repeat(5000)}"}`), undefined, "oltre 4 KB");
 });
 
-test("writeConfig: cartella e file solo per l'utente, nessun file temporaneo lasciato; readConfig lo rilegge", () => {
+test("writeConfig: folder and file for the user only, no temporary file left behind; readConfig reads it back", () => {
   const path = configPath(newHome());
   assert.deepEqual(readConfig(path), { missing: true });
   writeConfig(path, { ...DEFAULTS, agents: "aisa" });
@@ -87,7 +87,7 @@ test("configForm toglie i campi fissati dai flag; parseConfigForm rifiuta i tipi
   assert.equal(parseConfigForm(DEFAULTS, { panel: "true" }), undefined);
 });
 
-test("primo modulo: compare una volta, salva le scelte, la sessione dopo le usa e non lo mostra più", async () => {
+test("first form: it appears once, saves the choices, the next session uses them and does not show it again", async () => {
   const home = newHome();
   const shown: Form[] = [];
   const first = await start(home, [], (form) => {
@@ -100,7 +100,7 @@ test("primo modulo: compare una volta, salva le scelte, la sessione dopo le usa 
   assert.match(texts(list).at(-1)!, /salvata in ~\/\.aigentrica\/config\.json: vale dalla prossima sessione/);
   await first.client.callTool({ name: "agent", arguments: { id: "AISA-02" } });
   assert.equal(shown.length, 1, "una volta per sessione");
-  assert.equal(await agentPrompts(first.client), 56, "nella stessa sessione non cambia nulla");
+  assert.equal(await agentPrompts(first.client), 56, "nothing changes in the same session");
   assert.deepEqual(JSON.parse(readFileSync(configPath(home), "utf8")), { version: 1, lang: "", agents: "aisa", panel: false, ratings: true, updateCheck: false });
 
   const second = await start(home, [], (form) => {
@@ -109,13 +109,13 @@ test("primo modulo: compare una volta, salva le scelte, la sessione dopo le usa 
   });
   assert.equal(await agentPrompts(second.client), 12, "la squadra salvata");
   await second.client.callTool({ name: "list_agents", arguments: {} });
-  assert.equal(shown.length, 1, "con il file il modulo non ricompare");
+  assert.equal(shown.length, 1, "with the file the form does not appear again");
 
   const flagged = await start(home, ["--agents", "aiwda"]);
-  assert.equal(await agentPrompts(flagged.client), 10, "il flag vince sul file");
+  assert.equal(await agentPrompts(flagged.client), 10, "the flag wins over the file");
 });
 
-test("primo modulo chiuso: salva i predefiniti e non ricompare; senza moduli nessun file", async () => {
+test("first form closed: it saves the defaults and does not appear again; without forms no file", async () => {
   const home = newHome();
   const { client } = await start(home, [], () => ({ action: "cancel" }));
   const result = await client.callTool({ name: "agent", arguments: { id: "AISA-02" } });
@@ -128,20 +128,20 @@ test("primo modulo chiuso: salva i predefiniti e non ricompare; senza moduli nes
   assert.deepEqual(readdirSync(plain), []);
 });
 
-test("moduli chiusi dal client senza mostrarli (VS Code): niente file, poi i flussi senza moduli", async () => {
+test("forms closed by the client without showing them (VS Code): no file, then the flows without forms", async () => {
   const home = newHome();
   let shown = 0;
   const { client } = await start(home, [], () => (shown++, { action: "cancel" }), true);
   const first = await client.callTool({ name: "agent", arguments: { id: "AISA-02" } });
   assert.equal(shown, 1);
-  assert.deepEqual(readdirSync(home), [], "nessun predefinito salvato senza che l'utente veda il modulo");
-  assert.match(texts(first)[0]!, /rate_agent, id AISA-02/, "il testo dell'agente torna a proporre rate_agent");
+  assert.deepEqual(readdirSync(home), [], "no defaults saved without the user seeing the form");
+  assert.match(texts(first)[0]!, /rate_agent, id AISA-02/, "the agent text goes back to offering rate_agent");
   assert.match(promptText(await client.getPrompt({ name: "rate" })), /Chiedigli il voto.*rate_agent con id AISA-02/);
   assert.match(promptText(await client.getPrompt({ name: "configure" })), /non mostra i moduli/);
-  assert.equal(shown, 1, "dopo il primo, nessun altro modulo nella sessione");
+  assert.equal(shown, 1, "after the first, no other form in the session");
 });
 
-test("squadra non valida nel modulo: niente file; file non valido: ignorato con una riga su stderr e riscritto", async () => {
+test("invalid team in the form: no file; invalid file: ignored with one line on stderr and rewritten", async () => {
   const home = newHome();
   const { client } = await start(home, [], () => ({ action: "accept", content: { agents: "aisa,xyz" } }));
   const result = await client.callTool({ name: "list_agents", arguments: {} });
@@ -158,12 +158,12 @@ test("squadra non valida nel modulo: niente file; file non valido: ignorato con 
   assert.equal(await agentPrompts(again.client), 56);
   await again.client.callTool({ name: "list_agents", arguments: {} });
   assert.match(again.stderr(), /^aigentrica: ~\/\.aigentrica\/config\.json ignorato \(squadra non valida\)\n/);
-  assert.ok(!again.stderr().includes("xyz"), "senza il contenuto del file");
-  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "ratings"], "--panel e --no-update-check non compaiono nel modulo");
+  assert.ok(!again.stderr().includes("xyz"), "without the file content");
+  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "ratings"], "--panel and --no-update-check do not appear in the form");
   assert.deepEqual(readConfig(configPath(home)), { config: DEFAULTS });
 });
 
-test("configura: il modulo con i valori salvati; chiuso non cambia nulla; senza moduli le istruzioni per il file", async () => {
+test("configure: the form with the saved values; closed it changes nothing; without forms the instructions for the file", async () => {
   const home = newHome();
   mkdirSync(join(home, ".aigentrica"));
   writeFileSync(configPath(home), JSON.stringify({ version: 1, panel: false, ratings: false }));
@@ -176,19 +176,19 @@ test("configura: il modulo con i valori salvati; chiuso non cambia nulla; senza 
   const closed = await client.getPrompt({ name: "configure" });
   assert.match(promptText(closed), /chiuso il modulo della configurazione: non cambia nulla/);
   assert.equal(shown[0]!.requestedSchema.properties.agents?.default, "");
-  assert.equal(shown[0]!.requestedSchema.properties.panel?.default, false, "il valore salvato, non il predefinito");
+  assert.equal(shown[0]!.requestedSchema.properties.panel?.default, false, "the saved value, not the default");
   assert.ok(!("ratings" in shown[0]!.requestedSchema.properties), "fissato da --no-ratings");
   answer = { action: "accept", content: { panel: true } };
   assert.match(promptText(await client.getPrompt({ name: "configure" })), /salvata/);
   assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, ratings: false } });
   await client.callTool({ name: "list_agents", arguments: {} });
-  assert.equal(shown.length, 2, "dopo configura il primo modulo non compare");
+  assert.equal(shown.length, 2, "after configure the first form does not appear");
 
   const plain = await start(newHome());
   assert.match(promptText(await plain.client.getPrompt({ name: "configure" })), /non mostra i moduli\. Configurazione attuale: \{"version":1,"lang":"","agents":"","panel":true,"ratings":true,"updateCheck":true\}/);
 });
 
-test("valuta: il modulo per l'ultimo agente o per quello indicato; senza moduli rate_agent; errori chiari", async () => {
+test("rate: the form for the last agent or the given one; without forms rate_agent; clear errors", async () => {
   const home = newHome();
   writeConfig(configPath(home), DEFAULTS);
   const shown: Form[] = [];
@@ -201,9 +201,9 @@ test("valuta: il modulo per l'ultimo agente o per quello indicato; senza moduli 
   assert.match(promptText(await client.getPrompt({ name: "rate" })), /chiuso il modulo di valutazione di AISA-02 · ALTAIR/);
   assert.match(shown[0]!.message, /^Valuta AISA-02 · ALTAIR/);
   await client.getPrompt({ name: "rate", arguments: { agent: "aiwda-03" } });
-  assert.match(shown[1]!.message, /^Valuta AIWDA-03 /, "anche un agente non caricato");
+  assert.match(shown[1]!.message, /^Valuta AIWDA-03 /, "also an agent that was not loaded");
   await client.getPrompt({ name: "rate", arguments: { agent: "AISA-02" } });
-  assert.equal(shown.length, 3, "su richiesta anche dopo un modulo già chiuso");
+  assert.equal(shown.length, 3, "on request also after a form already closed");
   assert.match(promptText(await client.getPrompt({ name: "rate", arguments: { agent: "AISA-99" } })), /non è fra gli agenti/);
 
   const plain = await start(newHome());
@@ -211,7 +211,7 @@ test("valuta: il modulo per l'ultimo agente o per quello indicato; senza moduli 
   assert.match(promptText(await plain.client.getPrompt({ name: "rate" })), /Chiedigli il voto.*rate_agent con id AICA-03/);
 });
 
-test("cambio di nome (F54): ~/.agentrica/config.json copiato in ~/.aigentrica, una volta sola, e letto dal server", async () => {
+test("rename (F54): ~/.agentrica/config.json copied to ~/.aigentrica, only once, and read by the server", async () => {
   const home = newHome();
   const legacy = join(home, ".agentrica", "config.json");
   mkdirSync(join(home, ".agentrica"));
@@ -219,15 +219,15 @@ test("cambio di nome (F54): ~/.agentrica/config.json copiato in ~/.aigentrica, u
   migrateLegacyConfig(home);
   assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, panel: false, ratings: false } });
   if (process.platform !== "win32") assert.equal(statSync(configPath(home)).mode & 0o777, 0o600);
-  assert.ok(readFileSync(legacy, "utf8").includes('"panel":false'), "il vecchio file resta");
+  assert.ok(readFileSync(legacy, "utf8").includes('"panel":false'), "the old file stays");
 
   writeFileSync(legacy, JSON.stringify({ version: 1, agents: "aisa" }));
   migrateLegacyConfig(home);
-  assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, panel: false, ratings: false } }, "il nuovo non si sovrascrive");
+  assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, panel: false, ratings: false } }, "the new one is not overwritten");
 
   const fresh = newHome();
   mkdirSync(join(fresh, ".agentrica"));
   writeFileSync(join(fresh, ".agentrica", "config.json"), JSON.stringify({ version: 1, agents: "aisa" }));
   const { client } = await start(fresh);
-  assert.equal(await agentPrompts(client), 12, "la squadra del vecchio file vale già al primo avvio");
+  assert.equal(await agentPrompts(client), 12, "the old file's team already applies at the first start");
 });

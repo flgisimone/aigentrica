@@ -1,10 +1,10 @@
-// Lettura del progetto dell'utente per il pannello: fasi e backlog da plan/, rilievi da plan/ e audit/, stato di git.
-// Il formato è quello che crea `init` (init.ts), descritto nel README del pacchetto. Si legge solo dentro plan/ e audit/
-// della cartella del progetto: i link simbolici che escono sono rifiutati e ogni file ha un limite di dimensione.
-// Un file mancante o fuori formato si salta, mai un errore che ferma il pannello: da F42 lo segnala il validatore (check.ts). Da F35 un piano
-// che manca o non ha ancora fasi (progetto già avviato, `init --existing`) è un'informazione in `notice`, non un problema.
-// Da F32 il formato esiste in italiano e in inglese (starter/ e starter/en/): titoli, stati e chiavi degli audit si
-// leggono in entrambe le lingue, qualunque sia quella del server.
+// Reading the user's project for the panel: phases and backlog from plan/, findings from plan/ and audit/, git status.
+// The format is the one `init` creates (init.ts), described in the package README. Reading happens only inside plan/ and
+// audit/ of the project folder: symbolic links leading out are refused and every file has a size limit.
+// A missing or malformed file is skipped, never an error that stops the panel: since F42 the validator reports it (check.ts).
+// Since F35 a plan that is missing or has no phases yet (project under way, `init --existing`) is information in `notice`, not a problem.
+// Since F32 the format exists in Italian and in English (starter/it/ and starter/en/): headings, statuses and audit keys
+// are read in both languages, whatever the server's.
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, join, sep } from "node:path";
@@ -37,10 +37,10 @@ export interface OpenPhase {
 export interface Finding {
   id: string;
   title: string;
-  /** «P0»…«P3», oppure "" se il testo non la dice. */
+  /** «P0»…«P3», or "" if the text does not say it. */
   priority: string;
   department: string | null;
-  /** La fase («F13») o l'audit con il file («2026-11-15-mcp/sec-release.json»). */
+  /** The phase («F13») or the audit with the file («2026-11-15-mcp/sec-release.json»). */
   source: string;
   status: string | null;
 }
@@ -49,7 +49,7 @@ export interface GitState {
   branch: string;
   /** File tracciati con modifiche. */
   changed: number;
-  /** File nuovi non ancora aggiunti a git. */
+  /** New files not yet added to git. */
   untracked: number;
 }
 
@@ -59,7 +59,7 @@ export interface Project {
   phases: Phase[];
   openPhase: OpenPhase | null;
   findings: Finding[];
-  /** Un'informazione, non un errore (F35): il piano manca o non ha ancora fasi, con le strade per crearlo. */
+  /** Information, not an error (F35): the plan is missing or has no phases yet, with the ways to create it. */
   notice: string | null;
 }
 
@@ -67,17 +67,17 @@ const MAX_FILE_BYTES = 1_000_000;
 const DEPARTMENT = /\b(AIBPD|AICA|AIPCA|AISA|AIWDA)\b/;
 export const PRIORITY = /\bP[0-3]\b/;
 const CLOSED = new Set(["completata", "sospesa", "completed", "suspended"]);
-/** La prima parola dello stato di una fase, in minuscolo: «completata (0.10.0)» è «completata» (F46-UX-01). */
+/** The first word of a phase status, in lowercase: «completata (0.10.0)» is «completata» (F46-UX-01). */
 export const phaseState = (status: string) => /^\p{L}+/u.exec(status.trim().toLowerCase())?.[0] ?? "";
-// Un rilievo è chiuso quando il testo (fasi) o lo stato (audit) dice «risolto» o «chiuso», in qualsiasi genere e
-// numero, e non «non risolto» (in inglese «resolved» o «closed», non «not resolved»): la voce resta nel piano come
-// storia ma il pannello non la mostra fra gli aperti.
+// A finding is closed when the text (phases) or the status (audits) says «risolto» or «chiuso», in any gender and
+// number, and not «non risolto» (in English «resolved» or «closed», not «not resolved»): the entry stays in the plan as
+// history but the panel does not show it among the open ones.
 const CLOSED_FINDING = [/(?<!\bnon )\b(risolt|chius)[oaie]\b/i, /(?<!\bnot )\b(resolved|closed)\b/i];
 
-/** true se il testo dice che il rilievo è risolto o chiuso (README del pacchetto, «Formato»). */
+/** true if the text says the finding is resolved or closed (package README, «Format»). */
 export const isClosedFinding = (text: string) => CLOSED_FINDING.some((pattern) => pattern.test(text));
 
-/** I titoli delle sezioni del piano, in italiano e in inglese. */
+/** The headings of the plan sections, in Italian and in English. */
 export const HEADINGS = {
   phases: ["Fasi", "Phases"],
   backlog: ["Backlog"],
@@ -86,16 +86,16 @@ export const HEADINGS = {
   findings: ["Rilievi aperti", "Open findings"],
 } as const;
 
-/** Legge un file di testo sotto `root`, rifiutando link simbolici che escono e file troppo grandi. */
+/** Reads a text file under `root`, refusing symbolic links that lead out and files that are too large. */
 export function readInside(root: string, path: string): string {
   const real = realpathSync(path);
-  // I codici li traduce check.ts nella lingua del server.
-  if (!real.startsWith(root + sep)) throw Object.assign(new Error("fuori dalla cartella del progetto"), { code: "OUTSIDE_PROJECT" });
+  // check.ts translates the codes into the server language.
+  if (!real.startsWith(root + sep)) throw Object.assign(new Error("outside the project folder"), { code: "OUTSIDE_PROJECT" });
   if (statSync(real).size > MAX_FILE_BYTES) throw Object.assign(new Error("file troppo grande"), { code: "FILE_TOO_LARGE" });
   return readFileSync(real, "utf8");
 }
 
-/** Le righe di una sezione «## Titolo» (uno dei titoli dati), fino alla sezione successiva dello stesso livello. */
+/** The lines of a «## Heading» section (one of the given headings), up to the next section of the same level. */
 export function section(markdown: string, heading: string | readonly string[]): string[] | null {
   const lines = markdown.split("\n");
   const wanted = new Set((typeof heading === "string" ? [heading] : heading).map((h) => `## ${h}`));
@@ -105,16 +105,16 @@ export function section(markdown: string, heading: string | readonly string[]): 
   return lines.slice(start + 1, end === -1 ? undefined : end);
 }
 
-/** Il separatore delle celle: una «|» senza la barra inversa, che in GFM la tiene nella cella (`it\\|en`). */
+/** The cell separator: a «|» without the backslash, which in GFM keeps it in the cell (`it\\|en`). */
 export const CELL = /(?<!\\)\|/;
 
-/** Le righe di dati della prima tabella Markdown fra `lines`, senza intestazione e separatore. */
+/** The data rows of the first Markdown table among `lines`, without header and separator. */
 export function tableRows(lines: readonly string[]): string[][] {
   const rows = lines.filter((line) => line.trim().startsWith("|"));
   return rows.slice(2).map((row) => row.trim().replace(/^\||\|$/g, "").split(CELL).map((cell) => cell.replaceAll("\\|", "|").trim()));
 }
 
-/** Gli elementi di primo livello di un elenco puntato. */
+/** The top-level items of a bulleted list. */
 export function bullets(lines: readonly string[]): string[] {
   return lines.filter((line) => line.startsWith("- ")).map((line) => line.slice(2).trim());
 }
@@ -138,7 +138,7 @@ function readPhases(root: string, plan: string, notice: (text: string) => void):
   }
   return rows.map(([id = "", file = "", summary = "", status = ""]) => {
     const target = linkTarget(file);
-    // Solo un nome di file dentro plan/: niente cartelle né percorsi che risalgono.
+    // Only a file name inside plan/: no folders or paths that walk up.
     const safe = target && /^[\w.-]+\.md$/.test(target) && target !== "README.md" ? target : null;
     return { id, file: safe, summary, status };
   });
@@ -164,7 +164,7 @@ function readOpenPhase(root: string, plan: string, phase: Phase): OpenPhase | nu
   return { id: phase.id, title, goal, status: phase.status, tasks, criteria: bullets(section(text, HEADINGS.criteria) ?? []) };
 }
 
-/** I «Rilievi aperti» dei file di fase, che sono l'elenco curato dei rilievi ancora da chiudere. */
+/** The «Rilievi aperti» (open findings) of the phase files, which are the curated list of findings still to close. */
 function readPhaseFindings(root: string, plan: string, phases: readonly Phase[]): Finding[] {
   return phases.flatMap((phase) => {
     if (!phase.file) return [];
@@ -207,8 +207,8 @@ function readAuditFindings(root: string): Finding[] {
       } catch {
         return [];
       }
-      // Chiavi italiane (rilievi, agente, titolo, priorita, stato), inglesi (findings, agent, title, priority, status) o
-      // del formato del reparto design (observations, F42).
+      // Italian keys (rilievi, agente, titolo, priorita, stato), English (findings, agent, title, priority, status) or
+      // the design department's format (observations, F42).
       const record = data as Record<string, unknown>;
       const list = record.rilievi ?? record.findings ?? record.observations;
       if (!Array.isArray(list)) return [];
@@ -230,10 +230,10 @@ function readAuditFindings(root: string): Finding[] {
 
 const run = promisify(execFile);
 
-/** Branch e numero di file modificati; null se la cartella non è un repository git o git non c'è. */
+/** Branch and number of changed files; null if the folder is not a git repository or git is missing. */
 export async function readGit(root: string): Promise<GitState | null> {
   try {
-    // Niente fsmonitor (un comando scelto dalla config del repository) e niente lock: il pannello legge e basta.
+    // No fsmonitor (a command chosen by the repository config) and no lock: the panel only reads.
     const args = ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "--branch"];
     const { stdout } = await run("git", args, { cwd: root, timeout: 2000 });
     const [head = "", ...rest] = stdout.split("\n").filter(Boolean);
@@ -245,7 +245,7 @@ export async function readGit(root: string): Promise<GitState | null> {
   }
 }
 
-/** Legge plan/ e audit/ di `root` (la cartella del progetto, già risolta con realpath). */
+/** Reads plan/ and audit/ of `root` (the project folder, already resolved with realpath). */
 export function readPlan(root: string): Omit<Project, "git"> {
   let notice: string | null = null;
   const plan = join(root, "plan");

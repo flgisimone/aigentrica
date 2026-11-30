@@ -1,6 +1,6 @@
-// Consumo di token del progetto (F24): legge i file che Claude Code salva in ~/.claude/projects/<progetto>/ e ne
-// estrae solo numeri, modello, effort e giorno di ogni risposta. I testi delle conversazioni non escono da qui:
-// di ogni riga si tengono i campi elencati in `Usage`, il resto si scarta subito.
+// The project's token usage (F24): it reads the files Claude Code saves in ~/.claude/projects/<project>/ and extracts
+// only numbers, model, effort and day of every answer. The conversation texts do not leave this module: of every line
+// the fields listed in `Usage` are kept, the rest is discarded at once.
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, readdir, readFile } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-/** Prezzi API in dollari per milione di token, con la data del listino. Servono solo per le stime in dollari equivalenti. */
+/** API prices in dollars per million tokens, with the list date. They serve only for the estimates in equivalent dollars. */
 export const PRICES = {
   date: "2026-11-03",
   models: {
@@ -16,7 +16,7 @@ export const PRICES = {
     sonnet: { input: 2, output: 10 },
     haiku: { input: 0.1, output: 0.5 },
   },
-  // Moltiplicatori del prezzo d'ingresso: lettura della cache e scrittura (la scrittura a un'ora costa il doppio).
+  // Multipliers of the input price: cache read and write (the one-hour write costs double).
   cacheRead: 0.1,
   cacheWrite5m: 1.25,
   cacheWrite1h: 2,
@@ -24,11 +24,11 @@ export const PRICES = {
 
 export type Family = keyof typeof PRICES.models;
 
-/** Una risposta del modello, solo con i campi numerici che servono. */
+/** A model answer, only with the numeric fields needed. */
 export interface Usage {
   day: string; // AAAA-MM-GG (UTC)
   session: string;
-  agent: string; // tipo del subagent, o MAIN per la conversazione principale
+  agent: string; // subagent type, or MAIN for the main conversation
   model: string;
   effort: string;
   input: number;
@@ -41,16 +41,16 @@ export interface Usage {
 
 export const MAIN = "sessione";
 
-/** Limite per file: un file più grande si salta (e si conta fra gli esclusi), così una lettura non blocca il pannello. */
+/** Limit per file: a larger file is skipped (and counted among the excluded), so a reading does not block the panel. */
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 
-/** Cartella di Claude Code per il progetto `root`: il percorso con ogni carattere non alfanumerico sostituito da «-». */
+/** Claude Code folder for the project `root`: the path with every non-alphanumeric character replaced by «-». */
 export function claudeProjectDir(root: string, env: NodeJS.ProcessEnv = process.env): string {
   const base = env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
   return join(base, "projects", root.replace(/[^a-zA-Z0-9]/g, "-"));
 }
 
-/** «claude-opus-5-5» → opus; un modello sconosciuto non ha prezzo. */
+/** «claude-opus-5-5» → opus; an unknown model has no price. */
 export function family(model: string): Family | undefined {
   return (Object.keys(PRICES.models) as Family[]).find((f) => model.includes(f));
 }
@@ -59,9 +59,8 @@ const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >=
 const label = (v: unknown, fallback: string) => (typeof v === "string" && /^[\w.:-]{1,64}$/.test(v) ? v : fallback);
 
 /**
- * Una riga di un file .jsonl → la risposta con la sua chiave (requestId), o null se non è una risposta del
- * modello con `usage`. Claude Code scrive una riga per blocco di contenuto con lo stesso usage: la chiave
- * serve a contarla una volta.
+ * A line of a .jsonl file → the answer with its key (requestId), or null if it is not a model answer with `usage`.
+ * Claude Code writes one line per content block with the same usage: the key serves to count it once.
  */
 export function parseLine(line: string, session: string, agent: string): [string, Usage] | null {
   let o: unknown;
@@ -75,7 +74,7 @@ export function parseLine(line: string, session: string, agent: string): [string
   const message = r.message as Record<string, unknown> | undefined;
   const u = message?.usage as Record<string, unknown> | undefined;
   if (r.type !== "assistant" || !u || typeof u !== "object") return null;
-  // «<synthetic>» sono i messaggi che Claude Code scrive da solo (errori, interruzioni): nessun token speso.
+  // «<synthetic>» are the messages Claude Code writes by itself (errors, interruptions): no tokens spent.
   if (message?.model === "<synthetic>") return null;
   const model = label(message?.model, "sconosciuto");
   const key = label(r.requestId, "") || label(message?.id, "") || label(r.uuid, "");
@@ -103,7 +102,7 @@ export function parseLine(line: string, session: string, agent: string): [string
   ];
 }
 
-/** File regolare non troppo grande; un link simbolico non si segue (potrebbe uscire dalla cartella). */
+/** Regular file not too large; a symbolic link is not followed (it could lead out of the folder). */
 export async function readable(path: string): Promise<boolean> {
   const s = await lstat(path).catch(() => undefined);
   return s !== undefined && s.isFile() && s.size <= MAX_FILE_BYTES;
@@ -113,7 +112,7 @@ async function readFileUsage(path: string, session: string, agent: string, into:
   if (!(await readable(path))) return false;
   const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
   for await (const line of lines) {
-    // Solo le righe delle risposte: le altre (testi dell'utente, risultati dei tool) non si analizzano nemmeno.
+    // Only the answer lines: the others (user texts, tool results) are not even parsed.
     if (!line.includes('"assistant"')) continue;
     const parsed = parseLine(line, session, agent);
     if (parsed) into.set(parsed[0], parsed[1]);
@@ -127,7 +126,7 @@ export interface UsageRead {
   skipped: number; // file saltati: link simbolici, troppo grandi, illeggibili
 }
 
-/** Un file di sessione: la conversazione principale (agent = MAIN) o un subagent, con il tipo letto dal .meta.json. */
+/** A session file: the main conversation (agent = MAIN) or a subagent, with the type read from the .meta.json. */
 export interface SessionFile {
   path: string;
   session: string;
@@ -135,8 +134,8 @@ export interface SessionFile {
 }
 
 /**
- * Le sessioni del progetto e i loro subagent (`<sessione>/subagents/agent-*.jsonl`). Anche i link simbolici entrano
- * nell'elenco: chi legge li scarta con readable() e li conta fra gli esclusi.
+ * The project sessions and their subagents (`<session>/subagents/agent-*.jsonl`). Symbolic links enter the list too:
+ * the reader discards them with readable() and counts them among the excluded.
  */
 export async function sessionFiles(dir: string): Promise<SessionFile[]> {
   const files: SessionFile[] = [];
@@ -156,7 +155,7 @@ export async function sessionFiles(dir: string): Promise<SessionFile[]> {
   return files;
 }
 
-/** Legge tutte le sessioni del progetto e i loro subagent. */
+/** Reads all the project sessions and their subagents. */
 export async function readUsage(dir: string): Promise<UsageRead> {
   const byKey = new Map<string, Usage>();
   let skipped = 0;
@@ -166,20 +165,20 @@ export async function readUsage(dir: string): Promise<UsageRead> {
   return { dir, records: [...byKey.values()], skipped };
 }
 
-/** Un subagent di Claude Code visto dal pannello (F34-06): solo tipo, descrizione breve, stato e ora. */
+/** A Claude Code subagent as the panel sees it (F34-06): only type, short description, status and time. */
 export interface SubagentRun {
   time: string;
   type: string;
   description: string;
   finished: boolean;
-  /** false se il .meta.json manca o non ha il formato atteso (F34-R3): tipo e stato non sono noti. */
+  /** false if the .meta.json is missing or does not have the expected format (F34-R3): type and status are unknown. */
   recognized: boolean;
 }
 
 const MAX_RUNS = 50;
 const MAX_DESCRIPTION = 120;
 
-/** L'ora della prima riga del transcript di un subagent, cioè del suo avvio; undefined se manca o non si legge. */
+/** The time of the first line of a subagent's transcript, that is of its start; undefined if missing or unreadable. */
 async function startedAt(path: string): Promise<number | undefined> {
   if (!(await readable(path))) return undefined;
   const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
@@ -189,7 +188,7 @@ async function startedAt(path: string): Promise<number | undefined> {
       return Number.isNaN(time) ? undefined : time;
     }
   } catch {
-    // Riga non valida: si usa l'ora del file.
+    // Invalid line: the file time is used.
   } finally {
     lines.close();
   }
@@ -197,12 +196,12 @@ async function startedAt(path: string): Promise<number | undefined> {
 }
 
 /**
- * I subagent avviati da `since` (ms) nelle sessioni del progetto, dal più vecchio. Si parte dai transcript
- * `<sessione>/subagents/agent-<id>.jsonl`, il cui percorso è nella documentazione di Claude Code (pagina dei subagent,
- * verificata il 2026-11-22); tipo, descrizione e stato vengono da `agent-<id>.meta.json`, che la documentazione nomina
- * senza descriverne il contenuto (F34-R3). Se quel file manca o cambia formato, il subagent compare lo stesso, con
- * `recognized: false`, invece di sparire in silenzio. Si leggono solo le cartelle cambiate da `since`, e dei file solo i
- * campi di `SubagentRun`. L'ora di avvio viene dalla prima riga del transcript (F34-R4).
+ * The subagents started since `since` (ms) in the project sessions, oldest first. It starts from the transcripts
+ * `<session>/subagents/agent-<id>.jsonl`, whose path is in Claude Code's documentation (subagents page, verified on
+ * 2026-11-22); type, description and status come from `agent-<id>.meta.json`, which the documentation names without
+ * describing its content (F34-R3). If that file is missing or changes format, the subagent still appears, with
+ * `recognized: false`, instead of vanishing silently. Only the folders changed since `since` are read, and of the files
+ * only the `SubagentRun` fields. The start time comes from the first line of the transcript (F34-R4).
  */
 export async function subagentRuns(dir: string, since: number): Promise<SubagentRun[]> {
   const runs: SubagentRun[] = [];
@@ -235,7 +234,7 @@ export async function subagentRuns(dir: string, since: number): Promise<Subagent
   return runs.sort((a, b) => a.time.localeCompare(b.time)).slice(-MAX_RUNS);
 }
 
-/** Somme di un gruppo di risposte. Ogni numero è misurato, tranne `modelSavingUsd`, che è una stima. */
+/** Sums of a group of answers. Every number is measured, except `modelSavingUsd`, which is an estimate. */
 export interface Totals {
   requests: number;
   input: number;
@@ -243,15 +242,15 @@ export interface Totals {
   thinking: number;
   cacheRead: number;
   cacheWrite: number;
-  /** Token in ingresso pagati per intero, letti dalla cache e scritti in cache: il totale dell'ingresso. */
+  /** Input tokens paid in full, read from cache and written to cache: the input total. */
   totalInput: number;
-  /** Quota dell'ingresso letta dalla cache, da 0 a 1. */
+  /** Share of the input read from cache, from 0 to 1. */
   cacheShare: number;
-  /** Costo in dollari equivalenti ai prezzi API; 0 per i modelli senza prezzo. */
+  /** Cost in dollars equivalent to API prices; 0 for models without a price. */
   costUsd: number;
-  /** Misurato: token letti dalla cache × (prezzo pieno − prezzo di lettura). */
+  /** Measured: tokens read from cache × (full price − read price). */
   cacheSavingUsd: number;
-  /** Stima: gli stessi token al prezzo di Opus meno il costo con il modello usato. */
+  /** Estimate: the same tokens at the Opus price minus the cost with the model used. */
   modelSavingUsd: number;
 }
 
@@ -289,7 +288,7 @@ export function totals(records: readonly Usage[]): Totals {
 
 export type GroupBy = "agent" | "model" | "session" | "day";
 
-/** Totali per agente, modello, sessione o giorno, dal gruppo che costa di più (per il giorno, in ordine di data). */
+/** Totals per agent, model, session or day, from the most expensive group (for the day, in date order). */
 export function groupTotals(records: readonly Usage[], by: GroupBy): { key: string; totals: Totals }[] {
   const groups = new Map<string, Usage[]>();
   for (const u of records) {
@@ -310,7 +309,7 @@ export interface UsageReport {
   byDay: { key: string; totals: Totals }[];
 }
 
-/** Il rapporto del pannello per il progetto `root`. */
+/** The panel report for the project `root`. */
 export async function usageReport(root: string, dir = claudeProjectDir(root)): Promise<UsageReport> {
   const { records, skipped } = await readUsage(dir);
   return {
@@ -324,12 +323,12 @@ export async function usageReport(root: string, dir = claudeProjectDir(root)): P
   };
 }
 
-/** Una riga dei totali che si possono inviare ad AIgentrica (F27): solo questi campi, con valori da elenchi chiusi. */
+/** A row of the totals that can be sent to AIgentrica (F27): only these fields, with values from closed lists. */
 export interface ShareRow {
-  /** SHA-256 di sessione, giorno, agente, modello ed effort: il sito sostituisce la riga con la stessa chiave. */
+  /** SHA-256 of session, day, agent, model and effort: the site replaces the row with the same key. */
   key: string;
   day: string;
-  /** Id di AIgentrica (es. AISA-02), «sessione» per la conversazione principale, «altro» per gli altri subagent. */
+  /** AIgentrica id (e.g. AISA-02), «sessione» for the main conversation, «altro» for the other subagents (values the site expects). */
   agent: string;
   model: Family | "altro";
   effort: string;
@@ -345,9 +344,9 @@ export const SHARE_EFFORTS = ["low", "medium", "high", "xhigh", "max", "predefin
 const OTHER = "altro";
 
 /**
- * Le righe da inviare: gli ultimi SHARE_DAYS giorni fino a `today` (AAAA-MM-GG), una per sessione, giorno, agente,
- * modello ed effort, dalle più recenti, al più MAX_SHARE_ROWS (`omitted` dice quante restano fuori). `agentIds` porta
- * il nome di un subagent all'id di AIgentrica: i nomi dei subagent dell'utente diventano «altro» e non partono.
+ * The rows to send: the last SHARE_DAYS days up to `today` (YYYY-MM-DD), one per session, day, agent, model and
+ * effort, from the most recent, at most MAX_SHARE_ROWS (`omitted` says how many stay out). `agentIds` maps a subagent
+ * name to the AIgentrica id: the user's subagent names become «altro» and are not sent.
  */
 export function shareRows(records: readonly Usage[], agentIds: ReadonlyMap<string, string>, today: string): { rows: ShareRow[]; omitted: number } {
   const from = new Date(Date.parse(`${today}T00:00:00Z`) - (SHARE_DAYS - 1) * 86_400_000).toISOString().slice(0, 10);

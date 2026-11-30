@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Returns · Ortofrutta Emilia</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main>
+    <h1>Returns</h1>
+
+    <form id="return-form">
+      <label for="order">Order</label>
+      <input id="order" name="orderId" inputmode="numeric" required>
+      <label for="item">Order line</label>
+      <input id="item" name="orderItemId" inputmode="numeric" required>
+      <label for="qty">Quantity to return</label>
+      <input id="qty" name="qty" type="number" min="1" required>
+      <label for="amount">Amount to refund (€)</label>
+      <input id="amount" name="amount" type="number" step="0.01" required>
+      <label for="note">Reason</label>
+      <input id="note" name="note">
+      <button type="submit">Open the return</button>
+    </form>
+    <p id="message" role="status"></p>
+
+    <h2>Your returns</h2>
+    <ul id="returns"></ul>
+  </main>
+  <script src="returns.js"></script>
+</body>
+</html>

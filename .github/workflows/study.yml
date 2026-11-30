@@ -1,46 +1,46 @@
-# Rilevatore della biblioteca (F25-09): una volta alla settimana esegue npm run study e aggiorna una sola issue,
-# «Novità da studiare», con novità delle fonti ammesse, schede da ricontrollare e fonti non lette. Nessun modello,
-# nessun segreto oltre al token del workflow; le schede si scrivono poi in una sessione di studio, con una PR
-# (BIBLIOTECA.md). Il testo dei feed è un dato: lo script lo ripulisce e non lo esegue mai.
-name: Novità da studiare
+# Library news detector (F25-09): once a week it runs npm run study and updates a single issue, «Library news to
+# study», with news from the allowed sources, cards to recheck and sources not read. No model, no secret beyond the
+# workflow token; the cards are then written in a study session, with a PR (LIBRARY.md). The text of the feeds is
+# data: the script cleans it and never runs it.
+name: Library news to study
 
 on:
   schedule:
-    - cron: "17 6 * * 1" # lunedì mattina (UTC)
+    - cron: "17 6 * * 1" # Monday morning (UTC)
   workflow_dispatch:
 
 concurrency:
   group: study
   cancel-in-progress: false
 
-# Solo lettura del repository e scrittura delle issue: nient'altro (requisito AICA di F25).
+# Read the repository and write issues: nothing else (AICA requirement of F25).
 permissions:
   contents: read
   issues: write
 
 env:
   TZ: Europe/Rome
-  TITLE: Novità da studiare
+  TITLE: Library news to study
 
 jobs:
   study:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # Action fissate per SHA, alle stesse versioni di ci.yml (SEC-REL-05).
+      # Actions pinned by SHA, at the same versions as ci.yml (SEC-REL-05).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # Lo script usa solo Node e i sorgenti del catalogo: niente npm ci, nessuna dipendenza installata.
+      # The script uses only Node and the catalogue sources: no npm ci, no dependency installed.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
 
-      - name: Rilevatore
-        run: node scripts/study.ts > "$RUNNER_TEMP/novita.md"
+      - name: Detector
+        run: node scripts/study.ts > "$RUNNER_TEMP/news.md"
 
-      - name: Issue «Novità da studiare»
+      - name: Issue «Library news to study»
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -48,7 +48,7 @@ jobs:
           number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
             --jq "map(select(.title == env.TITLE)) | .[0].number // empty")
           if [ -n "$number" ]; then
-            gh issue edit "$number" --body-file "$RUNNER_TEMP/novita.md"
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/news.md"
           else
-            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/novita.md"
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/news.md"
           fi

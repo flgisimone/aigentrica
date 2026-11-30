@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turnio</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <nav class="nav" aria-label="Main menu">
+    <a href="settings.html">Impostazioni</a>
+    <a href="index.html">Cruscotto</a>
+    <a href="employees.html" aria-current="page">Team</a>
+    <a href="shifts.html">Shifts</a>
+  </nav>
+
+  <main id="main">
+    <h1>Personnel</h1>
+    <input type="search" id="search" placeholder="Search for an associate">
+
+    <table>
+      <caption class="muted">Employees of the venue</caption>
+      <thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Phone</th><th scope="col">Hours this month</th><th scope="col"><span class="muted">Actions</span></th></tr></thead>
+      <tbody id="staff">
+        <tr><td>Giulia R.</td><td>floor</td><td>333 120 4455</td><td>126</td><td><button class="icon-btn">✎</button><button class="icon-btn">🗑</button></td></tr>
+        <tr><td>Luca B.</td><td>kitchen</td><td>347 880 1290</td><td>132</td><td><button class="icon-btn">✎</button><button class="icon-btn">🗑</button></td></tr>
+        <tr><td>Sara M.</td><td>bar</td><td>320 441 7781</td><td>118</td><td><button class="icon-btn">✎</button><button class="icon-btn">🗑</button></td></tr>
+      </tbody>
+    </table>
+
+    <h2>Add a resource</h2>
+    <p class="muted">Fields with * are required.</p>
+    <form id="new-staff" novalidate>
+      <div class="field"><input name="first_name" placeholder="First name *" required></div>
+      <div class="field"><input name="last_name" placeholder="Last name *" required></div>
+      <div class="field"><input name="phone" placeholder="Phone *" required></div>
+      <div class="field"><input name="email" placeholder="Email *" required></div>
+      <div class="field"><input name="tax_code" placeholder="Tax code *" required></div>
+      <div class="field"><input name="birth_date" placeholder="Date of birth (dd/mm/yyyy) *" required></div>
+      <div class="field"><input name="address" placeholder="Address *" required></div>
+      <div class="field"><input name="iban" placeholder="IBAN *" required></div>
+      <div class="field"><input name="contract" placeholder="Contract type *" required></div>
+      <div class="field"><input name="level" placeholder="CCNL level *" required></div>
+      <div class="field"><input name="weekly_hours" placeholder="Weekly hours *" required></div>
+      <div class="field"><input name="hire_date" placeholder="Hiring date (yyyy-mm-dd) *" required></div>
+      <div class="field"><select name="role" required><option value="">Role *</option><option>floor</option><option>kitchen</option><option>bar</option></select></div>
+      <div class="field"><input name="notes" placeholder="Notes"></div>
+      <p class="error" id="form-error" role="alert"></p>
+      <button class="btn btn-primary" id="save-staff">Proceed</button>
+    </form>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Warehouse · Ortofrutta Emilia</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.30.1/min/moment-with-locales.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Warehouse</h1>
+    </header>
+
+    <main>
+      <section aria-labelledby="catalogue-title">
+        <h2 id="catalogue-title">Catalogue</h2>
+        <label for="search">Search for a product</label>
+        <input id="search" type="search" autocomplete="off" />
+        <div id="loading" class="spinner" hidden>Loading…</div>
+        <ul id="products"></ul>
+      </section>
+
+      <section aria-labelledby="order-title">
+        <h2 id="order-title">New order</h2>
+        <form id="order">
+          <ul id="lines"></ul>
+          <p>Total: <output id="total">€0.00</output></p>
+          <button type="submit" id="send">Send the order</button>
+        </form>
+        <p id="status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section aria-labelledby="orders-title">
+        <h2 id="orders-title">Latest orders</h2>
+        <ul id="orders"></ul>
+      </section>
+    </main>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

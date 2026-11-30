@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turnio</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <nav class="nav" aria-label="Main menu">
+    <a href="settings.html">Impostazioni</a>
+    <a href="index.html">Cruscotto</a>
+    <a href="employees.html">Team</a>
+    <a href="shifts.html" aria-current="page">Shifts</a>
+  </nav>
+
+  <main id="main">
+    <h1>Shifts</h1>
+    <p>
+      <button class="icon-btn" id="prev-week">◀</button>
+      <strong id="week-label">02/11 – 08/11</strong>
+      <button class="icon-btn" id="next-week">▶</button>
+    </p>
+
+    <p>
+      <button class="btn btn-primary" id="publish">Publish the shifts</button>
+      <button class="btn btn-primary" id="delete-week">Delete week</button>
+      <button class="btn btn-secondary" id="save-week">Save</button>
+    </p>
+
+    <!-- Grid: one row per employee, one column per day -->
+    <div class="week" id="week">
+      <div></div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div><div>SUN</div>
+
+      <div>Giulia R. <span class="muted">floor</span></div>
+      <div><span class="dot dot-ok"></span> 11:00–15:00</div><div>Day off</div><div><span class="dot dot-ok"></span> 18:00–23:30</div><div><span class="dot dot-ok"></span> 18:00–23:30</div><div><span class="dot dot-late"></span> 18:00–23:30</div><div>18:00–00:30 <button class="icon-btn" data-swap="1">⇄</button></div><div>11:00–15:00</div>
+
+      <div>Luca B. <span class="muted">kitchen</span></div>
+      <div><span class="dot dot-ok"></span> 10:00–15:00</div><div><span class="dot dot-absent"></span> 10:00–15:00</div><div>Day off</div><div><span class="dot dot-ok"></span> 17:00–23:00</div><div><span class="dot dot-ok"></span> 17:00–23:00</div><div>17:00–00:00</div><div>10:00–15:00</div>
+
+      <div>Sara M. <span class="muted">bar</span></div>
+      <div>Day off</div><div><span class="dot dot-ok"></span> 17:00–23:30</div><div><span class="dot dot-ok"></span> 17:00–23:30</div><div><span class="dot dot-late"></span> 17:00–23:30</div><div><span class="dot dot-ok"></span> 17:00–01:00</div><div>17:00–01:00</div><div>Day off</div>
+    </div>
+    <p class="muted">● present ● late ● absent</p>
+  </main>
+
+  <div class="modal" id="swap-modal">
+    <div class="modal-box">
+      <span class="modal-close" id="swap-close">✕</span>
+      <h2>Shift trade</h2>
+      <p>Giulia R. · Sat 7 Nov · slot 18:00–00:30</p>
+      <label>Colleague <select id="swap-to"><option>Marta F.</option><option>Paolo D.</option></select></label>
+      <p><button class="button" id="swap-ok">OK</button></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+  <script src="js/app.js"></script>
+</body>
+</html>

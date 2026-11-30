@@ -28,9 +28,9 @@ AIgentrica è un server MCP locale, solo stdio, scritto con l'SDK ufficiale, in 
 
 Il README del pacchetto, [packages/mcp/README.md](../../packages/mcp/README.md), ha la tabella di cosa resta sul computer e cosa esce, tool per tool.
 
-La biblioteca del reparto software tiene aggiornata la nozione sulla specifica: [agents/ai_software_agency/biblioteca/01-mcp-2026-07-28.md](../../agents/ai_software_agency/biblioteca/01-mcp-2026-07-28.md), con data di verifica e scadenza. Nella fase F23 il server ha usato per la prima volta una richiesta di dati all'utente durante una chiamata, per proporre la valutazione di un agente: è proprio il meccanismo che la revisione 2026-07-28 sostituisce.
+La biblioteca del reparto software tiene aggiornata la nozione sulla specifica: [agents/ai_software_agency/it/library/01-mcp-2026-07-28.md](../../agents/ai_software_agency/it/library/01-mcp-2026-07-28.md), con data di verifica e scadenza. Nella fase F23 il server ha usato per la prima volta una richiesta di dati all'utente durante una chiamata, per proporre la valutazione di un agente: è proprio il meccanismo che la revisione 2026-07-28 sostituisce.
 
-Una proposta esterna chiedeva un tool che eseguisse catene di chiamate in un solo programma, per togliere dal contesto i risultati intermedi. Prima di costruirlo, la fase F45 ha misurato quanto spesso succede nelle sessioni reali: in [examples/risultati/2026-11-28-catene-tool.md](../../examples/risultati/2026-11-28-catene-tool.md) le catene lunghe sono in 4 sessioni su 42, sotto la soglia fissata. Il tool è rinviato finché i numeri non cambiano.
+Una proposta esterna chiedeva un tool che eseguisse catene di chiamate in un solo programma, per togliere dal contesto i risultati intermedi. Prima di costruirlo, la fase F45 ha misurato quanto spesso succede nelle sessioni reali: in [examples/README.md](../../examples/README.md#f45-tool-call-chains-2026-11-28) le catene lunghe sono in 4 sessioni su 42, sotto la soglia fissata. Il tool è rinviato finché i numeri non cambiano.
 
 ## Prova
 Guarda quali server MCP ha il tuo assistente: in Claude Code il comando `/mcp` li elenca con i loro tool. Per ognuno chiediti: è locale o in rete? Cosa manda fuori?

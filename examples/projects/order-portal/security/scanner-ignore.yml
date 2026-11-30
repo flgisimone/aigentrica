@@ -1,0 +1,12 @@
+# Exceptions to the scanner findings
+- id: FNSA-2026-0102
+  package: pino-abstract-transport
+  reason: "fix coming with pino 9.6, we update as soon as it is out"
+  owner: a.bianchi
+  expires: 2026-09-30
+
+- id: FNSA-2026-0140
+  package: minimatch
+  reason: "eslint dependency, CI only; ReDoS on patterns we control in the lint configuration"
+  owner: a.bianchi
+  expires: 2027-02-28

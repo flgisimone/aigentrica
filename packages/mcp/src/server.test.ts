@@ -1,6 +1,6 @@
-// Prova con un client MCP vero: avvia server.ts su stdio da una cartella fuori dal repository, come un progetto dell'utente.
-// Il server gira con il permission model di Node in sola lettura del clone, come consiglia il README: una scrittura,
-// una connessione o un processo figlio farebbero fallire le prove. L'ultima prova controlla stderr e la cartella.
+// Test with a real MCP client: it starts server.ts on stdio from a folder outside the repository, like a user's project.
+// The server runs with the Node permission model, read-only on the clone, as the README advises: a write, a connection
+// or a child process would make the tests fail. The last test checks stderr and the folder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
@@ -33,7 +33,7 @@ after(async () => {
 
 const text = (result: Record<string, unknown>) => (result.content as { type: string; text: string }[])[0]!.text;
 
-test("56 prompt degli agenti con id in minuscolo e reparto, argomento compito facoltativo, più valuta, progetto e configura", async () => {
+test("56 agent prompts with lowercase id and department, optional task argument, plus rate, project and configure", async () => {
   const { prompts } = await client.listPrompts();
   assert.equal(prompts.length, 59);
   assert.deepEqual(prompts.slice(-3).map((p) => p.name), ["rate", "project", "configure"]);
@@ -42,16 +42,16 @@ test("56 prompt degli agenti con id in minuscolo e reparto, argomento compito fa
   assert.deepEqual(altair?.arguments?.map((a) => [a.name, a.required ?? false]), [["task", false]]);
 });
 
-test("un prompt con compito restituisce il testo dell'agente", async () => {
+test("a prompt with a task returns the agent text", async () => {
   const { messages } = await client.getPrompt({ name: "aisa-02-software", arguments: { task: "Rivedi i confini." } });
   assert.equal(messages.length, 1);
   const content = messages[0]!.content as { type: string; text: string };
   assert.match(content.text, /^# AISA-02 · ALTAIR — Senior Software Architect\n/);
-  // Il client di prova non ha l'elicitation: in fondo, dopo il compito, c'è l'invito a valutare (F23-03).
+  // The test client has no elicitation: at the end, after the task, there is the invitation to rate (F23-03).
   assert.match(content.text, /## Compito\n\nRivedi i confini\.\n\n## Valutazione\n\n.*rate_agent, id AISA-02.*\n$/);
 });
 
-test("quattro tool in sola lettura; rate_agent, share_usage e submit_project, gli unici che aprono una connessione", async () => {
+test("four read-only tools; rate_agent, share_usage and submit_project, the only ones that open a connection", async () => {
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "library", "list_agents", "rate_agent", "share_usage", "submit_project"]);
   const sending = ["rate_agent", "share_usage", "submit_project"];
@@ -63,10 +63,10 @@ test("quattro tool in sola lettura; rate_agent, share_usage e submit_project, gl
   }
   assert.match(client.getInstructions() ?? "", /rate_agent/);
   assert.match(client.getInstructions() ?? "", /share_usage/);
-  // F39-04: cosa esce dal computer.
+  // F39-04: what leaves the computer.
   assert.match(client.getInstructions() ?? "", /I dati restano sul computer: inviano ad AIgentrica solo rate_agent, share_usage e submit_project, dopo l'anteprima e il sì dell'utente; fuori va solo, se attivo, il controllo delle versioni nuove sul registro npm\./);
-  // F35: fasi in plan/ e sessioni per fase anche nei progetti installati con add. F58-06: il formato sta nella
-  // descrizione di check e nel testo dei direttori, le istruzioni rimandano lì.
+  // F35: phases in plan/ and sessions per phase also in projects installed with add. F58-06: the format is in the
+  // check description and in the directors' text, the instructions point there.
   assert.match(client.getInstructions() ?? "", /Il lavoro va per fasi in plan\/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan\/ o audit\/\. Se plan\/ manca, proponi di crearlo leggendo il codice\./);
   assert.doesNotMatch(client.getInstructions() ?? "", /«## Backlog»/);
   const format = /Formato di plan\/: README\.md con la tabella «## Fasi».+id F0, F1.+«## Backlog» in tabella.+«## Criteri di accettazione»/;
@@ -79,25 +79,25 @@ test("quattro tool in sola lettura; rate_agent, share_usage e submit_project, gl
   assert.match(client.getInstructions() ?? "", /Pianificare è una sessione a sé: solo plan\/.+proponi \/clear senza sviluppare\. Una fase per sessione; alla chiusura proponi \/clear/);
 });
 
-test("istruzioni del server entro 4096 caratteri in tutte e due le lingue, con pannello e valutazioni (F35-R1)", async () => {
-  // Claude Code (2.1.330) tronca le istruzioni di un server stdio a 4096 caratteri, salvo CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH:
-  // il numero non è documentato, viene dal codice del client. ponytail: se Claude Code lo cambia, si aggiorna qui.
+test("server instructions within 4096 characters in both languages, with panel and ratings (F35-R1)", async () => {
+  // Claude Code (2.1.330) truncates a stdio server's instructions at 4096 characters, unless CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH:
+  // the number is not documented, it comes from the client's code. ponytail: if Claude Code changes it, update it here.
   const { it } = await import("./texts/it.ts");
   const { en } = await import("./texts/en.ts");
   const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", panel: true, ratings: true };
   for (const texts of [it, en]) assert.ok(texts.server.instructions(o).length <= 4096, texts.locale);
 });
 
-test("check: una cartella del progetto che il server non può leggere dà un errore chiaro, senza fermarlo", async () => {
-  // Il permission model della prova legge solo il clone: la cartella del progetto è fuori.
+test("check: a project folder the server cannot read gives a clear error, without stopping it", async () => {
+  // The test's permission model reads only the clone: the project folder is outside.
   const result = await client.callTool({ name: "check" });
   assert.equal(result.isError, true);
   assert.match(text(result), /^Non riesco a leggere la cartella del progetto: /);
   assert.notEqual((await client.callTool({ name: "list_agents", arguments: {} })).isError, true);
 });
 
-test("share_usage: senza file di Claude Code nulla da inviare; un codice sconosciuto è un errore", async () => {
-  // Il server non può leggere la cartella di Claude Code (--permission solo sul clone): nessuna riga.
+test("share_usage: without Claude Code files nothing to send; an unknown code is an error", async () => {
+  // The server cannot read the Claude Code folder (--permission only on the clone): no rows.
   const preview = await client.callTool({ name: "share_usage", arguments: {} });
   assert.notEqual(preview.isError, true);
   assert.match(text(preview), /non c'è nulla da inviare/);
@@ -107,8 +107,8 @@ test("share_usage: senza file di Claude Code nulla da inviare; un codice sconosc
   assert.equal((await client.callTool({ name: "share_usage", arguments: { code: "NO" } })).isError, true);
 });
 
-test("rate_agent: anteprima con codice, poi invio; senza rete un errore chiaro e il lavoro continua", async () => {
-  // Il server gira con --permission senza --allow-net: la conferma prova a inviare e la rete viene negata.
+test("rate_agent: preview with code, then sending; without network a clear error and the work goes on", async () => {
+  // The server runs with --permission without --allow-net: the confirmation tries to send and the network is denied.
   const preview = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", rating: 4, comment: "Utile." } });
   assert.notEqual(preview.isError, true);
   assert.match(text(preview), /^Anteprima della valutazione di AISA-02 · ALTAIR — Senior Software Architect, reparto AISA \(AI Software\):/);
@@ -132,7 +132,7 @@ test("rate_agent: anteprima con codice, poi invio; senza rete un errore chiaro e
   assert.notEqual((await client.callTool({ name: "agent", arguments: { id: "aisa-02" } })).isError, true);
 });
 
-test("--no-ratings: niente rate_agent, share_usage né submit_project, niente proposta di valutazione o di invio", async () => {
+test("--no-ratings: no rate_agent, share_usage or submit_project, no rating or sending offer", async () => {
   const quiet = new Client({ name: "test-senza-voti", version: "0" });
   await quiet.connect(
     new StdioClientTransport({
@@ -147,14 +147,14 @@ test("--no-ratings: niente rate_agent, share_usage né submit_project, niente pr
     assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "library", "list_agents"]);
     assert.ok(!(quiet.getInstructions() ?? "").includes("rate_agent"));
     assert.ok(!(quiet.getInstructions() ?? "").includes("share_usage"));
-    assert.deepEqual((await quiet.listPrompts()).prompts.slice(-1).map((p) => p.name), ["configure"], "senza valutazioni niente valuta né progetto");
+    assert.deepEqual((await quiet.listPrompts()).prompts.slice(-1).map((p) => p.name), ["configure"], "without ratings no rate or project");
     assert.ok(!text(await quiet.callTool({ name: "agent", arguments: { id: "aisa-02" } })).includes("rate_agent"));
   } finally {
     await quiet.close();
   }
 });
 
-test("elenca_agenti: tutti o un reparto", async () => {
+test("list_agents: all or one department", async () => {
   const all = text(await client.callTool({ name: "list_agents", arguments: {} }));
   assert.equal(all.match(/^- /gm)?.length, 56);
   const aipca = text(await client.callTool({ name: "list_agents", arguments: { department: "AIPCA" } }));
@@ -164,7 +164,7 @@ test("elenca_agenti: tutti o un reparto", async () => {
   assert.equal(wrong.isError, true);
 });
 
-test("agente: id in minuscolo funziona, id sconosciuto dà un errore chiaro", async () => {
+test("agent: a lowercase id works, an unknown id gives a clear error", async () => {
   const ok = await client.callTool({ name: "agent", arguments: { id: "aica-01" } });
   assert.notEqual(ok.isError, true);
   assert.match(text(ok), /^# AICA-01 · VEGA — /);
@@ -176,13 +176,13 @@ test("agente: id in minuscolo funziona, id sconosciuto dà un errore chiaro", as
     const malformed = await client.callTool({ name: "agent", arguments: { id } });
     assert.equal(malformed.isError, true, JSON.stringify(id));
     assert.match(text(malformed), /Formato dell'id/);
-    // Nessuna eco dell'input (tolto l'esempio del messaggio, che è un id valido).
+    // No echo of the input (the message example removed, which is a valid id).
     assert.ok(!text(malformed).replace("es. AISA-02", "").includes(id.trim()), JSON.stringify(id));
   }
 });
 
-test("library: le schede del reparto con fonte e data, mai URL; errori chiari per id sconosciuti", async () => {
-  // AICA è già stato inviato con AICA-01 nella prova precedente: full_rules dà l'indice intero.
+test("library: the department cards with source and date, never URLs; clear errors for unknown ids", async () => {
+  // AICA was already sent with AICA-01 in the previous test: full_rules gives the whole index.
   const agent = text(await client.callTool({ name: "agent", arguments: { id: "AICA-03", full_rules: true } }));
   assert.match(agent, /## Biblioteca del reparto\n\n.*tool library \(id AICA-03/);
   assert.match(agent, /^- owasp-top-10-2025 \*: OWASP Top 10:2025 \(2025, \d{4}-\d{2}-\d{2}/m);
@@ -203,8 +203,8 @@ test("library: le schede del reparto con fonte e data, mai URL; errori chiari pe
   }
 });
 
-test("regole comuni una volta per reparto (F41): intere al primo agente, poi un riferimento; full_rules e i prompt le danno intere", async () => {
-  // Una sezione «###» prima del file di ruolo: le regole intere.
+test("common rules once per department (F41): whole with the first agent, then a reference; full_rules and the prompts give them whole", async () => {
+  // A «###» section before the role file: the whole rules.
   const rules = /## Regole comuni del reparto\n\n(?:(?!## Ruolo)[\s\S])*### /;
   const reference = /## Regole comuni del reparto\n\nValgono le regole comuni del reparto AIWDA, ricevute intere.+richiama agent con id AIWDA-08 e full_rules true/;
   const first = text(await client.callTool({ name: "agent", arguments: { id: "AIWDA-01" } }));
@@ -215,13 +215,13 @@ test("regole comuni una volta per reparto (F41): intere al primo agente, poi un 
   assert.doesNotMatch(second, rules);
   assert.match(second, /## Biblioteca del reparto\n\nVale l'indice della biblioteca ricevuto con le regole comuni\. .*tool library \(id AIWDA-08\)/);
   assert.doesNotMatch(second, /^- .+: .+\(.+\)$/m);
-  // Il file di ruolo e il compito restano interi.
+  // The role file and the task stay whole.
   assert.match(second, /## Ruolo: .+\n\n### .+[\s\S]+## Compito\n\nRivedi il form\./);
   assert.ok(second.length < first.length);
   assert.match(text(await client.callTool({ name: "agent", arguments: { id: "AIWDA-08", full_rules: true } })), rules);
-  // Un altro reparto parte intero.
+  // Another department starts whole.
   assert.match(text(await client.callTool({ name: "agent", arguments: { id: "AIBPD-05" } })), rules);
-  // I prompt si invocano a mano: sempre interi.
+  // Prompts are invoked by hand: always whole.
   const { messages } = await client.getPrompt({ name: "aiwda-02-design", arguments: {} });
   assert.match((messages[0]!.content as { text: string }).text, rules);
   const { tools } = await client.listTools();
@@ -229,7 +229,7 @@ test("regole comuni una volta per reparto (F41): intere al primo agente, poi un 
   assert.match(client.getInstructions() ?? "", /dopo \/compact o \/clear, o se non li hai nel contesto, richiama agent con full_rules true/);
 });
 
-test("compito: fino a 20.000 caratteri, oltre è un errore", async () => {
+test("task: up to 20,000 characters, beyond is an error", async () => {
   const ok = await client.callTool({ name: "agent", arguments: { id: "AISA-02", task: "x".repeat(20_000) } });
   assert.notEqual(ok.isError, true);
   const long = await client.callTool({ name: "agent", arguments: { id: "AISA-02", task: "x".repeat(20_001) } });
@@ -237,8 +237,8 @@ test("compito: fino a 20.000 caratteri, oltre è un errore", async () => {
   await assert.rejects(client.getPrompt({ name: "aisa-02-software", arguments: { task: "x".repeat(20_001) } }));
 });
 
-test("senza agents/ accanto al pacchetto il server non parte: una riga su stderr, codice 1", () => {
-  // Stessa struttura del repository (packages/mcp/src) ma senza agents/: il server non deve cercarla altrove.
+test("without agents/ next to the package the server does not start: one line on stderr, code 1", () => {
+  // Same structure as the repository (packages/mcp/src) but without agents/: the server must not look for it elsewhere.
   const root = mkdtempSync(join(tmpdir(), "aigentrica-vuoto-"));
   try {
     const src = join(root, "packages", "mcp", "src");
@@ -251,9 +251,9 @@ test("senza agents/ accanto al pacchetto il server non parte: una riga su stderr
     for (const file of ["index.ts", "departments.ts", "markdown.ts", "library.ts", "content.ts"]) {
       copyFileSync(join(catalogSrc, file), join(root, "packages", "catalog", "src", file));
     }
-    // "junction": su Windows un link a una cartella senza permessi di amministratore; altrove si ignora.
+    // "junction": on Windows a link to a folder without administrator rights; ignored elsewhere.
     symlinkSync(join(import.meta.dirname, "..", "..", "..", "node_modules"), join(root, "node_modules"), "junction");
-    // La cartella corrente è la root del repository, che ha una agents/ valida: il server non deve usarla.
+    // The current folder is the repository root, which has a valid agents/: the server must not use it.
     const run = spawnSync(process.execPath, [join(src, "server.ts"), "--lang", "it"], { cwd: repo, input: "", encoding: "utf8" });
     assert.equal(run.status, 1);
     assert.match(run.stderr, /^aigentrica: catalogo non leggibile in .*agents: /);
@@ -263,7 +263,7 @@ test("senza agents/ accanto al pacchetto il server non parte: una riga su stderr
   }
 });
 
-test("--agents: prompt e tool vedono solo la squadra", async () => {
+test("--agents: prompts and tools see only the team", async () => {
   const squad = new Client({ name: "test-squadra", version: "0" });
   const squadTransport = new StdioClientTransport({
     command: process.execPath,
@@ -290,7 +290,7 @@ test("--agents: prompt e tool vedono solo la squadra", async () => {
   }
 });
 
-test("--agents sbagliato o opzione sconosciuta: il server non parte, una riga su stderr che li nomina", () => {
+test("wrong --agents or unknown option: the server does not start, one line on stderr naming them", () => {
   const start = (...args: string[]) =>
     spawnSync(process.execPath, [join(import.meta.dirname, "server.ts"), "--lang", "it", ...args], { cwd, input: "", encoding: "utf8" });
   const unknown = start("--agents", "aisa-02,aisa-99");
@@ -309,7 +309,7 @@ test("--agents sbagliato o opzione sconosciuta: il server non parte, una riga su
   assert.ok(!control.stderr.includes("\u001b") && control.stderr.includes("\\u001b"));
 });
 
-test("--lang en: istruzioni, descrizioni, testo dell'agente e schede in inglese", async () => {
+test("--lang en: instructions, descriptions, agent text and cards in English", async () => {
   const english = new Client({ name: "test", version: "0" });
   await english.connect(
     new StdioClientTransport({ command: process.execPath, args: ["--permission", `--allow-fs-read=${repo}`, join(import.meta.dirname, "server.ts"), "--lang", "en"], cwd, stderr: "pipe" }),
@@ -333,10 +333,10 @@ test("--lang en: istruzioni, descrizioni, testo dell'agente e schede in inglese"
   }
 });
 
-// Ultima prova, dopo tutte le chiamate: il server non ha scritto niente su stderr né nella cartella del progetto.
-test("pannello acceso di predefinito, ma con il permission model senza rete né processi figli si salta in silenzio", async () => {
-  // Il client principale gira con --permission solo in lettura: niente open_panel né ask_user, nessuna riga su stderr
-  // (lo controlla la prova finale). Con --panel esplicito, invece, un pannello che non parte ferma il server.
+// Last test, after all the calls: the server wrote nothing on stderr or in the project folder.
+test("panel on by default, but with the permission model without network or child processes it is skipped silently", async () => {
+  // The main client runs with read-only --permission: no open_panel or ask_user, no line on stderr (the final test
+  // checks it). With an explicit --panel, instead, a panel that does not start stops the server.
   const { tools } = await client.listTools();
   assert.ok(!tools.some((t) => t.name === "open_panel"));
   const run = spawnSync(process.execPath, ["--permission", `--allow-fs-read=${repo}`, join(import.meta.dirname, "server.ts"), "--lang", "it", "--panel"], { cwd, input: "", encoding: "utf8" });
@@ -346,7 +346,7 @@ test("pannello acceso di predefinito, ma con il permission model senza rete né 
   assert.match(both.stderr, /--panel o --no-panel/);
 });
 
-test("dopo tutte le chiamate: stderr vuoto, nessun file nella cartella del progetto", () => {
+test("after all the calls: empty stderr, no file in the project folder", () => {
   assert.equal(stderr, "");
   assert.deepEqual(readdirSync(cwd), []);
 });

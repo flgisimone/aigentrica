@@ -1,4 +1,4 @@
-/* Palette del sito (src/app/globals.css nel repository aigentrica-site), tema scuro; contrasti AA misurati lì sugli stessi fondi. */
+/* The site's palette (src/app/globals.css in the aigentrica-site repository), dark theme; AA contrasts measured there on the same backgrounds. */
 :root {
   --background: #0b1020;
   --foreground: #e8ebf4;
@@ -25,7 +25,7 @@
 [data-dept="AIWDA"] { --dept: var(--aiwda); }
 
 * { box-sizing: border-box; }
-/* Un display messo da una classe non deve annullare hidden (la scheda Valutazioni con --no-ratings, F46). */
+/* A display set by a class must not cancel hidden (the Ratings tab with --no-ratings, F46). */
 [hidden] { display: none !important; }
 
 body {
@@ -55,7 +55,7 @@ code { background: var(--secondary); border-radius: 4px; padding: 0 0.25em; }
 .link[data-state="off"] { color: var(--destructive); }
 .link[data-state="off"]::before { content: "✕ "; }
 
-/* F46-04: le schede vanno a capo invece di uscire dallo schermo; bersagli di 44 px (F46-08). */
+/* F46-04: the tabs wrap instead of leaving the screen; 44 px targets (F46-08). */
 .tabs { display: flex; flex-wrap: wrap; gap: 0 4px; }
 .tabs a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted-foreground); text-decoration: none; padding: 8px 14px 6px; border-bottom: 2px solid transparent; white-space: nowrap; font-weight: 600; }
 @media (max-width: 599px) { .tabs a { padding-inline: 10px; } .status-line { margin-left: 0; } }
@@ -77,7 +77,7 @@ h3 { font-size: 1rem; margin: 16px 0 8px; }
 .empty, .hint { color: var(--muted-foreground); margin: 0; }
 .problems { margin: 0 0 12px; padding: 12px 16px; border: 1px solid var(--destructive); border-radius: var(--radius); }
 
-/* Avvisi (F46-02): una zona sola, una riga per tipo; il tipo si legge dal titolo, il colore del bordo lo ripete. */
+/* Notices (F46-02): a single area, one line per kind; the kind reads from the title, the border colour repeats it. */
 .alerts ul#alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .alert { padding: 10px 16px; border: 1px solid var(--border); border-left: 3px solid var(--aisa); border-radius: var(--radius); background: var(--card); }
 .alert[data-kind="error"] { border-left-color: var(--destructive); }
@@ -91,7 +91,7 @@ h3 { font-size: 1rem; margin: 16px 0 8px; }
 ul.issues { margin: 4px 0 0; padding-left: 1.2em; user-select: text; overflow-wrap: anywhere; }
 ul.issues li + li { margin-top: 4px; }
 
-/* Sessione (F46-03): il riquadro di attenzione c'è solo quando serve; altrimenti una riga. */
+/* Session (F46-03): the attention box exists only when needed; otherwise one line. */
 .attention { border-color: var(--aibpd); }
 .calm { padding: 0 4px; }
 .rate-hint { margin: 12px 0 0; }
@@ -142,7 +142,7 @@ th.mono, td.state { white-space: nowrap; }
 @media (max-width: 599px) { th, td { padding-right: 8px; } }
 td .finding-meta { margin-top: 2px; }
 
-/* Avanzamento (F46-05): il conteggio scritto, la barra lo ripete. */
+/* Progress (F46-05): the written count, the bar repeats it. */
 .progress { margin: 0 0 12px; }
 .progress p { margin: 0 0 6px; }
 progress { appearance: none; display: block; width: 100%; max-width: 480px; height: 8px; border: 0; border-radius: 999px; background: var(--secondary); overflow: hidden; }
@@ -174,7 +174,7 @@ details + details { border-top: 1px solid var(--border); }
 .tile-value { font-size: 1.4rem; }
 .refresh { margin-top: 12px; min-height: 44px; background: transparent; color: var(--foreground); border: 1px solid var(--border); padding: 4px 14px; }
 .bar-cell { position: relative; min-width: 160px; }
-/* F46-07: sul telefono chiave, token, cache e costo; i risparmi dalla larghezza media. */
+/* F46-07: on the phone key, tokens, cache and cost; the savings from medium width. */
 @media (max-width: 599px) { .extra { display: none; } .bar-cell { min-width: 96px; } }
 .bar { position: absolute; inset: 6px auto 6px 0; width: calc(var(--w) * 0.9); background: var(--aisa); opacity: 0.35; border-radius: 4px; }
 .bar-value { position: relative; font-variant-numeric: tabular-nums; padding-left: 6px; }
@@ -193,7 +193,7 @@ details.task .full { margin: 4px 0 0; white-space: pre-line; color: var(--foregr
 .toast { position: fixed; right: 16px; bottom: 16px; left: 16px; max-width: 28rem; margin: 0 0 0 auto; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--secondary); color: var(--foreground); z-index: 10; }
 #notify { margin-top: 0; }
 
-/* Agenti in uso (F34): schede, e nella pagina Agenti le colonne per reparto. */
+/* Agents in use (F34): cards, and in the Agents page the columns per department. */
 ol.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .agent { border: 1px solid var(--border); border-left: 3px solid var(--dept, var(--border)); border-radius: var(--radius); padding: 8px 12px; background: var(--secondary); }
 .agent.active { box-shadow: 0 0 0 1px var(--dept); }
@@ -209,23 +209,23 @@ ol.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 ol.tree { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .column { flex: 1 1 240px; max-width: 360px; }
 .column h3 { margin: 0 0 8px; font-size: 1rem; border-bottom: 2px solid var(--dept); padding-bottom: 4px; }
-/* Il filo che lega le schede di un reparto, dal direttore agli specialisti. */
+/* The thread linking a department's cards, from the director to the specialists. */
 .column ol.cards > li + li { position: relative; }
 .column ol.cards > li + li::before { content: ""; position: absolute; left: 18px; top: -10px; height: 10px; border-left: 2px solid var(--dept); }
 .agent .task { display: block; }
 #tree .hint + div, #tree > ol.tree { margin-top: 4px; }
 #view-agents .hint { margin-bottom: 12px; }
-/* La prima riga del compito non è un titolo: peso normale, colore secondario (prova in VS Code del 2026-11-22). */
+/* The first line of the task is not a title: normal weight, secondary colour (VS Code test of 2026-11-22). */
 .agent details.task summary { font-weight: 400; color: var(--muted-foreground); }
 
-/* F52-02: la riga di un agente richiamato, con ×N e le chiamate precedenti a scomparsa. */
+/* F52-02: the row of an agent called again, with ×N and the previous calls collapsible. */
 .times { color: var(--dept); font-weight: 700; }
 .agent details.earlier summary { font-weight: 400; color: var(--muted-foreground); }
 .earlier ol { list-style: none; margin: 4px 0 0; padding: 0 0 0 8px; border-left: 1px solid var(--border); }
 .earlier li + li { margin-top: 6px; }
 #agents-views { margin-bottom: 12px; }
 
-/* F52-03: la mappa a corsie. Le sigle restano ferme a sinistra, il disegno scorre. */
+/* F52-03: the lane map. The acronyms stay fixed on the left, the drawing scrolls. */
 .map { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 ol.lanes { list-style: none; margin: 0; padding: 0 10px 0 8px; border-right: 1px solid var(--border); }
 ol.lanes li { height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 0.9rem; white-space: nowrap; }

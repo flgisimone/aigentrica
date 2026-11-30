@@ -1,5 +1,5 @@
-// F29-08: proposta di un progetto dal server MCP. Validazione, invio e ritiro con fetch finto; poi il comando progetto e
-// submit_project con un client MCP vero e l'endpoint finto su 127.0.0.1.
+// F29-08: submitting a project from the MCP server. Validation, sending and withdrawal with a fake fetch; then the project
+// command and submit_project with a real MCP client and the fake endpoint on 127.0.0.1.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -15,7 +15,7 @@ import { createShowcase, httpsUrl, parseProjectFields, type ProjectFields } from
 const known = { departments: new Set(["AISA", "AIWDA"]), agents: new Set(["AISA-02", "AIWDA-08"]) };
 const valid = { name: "Orto", url: "https://codeberg.org/ada/orto", description: "Un diario dell'orto, fatto con gli agenti software.", departments: "aisa, aiwda", consent: true, license: true };
 
-test("httpsUrl: solo https con un dominio, senza porta né credenziali, al più 200 caratteri", () => {
+test("httpsUrl: only https with a domain, without port or credentials, at most 200 characters", () => {
   assert.equal(httpsUrl("https://ada.example/orto/"), "https://ada.example/orto");
   assert.equal(httpsUrl(" https://gitlab.com/ada/orto "), "https://gitlab.com/ada/orto");
   for (const bad of ["http://ada.example", "https://ada@ada.example", "https://ada.example:8443", "https://localhost/x", "javascript:alert(1)", "https://ada.example/a b", `https://ada.example/${"a".repeat(200)}`, 3]) {
@@ -23,7 +23,7 @@ test("httpsUrl: solo https con un dominio, senza porta né credenziali, al più 
   }
 });
 
-test("parseProjectFields: consenso e licenza obbligatori, testi semplici, reparti e agenti del catalogo", () => {
+test("parseProjectFields: consent and license required, plain texts, departments and agents of the catalogue", () => {
   assert.deepEqual(parseProjectFields(valid, known), {
     name: "Orto",
     url: "https://codeberg.org/ada/orto",
@@ -51,7 +51,7 @@ test("parseProjectFields: consenso e licenza obbligatori, testi semplici, repart
   for (const [input, reason] of reasons) assert.match(parseProjectFields(input, known) as string, reason, JSON.stringify(input));
 });
 
-test("invio: l'anteprima con codice parte una volta, esattamente; errori chiari; il ritiro manda solo il codice", async () => {
+test("sending: the preview with code is sent once, exactly; clear errors; the withdrawal sends only the code", async () => {
   const calls: { url: string; body: unknown }[] = [];
   let status = 201;
   const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
@@ -75,7 +75,7 @@ test("invio: l'anteprima con codice parte una volta, esattamente; errori chiari;
   assert.match((await offline.send(offline.build(fields)) as { message: string }).message, /non è raggiungibile/);
 });
 
-// --- Con il server vero ---
+// --- With the real server ---
 
 const root = mkdtempSync(join(tmpdir(), "aigentrica-progetti-"));
 const servers: Server[] = [];
@@ -85,7 +85,7 @@ after(async () => {
   for (const s of servers) s.close();
   rmSync(root, { recursive: true, force: true });
 });
-// Configurazione già salvata: niente modulo della prima chiamata.
+// Configuration already saved: no first-call form.
 mkdirSync(join(root, ".aigentrica"));
 writeFileSync(join(root, ".aigentrica", "config.json"), JSON.stringify({ version: 1 }));
 
@@ -106,7 +106,7 @@ async function endpoint() {
 
 async function start(url: string, forms?: () => ElicitResult) {
   const client = new Client({ name: "test-progetti", version: "0" }, forms ? { capabilities: { elicitation: { form: {} } } } : {});
-  // Una persona chiude il modulo in più di 300 ms: più in fretta vale come non mostrato (server.ts, UNSEEN_MS).
+  // A person closes the form in more than 300 ms: faster counts as not shown (server.ts, UNSEEN_MS).
   if (forms) {
     client.setRequestHandler(ElicitRequestSchema, async () => {
       const answer = forms();
@@ -129,7 +129,7 @@ async function start(url: string, forms?: () => ElicitResult) {
 const said = (result: { messages: { content: unknown }[] }) => (result.messages[0]!.content as { text: string }).text;
 const text = (result: Record<string, unknown>) => (result.content as { text: string }[])[0]!.text;
 
-test("progetto: il modulo inviato parte con la versione e dà il codice; chiuso o non valido non parte nulla; rimuovi", async () => {
+test("project: the submitted form is sent with the version and gives the code; closed or invalid nothing is sent; remove", async () => {
   const site = await endpoint();
   let answer: ElicitResult = { action: "accept", content: { ...valid, agents: "AISA-02" } };
   const client = await start(site.url, () => answer);
@@ -150,7 +150,7 @@ test("progetto: il modulo inviato parte con la versione e dà il codice; chiuso 
   assert.equal(site.requests.length, 2);
 });
 
-test("senza moduli: progetto rimanda a submit_project, che invia solo con il codice dell'anteprima", async () => {
+test("without forms: project points to submit_project, which sends only with the preview code", async () => {
   const site = await endpoint();
   const client = await start(site.url);
   assert.match(said(await client.getPrompt({ name: "project" })), /usa submit_project/);

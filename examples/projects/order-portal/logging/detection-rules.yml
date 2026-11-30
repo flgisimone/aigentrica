@@ -1,0 +1,39 @@
+# SIEM detection rules for the order portal
+rules:
+  - id: PO-001
+    name: Brute force on the login
+    query: event = "login_failed"
+    group_by: [user]
+    threshold: "count > 10"
+    window: 5m
+    severity: high
+
+  - id: PO-002
+    name: Login from a country new for the user
+    query: event = "login_success"
+    group_by: [user]
+    condition: "geoip(ip).country not in history(user, 30d).countries"
+    severity: medium
+
+  - id: PO-003
+    name: Bulk export of the customers
+    query: event = "admin_export" and rows > 1000
+    severity: high
+
+  - id: PO-004
+    name: Spike of 5xx errors
+    source: nginx
+    query: status >= 500
+    threshold: "count > 50"
+    window: 5m
+    severity: medium
+
+  - id: PO-005
+    name: Path scanning (many 404s from the same IP)
+    source: nginx
+    query: status = 404
+    group_by: [client_ip]
+    threshold: "count > 100"
+    window: 10m
+    exclude: { client_ip: ["198.51.100.20"] }
+    severity: low

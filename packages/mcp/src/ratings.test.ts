@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { legalUrl, setLang } from "./texts/index.ts";
 import { createRatings, formMessage, MAX_COMMENT, notice, parseForm, previewText, ratingForm, REMINDER_AFTER_MS, type Rating } from "./ratings.ts";
 
-/** fetch finto: registra le richieste e risponde con lo stato dato (o fallisce come la rete assente). */
+/** Fake fetch: it records the requests and answers with the given status (or fails like a missing network). */
 function fakeFetch(status: number | "offline") {
   const calls: { url: string; body: Record<string, unknown> }[] = [];
   const fn = (async (url: string, init: RequestInit) => {
@@ -21,7 +21,7 @@ function setup(status: number | "offline" = 201) {
   return { ratings, net, advance: (ms: number) => (clock += ms) };
 }
 
-test("due passi: l'anteprima non invia nulla, la conferma manda esattamente i campi di Rating", async () => {
+test("two steps: the preview sends nothing, the confirmation sends exactly the Rating fields", async () => {
   const { ratings, net } = setup();
   ratings.loaded("AISA-02");
   const { code, rating } = ratings.draft({ agentId: "AISA-02", rating: 4, comment: "  Chiaro, ma lento.  ", publish: true });
@@ -37,7 +37,7 @@ test("due passi: l'anteprima non invia nulla, la conferma manda esattamente i ca
   assert.equal(ratings.isRated("AISA-02"), true);
 });
 
-test("codice: monouso, legato all'agente, scade dopo 10 minuti", async () => {
+test("code: single-use, bound to the agent, expires after 10 minutes", async () => {
   const { ratings, net, advance } = setup();
   const first = ratings.draft({ agentId: "AISA-02", rating: 5 });
   assert.equal((await ratings.confirm(first.code, "AISA-03")).ok, false);
@@ -46,7 +46,7 @@ test("codice: monouso, legato all'agente, scade dopo 10 minuti", async () => {
   advance(10 * 60_000);
   assert.equal((await ratings.confirm(late.code, "AISA-04")).ok, false);
   assert.equal(net.calls.length, 0);
-  // Anche il primo codice, preparato prima, è scaduto.
+  // The first code, prepared earlier, has expired too.
   assert.equal((await ratings.confirm(first.code, "AISA-02")).ok, false);
   const again = ratings.draft({ agentId: "AISA-02", rating: 5 });
   assert.equal((await ratings.confirm(again.code, "AISA-02")).ok, true);
@@ -54,7 +54,7 @@ test("codice: monouso, legato all'agente, scade dopo 10 minuti", async () => {
   assert.equal(net.calls.length, 1);
 });
 
-test("un voto per agente per sessione, stesso usageId per lo stesso agente, diverso fra agenti", async () => {
+test("one rating per agent per session, same usageId for the same agent, different between agents", async () => {
   const { ratings, net } = setup();
   const a = ratings.draft({ agentId: "AISA-02", rating: 2 });
   const b = ratings.draft({ agentId: "AISA-02", rating: 3 });
@@ -68,7 +68,7 @@ test("un voto per agente per sessione, stesso usageId per lo stesso agente, dive
   assert.equal((await ratings.send(c.rating)).ok, true);
 });
 
-test("errori: offline, 429, 400, 500 non segnano l'agente come valutato; 409 sì", async () => {
+test("errors: offline, 429, 400, 500 do not mark the agent as rated; 409 does", async () => {
   const draft = (r: ReturnType<typeof setup>["ratings"]): Rating => r.draft({ agentId: "AISA-02", rating: 1 }).rating;
   for (const [status, pattern] of [
     ["offline", /non è raggiungibile/],
@@ -87,7 +87,7 @@ test("errori: offline, 429, 400, 500 non segnano l'agente come valutato; 409 sì
   assert.equal(ratings.isRated("AISA-02"), true);
 });
 
-test("promemoria: dopo 30 minuti, una volta sola, mai per gli agenti valutati", async () => {
+test("reminder: after 30 minutes, only once, never for rated agents", async () => {
   const { ratings, advance } = setup();
   ratings.loaded("AISA-02");
   ratings.loaded("AIWDA-08");
@@ -97,13 +97,13 @@ test("promemoria: dopo 30 minuti, una volta sola, mai per gli agenti valutati", 
   advance(1);
   assert.deepEqual(ratings.due(), ["AISA-02"]);
   assert.deepEqual(ratings.due(), []);
-  // Ricaricare l'agente non riparte da zero né ripete il promemoria.
+  // Reloading the agent neither restarts from zero nor repeats the reminder.
   ratings.loaded("AISA-02");
   advance(REMINDER_AFTER_MS);
   assert.deepEqual(ratings.due(), []);
 });
 
-test("anteprima: campi, avviso con l'informativa, codice e istruzione di chiedere il sì", () => {
+test("preview: fields, notice with the privacy policy, code and instruction to ask for the yes", () => {
   const { ratings } = setup();
   const { code, rating } = ratings.draft({ agentId: "AISA-02", rating: 4 });
   const text = previewText("AISA-02 · ALTAIR — Senior Software Architect, reparto AISA (AI Software)", code, rating);
@@ -116,7 +116,7 @@ test("anteprima: campi, avviso con l'informativa, codice e istruzione di chieder
   assert.match(text, /Solo dopo il suo sì/);
 });
 
-test("legalUrl (F33-08): le note legali nella lingua del server, con le ancore tradotte", () => {
+test("legalUrl (F33-08): the legal notes in the server language, with the translated anchors", () => {
   assert.equal(legalUrl("progetti"), "https://aigentrica.it/it/note-legali#progetti");
   setLang("en");
   try {
@@ -128,20 +128,20 @@ test("legalUrl (F33-08): le note legali nella lingua del server, con le ancore t
   }
 });
 
-test("modulo (F23): una volta per agente caricato e non valutato; dopo il modulo niente promemoria", async () => {
+test("form (F23): once per loaded and unrated agent; after the form no reminder", async () => {
   const { ratings, advance } = setup();
   assert.equal(ratings.claimAsk("AISA-02"), false, "non caricato");
   ratings.loaded("AISA-02");
   ratings.loaded("AISA-03");
   assert.equal(ratings.claimAsk("AISA-02"), true);
-  assert.equal(ratings.claimAsk("AISA-02"), false, "già mostrato, anche se rifiutato");
+  assert.equal(ratings.claimAsk("AISA-02"), false, "already shown, even if refused");
   await ratings.send(ratings.build({ agentId: "AISA-03", rating: 5 }));
-  assert.equal(ratings.claimAsk("AISA-03"), false, "già valutato");
+  assert.equal(ratings.claimAsk("AISA-03"), false, "already rated");
   advance(REMINDER_AFTER_MS);
   assert.deepEqual(ratings.due(), []);
 });
 
-test("parseForm: voto intero 1–5, commento al più MAX_COMMENT, booleano; altrimenti niente", () => {
+test("parseForm: integer score 1–5, comment at most MAX_COMMENT, boolean; otherwise nothing", () => {
   assert.deepEqual(parseForm("AISA-02", { rating: "4" }), { agentId: "AISA-02", rating: 4, comment: "", publish: false });
   assert.deepEqual(parseForm("AISA-02", { rating: "1", comment: "Ok", publish: true }), { agentId: "AISA-02", rating: 1, comment: "Ok", publish: true });
   for (const bad of [undefined, {}, { rating: "0" }, { rating: "6" }, { rating: "2.5" }, { rating: 4 }, { rating: " 4" }, { rating: "4", comment: 3 }, { rating: "4", comment: "x".repeat(MAX_COMMENT + 1) }, { rating: "4", publish: "true" }]) {
@@ -149,7 +149,7 @@ test("parseForm: voto intero 1–5, commento al più MAX_COMMENT, booleano; altr
   }
 });
 
-test("modulo: avviso uguale all'anteprima, pubblicazione spenta, solo campi semplici", () => {
+test("form: notice equal to the preview, publication off, only simple fields", () => {
   assert.ok(formMessage("AISA-02 · ALTAIR").includes(notice()));
   assert.equal(ratingForm().properties.publish.default, false);
   assert.deepEqual(ratingForm().required, ["rating"]);

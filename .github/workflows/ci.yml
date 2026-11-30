@@ -1,15 +1,15 @@
-# Controlli di ogni push e pull request: npm run verify e npm run verify:e2e (CONVENTIONS §13.5). Da F17 qui non c'è
-# verify:e2e (il sito e le sue prove sono nel repository aigentrica-site): il passo si salta.
-# Da F23 i controlli girano su Linux, Mac e Windows: il server e i comandi install, add e init valgono sui tre sistemi.
-# Da F37 il Mac gira solo su main (dopo il merge, ogni lunedì e a mano): il runner macOS resta in coda per molti
-# minuti e bloccava le PR; Linux e Windows girano su ogni push e PR.
-# Nessun deploy da qui. I passi senza il loro file o script si saltano, così la CI regge anche prima di F0.
-# ponytail: con un repository privato e GitHub gratuito il merge non si blocca da solo; va verde prima di unire in main.
+# Checks on every push and pull request: npm run verify and npm run verify:e2e (CONVENTIONS §13.5). Since F17 there is
+# no verify:e2e here (the site and its tests are in the aigentrica-site repository): the step is skipped.
+# Since F23 the checks run on Linux, Mac and Windows: the server and the install, add and init commands hold on all three.
+# Since F37 the Mac runs only on main (after the merge, every Monday and by hand): the macOS runner stayed queued for
+# many minutes and blocked the PRs; Linux and Windows run on every push and PR.
+# No deploy from here. Steps without their file or script are skipped, so CI holds even before F0.
+# ponytail: with a private repository on free GitHub the merge does not block by itself; it must be green before merging into main.
 name: CI
 
 on:
   push:
-    branches: [main, develop, "fase/**", "fix/**"]
+    branches: [main, develop, "phase/**", "fix/**"]
   pull_request:
   workflow_dispatch:
   schedule:
@@ -26,7 +26,7 @@ env:
   TZ: Europe/Rome
 
 jobs:
-  # Un job per sistema; il controllo richiesto dal ruleset di main si chiama «verify» ed è il job in fondo.
+  # One job per system; the check required by the main ruleset is called «verify» and is the job at the bottom.
   tests:
     name: verify (${{ matrix.os }})
     strategy:
@@ -39,10 +39,10 @@ jobs:
       run:
         shell: bash
     steps:
-      # Action fissate per SHA, alle stesse versioni di release.yml (SEC-REL-05).
+      # Actions pinned by SHA, at the same versions as release.yml (SEC-REL-05).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Script disponibili
+      - name: Available scripts
         id: scripts
         run: |
           if [ -f package.json ]; then
@@ -59,7 +59,7 @@ jobs:
       - if: hashFiles('package-lock.json') != ''
         run: npm ci
 
-      - name: Dipendenze di produzione senza vulnerabilità alte
+      - name: Production dependencies without high vulnerabilities
         if: hashFiles('package-lock.json') != '' && runner.os == 'Linux'
         run: npm audit --omit=dev --audit-level=high
 
@@ -79,7 +79,7 @@ jobs:
           path: test-results/
           retention-days: 3
 
-  # Il controllo «verify» richiesto per unire in main: verde solo se tutti i sistemi della matrice sono verdi.
+  # The «verify» check required to merge into main: green only if every system of the matrix is green.
   verify:
     needs: tests
     if: always()

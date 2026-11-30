@@ -1,7 +1,7 @@
-// Catene di chiamate ai tool di AIgentrica nei file di sessione di Claude Code (F45-01). Di ogni riga si tengono solo
-// il nome del tool, il chiamante e i byte del risultato: testi, input e id di sessione non escono da qui.
+// Chains of calls to AIgentrica's tools in Claude Code's session files (F45-01). Of every line only the tool name, the
+// caller and the result bytes are kept: texts, inputs and session ids do not leave this module.
 
-/** Una chiamata a un tool di AIgentrica: nome senza il prefisso del server, chiamante, byte del testo restituito. */
+/** A call to an AIgentrica tool: name without the server prefix, caller, bytes of the returned text. */
 export interface Call {
   tool: string;
   caller: string;
@@ -9,13 +9,13 @@ export interface Call {
   error: boolean;
 }
 
-/** Le chiamate ad AIgentrica fra un messaggio dell'utente e il successivo, in ordine. */
+/** The calls to AIgentrica between a user message and the next, in order. */
 export type Chain = Call[];
 
 /**
- * «mcp__aigentrica-dev__agent» → «agent»; undefined se il server non è AIgentrica. Senza `server` conta i server con
- * «aigentrica» o il vecchio «agentrica» (sessioni prima di F54) nel nome, come nelle configurazioni dello starter e del README; con `server` (opzione --server, F48-04)
- * solo quello con quel nome esatto, per chi l'ha registrato in un altro modo.
+ * «mcp__aigentrica-dev__agent» → «agent»; undefined if the server is not AIgentrica. Without `server` it counts the
+ * servers with «aigentrica» or the old «agentrica» (sessions before F54) in the name, as in the starter and README
+ * configurations; with `server` (--server option, F48-04) only the one with that exact name, for those who registered it otherwise.
  */
 export function aigentricaTool(name: unknown, server?: string): string | undefined {
   if (typeof name !== "string") return undefined;
@@ -29,19 +29,19 @@ type Block = Record<string, unknown>;
 
 const blocks = (content: unknown): Block[] => (Array.isArray(content) ? content.filter((b): b is Block => typeof b === "object" && b !== null) : []);
 
-/** Byte UTF-8 del testo di un risultato: una stringa, o i blocchi di tipo text (le immagini non contano). */
+/** UTF-8 bytes of a result's text: a string, or the text blocks (images do not count). */
 function resultBytes(content: unknown): number {
   if (typeof content === "string") return Buffer.byteLength(content);
   return blocks(content).reduce((n, b) => n + (b.type === "text" && typeof b.text === "string" ? Buffer.byteLength(b.text) : 0), 0);
 }
 
-/** Un messaggio scritto dall'utente: non un risultato di tool, non un testo aggiunto da Claude Code (isMeta, riassunti). */
+/** A message written by the user: not a tool result, not a text added by Claude Code (isMeta, summaries). */
 function isUserTurn(r: Record<string, unknown>, content: unknown): boolean {
   if (r.type !== "user" || r.isMeta === true || r.isCompactSummary === true) return false;
   return typeof content === "string" || blocks(content).some((b) => b.type !== "tool_result");
 }
 
-/** Le catene di un file di sessione (conversazione principale o subagent), dalle sue righe in ordine. */
+/** The chains of a session file (main conversation or subagent), from its lines in order. */
 export function fileChains(lines: Iterable<string>, server?: string): Chain[] {
   const mark = server === undefined ? "gentrica" : `mcp__${server}__`;
   const chains: Chain[] = [];
@@ -52,7 +52,7 @@ export function fileChains(lines: Iterable<string>, server?: string): Chain[] {
     current = [];
   };
   for (const line of lines) {
-    // Le righe che non sono dell'utente e non nominano AIgentrica non servono: non si analizzano nemmeno.
+    // Lines that are not the user's and do not name AIgentrica are not needed: they are not even parsed.
     if (!line.includes('"user"') && !line.includes(mark)) continue;
     let r: Record<string, unknown>;
     try {
@@ -72,7 +72,7 @@ export function fileChains(lines: Iterable<string>, server?: string): Chain[] {
         const tool = aigentricaTool(b.name, server);
         if (tool === undefined || typeof b.id !== "string") continue;
         const callerType = (b.caller as Record<string, unknown> | undefined)?.type;
-        const call: Call = { tool, caller: typeof callerType === "string" && /^[\w-]{1,32}$/.test(callerType) ? callerType : "non indicato", bytes: 0, error: false };
+        const call: Call = { tool, caller: typeof callerType === "string" && /^[\w-]{1,32}$/.test(callerType) ? callerType : "unknown", bytes: 0, error: false };
         current.push(call);
         pending.set(b.id, call);
       } else if (r.type === "user" && b.type === "tool_result" && typeof b.tool_use_id === "string") {
@@ -88,32 +88,32 @@ export function fileChains(lines: Iterable<string>, server?: string): Chain[] {
   return chains;
 }
 
-/** Le catene di una sessione: della conversazione principale e dei suoi subagent, ognuno con le sue. */
+/** The chains of a session: of the main conversation and of its subagents, each with its own. */
 export interface SessionChains {
   chains: Chain[];
-  subagentChains: number; // quante di queste catene vengono dai subagent
+  subagentChains: number; // how many of these chains come from subagents
 }
 
-/** Soglia di F45 per riaprire Code Mode (decisione dell'utente del 2026-11-25). */
+/** F45 threshold for reopening Code Mode (the user's decision of 2026-11-25). */
 export const THRESHOLD = { chainLength: 4, sessionsShare: 0.2, intermediateShare: 0.3 } as const;
 
 /**
- * Tool che restituiscono istruzioni: il modello le deve leggere per lavorare come quell'agente, quindi non sono dati
- * intermedi che Code Mode potrebbe filtrare (decisione dell'utente del 2026-11-25). `agente` è il vecchio nome di `agent`.
+ * Tools that return instructions: the model must read them to work as that agent, so they are not intermediate data
+ * that Code Mode could filter (the user's decision of 2026-11-25). `agente` is the old name of `agent`.
  */
 export const INSTRUCTION_TOOLS: ReadonlySet<string> = new Set(["agent", "agente", "library"]);
 
-/** Un risultato è intermedio se un'altra chiamata ad AIgentrica lo segue nella stessa catena e non è un testo di istruzioni. */
+/** A result is intermediate if another call to AIgentrica follows it in the same chain and it is not an instruction text. */
 /**
- * Chiamate che un programma potrebbe fare da solo, senza il modello e senza l'utente: niente testi di istruzioni e
- * niente `ask_user`, che aspetta la risposta dell'utente (decisione dell'utente del 2026-11-25). Solo queste contano
- * nella lunghezza di una catena per la soglia.
+ * Calls a program could make by itself, without the model and without the user: no instruction texts and no `ask_user`,
+ * which waits for the user's answer (the user's decision of 2026-11-25). Only these count in the length of a chain for
+ * the threshold.
  */
 export const programmableCalls = (chain: Chain): number => chain.filter((c) => !INSTRUCTION_TOOLS.has(c.tool) && c.tool !== "ask_user").length;
 
 const isIntermediate = (chain: Chain, i: number): boolean => i < chain.length - 1 && !INSTRUCTION_TOOLS.has(chain[i]!.tool);
 
-/** Byte intermedi di una catena: ciò che Code Mode potrebbe togliere dal contesto, al più. */
+/** Intermediate bytes of a chain: what Code Mode could remove from the context, at most. */
 export const intermediateBytes = (chain: Chain): number => chain.reduce((n, c, i) => n + (isIntermediate(chain, i) ? c.bytes : 0), 0);
 
 const chainBytes = (chain: Chain): number => chain.reduce((n, c) => n + c.bytes, 0);
@@ -127,14 +127,14 @@ function median(values: number[]): number {
 
 export interface ChainStats {
   projects: number;
-  sessions: number; // sessioni con almeno una chiamata ad AIgentrica
+  sessions: number; // sessions with at least one call to AIgentrica
   chains: number;
   calls: number;
   bytes: number;
   intermediate: number;
   /** Catene per lunghezza: 1, 2, 3, 4–5, 6 e oltre. */
   lengths: Record<string, number>;
-  longSessions: number; // sessioni con almeno una catena di THRESHOLD.chainLength chiamate programmabili
+  longSessions: number; // sessions with at least one chain of THRESHOLD.chainLength programmable calls
   medianIntermediateShare: number;
   byTool: { tool: string; calls: number; bytes: number; intermediate: number; errors: number }[];
   byCaller: { caller: string; calls: number }[];
@@ -194,61 +194,61 @@ export function chainStats(sessions: readonly SessionChains[], projects: number,
   };
 }
 
-const pct = (n: number) => `${(n * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%`;
-const kb = (n: number) => `${(n / 1024).toLocaleString("it-IT", { maximumFractionDigits: 1 })} KB`;
-const int = (n: number) => n.toLocaleString("it-IT");
+const pct = (n: number) => `${(n * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+const kb = (n: number) => `${(n / 1024).toLocaleString("en-US", { maximumFractionDigits: 1 })} KB`;
+const int = (n: number) => n.toLocaleString("en-US");
 
-/** Il resoconto in Markdown: solo conteggi e byte, nessun testo, percorso o id di sessione. */
+/** The Markdown report: only counts and bytes, no text, path or session id. */
 export function chainsReport(s: ChainStats, date: string): string {
   const longShare = s.sessions === 0 ? 0 : s.longSessions / s.sessions;
   const overChains = longShare > THRESHOLD.sessionsShare;
   const overBytes = s.medianIntermediateShare > THRESHOLD.intermediateShare;
   const verdict =
     s.sessions === 0
-      ? "Nessuna chiamata ad AIgentrica nei progetti letti: nessun dato."
+      ? "No calls to AIgentrica in the projects read: no data."
       : overChains || overBytes
-        ? `**Soglia superata** (${[overChains && "catene lunghe", overBytes && "byte intermedi"].filter(Boolean).join(" e ")}): Code Mode si può riaprire.`
-        : "**Soglia non superata**: Code Mode resta rinviato.";
+        ? `**Threshold passed** (${[overChains && "long chains", overBytes && "intermediate bytes"].filter(Boolean).join(" and ")}): Code Mode can be reopened.`
+        : "**Threshold not passed**: Code Mode stays postponed.";
   return [
-    `# Catene di chiamate ai tool di AIgentrica — ${date}`,
+    `# Chains of calls to AIgentrica's tools — ${date}`,
     "",
-    `Fonte: file di sessione di Claude Code di ${int(s.projects)} progetti (${int(s.skipped)} file saltati). Byte misurati sul testo dei risultati; token stimati come byte / 4. Nessun testo di sessione, percorso o id.`,
+    `Source: Claude Code session files of ${int(s.projects)} projects (${int(s.skipped)} files skipped). Bytes measured on the result text; tokens estimated as bytes / 4. No session text, path or id.`,
     "",
-    `Intermedio: un risultato seguito da un'altra chiamata ad AIgentrica prima del messaggio successivo dell'utente, esclusi i testi di istruzioni (${[...INSTRUCTION_TOOLS].map((t) => `\`${t}\``).join(", ")}) che il modello deve leggere. È il limite superiore di ciò che Code Mode toglierebbe dal contesto.`,
+    `Intermediate: a result followed by another call to AIgentrica before the user's next message, excluding the instruction texts (${[...INSTRUCTION_TOOLS].map((t) => `\`${t}\``).join(", ")}) the model must read. It is the upper bound of what Code Mode would remove from the context.`,
     "",
-    "## Esito",
+    "## Outcome",
     "",
     verdict,
     "",
-    "| Misura | Valore | Soglia |",
+    "| Measure | Value | Threshold |",
     "|---|---|---|",
-    `| Sessioni con almeno una catena di ${THRESHOLD.chainLength}+ chiamate programmabili (senza istruzioni né \`ask_user\`) | ${int(s.longSessions)} su ${int(s.sessions)} (${pct(longShare)}) | oltre ${pct(THRESHOLD.sessionsShare)} |`,
-    `| Quota di byte intermedi per sessione (mediana) | ${pct(s.medianIntermediateShare)} | oltre ${pct(THRESHOLD.intermediateShare)} |`,
+    `| Sessions with at least one chain of ${THRESHOLD.chainLength}+ programmable calls (without instructions or \`ask_user\`) | ${int(s.longSessions)} out of ${int(s.sessions)} (${pct(longShare)}) | over ${pct(THRESHOLD.sessionsShare)} |`,
+    `| Share of intermediate bytes per session (median) | ${pct(s.medianIntermediateShare)} | over ${pct(THRESHOLD.intermediateShare)} |`,
     "",
-    "## Totali",
+    "## Totals",
     "",
-    `- Sessioni con chiamate ad AIgentrica: ${int(s.sessions)}; catene: ${int(s.chains)} (${int(s.subagentChains)} nei subagent); chiamate: ${int(s.calls)}.`,
-    `- Byte dei risultati: ${kb(s.bytes)} (~${int(Math.round(s.bytes / 4))} token); intermedi: ${kb(s.intermediate)} (${pct(s.bytes === 0 ? 0 : s.intermediate / s.bytes)}).`,
+    `- Sessions with calls to AIgentrica: ${int(s.sessions)}; chains: ${int(s.chains)} (${int(s.subagentChains)} in subagents); calls: ${int(s.calls)}.`,
+    `- Result bytes: ${kb(s.bytes)} (~${int(Math.round(s.bytes / 4))} tokens); intermediate: ${kb(s.intermediate)} (${pct(s.bytes === 0 ? 0 : s.intermediate / s.bytes)}).`,
     "",
-    "## Lunghezza delle catene",
+    "## Chain length",
     "",
-    "Tutte le chiamate ad AIgentrica della catena, comprese istruzioni e `ask_user`.",
+    "All the calls to AIgentrica in the chain, instructions and `ask_user` included.",
     "",
-    "| Chiamate | Catene |",
+    "| Calls | Chains |",
     "|---|---|",
     ...BUCKETS.map((b) => `| ${b} | ${int(s.lengths[b] ?? 0)} |`),
     "",
     "## Per tool",
     "",
-    "| Tool | Chiamate | Byte | Media | Intermedi | Errori |",
+    "| Tool | Calls | Bytes | Average | Intermediate | Errors |",
     "|---|---|---|---|---|---|",
     ...s.byTool.map((t) => `| \`${t.tool}\` | ${int(t.calls)} | ${kb(t.bytes)} | ${kb(t.calls === 0 ? 0 : t.bytes / t.calls)} | ${kb(t.intermediate)} | ${int(t.errors)} |`),
     "",
-    "## Chiamante",
+    "## Caller",
     "",
-    "Il campo `caller` di Claude Code: `direct` è la chiamata del modello; un altro valore è una chiamata programmatica del client.",
+    "Claude Code's `caller` field: `direct` is the model's call; another value is a programmatic call of the client.",
     "",
-    "| Chiamante | Chiamate |",
+    "| Caller | Calls |",
     "|---|---|",
     ...s.byCaller.map((c) => `| \`${c.caller}\` | ${int(c.calls)} |`),
     "",

@@ -1,0 +1,17 @@
+{
+  "name": "sg-order-portal-prod",
+  "description": "Order portal VM",
+  "ingress": [
+    { "protocol": "tcp", "ports": "443", "source": "0.0.0.0/0", "note": "public HTTPS" },
+    { "protocol": "tcp", "ports": "80", "source": "0.0.0.0/0", "note": "redirect to HTTPS" },
+    { "protocol": "udp", "ports": "51820", "source": "0.0.0.0/0", "note": "WireGuard, office VPN" },
+    { "protocol": "tcp", "ports": "22", "source": "0.0.0.0/0", "note": "SSH for administrators" },
+    { "protocol": "tcp", "ports": "8000-8100", "source": "0.0.0.0/0", "note": "application services" },
+    { "protocol": "tcp", "ports": "9100", "source": "10.8.0.0/24", "note": "Prometheus from the office" }
+  ],
+  "egress": [
+    { "protocol": "udp", "ports": "53", "destination": "0.0.0.0/0", "note": "DNS" },
+    { "protocol": "udp", "ports": "123", "destination": "0.0.0.0/0", "note": "NTP" },
+    { "protocol": "tcp", "ports": "443", "destination": "0.0.0.0/0", "note": "customer webhooks, image registry, SIEM" }
+  ]
+}

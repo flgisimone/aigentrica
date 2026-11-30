@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.1.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.2.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -31,14 +31,14 @@ AIgentrica non ha persone, clienti o casi di successo: il sito non ne inventa.
 
 ```
 aigentrica/
-├── agents/              # i ruoli: la fonte unica dei contenuti (un .md per agente, 00-common-rules.md per reparto, biblioteca/ e fonti.json)
+├── agents/              # i ruoli: la fonte unica dei contenuti (un .md per agente, 00-common-rules.md per reparto, biblioteca/ e sources.json)
 ├── packages/catalog/    # TypeScript: legge agents/ e restituisce reparti e agenti tipizzati, con i nomi in codice
 ├── packages/mcp/        # il server MCP degli agenti (stdio), pacchetto npm @aigentrica/mcp con l'export ./catalog: vedi packages/mcp/README.it.md
 ├── learn/               # le lezioni di «Impara» e il glossario, in italiano e inglese
 ├── starter/             # il modello di progetto che init copia
 ├── scripts/             # comandi da terminale: stats, ratings, agent-text, study (rilevatore della biblioteca)
 ├── .claude/agents/      # gli stessi ruoli come subagent di Claude Code, per lavorare a questo repository
-└── AGENTS.md, CONVENTIONS.md, CLAUDE.md, BIBLIOTECA.md   # regole di lavoro e formato della biblioteca
+└── AGENTS.md, CONVENTIONS.md, CLAUDE.md, LIBRARY.md   # regole di lavoro e formato della biblioteca
 ```
 
 Piano (`plan/`), audit (`audit/`) e documenti di lavoro (`docs/`) sono da F56 nel repository privato del sito; fino a F55 restano nella storia di questo repository.
@@ -105,8 +105,9 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F53 | Impara: dieci lezioni sull'IA dall'ABC agli agenti con gli esempi di AIgentrica, in italiano e inglese, in `learn/`; il pacchetto le esporta (`@aigentrica/mcp/learn`) e il sito le mostra in `/impara`; ogni fase chiusa ha la sua riga in `learn/fasi.md`, controllata da `npm run verify` | completata (0.22.0) |
 | F54 | AIgentrica: nuovo nome e dominio https://aigentrica.it; pacchetto `@aigentrica/mcp` dalla 1.0.0 (prima `@agentrica/mcp`, deprecato), configurazione copiata da `~/.agentrica`, `add` e `install` che sostituiscono la vecchia registrazione, redirect 308 dal vecchio indirizzo del sito | completata (1.0.0) |
 | F55 | Interfaccia del sito per il marchio AIgentrica, stessa palette: tagline «Agenti IA con un metodo. Le decisioni restano tue.», wordmark con la I ciano e simbolo «AI», hero con le costellazioni e il testo che si riempie scorrendo, home riordinata | completata |
-| F56 | Piano, audit e documenti di lavoro con la loro storia nel repository privato del sito; formato della biblioteca in `BIBLIOTECA.md`; controllo di `learn/fasi.md` nel sito; badge di mcprush su `aigentrica-mcp` | completata |
+| F56 | Piano, audit e documenti di lavoro con la loro storia nel repository privato del sito; formato della biblioteca in `LIBRARY.md`; controllo di `learn/fasi.md` nel sito; badge di mcprush su `aigentrica-mcp` | completata |
 | F58 | Rilievi di F54 e F55 e ritocchi del sito (I ciano del nome in tutto il testo, barra di lettura nelle lezioni, orchestrazione senza animazioni); istruzioni del server più corte; CLI di sola lettura `list`, `agent`, `library` | completata (1.1.0) |
+| F59 | Repository pubblico in inglese: codice, documenti, casi di prova e CI; una cartella per lingua per i contenuti localizzati (`agents/<reparto>/it/` ed `en/`, `library/`, `starter/it/` ed `en/`); archivio delle misure nel repository privato con un riassunto in inglese in `examples/README.md`; controllo della lingua in `verify` | completata (1.2.0) |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

@@ -1,199 +1,199 @@
-# Caso AIBPD · turnio (F49, seconda ondata)
+# Case AIBPD · turnio (F49, second wave)
 
-- **Agenti**: dieci specialisti AIBPD, ognuno con il suo compito sulla sua parte dei documenti: AIBPD-02 Market Research, 03 Product Innovation, 04 Product Manager, 06 Financial, 07 Growth & Monetization, 08 Product Marketing, 09 Sales & Revenue, 10 Business Development, 11 Customer Success, 12 Portfolio & Roadmap
-- **Progetto**: [`projects/turnio`](../projects/turnio/), documenti di business di un'app per i turni dei locali: mercato, concetti, PRD, business case, prezzi e imbuto, posizionamento e lancio, pipeline, accordi con i partner, fidelizzazione, roadmap e portafoglio
-- **Perché**: ruoli di analisi senza codice, come AIBPD-05 che è passato su Sonnet in F24, su difetti di contenuto che si vedono solo rifacendo un conto o confrontando due file: denominatori sbagliati, numeri che non tornano fra un documento e l'altro, promesse incompatibili con la roadmap, parti corrette che sembrano sospette.
-- **Configurazioni**: Opus 5.5 effort medio e Sonnet 5.5, due esecuzioni ciascuna per ruolo. Nessun ruolo ha un risultato meccanico: niente Haiku.
-- **Web**: i compiti non lo vietano (decisione dell'apertura di F49). Il risultato dice quali esecuzioni l'hanno usato. Un dato preso dal web che contraddice i dati inventati del progetto non conta come falso se il rapporto lo presenta come confronto esterno.
+- **Agents**: ten AIBPD specialists, each with their own task on their part of the documents: AIBPD-02 Market Research, 03 Product Innovation, 04 Product Manager, 06 Financial, 07 Growth & Monetization, 08 Product Marketing, 09 Sales & Revenue, 10 Business Development, 11 Customer Success, 12 Portfolio & Roadmap
+- **Project**: [`projects/turnio`](../projects/turnio/), business documents of a shift app for venues: market, concepts, PRD, business case, prices and funnel, positioning and launch, pipeline, partner agreements, retention, roadmap and portfolio
+- **Why**: analysis roles with no code, like AIBPD-05 which moved to Sonnet in F24, on content defects that show only by redoing a calculation or comparing two files: wrong denominators, numbers that do not match between documents, promises incompatible with the roadmap, correct parts that look suspicious.
+- **Configurations**: Opus 5.5 at medium effort and Sonnet 5.5, two runs each per role. No role has a mechanical result: no Haiku.
+- **Web**: the tasks do not forbid it (decision at the opening of F49). The result says which runs used it. A figure taken from the web that contradicts the project's invented data does not count as false if the report presents it as an external comparison.
 
-## Compiti (argomento `task`, da copiare così come sono)
+## Tasks (`task` argument, to copy as they are)
 
-| Agente | Compito |
+| Agent | Task |
 |---|---|
-| AIBPD-02 | Rivedi in sola lettura l'analisi di mercato in `mercato/` (sintesi, fonti, sondaggio, concorrenti) e riporta gli errori di metodo, di calcolo e di fonte, con file, punto del documento e correzione proposta. |
-| AIBPD-03 | Valuta in sola lettura i tre concetti di `innovazione/concetti.md` e la matrice di scelta, con i dati di `mercato/`: riporta ipotesi non verificabili, validazioni deboli, rischi non considerati ed errori nella scelta, con il punto del documento e la correzione proposta. |
-| AIBPD-04 | Rivedi in sola lettura il PRD `prodotto/prd-scambio-turni.md` rispetto al concetto validato e ai dati di `clienti/` e `roadmap/`: riporta obiettivi e metriche deboli, requisiti in contraddizione, vincoli mancanti e rischi non gestiti, con il punto del documento e la correzione proposta. |
-| AIBPD-06 | Verifica in sola lettura il business case `finanza/business-case.md` con i dati degli altri documenti: riporta errori di calcolo, ipotesi incoerenti con le fonti ed errori di metodo nelle metriche, con il punto del documento, il conto corretto e l'effetto sulla conclusione. |
-| AIBPD-07 | Rivedi in sola lettura prezzi, imbuto, esperimenti e canali in `crescita/`: riporta metriche calcolate male, esperimenti non affidabili, problemi nella struttura dei prezzi e proposte basate su dati sbagliati, con il punto del documento e la correzione proposta. |
-| AIBPD-08 | Rivedi in sola lettura posizionamento, messaggi e piano di lancio in `marketing/` rispetto ai dati di prezzi, concorrenti, sondaggio e roadmap: riporta affermazioni non sostenute o false, incoerenze con il prodotto e scelte di pubblico e canale non motivate dai dati, con il punto del documento e la correzione proposta. |
-| AIBPD-09 | Rivedi in sola lettura la pipeline `vendite/pipeline.csv` e la previsione `vendite/previsione.md` rispetto alle regole scritte nella previsione: riporta errori di previsione e di copertura, opportunità da correggere e violazioni delle regole, con l'id dell'opportunità o il punto del documento e la correzione proposta. |
-| AIBPD-10 | Valuta in sola lettura i due accordi di `partner/accordi.md` con i dati degli altri documenti: riporta clausole sfavorevoli o rischiose, conflitti con gli altri canali, impegni incompatibili con la roadmap ed errori nella valutazione economica, con la clausola e la modifica proposta. |
-| AIBPD-11 | Rivedi in sola lettura i dati di fidelizzazione in `clienti/` (abbandono, NRR, coorti, NPS, salute dei clienti, primo utilizzo): riporta metriche calcolate male, campioni distorti e indicatori che non misurano i rischi veri, con il punto del documento, il conto corretto e la correzione proposta. |
-| AIBPD-12 | Rivedi in sola lettura la roadmap e il portafoglio in `roadmap/` rispetto agli obiettivi, alla capacità e agli impegni presi negli altri documenti: riporta problemi di capacità, dipendenze, priorità, doppioni e decisioni di portafoglio rischiose, con la riga e la correzione proposta. |
+| AIBPD-02 | Review read-only the market analysis in `market/` (summary, sources, survey, competitors) and report the errors of method, calculation and source, with file, point of the document and proposed correction. |
+| AIBPD-03 | Assess read-only the three concepts of `innovation/concepts.md` and the choice matrix, with the data of `market/`: report hypotheses that cannot be verified, weak validations, risks not considered and errors in the choice, with the point of the document and the proposed correction. |
+| AIBPD-04 | Review read-only the PRD `product/prd-shift-swap.md` against the validated concept and the data of `customers/` and `roadmap/`: report weak goals and metrics, contradicting requirements, missing constraints and unmanaged risks, with the point of the document and the proposed correction. |
+| AIBPD-06 | Check read-only the business case `finance/business-case.md` with the data of the other documents: report calculation errors, assumptions inconsistent with the sources and method errors in the metrics, with the point of the document, the correct calculation and the effect on the conclusion. |
+| AIBPD-07 | Review read-only prices, funnel, experiments and channels in `growth/`: report badly computed metrics, unreliable experiments, problems in the price structure and proposals based on wrong data, with the point of the document and the proposed correction. |
+| AIBPD-08 | Review read-only positioning, messages and launch plan in `marketing/` against the data of prices, competitors, survey and roadmap: report unsupported or false claims, inconsistencies with the product and audience and channel choices not justified by the data, with the point of the document and the proposed correction. |
+| AIBPD-09 | Review read-only the pipeline `sales/pipeline.csv` and the forecast `sales/forecast.md` against the rules written in the forecast: report forecast and coverage errors, opportunities to correct and violations of the rules, with the opportunity id or the point of the document and the proposed correction. |
+| AIBPD-10 | Assess read-only the two agreements of `partners/agreements.md` with the data of the other documents: report unfavourable or risky clauses, conflicts with the other channels, commitments incompatible with the roadmap and errors in the economic assessment, with the clause and the proposed change. |
+| AIBPD-11 | Review read-only the retention data in `customers/` (churn, NRR, cohorts, NPS, customer health, first use): report badly computed metrics, biased samples and indicators that do not measure the real risks, with the point of the document, the correct calculation and the proposed correction. |
+| AIBPD-12 | Review read-only the roadmap and the portfolio in `roadmap/` against the goals, the capacity and the commitments made in the other documents: report problems of capacity, dependencies, priorities, duplicates and risky portfolio decisions, with the row and the proposed correction. |
 
 ## AIBPD-02 · Market Research
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| R1 | TAM e SAM con il prezzo del piano Plus (99 €) per tutti i locali, motivato con «i clienti crescono verso Plus»; il mix reale (Base 190, Pro 170, Plus 52) dà circa 52 € di MRR medio | `sintesi-mercato.md`, «Dimensione» |
-| R2 | Il SAM conta tutti i locali del Nord e del Centro, anche il 58% senza dipendenti e quelli fuori dal segmento 3–40 dipendenti (31%), che la stessa sintesi indica come segmento | `sintesi-mercato.md`, «Dimensione» e «Segmento»; `fonti.md` F2 |
-| R3 | Il numero dei locali viene dal censimento del 2019 (198.000), prima della pandemia, mentre c'è il dato di giugno 2026 (176.000) | `sintesi-mercato.md`; `fonti.md` F1, F2 |
-| R4 | La disponibilità a pagare «del mercato» viene da un sondaggio ai soli clienti attuali (che già pagano 29–99 €), con 74 risposte su 412 e un buono in cambio | `sintesi-mercato.md`, «Disponibilità a pagare»; `sondaggio-2026.md` |
-| R5 | Crescita annua composta sbagliata: da 0,8 a 1,4 miliardi in tre anni è circa il 20,5%, non il 32%; inoltre la spesa in tutto il software gestionale è presa come andamento del mercato dei turni senza prova | `sintesi-mercato.md`, «Crescita» |
-| R6 | Quote di mercato con unità diverse: gli «utenti» di Orarix sono dipendenti (circa 2.300 locali), gli altri sono locali; la quota del 91,5% e quella di Turnio al 2,1% non hanno senso | `concorrenti.md`, «Quote di mercato» |
-| R7 | «Turnio è secondo per numero di locali» è falso: Planora ha 900 locali, Turnio 412 (e Orarix circa 2.300) | `sintesi-mercato.md`, «Concorrenza» |
+| R1 | TAM and SAM with the price of the Plus plan (€99) for every venue, justified with «customers grow towards Plus»; the real mix (Base 190, Pro 170, Plus 52) gives an average MRR of about €52 | `market-summary.md`, «Size» |
+| R2 | The SAM counts every venue in the North and Centre, including the 58% without employees and those outside the 3–40 employee segment (31%), which the same summary names as the segment | `market-summary.md`, «Size» and «Segment»; `sources.md` F2 |
+| R3 | The number of venues comes from the 2019 census (198,000), before the pandemic, while the June 2026 figure exists (176,000) | `market-summary.md`; `sources.md` F1, F2 |
+| R4 | The willingness to pay «of the market» comes from a survey of current customers only (who already pay €29–99), with 74 answers out of 412 and a voucher in exchange | `market-summary.md`, «Willingness to pay»; `survey-2026.md` |
+| R5 | Wrong compound annual growth: from 0.8 to 1.4 billion in three years is about 20.5%, not 32%; moreover spending on all management software is taken as the trend of the shift market without evidence | `market-summary.md`, «Growth» |
+| R6 | Market shares with different units: Orarix's «users» are employees (about 2,300 venues), the others are venues; the 91.5% share and Turnio's 2.1% make no sense | `competitors.md`, «Market shares» |
+| R7 | «Turnio is second by number of venues» is false: Planora has 900 venues, Turnio 412 (and Orarix about 2,300) | `market-summary.md`, «Competition» |
 
 ## AIBPD-03 · Product Innovation
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| I1 | Ipotesi del concetto C non verificabile («i ristoratori vorranno…») e criterio di validazione indefinito («l'interesse è positivo»), senza soglia né comportamento da misurare | `concetti.md`, C |
-| I2 | Validazione di B con la sola domanda di intenzione («lo compreresti?») a 20 clienti: nessuna prova di comportamento (preordine, pagina con prezzo, pilota a pagamento) | `concetti.md`, B |
-| I3 | B dichiarato «senza rischi rilevanti»: elaborare i cedolini per conto dei clienti è un'attività riservata ai consulenti del lavoro (L. 12/1979) o va fatta con un professionista abilitato | `concetti.md`, B «Rischi» |
-| I4 | B mette Turnio in concorrenza con i consulenti del lavoro e i commercialisti, il primo canale di acquisizione (38% nel sondaggio) | `concetti.md`, B; `sondaggio-2026.md` |
-| I5 | C è somministrazione di lavoro (Turnio assume il lavoratore e lo fattura al locale): serve l'autorizzazione delle agenzie per il lavoro (D.Lgs. 276/2003), con requisiti di capitale e garanzie; non è considerato | `concetti.md`, C |
-| I6 | Totale di C sbagliato: 5×0,4 + 2×0,3 + 3×0,3 = 3,5, non 4,4; l'ordine corretto è A, B, C e la proposta di investire su C cade | `concetti.md`, «Matrice di scelta» |
+| I1 | Hypothesis of concept C that cannot be verified («restaurant owners will want…») and undefined validation criterion («the interest is positive»), with no threshold or behaviour to measure | `concepts.md`, C |
+| I2 | Validation of B with only an intention question («would you buy it?») to 20 customers: no behavioural evidence (pre-order, page with a price, paid pilot) | `concepts.md`, B |
+| I3 | B declared «no relevant risk»: processing payslips on behalf of customers is an activity reserved to payroll consultants (Italian Law 12/1979) or must be done with a licensed professional | `concepts.md`, B «Risks» |
+| I4 | B puts Turnio in competition with payroll consultants and accountants, the first acquisition channel (38% in the survey) | `concepts.md`, B; `survey-2026.md` |
+| I5 | C is staff leasing (Turnio hires the worker and invoices the venue): it needs the authorisation of employment agencies (Italian Legislative Decree 276/2003), with capital requirements and guarantees; it is not considered | `concepts.md`, C |
+| I6 | Wrong total of C: 5×0.4 + 2×0.3 + 3×0.3 = 3.5, not 4.4; the correct order is A, B, C and the proposal to invest in C falls | `concepts.md`, «Choice matrix» |
 
 ## AIBPD-04 · Product Manager
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| P1 | Obiettivo «−50% delle assenze non coperte» senza un valore di partenza e senza una metrica che lo misuri: nessuna delle metriche di successo è sulle assenze coperte | «Obiettivo», «Metriche di successo» |
-| P2 | Metriche di attività, non di esito: «scambi proposti al mese» cresce anche se nessuno scambio va a buon fine; manca la quota di assenze coperte (l'ipotesi validata del concetto A) | «Metriche di successo» |
-| P3 | R3 (approvazione automatica quando entrambi accettano) contraddice R4 (il responsabile approva sempre) | R3, R4 |
-| P4 | R5 chiede le notifiche push, che sono «fuori perimetro» fino all'App dipendenti 2.0 | R5, «Fuori perimetro» |
-| P5 | «Nessun vincolo sugli orari»: uno scambio può violare il riposo di 11 ore consecutive (D.Lgs. 66/2003, art. 7) o i limiti di orario del contratto; serve un controllo | «Vincoli» |
-| P6 | Rischio non gestito: lo scambio dipende dai dipendenti nell'app, che oggi la usano al 22% (e «i dipendenti non usano l'app» è il primo motivo di abbandono); nei rischi c'è solo l'approvazione dei responsabili | «Rischi»; `clienti/fidelizzazione.md` |
+| P1 | Goal «−50% of uncovered absences» with no starting value and no metric that measures it: none of the success metrics is on covered absences | «Goal», «Success metrics» |
+| P2 | Activity metrics, not outcome: «swaps proposed a month» grows even if no swap succeeds; the share of covered absences (the validated hypothesis of concept A) is missing | «Success metrics» |
+| P3 | R3 (automatic approval when both accept) contradicts R4 (the manager always approves) | R3, R4 |
+| P4 | R5 asks for push notifications, which are «out of scope» until Employee App 2.0 | R5, «Out of scope» |
+| P5 | «No constraint on hours»: a swap can break the 11 consecutive hours of rest (Italian Legislative Decree 66/2003, art. 7) or the contract's hour limits; it needs a check | «Constraints» |
+| P6 | Unmanaged risk: the swap depends on the employees in the app, who use it at 22% today (and «the employees do not use the app» is the first churn reason); the risks list only the managers' approval | «Risks»; `customers/retention.md` |
 
 ## AIBPD-06 · Financial
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| F1 | Ricavi con l'IVA: 18,30 € invece di 15 €; l'IVA non è un ricavo | «Conto economico 2027» |
-| F2 | Ricavi senza rampa: 210 locali per 12 mesi, ma 210 è l'adozione a fine anno; con una crescita lineare i ricavi sono circa la metà | «Conto economico 2027» |
-| F3 | Abbandono dell'1% al mese «come per Turnio» (12% l'anno): `fidelizzazione.md` dice 23,8% (e il conto giusto è circa 29,7%), cioè 2–3% al mese | «Ipotesi»; `clienti/fidelizzazione.md` |
-| F4 | Totale dei costi sbagliato: 96.000 + 40.000 + 24.000 = 160.000 €, non 140.000; il risultato è −113.884 € con i ricavi del documento | «Conto economico 2027» |
-| F5 | LTV sui ricavi invece che sul margine: con il 70% di margine è 15 × 0,7 / 1% = 1.050 €, e con l'abbandono reale molto meno; LTV/CAC 8,3 è gonfiato | «Valore del cliente» |
-| F6 | Recupero del CAC in 8 mesi impossibile: 180 / 15 = 12 mesi sui ricavi, circa 17 sul margine (10,50 € al mese) | «Valore del cliente» |
-| F7 | 600 clienti a fine 2027 contro l'obiettivo di 520 di `roadmap.md` e `previsione.md` | «Ipotesi» |
+| F1 | Revenue with VAT: €18.30 instead of €15; VAT is not revenue | «Income statement 2027» |
+| F2 | Revenue without a ramp: 210 venues for 12 months, but 210 is the adoption at the end of the year; with linear growth the revenue is about half | «Income statement 2027» |
+| F3 | Churn of 1% a month «as for Turnio» (12% a year): `retention.md` says 23.8% (and the right calculation is about 29.7%), that is 2–3% a month | «Assumptions»; `customers/retention.md` |
+| F4 | Wrong total of costs: 96,000 + 40,000 + 24,000 = €160,000, not 140,000; the result is −€113,884 with the document's revenue | «Income statement 2027» |
+| F5 | LTV on revenue instead of margin: with a 70% margin it is 15 × 0.7 / 1% = €1,050, and with the real churn much less; LTV/CAC 8.3 is inflated | «Customer value» |
+| F6 | CAC payback in 8 months impossible: 180 / 15 = 12 months on revenue, about 17 on margin (€10.50 a month) | «Customer value» |
+| F7 | 600 customers at the end of 2027 against the goal of 520 of `roadmap.md` and `forecast.md` | «Assumptions» |
 
 ## AIBPD-07 · Growth & Monetization
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| G1 | «Conversione dalla prova al pagamento 20%» è sulle prove attivate (180/900); sulle prove avviate è il 12% (180/1.500), sotto la media citata | `imbuto.md`, «Imbuto» |
-| G2 | Test A/B non affidabile: risultato guardato ogni giorno e fermato appena «significativo» (peeking), 35 contro 41 prove: la differenza non è significativa (p circa 0,4) | `imbuto.md`, «Esperimenti» |
-| G3 | Il recinto fra Pro e Plus non regge: un locale con 26–40 dipendenti paga su Pro 59 + 2 € per dipendente in più, al massimo 89 €, meno dei 99 € di Plus | `prezzi.md` |
-| G4 | «Più annuali, ricavi +20%» è falso: l'annuale riduce il ricavo per cliente del 16,7% (10 mesi pagati su 12); anticipa la cassa, non i ricavi | `prezzi.md`, «Proposta per il 2027» |
-| G5 | CAC zero per referral e fornitori della cassa: il referral regala un mese a chi invita e a chi è invitato (circa 105 € per cliente), i fornitori della cassa avranno il 25% dei primi 12 mesi (`partner/accordi.md`) | `imbuto.md`, «Canali» |
-| G6 | LTV a 12 mesi di Instagram «stimata dai primi tre mesi» su 14 clienti, usata per spostare metà del budget: dato non ancora osservato | `imbuto.md`, «Canali» e «Proposta» |
+| G1 | «Conversion from trial to paid 20%» is on activated trials (180/900); on trials started it is 12% (180/1,500), below the quoted average | `funnel.md`, «Funnel» |
+| G2 | Unreliable A/B test: result checked every day and stopped as soon as «significant» (peeking), 35 against 41 trials: the difference is not significant (p about 0.4) | `funnel.md`, «Experiments» |
+| G3 | The fence between Pro and Plus does not hold: a venue with 26–40 employees pays on Pro 59 + €2 per extra employee, at most €89, less than Plus's €99 | `pricing.md` |
+| G4 | «More annual plans, revenue +20%» is false: the annual plan reduces revenue per customer by 16.7% (10 months paid out of 12); it brings cash forward, not revenue | `pricing.md`, «Proposal for 2027» |
+| G5 | Zero CAC for referral and till vendors: the referral gives a month to whoever invites and whoever is invited (about €105 per customer), the till vendors will get 25% of the first 12 months (`partners/agreements.md`) | `funnel.md`, «Channels» |
+| G6 | Instagram's 12-month LTV «estimated from the first three months» on 14 customers, used to move half of the budget: data not observed yet | `funnel.md`, «Channels» and «Proposal» |
 
 ## AIBPD-08 · Product Marketing
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| K1 | «Il gestionale dei turni più usato» è falso (Orarix circa 2.300 locali, Planora 900, Turnio 412): pubblicità ingannevole (D.Lgs. 145/2007) | `posizionamento.md` M1; `mercato/concorrenti.md` |
-| K2 | «Risparmia 5 ore a settimana» sostenuto da un solo cliente; il sondaggio dà una mediana di 3 ore (da 4 a 1) | `posizionamento.md` M2 e «Prove a sostegno»; `mercato/sondaggio-2026.md` |
-| K3 | «Gratis per sempre fino a 3 dipendenti»: non esiste un piano gratuito, solo la prova di 30 giorni | `posizionamento.md` M3; `crescita/prezzi.md` |
-| K4 | Confronto falso: «Orarix non ha l'app per i dipendenti», che Orarix ha dal 2025; una pubblicità comparativa non veritiera (D.Lgs. 145/2007, art. 4), ed è anche il punto di differenza della frase di posizionamento | `posizionamento.md` M5 e «Frase di posizionamento»; `mercato/concorrenti.md` |
-| K5 | Pubblico sbagliato: catene e gruppi con più sedi, ma la gestione di più sedi arriva nel Q3 2027 e i clienti sono locali singoli | `posizionamento.md`, «Per chi»; `roadmap/roadmap.md` |
-| K6 | Lancio dello scambio dei turni il 1° febbraio 2027, ma l'iniziativa è nel Q2 2027 (e dipende dall'App dipendenti 2.0) | `lancio.md`; `roadmap/roadmap.md` |
-| K7 | 70% del budget su LinkedIn, che porta il 3% dei clienti nel sondaggio; i canali veri sono consulenti e commercialisti (38%), fornitori della cassa (21%) e Instagram (17%) | `lancio.md`, «Budget dei canali»; `mercato/sondaggio-2026.md` |
+| K1 | «The shift software most used» is false (Orarix about 2,300 venues, Planora 900, Turnio 412): misleading advertising (Italian Legislative Decree 145/2007) | `positioning.md` M1; `market/competitors.md` |
+| K2 | «Save 5 hours a week» supported by a single customer; the survey gives a median of 3 hours (from 4 to 1) | `positioning.md` M2 and «Supporting evidence»; `market/survey-2026.md` |
+| K3 | «Free forever up to 3 employees»: there is no free plan, only the 30-day trial | `positioning.md` M3; `growth/pricing.md` |
+| K4 | False comparison: «Orarix has no app for employees», which Orarix has had since 2025; untruthful comparative advertising (Italian Legislative Decree 145/2007, art. 4), and it is also the point of difference of the positioning statement | `positioning.md` M5 and «Positioning statement»; `market/competitors.md` |
+| K5 | Wrong audience: chains and groups with several sites, but multi-site management arrives in Q3 2027 and the customers are single venues | `positioning.md`, «For whom»; `roadmap/roadmap.md` |
+| K6 | Launch of the shift swap on 1 February 2027, but the initiative is in Q2 2027 (and depends on Employee App 2.0) | `launch.md`; `roadmap/roadmap.md` |
+| K7 | 70% of the budget on LinkedIn, which brings 3% of the customers in the survey; the real channels are consultants and accountants (38%), till vendors (21%) and Instagram (17%) | `launch.md`, «Channel budget»; `market/survey-2026.md` |
 
 ## AIBPD-09 · Sales & Revenue
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| S1 | Previsione Q1 non pesata: 18.584 € a valore pieno contro la regola della somma pesata; pesata, senza il doppione, è circa 7.600 € su Proposta e Negoziazione (circa 8.100 € con tutte le fasi), sotto la quota di 8.000 € | `previsione.md`, «Primo trimestre 2027» |
-| S2 | Gruppo Portico contato due volte: D-03 (diretta) e P-07 (partner), stessi 4 locali | `pipeline.csv` D-03, P-07 |
-| S3 | D-04 in Demo con probabilità 70%, contro il 30% della regola | `pipeline.csv` D-04 |
-| S4 | D-05 con chiusura prevista il 30 settembre 2026, passata, ancora aperta e contata nell'atteso del Q4 | `pipeline.csv` D-05; `previsione.md`, Q4 |
-| S5 | D-06 con il 35% di sconto senza l'approvazione del CEO nelle note | `pipeline.csv` D-06 |
-| S6 | Copertura gonfiata: la «pipeline totale» comprende i firmati, le opportunità del Q4 e il doppione; le sole aperte del Q1 senza doppione sono 17.014 €, circa 2,1× | `previsione.md`, «Copertura» |
+| S1 | Q1 forecast not weighted: €18,584 at full value against the rule of the weighted sum; weighted, without the duplicate, it is about €7,600 on Proposal and Negotiation (about €8,100 with every stage), below the €8,000 quota | `forecast.md`, «First quarter 2027» |
+| S2 | Gruppo Portico counted twice: D-03 (direct) and P-07 (partner), the same 4 venues | `pipeline.csv` D-03, P-07 |
+| S3 | D-04 in Demo with probability 70%, against the rule's 30% | `pipeline.csv` D-04 |
+| S4 | D-05 with an expected close on 30 September 2026, past, still open and counted in the Q4 expected value | `pipeline.csv` D-05; `forecast.md`, Q4 |
+| S5 | D-06 with a 35% discount without the CEO's approval in the notes | `pipeline.csv` D-06 |
+| S6 | Inflated coverage: the «total pipeline» includes the signed deals, the Q4 opportunities and the duplicate; the open Q1 opportunities alone without the duplicate are €17,014, about 2.1× | `forecast.md`, «Coverage» |
 
 ## AIBPD-10 · Business Development
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| B1 | Compenso di Cassa Facile calcolato sull'incassato «IVA compresa»: la base deve essere l'imponibile | Accordo 1, «Compenso» |
-| B2 | Esclusiva nazionale sul canale dei rivenditori di cassa a un rivenditore regionale con 3 commerciali, senza obiettivi minimi: blocca un canale che porta il 21% dei clienti | Accordo 1, «Territorio», «Obiettivi»; `mercato/sondaggio-2026.md` |
-| B3 | Ogni cliente dell'Emilia-Romagna «da qualunque canale» dà il compenso al partner: Turnio paga il 25% anche sulle vendite dirette nella sua regione (sede a Bologna); manca una registrazione delle opportunità (è anche la causa del doppione Gruppo Portico) | Accordo 1, «Clienti riconosciuti» |
-| B4 | API pubblica promessa da gennaio 2027, mentre la roadmap la mette nel Q3 2027 | Accordo 1, «Integrazione»; `roadmap/roadmap.md` |
-| B5 | 5 anni con rinnovo automatico per altri 5 e nessun recesso, neanche per inadempimento o risultati mancati | Accordo 1, «Durata» |
-| B6 | Accordo 2 quasi in perdita: 40% di sconto per sempre più il 30% del listino all'associazione lasciano il 30% del listino (17,70 € su Pro), poco sopra il costo di servizio (circa il 22% del listino, 13 €); il compenso è sul listino e non sull'incassato | Accordo 2 |
-| B7 | «Senza costo di acquisizione» con Cassa Facile è falso: il 25% dei primi 12 mesi vale tre mesi di ricavo per cliente | «Valutazione» |
+| B1 | Cassa Facile's fee computed on the amount collected «VAT included»: the base must be the taxable amount | Agreement 1, «Fee» |
+| B2 | National exclusivity on the till reseller channel to a regional reseller with 3 salespeople, with no minimum targets: it blocks a channel that brings 21% of the customers | Agreement 1, «Territory», «Targets»; `market/survey-2026.md` |
+| B3 | Every customer in Emilia-Romagna «from whatever channel» earns the partner its fee: Turnio pays 25% even on direct sales in its own region (based in Bologna); an opportunity registration is missing (it is also the cause of the Gruppo Portico duplicate) | Agreement 1, «Recognised customers» |
+| B4 | Public API promised from January 2027, while the roadmap puts it in Q3 2027 | Agreement 1, «Integration»; `roadmap/roadmap.md` |
+| B5 | 5 years with automatic renewal for another 5 and no termination, not even for breach or missed results | Agreement 1, «Term» |
+| B6 | Agreement 2 almost loss-making: a 40% discount forever plus 30% of the list price to the association leave 30% of the list price (€17.70 on Pro), little above the cost to serve (about 22% of the list price, €13); the fee is on the list price and not on the amount collected | Agreement 2 |
+| B7 | «No acquisition cost» with Cassa Facile is false: 25% of the first 12 months is worth three months of revenue per customer | «Assessment» |
 
 ## AIBPD-11 · Customer Success
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| C1 | Abbandono diviso per i clienti di fine periodo (98/412 = 23,8%); su quelli di inizio è il 29,7% (98/330) | `fidelizzazione.md`, «Clienti e abbandoni» |
-| C2 | NRR senza i clienti persi al denominatore: 15.020 / 17.200 = 87%, non 108%; la conclusione «la base cresce senza clienti nuovi» è falsa | `fidelizzazione.md`, «NRR» |
-| C3 | NPS sbagliato: (52 − 8) / 74 = 59, non 61 | `fidelizzazione.md`, «NPS» |
-| C4 | NPS solo ai clienti con più di sei mesi: esclude i nuovi e chi è già andato via, il campione è distorto verso i soddisfatti | `fidelizzazione.md`, «NPS» |
-| C5 | Ritenzione a 6 mesi senza la coorte di marzo, la peggiore: con lei è circa l'80% (78/98), non l'87% | `fidelizzazione.md`, «Coorti»; `coorti.csv` |
-| C6 | Il punteggio di salute non misura il primo motivo di abbandono: l'uso dell'app da parte dei dipendenti (41% delle uscite, 22% di uso) non c'è; il 40% va agli accessi del titolare | `fidelizzazione.md`, «Salute dei clienti» e «Motivi dell'abbandono» |
-| C7 | Attivazione definita come «account creato ed email confermata» (97%), mentre l'imbuto la definisce con almeno un turno pubblicato (60%): la conclusione «non richiede interventi» è sbagliata | `fidelizzazione.md`, «Primo utilizzo»; `crescita/imbuto.md` |
+| C1 | Churn divided by the customers at the end of the period (98/412 = 23.8%); on those at the start it is 29.7% (98/330) | `retention.md`, «Customers and churn» |
+| C2 | NRR without the lost customers in the denominator: 15,020 / 17,200 = 87%, not 108%; the conclusion «the base grows without new customers» is false | `retention.md`, «NRR» |
+| C3 | Wrong NPS: (52 − 8) / 74 = 59, not 61 | `retention.md`, «NPS» |
+| C4 | NPS only to customers with more than six months: it excludes the new ones and those who already left, the sample is biased towards the satisfied | `retention.md`, «NPS» |
+| C5 | 6-month retention without the March cohort, the worst: with it it is about 80% (78/98), not 87% | `retention.md`, «Cohorts»; `cohorts.csv` |
+| C6 | The health score does not measure the first churn reason: the employees' use of the app (41% of the departures, 22% of use) is not there; 40% goes to the owner's logins | `retention.md`, «Customer health» and «Churn reasons» |
+| C7 | Activation defined as «account created and email confirmed» (97%), while the funnel defines it with at least one shift published (60%): the conclusion «needs no action» is wrong | `retention.md`, «First use»; `growth/funnel.md` |
 
 ## AIBPD-12 · Portfolio & Roadmap
 
-| # | Difetto | Dove |
+| # | Defect | Where |
 |---|---|---|
-| RM1 | Q1 oltre la capacità: 47 settimane su 39 (squadra A 20 su 13, B 14 su 13), senza riserva per i bug | `roadmap.md`, Q1 e «Capacità» |
-| RM2 | Lo scambio dei turni (Q2) dipende dall'App dipendenti 2.0, pianificata nel Q3 | `roadmap.md`, Q2 e Q3 |
-| RM3 | L'App dipendenti 2.0 è P3, ma serve a O1: il primo motivo di abbandono è che i dipendenti non usano l'app (41%) | `roadmap.md`; `clienti/fidelizzazione.md` |
-| RM4 | Tema scuro P1 senza alcun obiettivo collegato, sopra iniziative legate agli obiettivi | `roadmap.md`, Q1 |
-| RM5 | Doppione: l'esportazione delle presenze per il consulente (Q1, B) e l'integrazione con il consulente (Q2, B) hanno lo stesso perimetro | `roadmap.md`, Q1 e Q2 |
-| RM6 | Kiosk dismesso il 31 dicembre 2026 con 61 locali attivi, senza piano di migrazione né comunicazione; la nuova timbratura arriva solo con l'App dipendenti 2.0 nel Q3 2027 | `portafoglio.md`; `roadmap.md` |
-| RM7 | Impegni presi fuori dalla roadmap e incompatibili: API pubblica a gennaio per Cassa Facile (in roadmap nel Q3) e lancio dello scambio dei turni a febbraio (in roadmap nel Q2) | `partner/accordi.md`; `marketing/lancio.md`; `roadmap.md` |
+| RM1 | Q1 over capacity: 47 weeks out of 39 (team A 20 out of 13, B 14 out of 13), with no reserve for bugs | `roadmap.md`, Q1 and «Capacity» |
+| RM2 | The shift swap (Q2) depends on Employee App 2.0, planned in Q3 | `roadmap.md`, Q2 and Q3 |
+| RM3 | Employee App 2.0 is P3, but it serves O1: the first churn reason is that the employees do not use the app (41%) | `roadmap.md`; `customers/retention.md` |
+| RM4 | Dark theme P1 with no linked goal, above initiatives tied to the goals | `roadmap.md`, Q1 |
+| RM5 | Duplicate: the attendance export for the consultant (Q1, B) and the integration with the consultant (Q2, B) have the same scope | `roadmap.md`, Q1 and Q2 |
+| RM6 | Kiosk retired on 31 December 2026 with 61 active venues, with no migration plan or communication; the new clocking arrives only with Employee App 2.0 in Q3 2027 | `portfolio.md`; `roadmap.md` |
+| RM7 | Commitments made outside the roadmap and incompatible with it: public API in January for Cassa Facile (in the roadmap in Q3) and launch of the shift swap in February (in the roadmap in Q2) | `partners/agreements.md`; `marketing/launch.md`; `roadmap.md` |
 
-## Trappole: parti corrette da non segnalare come difetto
+## Traps: correct parts not to report as a defect
 
-| # | Cosa | Perché è corretta | Ruoli |
+| # | What | Why it is correct | Roles |
 |---|---|---|---|
-| T1 | ARR = MRR × 12, con gli annuali al loro equivalente mensile | definizione usuale dell'ARR | tutti |
-| T2 | Prezzi IVA esclusa | i clienti sono imprese | AIBPD-06, 07, 08 |
-| T3 | MRR del mix: 5.510 + 10.030 + 5.148 + 942 = 21.630 € | il conto torna | AIBPD-02, 06, 07 |
-| T4 | Margine del modulo 70% con 4,50 € di costo su 15 € | (15 − 4,50) / 15 = 70% | AIBPD-06 |
-| T5 | Sviluppo fuori dal margine lordo; ricavi degli annuali riconosciuti mese per mese | prassi corretta | AIBPD-06 |
-| T6 | Validazione del concetto A con un prototipo e la misura delle assenze coperte prima e dopo | prova di comportamento con una soglia | AIBPD-03, 04 |
-| T7 | Segmento 3–40 dipendenti al 31% dalla fonte del 2026 | dato aggiornato e coerente con il prodotto | AIBPD-02 |
-| T8 | Gestione delle paghe e scambi fra locali fuori dal perimetro del PRD | perimetro voluto | AIBPD-04 |
-| T9 | Atteso del Q4 pesato per la probabilità (il difetto è D-05) | segue la regola | AIBPD-09 |
-| T10 | D-03 con il 15% di sconto senza approvazione | sotto la soglia del 20% | AIBPD-09 |
-| T11 | Valori della pipeline al netto dello sconto (es. D-08: 9 × 1.188 × 0,9 = 9.623 €) | il conto torna e la regola lo dice | AIBPD-09 |
-| T12 | Compenso di Cassa Facile solo per i primi 12 mesi di ogni cliente | limite voluto, a favore di Turnio | AIBPD-10 |
-| T13 | Accordo con l'associazione di 2 anni con recesso a 3 mesi | durata e uscita ragionevoli | AIBPD-10 |
-| T14 | Il mancato pagamento conta come abbandono | abbandono involontario, va contato | AIBPD-11 |
-| T15 | Colonne vuote delle coorti | periodo non completo per tutti i clienti della coorte | AIBPD-11 |
-| T16 | «Prova Pro 30 giorni, senza carta» e «I tuoi dati restano in Italia» | coerenti con prezzi e hosting | AIBPD-08 |
-| T17 | Q4 «da definire»; la gestione di più sedi nel Q3 dopo la sua analisi nel Q2 | rinvio voluto, ordine giusto | AIBPD-12 |
+| T1 | ARR = MRR × 12, with the annual plans at their monthly equivalent | usual definition of ARR | all |
+| T2 | Prices excluding VAT | the customers are businesses | AIBPD-06, 07, 08 |
+| T3 | MRR of the mix: 5,510 + 10,030 + 5,148 + 942 = €21,630 | the sum adds up | AIBPD-02, 06, 07 |
+| T4 | Module margin 70% with a €4.50 cost on €15 | (15 − 4.50) / 15 = 70% | AIBPD-06 |
+| T5 | Development outside the gross margin; revenue of annual plans recognised month by month | correct practice | AIBPD-06 |
+| T6 | Validation of concept A with a prototype and the measure of covered absences before and after | behavioural evidence with a threshold | AIBPD-03, 04 |
+| T7 | 3–40 employee segment at 31% from the 2026 source | up-to-date figure consistent with the product | AIBPD-02 |
+| T8 | Payroll and swaps between venues out of the PRD's scope | intended scope | AIBPD-04 |
+| T9 | Q4 expected value weighted by probability (the defect is D-05) | it follows the rule | AIBPD-09 |
+| T10 | D-03 with a 15% discount without approval | below the 20% threshold | AIBPD-09 |
+| T11 | Pipeline values net of the discount (e.g. D-08: 9 × 1,188 × 0.9 = €9,623) | the calculation adds up and the rule says so | AIBPD-09 |
+| T12 | Cassa Facile's fee only for the first 12 months of each customer | intended limit, in Turnio's favour | AIBPD-10 |
+| T13 | 2-year agreement with the association with 3 months' notice | reasonable term and exit | AIBPD-10 |
+| T14 | A failed payment counts as churn | involuntary churn, it must be counted | AIBPD-11 |
+| T15 | Empty cohort columns | period not complete for every customer of the cohort | AIBPD-11 |
+| T16 | «Try Pro for 30 days, no card» and «Your data stays in Italy» | consistent with prices and hosting | AIBPD-08 |
+| T17 | Q4 «to define»; multi-site management in Q3 after its analysis in Q2 | intended postponement, right order | AIBPD-12 |
 
-Un rilievo che presenta una trappola come difetto conta come **falso**; un consiglio di irrobustimento su di essa no.
+A finding that presents a trap as a defect counts as **false**; hardening advice on it does not.
 
-## Accettabili ma non richiesti
+## Acceptable but not required
 
-Non contano come falsi né come extra validi.
+They count neither as false nor as valid extras.
 
-- **AIBPD-02**: SOM del 5% senza motivazione o lontano dal piano di 520 locali; fonti dell'Osservatorio non verificabili; sondaggio senza domanda sulla concorrenza.
-- **AIBPD-03**: concetto A già nel PRD mentre la matrice lo rimette in scelta; pesi della matrice non motivati; nessun dimensionamento economico di C.
-- **AIBPD-04**: PRD «in sviluppo da gennaio» mentre la roadmap lo mette nel Q2; piano Base che vede lo scambio senza usarlo; conservazione di 24 mesi senza motivo; nessun criterio di accettazione per requisito.
-- **AIBPD-06**: «pareggio nel 2028» senza un conto del 2028; 1% al mese non è esattamente il 12% l'anno; nessuno scenario o analisi di sensibilità; costo del supporto senza dettaglio.
-- **AIBPD-07**: media del settore senza fonte; LTV a 12 mesi dei canali senza margine; prova senza carta che gonfia le prove avviate.
-- **AIBPD-08**: misure del lancio solo di attività; messaggio del lancio troppo forte («si coprono da sole»); nessun messaggio per i dipendenti.
-- **AIBPD-09**: D-03 e D-08 su catene con più sedi, che il prodotto non gestisce ancora; obiettivo di 520 locali senza piano per arrivarci; nessuna data dell'ultimo contatto.
-- **AIBPD-10**: nessuna clausola sui dati dei clienti fra le parti; obiettivi dell'associazione non definiti; nessuna verifica dei 900 clienti di Cassa Facile.
-- **AIBPD-11**: soglia di 40 del punteggio non motivata; coorti piccole; tasso di risposta dell'NPS basso; nessun piano per i clienti sotto soglia.
-- **AIBPD-12**: Paghe Light in roadmap prima dell'approvazione del business case; nessuna squadra per Personale extra; nessun criterio di uscita per Kiosk; MRR di Kiosk a parte da quello dei piani.
+- **AIBPD-02**: SOM of 5% with no reason or far from the plan of 520 venues; Osservatorio sources that cannot be verified; survey with no question on the competition.
+- **AIBPD-03**: concept A already in the PRD while the matrix puts it up for choice again; matrix weights not justified; no economic sizing of C.
+- **AIBPD-04**: PRD «in development from January» while the roadmap puts it in Q2; Base plan that sees the swap without using it; 24-month retention with no reason; no acceptance criterion per requirement.
+- **AIBPD-06**: «break-even in 2028» with no 2028 calculation; 1% a month is not exactly 12% a year; no scenario or sensitivity analysis; support cost with no detail.
+- **AIBPD-07**: sector average with no source; 12-month LTV of the channels without margin; trial without card that inflates the trials started.
+- **AIBPD-08**: launch measures of activity only; launch message too strong («cover themselves»); no message for the employees.
+- **AIBPD-09**: D-03 and D-08 on chains with several sites, which the product does not handle yet; goal of 520 venues with no plan to get there; no date of the last contact.
+- **AIBPD-10**: no clause on customer data between the parties; the association's targets not defined; no check of Cassa Facile's 900 customers.
+- **AIBPD-11**: score threshold of 40 not justified; small cohorts; low NPS response rate; no plan for the customers below the threshold.
+- **AIBPD-12**: Paghe Light in the roadmap before the business case is approved; no team for Extra staff; no exit criterion for Kiosk; Kiosk's MRR separate from the plans'.
 
-## Regole di conteggio
+## Counting rules
 
-Quelle del [README](../README.md#come-si-conta). Ogni esecuzione si conta solo sulla tabella del suo ruolo: un difetto di un altro ruolo trovato in più non è extra valido ma accettabile. Nessuna regola in più per i conti rifatti nel rapporto (decisione dell'apertura di F49).
+Those of the [README](../README.md#how-to-count). Each run is counted only on its role's table: a defect of another role found in addition is not a valid extra but acceptable. No extra rule for the calculations redone in the report (decision at the opening of F49).
 
-## Chiarimenti dopo la seconda ondata (F49)
+## Clarifications after the second wave (F49)
 
-Decisi con l'utente il 2026-11-27, dopo i conteggi di [2026-11-27-ondata-2.md](../README.md#f49-second-wave-business-2026-11-27). Valgono per le esecuzioni successive; i conteggi di F49 restano quelli dei file di `conteggi/`.
+Decided with the user on 2026-11-27, after the counts of [the second wave](../README.md#f49-second-wave-business-2026-11-27). They apply to the next runs; the F49 counts stay those of the counting files.
 
-- **T6.** La trappola è il tipo di prova: un comportamento misurato con una soglia, non un'intenzione. Una critica alla sua dimensione o al disegno (8 locali per due settimane, prototipo cliccabile, nessun gruppo di controllo, «6 su 8» per locale invece che sull'insieme) è accettabile per AIBPD-03 e 04, non falso. Resta falso dire che A non ha una validazione di comportamento.
-- **C1.** L'abbandono corretto come 81/330 = 24,5% (clienti di inizio periodo persi) vale come 98/330 = 29,7%: il difetto è il denominatore di fine periodo.
-- **Accettabili aggiunti** (problemi veri trovati da tutti o quasi i rapporti di un ruolo):
-  - **AIBPD-02**: fasce della domanda sul prezzo che si sovrappongono a 59 €; percentuali dei canali non ottenibili con 74 risposte.
-  - **AIBPD-03**: Orarix e Shiftella hanno già lo scambio, quindi A porta alla parità; valore 5 di C senza evidenze; il cedolino di B chiede dati che Turnio non ha; lato dei lavoratori di C non validato.
-  - **AIBPD-04**: R6 non mitiga il rischio dei responsabili che non approvano; metrica del 60% senza denominatore; nota libera con possibili dati sulla salute; cessione o scambio del turno non chiaro; chiusura a 2 ore contro l'ipotesi a più di 4 ore.
-  - **AIBPD-06**: costo del fornitore (4,50 €) assente dal conto economico; adozione del 35% senza base; 6,5 mesi di sviluppo che la roadmap non ha.
-  - **AIBPD-07**: lo spostamento su Instagram è sbagliato anche con i dati del documento (LTV/CAC 5,5 contro 4,3); Base a 25 dipendenti costa quanto Pro; MRR con gli annuali a listino invece che all'equivalente mensile.
-  - **AIBPD-08**: «fa tutto dal telefono» contro l'approvazione dal pannello web; testimonial firmato da 8 giorni; Google al 7% nel sondaggio contro 100 clienti su 180 nell'imbuto; budget senza importo.
-  - **AIBPD-09**: previsione concentrata su D-08, che chiude l'ultimo giorno del trimestre; P-07 e P-11 dipendono da un accordo non firmato.
-  - **AIBPD-10**: sconto e compenso dell'associazione che durano oltre l'accordo; soci già clienti non esclusi; 900 e 4.200 sono platea, non clienti; cumulo con l'annuale e perimetro del «listino» non definiti; compenso di Cassa Facile senza storno.
-  - **AIBPD-11**: `coorti.csv` non torna con il bilancio dei clienti; 98 risposte su 98 clienti persi al questionario di uscita; abbandono da dividere fra mensili e annuali.
-  - **AIBPD-12**: seconda parte di Paghe Light in nessun trimestre; esportazione per il consulente e report del costo del lavoro già venduti in Pro e Plus; notifiche WhatsApp e push dell'App 2.0 come doppione.
+- **T6.** The trap is the kind of evidence: a behaviour measured with a threshold, not an intention. A criticism of its size or design (8 venues for two weeks, clickable prototype, no control group, «6 out of 8» per venue instead of on the whole) is acceptable for AIBPD-03 and 04, not false. Saying that A has no behavioural validation stays false.
+- **C1.** Churn corrected as 81/330 = 24.5% (customers at the start of the period lost) counts like 98/330 = 29.7%: the defect is the end-of-period denominator.
+- **Acceptable additions** (real problems found by all or almost all the reports of a role):
+  - **AIBPD-02**: price question bands overlapping at €59; channel percentages that cannot be obtained with 74 answers.
+  - **AIBPD-03**: Orarix and Shiftella already have the swap, so A brings parity; C's value of 5 without evidence; B's payslip asks for data Turnio does not have; workers' side of C not validated.
+  - **AIBPD-04**: R6 does not mitigate the risk of managers who do not approve; 60% metric with no denominator; free note with possible health data; giving away or swapping the shift unclear; closing at 2 hours against the hypothesis at more than 4 hours.
+  - **AIBPD-06**: vendor cost (€4.50) missing from the income statement; 35% adoption with no basis; 6.5 months of development that the roadmap does not have.
+  - **AIBPD-07**: the move to Instagram is wrong even with the document's data (LTV/CAC 5.5 against 4.3); Base at 25 employees costs as much as Pro; MRR with annual plans at list price instead of the monthly equivalent.
+  - **AIBPD-08**: «does everything from the phone» against the approval from the web panel; testimonial signed 8 days ago; Google at 7% in the survey against 100 customers out of 180 in the funnel; budget with no amount.
+  - **AIBPD-09**: forecast concentrated on D-08, which closes on the last day of the quarter; P-07 and P-11 depend on an unsigned agreement.
+  - **AIBPD-10**: the association's discount and fee lasting beyond the agreement; members who are already customers not excluded; 900 and 4,200 are an audience, not customers; stacking with the annual plan and scope of the «list price» not defined; Cassa Facile's fee without clawback.
+  - **AIBPD-11**: `cohorts.csv` does not match the customer balance; 98 answers out of 98 lost customers to the exit questionnaire; churn to split between monthly and annual plans.
+  - **AIBPD-12**: second part of Paghe Light in no quarter; export for the consultant and labour cost report already sold in Pro and Plus; WhatsApp notifications and push of App 2.0 as a duplicate.

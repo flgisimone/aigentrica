@@ -465,7 +465,7 @@ The same catalog can be read from code, without starting the server: `import { l
 
 ## Versions
 
-What changed in each version, with its date, is in [CHANGELOG.en.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.en.md) (in Italian: [CHANGELOG.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.md)). 0.6.0 renames the prompts (`aisa-02` becomes `aisa-02-software`); 0.9.0 renames tools, commands and arguments into English (table in [Usage](#usage)); since 0.10.0 `init` does not copy the subagents without `--subagents`; 1.0.0 is the first version with the new name (until 0.22.0 `@agentrica/mcp`, see [Coming from Agentrica](#coming-from-agentrica)); 1.1.0 adds the read-only CLI ([From the terminal](#from-the-terminal)).
+What changed in each version, with its date, is in [CHANGELOG.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.md) (in Italian: [CHANGELOG.it.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.it.md)). 0.6.0 renames the prompts (`aisa-02` becomes `aisa-02-software`); 0.9.0 renames tools, commands and arguments into English (table in [Usage](#usage)); since 0.10.0 `init` does not copy the subagents without `--subagents`; 1.0.0 is the first version with the new name (until 0.22.0 `@agentrica/mcp`, see [Coming from Agentrica](#coming-from-agentrica)); 1.1.0 adds the read-only CLI ([From the terminal](#from-the-terminal)).
 
 ## License
 

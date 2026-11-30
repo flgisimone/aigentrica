@@ -23,7 +23,7 @@
     },
     "./package.json": "./package.json",
     "./CHANGELOG.md": "./CHANGELOG.md",
-    "./CHANGELOG.en.md": "./CHANGELOG.en.md"
+    "./CHANGELOG.it.md": "./CHANGELOG.it.md"
   },
   "bin": {
     "aigentrica-mcp": "dist/mcp/src/server.js"
@@ -35,7 +35,7 @@
     "starter",
     "README.it.md",
     "CHANGELOG.md",
-    "CHANGELOG.en.md"
+    "CHANGELOG.it.md"
   ],
   "engines": {
     "node": ">=22"

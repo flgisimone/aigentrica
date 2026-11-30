@@ -11,7 +11,6 @@ import { test } from "node:test";
 /** Localized product content: Italian on purpose (CONVENTIONS §3, «Language»). */
 const LOCALIZED = [
   /^README\.it\.md$/,
-  /^CHANGELOG\.it\.md$/,
   /^learn\/it\//,
   /^starter\/it\//,
   /^agents\/[^/]+\/it\//,

@@ -1,307 +1,307 @@
-# Novità di @aigentrica/mcp
+# What's new in @aigentrica/mcp
 
-Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.en.md](CHANGELOG.en.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
+Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
 ## 1.1.0 — 2026-11-29
 
-### Nuovo
-- CLI di sola lettura, senza avviare il server: `aigentrica-mcp list [REPARTO]`, `agent ID [--task "…"]` e `library ID SCHEDA…` stampano gli stessi testi dei tool `list_agents`, `agent` e `library`, da usare fuori da un client MCP (per esempio `… agent aisa-12 --task "…" | claude -p`). Codici d'uscita: 0 riuscito, 1 non trovato, 2 uso sbagliato. «Dal terminale» nel README. F58.
+### Added
+- Read-only CLI, without starting the server: `aigentrica-mcp list [DEPARTMENT]`, `agent ID [--task "…"]` and `library ID CARD…` print the same texts as the `list_agents`, `agent` and `library` tools, for use outside an MCP client (for example `… agent aisa-12 --task "…" | claude -p`). Exit codes: 0 success, 1 not found, 2 wrong usage. «From the terminal» in the README. F58.
 
-### Cambiato
-- Istruzioni del server più corte: il formato di `plan/` passa nella descrizione di `check` e nel testo dei direttori (gli agenti -01), dove serve.
+### Changed
+- Shorter server instructions: the format of `plan/` moves to the `check` description and to the directors' text (the -01 agents), where it is needed.
 
 ## 1.0.0 — 2026-11-28
 
-### Incompatibile
-- Nuovo nome: Agentrica diventa **AIgentrica**, il pacchetto `@aigentrica/mcp` (prima `@agentrica/mcp`, che non riceve più aggiornamenti), il comando `aigentrica-mcp`, il server `aigentrica` in Claude Code e in `.mcp.json`, i tool `mcp__aigentrica__…`, la configurazione in `~/.aigentrica/config.json`, il sito su https://aigentrica.it. Id, nomi in codice, tool e prompt non cambiano. Come passare: «Se usavi Agentrica» nel README. F54.
+### Breaking
+- New name: Agentrica becomes **AIgentrica**, the package `@aigentrica/mcp` (formerly `@agentrica/mcp`, which no longer gets updates), the command `aigentrica-mcp`, the server `aigentrica` in Claude Code and in `.mcp.json`, the tools `mcp__aigentrica__…`, the configuration in `~/.aigentrica/config.json`, the site at https://aigentrica.it. Ids, code names, tools and prompts do not change. How to switch: «Coming from Agentrica» in the README. F54.
 
-### Cambiato
-- Al primo avvio la configurazione salvata in `~/.agentrica/config.json` viene copiata in `~/.aigentrica/config.json`, se lì non ce n'è già una; il vecchio file resta.
-- `add` e `install` tolgono la vecchia registrazione `agentrica` di Claude Code nello stesso ambito e segnalano quelle negli altri ambiti, con il comando per toglierle.
-- Valutazioni, totali di token e progetti proposti vanno a https://aigentrica.it.
+### Changed
+- On first start the configuration saved in `~/.agentrica/config.json` is copied to `~/.aigentrica/config.json`, if there is none there yet; the old file stays.
+- `add` and `install` remove the old `agentrica` Claude Code registration in the same scope and point out those in other scopes, with the command to remove them.
+- Ratings, token totals and proposed projects go to https://aigentrica.it.
 
 ## 0.22.0 — 2026-11-28
 
-### Nuovo
-- Export `@agentrica/mcp/learn`: lezioni e glossario di «Impara», il percorso sull'IA del sito, in italiano e inglese (`loadLessons`, `loadGlossary`), dalla cartella `learn/` inclusa nel pacchetto. F53.
+### Added
+- `@agentrica/mcp/learn` export: lessons and glossary of «Learn», the site's course on AI, in Italian and English (`loadLessons`, `loadGlossary`), from the `learn/` folder included in the package. F53.
 
-### Corretto
-- Il catalogo non prende più per una sezione un titolo «## » scritto dentro un blocco di codice.
+### Fixed
+- The catalog no longer takes a «## » heading written inside a code block for a section.
 
 ## 0.21.0 — 2026-11-28
 
-### Nuovo
-- Pannello, pagina Agenti: due viste scelte con due pulsanti, «Per reparto» (una riga per agente, con il numero di chiamate, anche se il reparto torna) e «Mappa» (corsie per reparto in SVG, con il percorso della sessione); la vista scelta resta nell'indirizzo (`#agents/map`). F52.
+### Added
+- Panel, Agents page: two views chosen with two buttons, «By department» (one row per agent, with the number of calls, even when the department comes back) and «Map» (lanes per department in SVG, with the session's path); the chosen view stays in the address (`#agents/map`). F52.
 
-### Cambiato
-- Il pannello tiene in memoria le ultime 100 chiamate agli agenti invece di 20.
+### Changed
+- The panel keeps the last 100 agent calls in memory instead of 20.
 
 ## 0.20.0 — 2026-11-27
 
-### Cambiato
-- Modello consigliato per altri 6 agenti, misurato sui casi di prova (F51, `examples/risultati/2026-11-27-ondata-4.md`): Sonnet per AICA-06 Identity & Access Management, AICA-08 Incident Response, AIPCA-03 Privacy Legal, AISA-03 Functional Analyst, AISA-06 Full Stack; Haiku per AICA-12 Security Awareness. Si vede in `list_agents`, nel testo dell'agente e nei subagent di `init --subagents`. AIPCA-09 e AISA-04 restano sul modello della sessione: su Sonnet avevano falsi in più.
-- README: tabella dei modelli consigliati con i 39 agenti misurati; gli altri 17 restano sul modello della sessione, ciascuno con il motivo (direttori, ruoli di giudizio, auditor, soglia non superata).
+### Changed
+- Recommended model for 6 more agents, measured on the test cases (F51, `examples/risultati/2026-11-27-ondata-4.md`): Sonnet for AICA-06 Identity & Access Management, AICA-08 Incident Response, AIPCA-03 Privacy Legal, AISA-03 Functional Analyst, AISA-06 Full Stack; Haiku for AICA-12 Security Awareness. It shows in `list_agents`, in the agent text and in the subagents from `init --subagents`. AIPCA-09 and AISA-04 stay on the session's model: on Sonnet they had more false findings.
+- README: table of recommended models with the 39 measured agents; the other 17 stay on the session's model, each with its reason (directors, judgment roles, auditors, threshold not passed).
 
 ## 0.19.0 — 2026-11-27
 
-### Cambiato
-- Modello consigliato per altri 6 agenti, misurato sui casi di prova (F50, `examples/risultati/2026-11-27-ondata-3.md`): Sonnet per AIWDA-04 Information Architect, AIWDA-05 UI Designer, AIWDA-06 Design System, AIWDA-07 Dashboard & Data Visualization, AIWDA-08 Accessibility, AIWDA-10 UX Writer. Si vede in `list_agents`, nel testo dell'agente e nei subagent di `init --subagents`. AIWDA-02, 03 e 09 restano sul modello della sessione: su Sonnet avevano un falso in più.
-- README: tabella dei modelli consigliati con i 33 agenti misurati; gli altri 23 restano sul modello della sessione.
+### Changed
+- Recommended model for 6 more agents, measured on the test cases (F50, `examples/risultati/2026-11-27-ondata-3.md`): Sonnet for AIWDA-04 Information Architect, AIWDA-05 UI Designer, AIWDA-06 Design System, AIWDA-07 Dashboard & Data Visualization, AIWDA-08 Accessibility, AIWDA-10 UX Writer. It shows in `list_agents`, in the agent's text and in the subagents of `init --subagents`. AIWDA-02, 03 and 09 stay on the session's model: on Sonnet they had one more false finding.
+- README: table of recommended models with the 33 measured agents; the other 23 stay on the session's model.
 
 ## 0.18.0 — 2026-11-27
 
-### Cambiato
-- Modello consigliato per altri 10 agenti, misurato sui casi di prova (F49, `examples/risultati/2026-11-27-ondata-2.md`): Sonnet per AIBPD-02 Market Research, AIBPD-03 Product Innovation, AIBPD-04 Product Manager, AIBPD-06 Business & Financial, AIBPD-07 Growth & Monetization, AIBPD-08 Product Marketing, AIBPD-09 Sales & Revenue, AIBPD-10 Business Development, AIBPD-11 Customer Success, AIBPD-12 Portfolio & Roadmap. Si vede in `list_agents`, nel testo dell'agente e nei subagent di `init --subagents`.
-- README: tabella dei modelli consigliati con i 27 agenti misurati; gli altri 29 restano sul modello della sessione.
+### Changed
+- Recommended model for 10 more agents, measured on the test cases (F49, `examples/risultati/2026-11-27-ondata-2.md`): Sonnet for AIBPD-02 Market Research, AIBPD-03 Product Innovation, AIBPD-04 Product Manager, AIBPD-06 Business & Financial, AIBPD-07 Growth & Monetization, AIBPD-08 Product Marketing, AIBPD-09 Sales & Revenue, AIBPD-10 Business Development, AIBPD-11 Customer Success, AIBPD-12 Portfolio & Roadmap. It shows in `list_agents`, in the agent's text and in the subagents of `init --subagents`.
+- README: table of recommended models with the 27 measured agents; the other 29 stay on the session's model.
 
 ## 0.17.1 — 2026-11-26
 
-### Cambiato
-- Istruzioni del server: una richiesta di una funzione nuova parte dal direttore business anche su un progetto nuovo, con lo stack non ancora scelto o F0 da fare. Prima il modello partiva spesso dal software per la base tecnica.
+### Changed
+- Server instructions: a request for a new feature starts from the business director even on a new project, with no stack chosen yet or F0 to do. Before, the model often started from software for the technical base.
 
-### Corretto
-- `check` distingue un file che manca da uno che non si legge. Con i permessi minimi del README (permission model di Node) dice che l'accesso è negato e come darlo, invece di rispondere «nessun problema di formato». Un file di fase che è un link fuori dal progetto ora si dice «non si può leggere» e non «non trovo». Il comando con una cartella che non si legge non dice più «Non trovo la cartella».
+### Fixed
+- `check` tells a missing file from one it cannot read. With the README's least privilege permissions (Node's permission model) it says access is denied and how to grant it, instead of answering «no format problems». A phase file that is a link outside the project is now reported as «cannot be read», not «not found». The command with a folder it cannot read no longer says «Folder not found».
 
 ## 0.17.0 — 2026-11-25
 
-### Nuovo
-- Pannello: avvisi in una zona sola, uguale in ogni pagina (versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni), ciascuno su una riga con il conteggio e cosa fare, e un «Dove» a scomparsa con i punti `file:riga` da copiare.
-- Pannello, Sessione: in cima «Serve la tua attenzione» con le scelte da prendere e gli agenti da valutare, solo quando c'è qualcosa.
-- Pannello, testata: versione del server, ora dell'ultimo aggiornamento, link al sito nella lingua del pannello.
-- Pannello, Rilievi: filtro per priorità accanto a quello per reparto.
+### Added
+- Panel: alerts in a single area, the same on every page (new version, `plan/` changed without agents, plan to create, format errors and contradictions), each on one line with the count and what to do, and a collapsible «Where» with the `file:line` points to copy.
+- Panel, Session: at the top «Needs your attention» with the choices to make and the agents to rate, only when there is something.
+- Panel, header: server version, time of the last update, link to the site in the panel's language.
+- Panel, Findings: priority filter next to the department one.
 
-### Cambiato
-- Pannello, Piano: attività fatte sul totale con una barra, priorità con la motivazione sotto l'attività, esito con il segno ✓, fasi completate sul totale ed elenco delle fasi a scomparsa. Sul telefono la pagina è lunga circa un terzo.
-- Pannello, Consumo: sintesi in alto, dettaglio a schede (giorno, agente, modello, sessione) con una tabella per volta, condivisione in fondo; il risparmio del modello compare solo se c'è.
-- Pannello: bersagli di almeno 44 px, regioni live che parlano solo quando cambia qualcosa, schede che vanno a capo sul telefono.
+### Changed
+- Panel, Plan: tasks done out of the total with a bar, priority with its rationale under the task, outcome with the ✓ sign, completed phases out of the total and a collapsible list of the phases. On a phone the page is about a third as long.
+- Panel, Usage: summary at the top, breakdown in tabs (day, agent, model, session) with one table at a time, sharing at the bottom; the model saving appears only when there is one.
+- Panel: targets of at least 44 px, live regions that speak only when something changes, tabs that wrap on a phone.
 
-### Corretto
-- Lo stato di una fase vale per la sua prima parola: «completata (0.10.0)» è completata, nel pannello e in `check`. Prima la «Fase in corso» poteva essere una fase già chiusa.
-- Con `--no-ratings` la scheda «Valutazioni» non compare più.
+### Fixed
+- A phase's status is read from its first word: «completed (0.10.0)» is completed, in the panel and in `check`. Before, the «Current phase» could be a phase already closed.
+- With `--no-ratings` the «Ratings» tab no longer appears.
 
 ## 0.16.0 — 2026-11-25
 
-### Nuovo
-- Comando `npx @agentrica/mcp reminder [cartella]`: aggiunge il promemoria a `.claude/settings.json` di un progetto già avviato (installato con `add`, o con un `settings.json` che `init --existing` non tocca). Lascia com'è il resto del file, con il suo rientro e i suoi fine riga, non ripete il promemoria se c'è già e non tocca un file che non è nella forma di Claude Code.
+### Added
+- `npx @agentrica/mcp reminder [folder]` command: adds the reminder to `.claude/settings.json` of a project already under way (set up with `add`, or with a `settings.json` that `init --existing` leaves alone). It keeps the rest of the file, with its indentation and line endings, does not repeat the reminder if it is already there, and leaves untouched a file that is not in the shape Claude Code uses.
 
-### Cambiato
-- Pannello: le contraddizioni stanno in una casella a sé, separata dagli errori di formato, ciascuna con il suo titolo.
+### Changed
+- Panel: contradictions are in a box of their own, separate from format errors, each with its title.
 
-### Corretto
-- `check` dà la riga di un JSON illeggibile quando Node la scrive nel messaggio dell'errore.
+### Fixed
+- `check` gives the line of an unreadable JSON file when Node writes it in the error message.
 
 ## 0.15.1 — 2026-11-25
 
-### Corretto
-- I README del pacchetto riportano i comandi di questa versione: la 0.15.0 li aveva della 0.13.0. Descrizione npm senza il numero di agenti.
+### Fixed
+- The package READMEs show the commands of this version: 0.15.0 had those of 0.13.0. npm description without the number of agents.
 
 ## 0.15.0 — 2026-11-25
 
-### Nuovo
-- Controllo del formato di `plan/` e `audit/`, senza modelli: tabelle e sezioni, campi obbligatori, id univoci, file delle fasi che esistono, priorità, evidenza dei rilievi chiusi; con file e riga. Segnala anche le contraddizioni (stesso rilievo con valori diversi in due file, rilievo chiuso senza evidenza, fase completata con attività P0 senza esito) con entrambe le posizioni, senza scegliere. Si usa con il tool `check`, con il comando `npx @agentrica/mcp check [cartella]` (esce con 1 se trova qualcosa, per la CI) e nel pannello.
-- Il tool `report` salva sempre il resoconto e, se nel passaggio di consegne mancano esito, rilievi o domande aperte, lo dice al modello.
+### Added
+- Format check of `plan/` and `audit/`, without models: tables and sections, required fields, unique ids, phase files that exist, priorities, evidence of closed findings; with file and line. It also reports contradictions (same finding with different values in two files, closed finding without evidence, completed phase with P0 tasks without an outcome) with both locations, without choosing. Use it with the `check` tool, with the command `npx @agentrica/mcp check [folder]` (exits with 1 if it finds something, for CI) and in the panel.
+- The `report` tool always saves the report and, if the handover lacks an outcome, findings or open questions, tells the model.
 
-### Cambiato
-- Pannello: gli errori di formato vengono dal controllo, quindi un file malformato si vede anche se non è della fase aperta. I rilievi nel formato del reparto design (`observations`) si leggono.
-- Istruzioni del server: dopo aver scritto in `plan/` o `audit/`, controllarne il formato con `check`.
+### Changed
+- Panel: format errors come from the check, so a malformed file shows up even outside the open phase. Findings in the design department's format (`observations`) are read.
+- Server instructions: after writing in `plan/` or `audit/`, check their format with `check`.
 
-### Corretto
-- Una `|` con la barra inversa (`it\|en`) resta nella cella della tabella invece di dividerla.
+### Fixed
+- A backslash-escaped `|` (`it\|en`) stays in the table cell instead of splitting it.
 
 ## 0.14.0 — 2026-11-25
 
-### Nuovo
-- Regole comuni una volta per reparto: il server ricorda, per la sessione, i reparti di cui ha già inviato regole comuni e indice della biblioteca. Il primo agente del reparto li riceve interi, i successivi un riferimento che dice come riaverli, con le schede del proprio ruolo; file di ruolo e compito restano interi. Uno specialista in più di un reparto già caricato pesa dal 54 al 59% in meno (da 3,6 a 5,1 KB).
-- Parametro `full_rules` del tool `agent`: regole e indice interi anche se già inviati, dopo `/compact` o in un contesto nuovo. Lo citano le istruzioni del server e il riferimento.
+### Added
+- Common rules once per department: the server remembers, for the session, the departments whose common rules and library index it has already sent. The first agent of the department receives them in full, the next ones a reference that says how to get them back, with the cards of their role; role file and task stay in full. One more specialist of a department already loaded weighs 54 to 59% less (3.6 to 5.1 KB).
+- `full_rules` parameter of the `agent` tool: rules and index in full even if already sent, after `/compact` or in a new context. The server's instructions and the reference mention it.
 
-### Cambiato
-- I subagent di `init --subagents` chiamano `agent` con `full_rules` true come primo passo, perché hanno un contesto loro. Nei progetti già creati il riferimento dice di richiamare `agent` con `full_rules` se le regole mancano.
-- Passaggi di consegne fra agenti: istruzioni del server, testo del direttore e dello specialista e `AGENTS.md` dei progetti nuovi chiedono un passaggio breve (esito, rilievi con l'evidenza, domande aperte) invece della risposta intera del precedente.
-- I prompt degli agenti restano con il testo intero.
+### Changed
+- The subagents of `init --subagents` call `agent` with `full_rules` true as their first step, because they have their own context. In projects already created the reference says to call `agent` again with `full_rules` if the rules are missing.
+- Handovers between agents: the server's instructions, the director's and the specialist's text and the `AGENTS.md` of new projects ask for a short handover (outcome, findings with their evidence, open questions) instead of the previous agent's whole answer.
+- The agents' prompts keep the full text.
 
 ## 0.13.0 — 2026-11-24
 
-### Nuovo
-- Promemoria a ogni richiesta: `init` (anche `--existing`) scrive `.claude/settings.json` con un hook `UserPromptSubmit` di Claude Code che ricorda al modello di caricare l'agente adatto, perché le istruzioni del server arrivano solo all'avvio. Il comando è uguale su Mac, Windows e Linux e non manda niente fuori; `--no-reminder` non lo scrive, e se il file esiste già `init --existing` non lo tocca e dice come aggiungerlo a mano.
-- Pannello: se un file di `plan/` cambia dopo l'avvio del server e nella sessione non è stato caricato nessun agente, la pagina Sessione lo dice in alto; l'avviso sparisce al primo agente.
-- README: tabella «Cosa resta sul computer», per ogni tool, comando e pagina cosa esce, verso chi e quando.
+### Added
+- A reminder on every request: `init` (also `--existing`) writes `.claude/settings.json` with a Claude Code `UserPromptSubmit` hook that reminds the model to load the right agent, because the server instructions arrive only at startup. The command is the same on Mac, Windows and Linux and sends nothing out; `--no-reminder` leaves it out, and if the file already exists `init --existing` leaves it alone and says how to add it by hand.
+- Panel: if a file in `plan/` changes after the server started and no agent has been loaded in the session, the Session page says so at the top; the notice goes away with the first agent.
+- README: a «What stays on your computer» table, with what leaves for each tool, command and page, to whom and when.
 
-### Cambiato
-- Istruzioni del server: una frase su cosa esce dal computer (solo `rate_agent`, `share_usage` e `submit_project` dopo il sì dell'utente, e il controllo della versione).
+### Changed
+- Server instructions: one sentence on what leaves the computer (only `rate_agent`, `share_usage` and `submit_project` after the user's yes, and the version check).
 
 ## 0.12.0 — 2026-11-24
 
-### Cambiato
-- Modello consigliato per altri 12 agenti, misurato sui casi di prova (F37, `examples/risultati/2026-11-23-ondata-1.md`): Haiku per AICA-09 Vulnerability Management; Sonnet per AICA-03 AppSec, AICA-05 Network, AICA-07 SOC, AIPCA-05 Privacy Security, AIPCA-06 Data Governance, AIPCA-07 Vendor, AIPCA-08 Diritti degli interessati, AISA-05 Frontend, AISA-07 Database, AISA-10 DevOps, AISA-11 Performance. Si vede in `list_agents`, nel testo dell'agente e nei subagent di `init --subagents`.
-- README: tabella dei modelli consigliati con i 17 agenti misurati; gli altri 39 (direttori e ruoli di giudizio per scelta, gli altri non misurati o sotto la soglia) restano sul modello della sessione.
+### Changed
+- Recommended model for 12 more agents, measured on the test cases (F37, `examples/risultati/2026-11-23-ondata-1.md`): Haiku for AICA-09 Vulnerability Management; Sonnet for AICA-03 AppSec, AICA-05 Network, AICA-07 SOC, AIPCA-05 Privacy Security, AIPCA-06 Data Governance, AIPCA-07 Vendor, AIPCA-08 Data Subject Rights, AISA-05 Frontend, AISA-07 Database, AISA-10 DevOps, AISA-11 Performance. It shows in `list_agents`, in the agent's text and in the subagents of `init --subagents`.
+- README: the recommended-models table lists the 17 measured agents; the other 39 (directors and judgment roles by choice, the rest not measured or below the threshold) stay on the session's model.
 
 ## 0.11.1 — 2026-11-23
 
-### Cambiato
-- Istruzioni del server e README: l'ordine fra reparti comprende il Code Reviewer prima dell'ultima conferma, come in `AGENTS.md`.
-- README: Agentrica si presenta come server MCP con agenti IA organizzati in reparti, non più come società fittizia.
+### Changed
+- Server instructions and README: the order across departments includes the Code Reviewer before the last confirmation, as in `AGENTS.md`.
+- README: Agentrica presents itself as an MCP server with AI agents organised in departments, no longer as a fictional company.
 
 ## 0.11.0 — 2026-11-22
 
-### Nuovo
-- `init --existing` per un progetto già avviato: scrive solo i file che mancano, salta quelli presenti e li elenca, non fa commit; niente F0 «base tecnica», CI, `.nvmrc` ed `.env.example`, e il piano parte senza fasi. Se c'è già un `CLAUDE.md` dice di aggiungere `@AGENTS.md`.
-- Istruzioni del server: formato di `plan/`, con la proposta di crearlo leggendo il codice se manca, e sessioni per fase: la pianificazione scrive solo `plan/`, si fa confermare e propone `/clear`; una fase per sessione, con `/clear` alla chiusura.
+### Added
+- `init --existing` for a project already under way: it writes only the missing files, skips and lists those already there, and does not commit; no F0 «technical base», CI, `.nvmrc` or `.env.example`, and the plan starts without phases. If a `CLAUDE.md` already exists it says to add `@AGENTS.md`.
+- Server instructions: the `plan/` format, with the offer to create it by reading the code if it is missing, and sessions per phase: planning writes only `plan/`, gets confirmed and suggests `/clear`; one phase per session, with `/clear` at its close.
 
-### Cambiato
-- Pannello: senza `plan/README.md`, o con un piano senza fasi, un'informazione con le strade per crearlo (`init --existing` o la richiesta a Claude) invece di un errore.
-- `AGENTS.md`, `CONVENTIONS.md` e `plan/README.md` dei progetti nuovi: la pianificazione è una sessione a sé e ogni fase si apre in una sessione nuova.
-- Istruzioni del server con un test sulla lunghezza: entro i 4096 caratteri oltre i quali Claude Code le tronca.
+### Changed
+- Panel: without `plan/README.md`, or with a plan without phases, a piece of information with the ways to create it (`init --existing` or the request to Claude) instead of an error.
+- `AGENTS.md`, `CONVENTIONS.md` and `plan/README.md` of new projects: planning is a session of its own and each phase opens in a new session.
+- Server instructions with a length test: within the 4096 characters beyond which Claude Code truncates them.
 
 ## 0.10.0 — 2026-11-22
 
-### Incompatibile
-- `init` non copia più i subagent in `.claude/agents/`: gli agenti si consultano dal server con `agent`, uno alla volta. Con `--subagents` li copia, e ogni subagent ha fra i `tools` `mcp__agentrica__agent` e `mcp__agentrica__library` e come primo passo carica il suo agente dal server, così compare nel pannello.
+### Breaking
+- `init` no longer copies the subagents into `.claude/agents/`: agents are consulted from the server with `agent`, one at a time. With `--subagents` it copies them, and each subagent has `mcp__agentrica__agent` and `mcp__agentrica__library` among its `tools` and, as its first step, loads its agent from the server, so it appears in the panel.
 
-### Nuovo
-- Gerarchia: `list_agents` segna il direttore di ogni reparto; il testo del direttore dice come coordinare gli specialisti, quello di uno specialista a chi riporta e di caricare prima il direttore.
-- Pannello: gli agenti in uso in ordine di chiamata, con il direttore segnato, e una sezione a parte «Subagent di Claude Code» con tipo, descrizione e stato dei subagent avviati nella sessione, letti dai file che Claude Code salva per il progetto.
-- Tool `report`, con il pannello: il resoconto di ciò che un agente ha fatto, che il testo dell'agente chiede a fine compito; il pannello lo mostra sotto l'agente, con il compito intero.
-- Pannello: gli agenti in una pagina propria, «Agenti», come albero per reparto (una colonna per reparto, il direttore in cima, il numero d'ordine sulla scheda); la Sessione mostra gli ultimi tre.
-- Pannello: le valutazioni in una pagina propria, «Valutazioni», con il numero degli agenti da valutare nel menu; un avviso quando un agente nuovo si mette al lavoro o c'è un agente da valutare, anche come notifica di sistema se la attivi.
+### Added
+- Hierarchy: `list_agents` marks the director of each department; the director's text says how to coordinate the specialists, a specialist's text whom it reports to and to load the director first.
+- Panel: the agents in use in call order, with the director marked, and a separate «Claude Code subagents» section with type, description and state of the subagents started in the session, read from the files Claude Code saves for the project.
+- `report` tool, with the panel: the report of what an agent did, which the agent's text asks for at the end of the task; the panel shows it under the agent, with the whole task.
+- Panel: the agents on a page of their own, «Agents», as a tree by department (one column per department, the director at the top, the call order number on the card); the Session shows the last three.
+- Panel: ratings on a page of their own, «Ratings», with the number of agents to rate in the menu; a notice when a new agent starts working or there is an agent to rate, also as a system notification if you turn it on.
 
-### Cambiato
-- Gli agenti si usano anche senza nominarli: regola principale in testa ad `AGENTS.md` dei progetti nuovi e nelle istruzioni del server, ogni lavoro sul progetto passa dagli agenti; le decisioni di F0 le propone il direttore software, e le domande all'utente passano da `ask_user`.
-- Istruzioni del server: direttore prima degli specialisti, un agente alla volta, ordine fra reparti, `agent` invece dei subagent locali salvo richiesta dell'utente.
-- Il modello consigliato non chiede più di affidare il compito a un subagent.
-- `AGENTS.md` dei progetti nuovi: sezione «Come si consulta un agente»; README dei reparti senza subagent di predefinito.
+### Changed
+- Agents are used even without naming them: a main rule at the top of `AGENTS.md` of new projects and in the server instructions, all work on the project goes through the agents; F0 decisions are proposed by the software director, and questions to the user go through `ask_user`.
+- Server instructions: director before the specialists, one agent at a time, order across departments, `agent` instead of local subagents unless the user asks.
+- The recommended model no longer asks to hand the task to a subagent.
+- `AGENTS.md` of new projects: «How to consult an agent» section; department READMEs without subagents by default.
 
-### Corretto
-- Pannello: il colore del reparto negli agenti in uso e nei moduli di valutazione; il compito non si tronca più a 120 caratteri; l'ora di avvio dei subagent viene dal loro transcript, e un subagent i cui file Claude Code scrive in un formato diverso compare lo stesso, con «formato non riconosciuto», invece di sparire.
+### Fixed
+- Panel: the department colour in the agents in use and in the rating forms; the task is no longer cut at 120 characters; the start time of subagents comes from their transcript, and a subagent whose files Claude Code writes in a different format still appears, with «format not recognised», instead of disappearing.
 
 ## 0.9.0 — 2026-11-22
 
-### Incompatibile
-- Tool, comandi e argomenti in inglese, senza alias: `elenca_agenti` → `list_agents` (`reparto` → `department`), `agente` → `agent` (`compito` → `task`), l'argomento `compito` dei prompt degli agenti → `task`, `/mcp__agentrica__valuta` → `/mcp__agentrica__rate` (`agente` → `agent`), `/mcp__agentrica__progetto` → `/mcp__agentrica__project` (`rimuovi` → `remove`), `/mcp__agentrica__configura` → `/mcp__agentrica__configure`. I nomi dei prompt degli agenti (`aisa-02-software`) non cambiano.
+### Breaking
+- Tools, commands and arguments in English, without aliases: `elenca_agenti` → `list_agents` (`reparto` → `department`), `agente` → `agent` (`compito` → `task`), the `compito` argument of the agents' prompts → `task`, `/mcp__agentrica__valuta` → `/mcp__agentrica__rate` (`agente` → `agent`), `/mcp__agentrica__progetto` → `/mcp__agentrica__project` (`rimuovi` → `remove`), `/mcp__agentrica__configura` → `/mcp__agentrica__configure`. The agents' prompt names (`aisa-02-software`) do not change.
 
-### Nuovo
-- Agenti in due lingue: file di ruolo, regole comuni, README dei reparti e schede della biblioteca anche in inglese, in `agents/<agenzia>/en/`. Il server si ferma con un errore chiaro se un file non ha il gemello o se le sezioni non coincidono.
-- Lingua del server: istruzioni, risposte dei tool, testo degli agenti, moduli, messaggi di `install`, `add` e `init` e pannello in italiano o in inglese. Di predefinito la lingua del sistema (italiano se è l'italiano, altrimenti inglese); si sceglie con `--lang it` o `--lang en`, anche in `install` e `add`, o con la voce «Lingua» della configurazione (`lang` in `~/.agentrica/config.json`).
-- `init` crea il progetto nella lingua scelta: in inglese starter e subagent vengono da `starter/en/`; `agents/` si copia con le due lingue.
-- Il pannello legge piani e audit in italiano e in inglese (`## Phases`, `**Goal**`, `## Done`, chiavi `findings`, `title`, `priority`, `status`).
-- Questo file in inglese, `CHANGELOG.en.md`, con tutte le versioni dalla 0.1.0.
+### Added
+- Agents in two languages: role files, common rules, department READMEs and library cards also in English, in `agents/<agency>/en/`. The server stops with a clear error if a file has no twin or if the sections do not match.
+- Server language: instructions, tool replies, agent text, forms, messages of `install`, `add` and `init` and the panel in Italian or in English. By default the system language (Italian if it is Italian, English otherwise); you choose it with `--lang it` or `--lang en`, also in `install` and `add`, or with the «Language» item of the configuration (`lang` in `~/.agentrica/config.json`).
+- `init` creates the project in the chosen language: in English the starter and the subagents come from `starter/en/`; `agents/` is copied with both languages.
+- The panel reads plans and audits in Italian and in English (`## Phases`, `**Goal**`, `## Done`, keys `findings`, `title`, `priority`, `status`).
+- This file, `CHANGELOG.en.md`, the English version of `CHANGELOG.md`, with every version since 0.1.0.
 
-### Cambiato
-- I link alle note legali nei moduli di valutazione, dei totali di token e dei progetti portano alla pagina nella lingua del server (`/it/note-legali` o `/en/legal`).
-- Un progetto proposto senza nome da mostrare parte con l'autore vuoto: il sito scrive «Utente di Agentrica» o «Agentrica user» nella lingua della pagina.
+### Changed
+- The links to the legal notice in the rating, token totals and project forms point to the page in the server's language (`/it/note-legali` or `/en/legal`).
+- A project proposed without a display name is sent with an empty author: the site shows «Agentrica user» or «Utente di Agentrica» in the language of the page.
 
 ## 0.8.1 — 2026-11-22
 
-### Corretto
-- Pannello: un agente usato all'inizio di una sessione lunga resta fra quelli da valutare; prima usciva dall'elenco dopo 20 chiamate ad altri agenti.
-- `/mcp__agentrica__progetto` con un testo che non è il codice di una proposta: il messaggio spiega che per proporre un progetto il comando si lancia senza argomenti.
+### Fixed
+- Panel: an agent used at the start of a long session stays among those to rate; before, it left the list after 20 calls to other agents.
+- `/mcp__agentrica__progetto` with a text that is not the code of a proposal: the message explains that to propose a project the command runs without arguments.
 
-### Cambiato
-- `add` e `install` avvisano se Agentrica è registrato anche in un altro ambito di Claude Code (user, project o local), con il comando per togliere la registrazione che non serve.
-- Regole comuni dei reparti: un agente ferma solo i processi che ha avviato, per PID, mai per nome.
-- AIWDA-08 · GACRUX cita i criteri WCAG giusti per l'indicatore di focus (2.4.7) e per `autocomplete` (1.3.5).
-- Biblioteca AIWDA: EN 301 549 (in Gazzetta è citata la V3.2.1, non ancora la V4.1.1) e D.lgs. 82/2022 (microimprese, periodi transitori, vigilanza e sanzioni).
-- I subagent copiati da `init` rimandano alle schede della biblioteca del loro reparto.
-- README inglese: sezione dei modelli consigliati.
+### Changed
+- `add` and `install` warn if Agentrica is also registered in another Claude Code scope (user, project or local), with the command to remove the registration you do not need.
+- Departments' common rules: an agent stops only the processes it started, by PID, never by name.
+- AIWDA-08 · GACRUX cites the right WCAG criteria for the focus indicator (2.4.7) and for `autocomplete` (1.3.5).
+- AIWDA library: EN 301 549 (the Official Journal cites V3.2.1, not yet V4.1.1) and Legislative Decree 82/2022 (micro-enterprises, transition periods, supervision and penalties).
+- The subagents copied by `init` refer to their department's library cards.
+- English README: section on the recommended models.
 
 ## 0.8.0 — 2026-11-21
 
-### Nuovo
-- Configurazione con un modulo: squadra, pannello, valutazioni e avviso di versione si scelgono alla prima chiamata ad Agentrica della sessione (se il client mostra moduli) o con il comando `/mcp__agentrica__configura`. Le scelte si salvano in `~/.agentrica/config.json`, solo sul tuo computer, e valgono dalla sessione successiva; le opzioni del comando del server hanno la precedenza.
-- Comando `/mcp__agentrica__progetto` e tool `submit_project`: proponi un tuo progetto per la pagina dei progetti del sito anche senza account GitHub, con un link https qualsiasi, consenso e licenza. Parte solo dopo il modulo o l'anteprima confermata; ricevi un codice per ritirarlo (`/mcp__agentrica__progetto` con `rimuovi`). `--no-ratings` lo toglie.
-- Comando `/mcp__agentrica__valuta`: apre il modulo di valutazione per l'ultimo agente usato o per quello indicato, anche in una sessione con un solo agente; senza moduli passa a `rate_agent`.
+### Added
+- Configuration with a form: team, panel, ratings and version notice are chosen at the session's first call to Agentrica (if the client shows forms) or with the `/mcp__agentrica__configura` command. The choices are saved in `~/.agentrica/config.json`, only on your computer, and apply from the next session; the options of the server command take precedence.
+- `/mcp__agentrica__progetto` command and `submit_project` tool: propose one of your projects for the site's projects page even without a GitHub account, with any https link, consent and licence. It leaves only after the form or the confirmed preview; you get a code to withdraw it (`/mcp__agentrica__progetto` with `rimuovi`). `--no-ratings` removes it.
+- `/mcp__agentrica__valuta` command: opens the rating form for the last agent used or for the one given, even in a session with a single agent; without forms it falls back to `rate_agent`.
 
-### Corretto
-- Client che dichiarano i moduli ma li chiudono senza mostrarli (l'estensione VS Code di Claude Code): un modulo chiuso in meno di 300 ms vale come non mostrato. Non si salva la configurazione, e per il resto della sessione la valutazione torna al flusso di `rate_agent` proposto dall'agente.
+### Fixed
+- Clients that declare forms but close them without showing them (the Claude Code extension for VS Code): a form closed in less than 300 ms counts as not shown. The configuration is not saved, and for the rest of the session rating goes back to the `rate_agent` flow proposed by the agent.
 
-### Cambiato
-- Pannello locale acceso di predefinito, con `open_panel` e `ask_user`: «apri il pannello» funziona subito dopo l'installazione. `--no-panel` o la configurazione lo spengono; `--panel` resta valido. Con il permission model di Node senza rete o processi figli il pannello non parte e il server continua. `init` non scrive più `--panel` nel `.mcp.json`.
-- Il server scrive un file, la configurazione, e solo dopo il modulo; con il permission model di Node non lo legge né lo scrive.
+### Changed
+- Local panel on by default, with `open_panel` and `ask_user`: «open the panel» works right after installation. `--no-panel` or the configuration turn it off; `--panel` is still accepted. With Node's permission model without network or child processes the panel does not start and the server carries on. `init` no longer writes `--panel` in `.mcp.json`.
+- The server writes one file, the configuration, and only after the form; with Node's permission model it neither reads nor writes it.
 
 ## 0.7.1 — 2026-11-19
 
-### Corretto
-- `install` e `add` su Windows: npm e claude installati con npm (file `.cmd`) partivano con la cartella sbagliata e cercavano `node_modules\npm\bin\npm-cli.js` nel progetto corrente, e `install` si fermava con «npm install -g non riuscito». Ora il nome del comando passa a cmd senza virgolette.
+### Fixed
+- `install` and `add` on Windows: npm and claude installed with npm (`.cmd` files) started in the wrong folder and looked for `node_modules\npm\bin\npm-cli.js` in the current project, and `install` stopped with «npm install -g non riuscito». Now the command name goes to cmd without quotes.
 
 ## 0.7.0 — 2026-11-19
 
-### Nuovo
-- Modello consigliato per ruolo, misurato sui casi di prova: Haiku per AISA-08, Sonnet per AICA-04, AIPCA-02, AISA-09 e AIBPD-05, il modello della sessione per gli altri. Lo dicono `elenca_agenti`, il testo dell'agente e il campo `model:` dei subagent copiati da `init`; la scelta resta tua.
-- Pagina «Consumo» nel pannello: token spesi per agente, modello, sessione e giorno, letti dai file di Claude Code del progetto (solo numeri), con il risparmio della cache e quello stimato del modello.
-- Biblioteca degli agenti: schede di nozioni recenti per ogni reparto, con fonte, versione e date di verifica e scadenza. Il testo dell'agente ne ha l'indice; il tool `library`, in sola lettura, restituisce una scheda del reparto dell'agente.
-- Tool `share_usage` e pulsante «Condividi i totali con Agentrica» nel pannello: dopo l'anteprima delle righe esatte, inviano al sito i totali di token degli ultimi 30 giorni per sessione, giorno, agente, modello ed effort, senza testi né nomi di file. Parte solo dopo la tua conferma; `--no-ratings` lo toglie insieme a `rate_agent`.
+### Added
+- Recommended model per role, measured on the trial cases: Haiku for AISA-08, Sonnet for AICA-04, AIPCA-02, AISA-09 and AIBPD-05, the session's model for the others. `elenca_agenti`, the agent text and the `model:` field of the subagents copied by `init` say so; the choice stays yours.
+- «Consumo» page in the panel: tokens spent per agent, model, session and day, read from the project's Claude Code files (numbers only), with the cache saving and the estimated saving of the model.
+- Agents' library: cards of recent notions for each department, with source, version and check and expiry dates. The agent text has their index; the read-only `library` tool returns one card of the agent's department.
+- `share_usage` tool and «Condividi i totali con Agentrica» button in the panel: after the preview of the exact rows, they send the site the token totals of the last 30 days per session, day, agent, model and effort, without texts or file names. It leaves only after your confirmation; `--no-ratings` removes it together with `rate_agent`.
 
-### Cambiato
-- Regole comuni dei reparti: su un modello più piccolo, un rilievo P0 o P1 o un dubbio passano al riesame del direttore o di un revisore sul modello più grande; le nozioni datate si citano dalla biblioteca, con fonte e data.
-- README: la sezione «Messi alla prova» diventa «Mostra il tuo progetto», con la issue e il topic `agentrica` per comparire sul sito.
+### Changed
+- Departments' common rules: on a smaller model, a P0 or P1 finding or a doubt goes to the director or a reviewer on the larger model for a second look; dated notions are cited from the library, with source and date.
+- README: the «Messi alla prova» section becomes «Mostra il tuo progetto», with the issue and the `agentrica` topic to appear on the site.
 
 ## 0.6.0 — 2026-11-18
 
-### Nuovo
-- `npx -y @agentrica/mcp@0.6.0 install`: installa il pacchetto sul computer con `npm install -g` e lo registra in Claude Code per tutti i tuoi progetti. Lo stesso comando su Mac, Windows e Linux; per aggiornare lo rilanci con la versione nuova.
-- `npx -y @agentrica/mcp@0.6.0 add`: registra in Claude Code il server avviato con npx, senza installare nulla; `--project` scrive `.mcp.json` per il team, `--local` vale solo per il progetto corrente.
-- La valutazione la chiede il server con un modulo del client (elicitation MCP): quando carichi un altro agente, per quello di prima, e dopo 30 minuti d'uso. Una volta per agente; se rifiuti non te la chiede più. I client senza moduli hanno il flusso di prima.
-- Avviso di versione nuova: all'avvio il server chiede al registro npm qual è l'ultima versione (nessun dato inviato) e, se ce n'è una più nuova, lo dice con il comando per aggiornare, nella risposta di un tool e nel banner del pannello. `--no-update-check` spegne il controllo.
-- Questo file, `CHANGELOG.md`, al posto della sezione «Versioni» del README.
+### Added
+- `npx -y @agentrica/mcp@0.6.0 install`: installs the package on the computer with `npm install -g` and registers it in Claude Code for all your projects. The same command on Mac, Windows and Linux; to update, run it again with the new version.
+- `npx -y @agentrica/mcp@0.6.0 add`: registers in Claude Code the server started with npx, without installing anything; `--project` writes `.mcp.json` for the team, `--local` applies only to the current project.
+- The server asks for the rating with a client form (MCP elicitation): when you load another agent, for the previous one, and after 30 minutes of use. Once per agent; if you decline it does not ask again. Clients without forms keep the previous flow.
+- New version notice: at startup the server asks the npm registry for the latest version (no data sent) and, if there is a newer one, says so with the command to update, in a tool reply and in the panel's banner. `--no-update-check` turns the check off.
+- This file, `CHANGELOG.md`, in place of the README's «Versioni» section.
 
-### Cambiato
-- Il pannello scrive il nome del reparto accanto alla sigla: «reparto AISA · Software».
-- Senza moduli, l'invito a valutare l'agente sta in fondo al suo testo, dopo il compito.
+### Changed
+- The panel writes the department name next to its code: «reparto AISA · Software».
+- Without forms, the invitation to rate the agent is at the end of its text, after the task.
 
-### Corretto
-- Su Windows `init` scrive nel `.mcp.json` `cmd /c npx`: con `npx` da solo Claude Code non avviava il server.
+### Fixed
+- On Windows `init` writes `cmd /c npx` in `.mcp.json`: with `npx` alone Claude Code did not start the server.
 
-### Incompatibile
-- I prompt hanno il reparto nel nome: `aisa-02` diventa `aisa-02-software` (anche `-business`, `-cybersecurity`, `-privacy`, `-design`), così il menu dei comandi mostra il reparto. Restano uguali l'id dell'agente (`AISA-02`), il nome in codice, l'argomento del tool `agente` e `--agents`.
+### Breaking
+- Prompts have the department in their name: `aisa-02` becomes `aisa-02-software` (also `-business`, `-cybersecurity`, `-privacy`, `-design`), so the command menu shows the department. The agent id (`AISA-02`), the code name, the argument of the `agente` tool and `--agents` stay the same.
 
 ## 0.5.0 — 2026-11-17
 
-### Nuovo
-- Valutazione degli agenti: tool `rate_agent` in due passi, con anteprima e codice; sezione «Valuta gli agenti» nel pannello; proposta a fine lavoro e promemoria dopo 30 minuti. È l'unica connessione del server, e parte solo dopo la tua conferma; `--no-ratings` la toglie.
-- L'agente dice chi è (nome in codice, ruolo, reparto) all'inizio, quando passa a un altro agente e nel riepilogo.
+### Added
+- Agents' rating: `rate_agent` tool in two steps, with preview and code; «Valuta gli agenti» section in the panel; proposal at the end of the work and reminder after 30 minutes. It is the server's only connection, and it leaves only after your confirmation; `--no-ratings` removes it.
+- The agent says who it is (code name, role, department) at the start, when it switches to another agent and in the summary.
 
 ## 0.4.0 — 2026-11-16
 
-### Nuovo
-- Comando `init`: crea un progetto con regole, piano a fasi, agenzie, subagent, CI e `.mcp.json`. Prende il posto di agentic-starter. Il server è invariato.
+### Added
+- `init` command: creates a project with rules, phased plan, agencies, subagents, CI and `.mcp.json`. It replaces agentic-starter. The server is unchanged.
 
 ## 0.3.3 — 2026-11-16
 
-### Nuovo
-- Export `@agentrica/mcp/catalog` per leggere reparti e agenti da codice. Agenti e comportamento del server invariati.
+### Added
+- `@agentrica/mcp/catalog` export to read departments and agents from code. Agents and server behaviour unchanged.
 
 ## 0.3.2 — 2026-11-16
 
-### Cambiato
-- Pannello in tre pagine (Sessione, Piano, Rilievi), con menu e contatori delle scelte in attesa e dei rilievi. Agenti e comportamento del server invariati.
+### Changed
+- Panel in three pages (Sessione, Piano, Rilievi), with a menu and counters of pending choices and findings. Agents and server behaviour unchanged.
 
 ## 0.3.1 — 2026-11-15
 
-### Cambiato
-- Regole comuni con una scala di gravità condivisa (P0–P3) e una scala per il reparto software.
+### Changed
+- Common rules with a shared severity scale (P0–P3) and a scale for the software department.
 
-### Corretto
-- Il pannello nasconde i rilievi chiusi e conta a parte i file nuovi.
-- L'id del tool `agente` accetta solo le sigle dei reparti.
+### Fixed
+- The panel hides closed findings and counts new files separately.
+- The id of the `agente` tool accepts only the department codes.
 
 ## 0.3.0 — 2026-11-15
 
-### Nuovo
-- Pannello locale con `--panel`: fasi, backlog, rilievi, agenti in uso e scelte da prendere dalla pagina (tool `open_panel` e `ask_user`). Senza `--panel` nulla cambia.
+### Added
+- Local panel with `--panel`: phases, backlog, findings, agents in use and choices to make from the page (`open_panel` and `ask_user` tools). Without `--panel` nothing changes.
 
 ## 0.2.1 — 2026-11-15
 
-### Nuovo
-- Nome `io.github.flgisimone/agentrica` per il registro MCP ufficiale. Agenti e comportamento invariati.
+### Added
+- Name `io.github.flgisimone/agentrica` for the official MCP registry. Agents and behaviour unchanged.
 
 ## 0.2.0 — 2026-11-15
 
-### Nuovo
-- Argomento `--agents` per caricare solo una squadra di agenti o reparti.
+### Added
+- `--agents` argument to load only a team of agents or departments.
 
-### Cambiato
-- Con un progetto vuoto, o senza ciò che il ruolo deve esaminare, l'agente lo dice e propone i primi passi da confermare, senza inventare rilievi.
+### Changed
+- With an empty project, or without what the role has to examine, the agent says so and proposes the first steps to confirm, without making up findings.
 
 ## 0.1.0 — 2026-11-15
 
-### Nuovo
-- Prima versione pubblicata: 56 agenti in cinque reparti, un prompt per agente e i tool `elenca_agenti` e `agente`.
+### Added
+- First published version: 56 agents in five departments, one prompt per agent and the `elenca_agenti` and `agente` tools.

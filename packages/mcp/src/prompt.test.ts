@@ -134,15 +134,15 @@ test("selectSquad: unknown names or an empty list are errors that name them", ()
   assert.throws(() => selectSquad(catalog, " , "), /--agents è vuoto/);
 });
 
-// F33: CHANGELOG.en.md is the English twin, with the same versions and dates and the same types in the same order.
-const KINDS = { "CHANGELOG.md": ["Nuovo", "Cambiato", "Corretto", "Incompatibile"], "CHANGELOG.en.md": ["Added", "Changed", "Fixed", "Breaking"] };
+// F33: the two changelogs are twins (since F59 CHANGELOG.md is English and CHANGELOG.it.md Italian), with the same versions and dates and the same types in the same order.
+const KINDS = { "CHANGELOG.it.md": ["Nuovo", "Cambiato", "Corretto", "Incompatibile"], "CHANGELOG.md": ["Added", "Changed", "Fixed", "Breaking"] };
 const changelogShape = (file: keyof typeof KINDS) => {
   const text = readFileSync(join(import.meta.dirname, "..", file), "utf8");
   return [...text.matchAll(/^(##|###) (.+)$|^- /gm)].map((m) => (m[1] === "###" ? KINDS[file].indexOf(m[2]!) : m[1] ? m[2]! : "-"));
 };
 
-test("CHANGELOG.md and CHANGELOG.en.md: the first entry is VERSION, every entry «## x.y.z — YYYY-MM-DD» with the allowed types, from 0.1.0", () => {
-  for (const file of ["CHANGELOG.md", "CHANGELOG.en.md"] as const) {
+test("CHANGELOG.md and CHANGELOG.it.md: the first entry is VERSION, every entry «## x.y.z — YYYY-MM-DD» with the allowed types, from 0.1.0", () => {
+  for (const file of ["CHANGELOG.md", "CHANGELOG.it.md"] as const) {
     const shape = changelogShape(file);
     const versions = shape.filter((x): x is string => typeof x === "string" && x !== "-");
     for (const line of versions) assert.match(line, /^\d+\.\d+\.\d+ — \d{4}-\d{2}-\d{2}$/, `${file}: ${line}`);
@@ -150,7 +150,7 @@ test("CHANGELOG.md and CHANGELOG.en.md: the first entry is VERSION, every entry 
     assert.equal(versions.at(-1)!.split(" ")[0], "0.1.0", file);
     assert.ok(!shape.includes(-1), `${file}: tipo sconosciuto`);
   }
-  assert.deepEqual(changelogShape("CHANGELOG.en.md"), changelogShape("CHANGELOG.md"));
+  assert.deepEqual(changelogShape("CHANGELOG.it.md"), changelogShape("CHANGELOG.md"));
 });
 
 // F24-08: an agent's text enters the context at every use. Since F25 the threshold is 10 KB (the user's decision of

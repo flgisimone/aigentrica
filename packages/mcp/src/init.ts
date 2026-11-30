@@ -1,14 +1,14 @@
-// `aigentrica-mcp init [cartella] [--name "Nome"] [--subagents] [--existing] [--no-reminder]` (F18, al posto di agentic-starter): crea un
-// progetto con la governance di AIgentrica. Copia starter/ (AGENTS, CONVENTIONS, plan/, audit/, docs/, CI), gli agents/ del
-// pacchetto e, solo con --subagents (F34-05), i subagent di .claude/agents/ con il nome del progetto e il tool agent del
-// server come primo passo; scrive .mcp.json con questo pacchetto a versione esatta e, fuori da un repository git, fa il
-// primo commit su main e lascia attivo develop. È l'unico comando che scrive: il server resta in sola lettura. Senza
-// --existing, se anche un solo file esiste già non scrive nulla.
+// `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing] [--no-reminder]` (F18, in place of agentic-starter):
+// creates a project with AIgentrica's governance. It copies starter/ (AGENTS, CONVENTIONS, plan/, audit/, docs/, CI), the
+// package's agents/ and, only with --subagents (F34-05), the subagents of .claude/agents/ with the project name and the
+// server's agent tool as first step; it writes .mcp.json with this package at an exact version and, outside a git
+// repository, makes the first commit on main and leaves develop checked out. It is the only command that writes: the
+// server stays read-only. Without --existing, if even one file already exists it writes nothing.
 // Since F32 in the chosen language (--lang, configuration or system): starter and subagents come from starter/<lang>/
 // (the subagents from starter/<lang>/.claude/agents/, F59); agents/ is copied whole, with both language folders.
-// Da F35 `--existing` porta le regole in un progetto già avviato: scrive solo i file che mancano, salta gli altri e li
-// elenca, non fa commit; il piano parte senza fasi (niente F0 «base tecnica») e niente CI, .nvmrc ed .env.example, che
-// sono la base tecnica di un progetto nuovo.
+// Since F35 `--existing` brings the rules into a project already under way: it writes only the missing files, skips the
+// others and lists them, makes no commit; the plan starts without phases (no F0 «technical base») and without CI, .nvmrc
+// and .env.example, which are the technical base of a new project.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -19,25 +19,25 @@ import { isLang, lang as serverLang, T, TEXTS, type Lang } from "./texts/index.t
 
 // starter/ and agents/ live at the repository root and, copied by prepack, at the package root.
 const STARTER_DIR = join(dirname(AGENTS_DIR), "starter");
-/** I subagent di AIgentrica nominano il progetto solo in questa frase, per lingua (lo controlla init.test.ts). */
+/** AIgentrica's subagents name the project only in this sentence, per language (init.test.ts checks it). */
 export const subagentProject = (lang: Lang, name = "AIgentrica") => TEXTS[lang].init.subagentProject(name);
-// npm non pubblica i file .gitignore: in starter/ si chiama gitignore (e non vale per il repository di AIgentrica).
+// npm does not publish .gitignore files: in starter/ it is called gitignore (and does not apply to AIgentrica's repository).
 const RENAMED: Record<string, string> = { gitignore: ".gitignore" };
 
 function filesIn(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile() && entry.name !== ".DS_Store")
-    // Percorsi con «/» anche su Windows: sono le chiavi dei file del progetto.
+    // Paths with «/» on Windows too: they are the keys of the project files.
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"))
     .sort();
 }
 
-// I tool del server che un subagent copiato con --subagents può chiamare: il nome «aigentrica» è quello di .mcp.json.
+// The server tools a subagent copied with --subagents may call: the name «aigentrica» is the one in .mcp.json.
 const SERVER_TOOLS = ["mcp__aigentrica__agent", "mcp__aigentrica__library"];
 
 /**
- * Un subagent copiato con --subagents (F34-05): i tool del server fra i `tools` e, prima del testo, il primo passo che
- * carica il suo agente con agent. Così passa dal server e il pannello lo mostra fra gli agenti in uso.
+ * A subagent copied with --subagents (F34-05): the server tools among its `tools` and, before the text, the first step
+ * that loads its agent with agent. So it goes through the server and the panel shows it among the agents in use.
  */
 export function serverSubagent(text: string, id: string, lang: Lang): string {
   const end = text.indexOf("\n---\n", 4) + "\n---\n".length;
@@ -46,9 +46,9 @@ export function serverSubagent(text: string, id: string, lang: Lang): string {
 }
 
 /**
- * Il comando dell'hook UserPromptSubmit (F39-01): Claude Code aggiunge al contesto ciò che stampa, a ogni richiesta.
- * node c'è perché avvia il server; lo stesso comando va in sh, PowerShell e cmd: il testo è fra virgolette singole
- * dentro le doppie, e i caratteri non ASCII diventano \uXXXX, che nessuna shell tocca.
+ * The command of the UserPromptSubmit hook (F39-01): Claude Code adds what it prints to the context, at every request.
+ * node is there because it starts the server; the same command works in sh, PowerShell and cmd: the text is in single
+ * quotes inside double ones, and non-ASCII characters become \uXXXX, which no shell touches.
  */
 export function reminderCommand(text: string): string {
   if (/['"$`%!\\]/.test(text)) throw new Error(`promemoria con caratteri della shell: ${text}`);
@@ -56,7 +56,7 @@ export function reminderCommand(text: string): string {
   return `node -e "console.log('${ascii}')"`;
 }
 
-/** I file del progetto nuovo, per percorso relativo, con i segnaposto già sostituiti; i subagent solo con `subagents`. */
+/** The files of the new project, by relative path, with the placeholders already replaced; subagents only with `subagents`. */
 export function projectFiles(name: string, path: string, date: string, platform: NodeJS.Platform = process.platform, lang: Lang = "it", subagents = false, reminder = true): Map<string, string> {
   const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
@@ -70,11 +70,11 @@ export function projectFiles(name: string, path: string, date: string, platform:
   for (const file of subagents ? filesIn(subagentDir) : []) {
     const text = readFileSync(join(subagentDir, file), "utf8").split(subagentProject(lang)).join(subagentProject(lang, name));
     const id = ids.get(/^name: ([\w-]+)$/m.exec(text)?.[1] ?? "");
-    if (!id) throw new Error(`subagent senza agente: ${file}`);
+    if (!id) throw new Error(`subagent without an agent: ${file}`);
     files.set(`.claude/agents/${file}`, serverSubagent(text, id, lang));
   }
-  // Su Windows npx è npx.cmd, che Claude Code non avvia senza cmd /c (F23).
-  // Da F29 il pannello parte di predefinito: niente --panel, così la configurazione salvata dell'utente vale anche qui.
+  // On Windows npx is npx.cmd, which Claude Code does not start without cmd /c (F23).
+  // Since F29 the panel starts by default: no --panel, so the user's saved configuration applies here too.
   const npx = ["-y", `@aigentrica/mcp@${VERSION}`];
   const server = platform === "win32" ? { command: "cmd", args: ["/c", "npx", ...npx] } : { command: "npx", args: npx };
   files.set(".mcp.json", `${JSON.stringify({ mcpServers: { aigentrica: server } }, null, 2)}\n`);
@@ -85,10 +85,10 @@ export function projectFiles(name: string, path: string, date: string, platform:
   return files;
 }
 
-// I file della base tecnica di un progetto nuovo: in un progetto avviato ci sono già, o li sceglie chi lo mantiene.
+// The technical base files of a new project: a project under way already has them, or its maintainers choose them.
 const NEW_ONLY = [/^\.github\//, /^\.nvmrc$/, /^\.env\.example$/, /^plan\/00-base\.md$/];
 
-/** I file di `init --existing`: niente base tecnica e un piano senza fasi, con l'indicazione di crearle. */
+/** The files of `init --existing`: no technical base and a plan without phases, with the hint to create them. */
 export function existingFiles(files: Map<string, string>, lang: Lang): Map<string, string> {
   const out = new Map([...files].filter(([file]) => !NEW_ONLY.some((pattern) => pattern.test(file))));
   const plan = out.get("plan/README.md")!
@@ -103,7 +103,7 @@ function git(dir: string, args: string[]): string {
   return execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
 
-// Repository nuovo solo se la cartella non è già dentro uno: un progetto creato in un monorepo resta del monorepo.
+// A new repository only if the folder is not already inside one: a project created in a monorepo stays in the monorepo.
 function initGit(dir: string): string {
   try {
     if (git(dir, ["rev-parse", "--is-inside-work-tree"]) === "true") return T.init.inRepo;
@@ -121,7 +121,7 @@ function initGit(dir: string): string {
   return T.init.committed;
 }
 
-// I file saltati per cartella: agents/ e .claude/agents/ contano decine di file, l'elenco resta di poche righe.
+// The skipped files per folder: agents/ and .claude/agents/ count dozens of files, the list stays a few lines long.
 function summarize(files: string[]): string {
   const groups = new Map<string, number>();
   for (const file of files) {
@@ -132,10 +132,10 @@ function summarize(files: string[]): string {
 }
 
 /**
- * Aggiunge il promemoria a `.claude/settings.json` di un progetto che c'è già (F44-08, comando `reminder`): crea il file
- * se manca, altrimenti aggiunge l'hook a `hooks.UserPromptSubmit` lasciando il resto com'è. Se il promemoria c'è già,
- * in una delle due lingue, non lo ripete. Un file che non è un oggetto JSON non si tocca. Il file riscritto tiene il
- * rientro (il primo della prima riga rientrata, 2 spazi se non ce n'è), il fine riga e l'a capo finale che aveva.
+ * Adds the reminder to `.claude/settings.json` of an existing project (F44-08, `reminder` command): it creates the file
+ * if missing, otherwise adds the hook to `hooks.UserPromptSubmit` leaving the rest as it is. If the reminder is already
+ * there, in either language, it does not repeat it. A file that is not a JSON object is not touched. The rewritten file
+ * keeps its indentation (the first of the first indented line, 2 spaces if there is none), line endings and final newline.
  */
 export function addReminder(dir: string, lang: Lang): "added" | "present" {
   const file = join(dir, ".claude", "settings.json");
@@ -170,7 +170,7 @@ export function addReminder(dir: string, lang: Lang): "added" | "present" {
   return "added";
 }
 
-/** `aigentrica-mcp reminder [cartella]`: il promemoria in un progetto già avviato; restituisce il codice di uscita. */
+/** `aigentrica-mcp reminder [folder]`: the reminder in an existing project; returns the exit code. */
 export function runReminder(args: string[]): number {
   try {
     const { values, positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
@@ -187,7 +187,7 @@ export function runReminder(args: string[]): number {
   }
 }
 
-/** Esegue il comando; restituisce il codice di uscita. */
+/** Runs the command; returns the exit code. */
 export function runInit(args: string[]): number {
   try {
     const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, "no-reminder": { type: "boolean" } }, allowPositionals: true });
@@ -197,7 +197,7 @@ export function runInit(args: string[]): number {
     const name = (values.name ?? basename(dir)).trim();
     if (!name || /\p{Cc}/u.test(name)) throw new Error(T.init.badName);
 
-    // La lingua è già quella del server (server.ts legge --lang prima di init): qui serve solo a scegliere i file.
+    // The language is already the server's (server.ts reads --lang before init): here it only selects the files.
     const all = projectFiles(name, dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"]);
     const files = values.existing ? existingFiles(all, serverLang) : all;
     const taken = [...files.keys()].filter((file) => existsSync(join(dir, file)));
@@ -208,7 +208,7 @@ export function runInit(args: string[]): number {
       writeFileSync(join(dir, file), text, { flag: "wx" });
     }
 
-    // Un CLAUDE.md dell'utente non importa l'AGENTS.md appena scritto: lo si dice, senza toccarlo.
+    // A user's CLAUDE.md does not import the AGENTS.md just written: say so, without touching it.
     const claude = [
       ...(taken.includes("CLAUDE.md") && !taken.includes("AGENTS.md") ? [T.init.importAgents] : []),
       ...(taken.includes(".claude/settings.json") ? [T.init.reminderSkipped] : []),

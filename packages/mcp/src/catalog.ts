@@ -1,16 +1,16 @@
-// Export pubblico «@aigentrica/mcp/catalog»: il catalogo letto dagli agents/ di questo pacchetto. Lo usa il sito, che vive
-// in un repository privato (F17) e installa il pacchetto a versione esatta. Non importa l'SDK né zod.
+// Public export «@aigentrica/mcp/catalog»: the catalogue read from this package's agents/. The site uses it: it lives
+// in a private repository (F17) and installs the package at an exact version. It imports neither the SDK nor zod.
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { loadCatalog as loadFrom, type Department, type Lang } from "../../catalog/src/index.ts";
 
 export { DEPARTMENTS, LANGS, type Lang, type Agent, type Department, type DepartmentCode, type DepartmentInfo, type Section } from "../../catalog/src/index.ts";
 
-// agents/ è in un punto fisso rispetto a questo file, senza risalire le cartelle: la cartella corrente è il progetto
-// dell'utente e non deve poter fornire un'altra agents/. Tre livelli sopra c'è agents/ sia da un clone
-// (packages/mcp/src → la root del repository) sia nel pacchetto (dist/mcp/src → la root del pacchetto, dove prepack
-// copia agents/). Il catalogo è importato per percorso relativo, così tsc lo compila dentro dist e il pacchetto non
-// dipende da @aigentrica/catalog.
+// agents/ is at a fixed place relative to this file, without walking up the folders: the current folder is the user's
+// project and must not be able to supply another agents/. Three levels up there is agents/ both from a clone
+// (packages/mcp/src → the repository root) and in the package (dist/mcp/src → the package root, where prepack
+// copies agents/). The catalogue is imported by relative path, so tsc compiles it into dist and the package does not
+// depend on @aigentrica/catalog.
 export const AGENTS_DIR = join(import.meta.dirname, "..", "..", "..", "agents");
 
 /** Departments and agents from the package's agents/, in the language `lang` (F59: agents/<agency>/<lang>/). */

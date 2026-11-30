@@ -1,16 +1,16 @@
-// Configurazione salvata (F29): le scelte del modulo in ~/.aigentrica/config.json, una per utente, valide dalla sessione
-// successiva. I flag del comando del server hanno la precedenza, chiave per chiave. È l'unico file che il server scrive,
-// e solo dopo il modulo; il contenuto è a schema fisso, senza percorsi, progetti o date (PRIV-CFG-01).
-// Il percorso viene solo da os.homedir(): nessuna variabile d'ambiente di AIgentrica lo sposta (SEC-CFG-01).
+// Saved configuration (F29): the form's choices in ~/.aigentrica/config.json, one per user, valid from the next
+// session. The flags of the server command take precedence, key by key. It is the only file the server writes, and
+// only after the form; the content has a fixed schema, without paths, projects or dates (PRIV-CFG-01).
+// The path comes only from os.homedir(): no AIgentrica environment variable moves it (SEC-CFG-01).
 import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isLang, T } from "./texts/index.ts";
 
 export interface Config {
-  /** Lingua dei testi (F32): «it», «en» o vuota per quella del sistema. */
+  /** Language of the texts (F32): «it», «en» or empty for the system one. */
   lang: string;
-  /** La squadra, come --agents; vuota o assente: tutti gli agenti. */
+  /** The team, like --agents; empty or missing: all agents. */
   agents: string;
   panel: boolean;
   ratings: boolean;
@@ -18,20 +18,20 @@ export interface Config {
 }
 export type ConfigKey = keyof Config;
 
-// Da F29 tutto acceso alla prima installazione (scelta dell'utente, 2026-11-21): pannello, valutazioni, avviso.
+// Since F29 everything on at the first installation (the user's choice, 2026-11-21): panel, ratings, notice.
 export const DEFAULTS: Config = { lang: "", agents: "", panel: true, ratings: true, updateCheck: true };
 export const MAX_CONFIG_BYTES = 4096;
 export const MAX_AGENTS = 500;
 export const KEYS = ["lang", "agents", "panel", "ratings", "updateCheck"] as const satisfies readonly ConfigKey[];
 
 export const configPath = (home = homedir()) => join(home, ".aigentrica", "config.json");
-/** Il percorso da mostrare all'utente, con ~ al posto della cartella personale. */
+/** The path to show the user, with ~ in place of the home folder. */
 export const shownPath = "~/.aigentrica/config.json";
 
 /**
- * Il cambio di nome (F54): se c'è solo ~/.agentrica/config.json lo copia in ~/.aigentrica, con gli stessi permessi di
- * writeConfig; il vecchio file resta. Il contenuto non si guarda qui: lo controlla readConfig come per ogni file.
- * ponytail: un errore (permessi, disco) si ignora e vale come file mancante; da togliere dopo la 1.x.
+ * The rename (F54): if there is only ~/.agentrica/config.json it copies it to ~/.aigentrica, with the same permissions
+ * as writeConfig; the old file stays. The content is not looked at here: readConfig checks it as for any file.
+ * ponytail: an error (permissions, disk) is ignored and counts as a missing file; to remove after 1.x.
  */
 export function migrateLegacyConfig(home = homedir()): void {
   const path = configPath(home);
@@ -47,8 +47,8 @@ export function migrateLegacyConfig(home = homedir()): void {
 }
 
 /**
- * Con il permission model di Node (--permission) il server legge e scrive il file solo se gli è permesso: senza
- * permesso niente lettura né modulo (SEC-CFG-04). Senza --permission, process.permission non c'è.
+ * With the Node permission model (--permission) the server reads and writes the file only if allowed: without
+ * permission no reading and no form (SEC-CFG-04). Without --permission, process.permission does not exist.
  */
 export function canUseConfig(path: string): boolean {
   const permission = (process as { permission?: { has(scope: string, reference?: string): boolean } }).permission;
@@ -57,7 +57,7 @@ export function canUseConfig(path: string): boolean {
   return permission.has("fs.read", dir) && permission.has("fs.write", dir);
 }
 
-/** Lettura stretta (SEC-CFG-02): solo version 1 e le chiavi note con il tipo giusto. Altrimenti undefined. */
+/** Strict reading (SEC-CFG-02): only version 1 and the known keys with the right type. Otherwise undefined. */
 export function parseConfig(raw: string): Config | undefined {
   if (Buffer.byteLength(raw) > MAX_CONFIG_BYTES) return undefined;
   let data: unknown;
@@ -83,7 +83,7 @@ const valid = (config: Config) => config.agents.length <= MAX_AGENTS && (config.
 
 export type ReadResult = { config: Config } | { missing: true } | { invalid: string };
 
-/** Il file salvato: mancante, valido o non valido (con il motivo, mai il contenuto). */
+/** The saved file: missing, valid or invalid (with the reason, never the content). */
 export function readConfig(path: string): ReadResult {
   try {
     if (statSync(path).size > MAX_CONFIG_BYTES) return { invalid: T.config.tooBig };
@@ -95,7 +95,7 @@ export function readConfig(path: string): ReadResult {
   }
 }
 
-/** Scrittura atomica (SEC-CFG-03): cartella 0700, file temporaneo 0600 nella stessa cartella, poi rename. */
+/** Atomic write (SEC-CFG-03): folder 0700, temporary file 0600 in the same folder, then rename. */
 export function writeConfig(path: string, config: Config): void {
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -107,11 +107,11 @@ export function writeConfig(path: string, config: Config): void {
 
 const SYSTEM = "system";
 
-/** I campi del modulo, senza quelli fissati da un flag; i valori proposti sono quelli di `base`. */
+/** The form fields, without those fixed by a flag; the proposed values are those of `base`. */
 export function configForm(base: Config, fixed: ReadonlySet<ConfigKey>) {
   const f = T.config.form;
   const fields = {
-    // Una scelta con «system» al posto del vuoto, che nel file resta "" (lingua del sistema).
+    // A choice with «system» in place of the empty value, which stays "" in the file (system language).
     lang: { type: "string" as const, title: f.lang, description: f.langHelp, enum: [SYSTEM, "it", "en"], enumNames: f.langNames, default: base.lang || SYSTEM },
     agents: { type: "string" as const, title: f.agents, description: f.agentsHelp, maxLength: MAX_AGENTS, default: base.agents },
     panel: { type: "boolean" as const, title: f.panel, description: f.panelHelp, default: base.panel },
@@ -121,7 +121,7 @@ export function configForm(base: Config, fixed: ReadonlySet<ConfigKey>) {
   return { type: "object" as const, properties: Object.fromEntries(KEYS.filter((key) => !fixed.has(key)).map((key) => [key, fields[key]])) };
 }
 
-/** Le risposte del modulo sopra `base` (SEC-CFG-05): un valore del tipo sbagliato rende tutto non valido. */
+/** The form answers on top of `base` (SEC-CFG-05): a value of the wrong type makes everything invalid. */
 export function parseConfigForm(base: Config, content: Record<string, unknown> | undefined): Config | undefined {
   const config = { ...base };
   for (const key of KEYS) {

@@ -1,21 +1,21 @@
-// `npm run study`: il rilevatore delle novità della biblioteca (F25-08). Legge i feed RSS o Atom e le release di
-// GitHub delle fonti ammesse (agents/*/sources.json), confronta con le date delle schede e stampa in Markdown il testo
-// della issue «Novità da studiare»: novità, schede scadute o in scadenza, fonti non lette. Nessun modello, nessuna
-// chiave: solo richieste GET a indirizzi di sources.json, con timeout e limite di dimensione; il contenuto scaricato
-// non viene mai eseguito. La GitHub Action settimanale (.github/workflows/study.yml) pubblica questo testo nella issue.
-// Uso: npm run study [-- --today AAAA-MM-GG]
+// `npm run study`: the library news detector (F25-08). It reads the RSS or Atom feeds and the GitHub releases of the
+// allowed sources (agents/*/sources.json), compares them with the card dates and prints in Markdown the text of the
+// «Library news to study» issue: news, cards expired or expiring, sources not read. No model, no key: only GET requests
+// to addresses in sources.json, with timeout and size limit; the downloaded content is never executed. The weekly
+// GitHub Action (.github/workflows/study.yml) publishes this text in the issue.
+// Usage: npm run study [-- --today YYYY-MM-DD]
 import { parseArgs } from "node:util";
 import { DEPARTMENTS, findAgentsDir, loadCatalog, loadSources } from "../packages/catalog/src/index.ts";
 import { isDate, type Source } from "../packages/catalog/src/library.ts";
 import { dueCards, newItems, parseFeed, parseReleases, redirectTarget, report, sinceFor, type Finding, type Item } from "./study-lib.ts";
 
 const TIMEOUT_MS = 15_000;
-// Alcuni feed portano il testo intero degli articoli (noyb, 2,5 MB a novembre 2026).
+// Some feeds carry the whole text of the articles (noyb, 2.5 MB in November 2026).
 const MAX_BYTES = 5_000_000;
 
 const MAX_REDIRECTS = 5;
 
-/** Scarica un feed: solo https, risposta 200 entro il timeout e il limite; ogni redirect resta nei domini della fonte. */
+/** Downloads a feed: only https, answer 200 within the timeout and the limit; every redirect stays in the source's domains. */
 async function download(source: Source): Promise<string> {
   let url = source.feed!;
   let response: Response;
@@ -31,7 +31,7 @@ async function download(source: Source): Promise<string> {
     url = redirectTarget(url, response.headers.get("location"), source.domains).href;
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  if (Number(response.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error("risposta oltre il limite");
+  if (Number(response.headers.get("content-length") ?? 0) > MAX_BYTES) throw new Error("answer over the limit");
   const reader = response.body?.getReader();
   if (!reader) return "";
   const chunks: Uint8Array[] = [];
@@ -42,7 +42,7 @@ async function download(source: Source): Promise<string> {
     size += value.byteLength;
     if (size > MAX_BYTES) {
       await reader.cancel();
-      throw new Error("risposta oltre il limite");
+      throw new Error("answer over the limit");
     }
     chunks.push(value);
   }
@@ -68,7 +68,7 @@ for (const info of DEPARTMENTS) {
   const department = catalog.find((d) => d.code === info.code)!;
   const sources = loadSources(dir, info).filter((s) => s.update !== "page");
   const finding: Finding = { department: `${info.code} — ${info.name}`, news: [], due: dueCards(department.library, today), failed: [] };
-  // Una fonte alla volta: poche richieste in tutto, nessun carico sulle fonti.
+  // One source at a time: few requests in all, no load on the sources.
   findings.push(finding);
   for (const source of sources) {
     try {

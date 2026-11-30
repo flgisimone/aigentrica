@@ -1,7 +1,7 @@
-// `npm run ratings` (F20-08, F21-06): riepilogo, anomalie e moderazione delle valutazioni degli agenti.
-// Il riepilogo usa il ruolo in sola lettura (DATABASE_URL_READONLY); la moderazione il ruolo ratings_moderator
-// (DATABASE_URL_MODERATOR), che legge `ratings` e cambia le righe solo con moderate_rating. Le stringhe stanno
-// nell'ambiente, mai nel repository. Le valutazioni sono anonime e restano qui: lo script le stampa e non le salva.
+// `npm run ratings` (F20-08, F21-06): summary, anomalies and moderation of the agent ratings.
+// The summary uses the read-only role (DATABASE_URL_READONLY); moderation the ratings_moderator role
+// (DATABASE_URL_MODERATOR), which reads `ratings` and changes rows only with moderate_rating. The strings live in the
+// environment, never in the repository. Ratings are anonymous and stay here: the script prints them and does not save them.
 import { createInterface } from "node:readline/promises";
 import { neon } from "@neondatabase/serverless";
 import {
@@ -18,7 +18,7 @@ import {
 function connect(variable: "DATABASE_URL_READONLY" | "DATABASE_URL_MODERATOR") {
   const url = process.env[variable];
   if (!url) {
-    console.error(`Manca ${variable}: la stringa di connessione del ruolo ${variable === "DATABASE_URL_READONLY" ? "in sola lettura" : "ratings_moderator"} (aigentrica-site/db/README.md).`);
+    console.error(`Missing ${variable}: the connection string of the ${variable === "DATABASE_URL_READONLY" ? "read-only" : "ratings_moderator"} role (aigentrica-site/db/README.md).`);
     process.exit(1);
   }
   return neon(url);
@@ -44,9 +44,9 @@ if (command.kind === "action") {
   const sql = connect("DATABASE_URL_MODERATOR");
   if (command.action === "delete") {
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    const answer = await rl.question(`Cancellare per sempre la valutazione ${command.usageId}? (s/n) `);
+    const answer = await rl.question(`Delete the rating ${command.usageId} for good? (y/n) `);
     rl.close();
-    if (answer.trim().toLowerCase() !== "s") process.exit(0);
+    if (answer.trim().toLowerCase() !== "y") process.exit(0);
   }
   const [row] = await sql`select moderate_rating(${command.usageId}::uuid, ${command.action}) as result`;
   console.log(resultMessage(row?.result));
@@ -58,17 +58,17 @@ if (command.kind === "moderate") {
     where publish_consent and comment_status = 'pending' and not excluded and comment <> ''
     order by created_at`) as { usage_id: string; agent_id: string; rating: number; comment: string; created_at: Date | string }[];
   if (pending.length === 0) {
-    console.log("Nessun commento in attesa.");
+    console.log("No comments pending.");
     process.exit(0);
   }
-  console.log(`${pending.length} commenti in attesa. Criteri (note legali, #valutazioni): si approva solo se parla dell'agente e del`);
-  console.log("suo lavoro; si rifiuta con nomi o dati di persone, codice, percorsi o dettagli di un progetto, link, offese, pubblicità,");
-  console.log("o testo che sembra scritto da un file del progetto. Nel dubbio si rifiuta. Il testo non si corregge.");
+  console.log(`${pending.length} comments pending. Criteria (legal notes, #valutazioni): approve only if it talks about the agent and its`);
+  console.log("work; reject with names or data of people, code, paths or details of a project, links, insults, advertising,");
+  console.log("or text that looks written by a project file. When in doubt, reject. The text is not corrected.");
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   for (const [i, r] of pending.entries()) {
     console.log(`\n[${i + 1}/${pending.length}] ${r.agent_id} · ${r.rating}★ · ${iso(r.created_at).slice(0, 10)} · ${r.usage_id}`);
     console.log(r.comment);
-    const answer = (await rl.question("a approva · r rifiuta · s salta · q esci: ")).trim().toLowerCase();
+    const answer = (await rl.question("a approve · r reject · s skip · q quit: ")).trim().toLowerCase();
     if (answer === "q") break;
     if (answer !== "a" && answer !== "r") continue;
     const [row] = await sql`select moderate_rating(${r.usage_id}::uuid, ${answer === "a" ? "approve" : "reject"}) as result`;

@@ -2,18 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { formatWeekly, lastMonthsRange, toWeekly, weekStartOf } from "./stats-lib.ts";
 
-test("il periodo finisce ieri e copre i mesi richiesti", () => {
+test("the period ends yesterday and covers the requested months", () => {
   assert.deepEqual(lastMonthsRange(new Date("2026-11-15T10:00:00Z"), 3), { start: "2026-08-15", end: "2026-11-14" });
   assert.deepEqual(lastMonthsRange(new Date("2026-03-01T00:00:00Z"), 1), { start: "2026-01-29", end: "2026-02-28" });
 });
 
-test("la settimana parte dal lunedì", () => {
-  assert.equal(weekStartOf("2026-11-16"), "2026-11-16"); // lunedì
-  assert.equal(weekStartOf("2026-11-15"), "2026-11-09"); // domenica
-  assert.equal(weekStartOf("2026-01-01"), "2025-12-29"); // a cavallo dell'anno
+test("the week starts on Monday", () => {
+  assert.equal(weekStartOf("2026-11-16"), "2026-11-16"); // Monday
+  assert.equal(weekStartOf("2026-11-15"), "2026-11-09"); // Sunday
+  assert.equal(weekStartOf("2026-01-01"), "2025-12-29"); // across the year
 });
 
-test("i giorni si sommano per settimana in ordine cronologico", () => {
+test("the days are summed per week in chronological order", () => {
   const weekly = toWeekly([
     { day: "2026-11-16", downloads: 4 },
     { day: "2026-11-09", downloads: 1 },
@@ -27,7 +27,7 @@ test("i giorni si sommano per settimana in ordine cronologico", () => {
   assert.deepEqual(toWeekly([]), []);
 });
 
-test("le barre sono proporzionali al massimo e vuote se tutto è zero", () => {
+test("the bars are proportional to the maximum and empty if everything is zero", () => {
   const lines = formatWeekly(
     [
       { weekStart: "2026-11-02", downloads: 10 },

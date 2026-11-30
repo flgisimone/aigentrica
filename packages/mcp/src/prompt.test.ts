@@ -15,7 +15,7 @@ test("findAgent: id senza distinguere maiuscole, sconosciuto → undefined", () 
   assert.equal(findAgent(catalog, ""), undefined);
 });
 
-test("agentText: cornice, regole comuni e file di ruolo nell'ordine, testi dal catalogo", () => {
+test("agentText: frame, common rules and role file in order, texts from the catalogue", () => {
   for (const department of catalog) {
     for (const agent of department.agents) {
       const text = agentText({ department, agent });
@@ -44,7 +44,7 @@ test("agentText: cornice, regole comuni e file di ruolo nell'ordine, testi dal c
   }
 });
 
-test("agentText: l'agente si presenta con nome in codice, ruolo e reparto, prima delle regole (F20-12)", () => {
+test("agentText: the agent introduces itself with code name, role and department, before the rules (F20-12)", () => {
   for (const department of catalog) {
     for (const agent of department.agents) {
       const text = agentText({ department, agent });
@@ -57,17 +57,17 @@ test("agentText: l'agente si presenta con nome in codice, ruolo e reparto, prima
   assert.equal(introLine(findAgent(catalog, "AISA-02")!), "AISA-02 · ALTAIR — Senior Software Architect, reparto AISA (AI Software)");
 });
 
-test("agentText: la proposta di valutazione c'è solo con le valutazioni attive", () => {
+test("agentText: the rating offer is there only with ratings on", () => {
   const found = findAgent(catalog, "AIWDA-08")!;
   assert.ok(!agentText(found).includes("rate_agent"));
   const text = agentText(found, undefined, { ratings: true });
   assert.match(text, /proponi all'utente di valutarti da 1 a 5 .*\(tool rate_agent, id AIWDA-08\), una volta sola in questa sessione/);
-  // In fondo, anche dopo il compito (F23-03).
+  // At the end, even after the task (F23-03).
   assert.ok(text.indexOf("rate_agent") > text.indexOf(`## Ruolo: ${found.agent.role}`));
   assert.ok(agentText(found, "Rivedi il menu.", { ratings: true }).endsWith("una volta sola in questa sessione; se rifiuta, non insistere.\n"));
 });
 
-test("promptName: id in minuscolo e nome breve del reparto, uno per agente", () => {
+test("promptName: lowercase id and short department name, one per agent", () => {
   assert.equal(promptName(findAgent(catalog, "AISA-02")!), "aisa-02-software");
   assert.equal(promptName(findAgent(catalog, "AIBPD-01")!), "aibpd-01-business");
   assert.equal(promptName(findAgent(catalog, "AICA-03")!), "aica-03-cybersecurity");
@@ -78,14 +78,14 @@ test("promptName: id in minuscolo e nome breve del reparto, uno per agente", () 
   for (const name of names) assert.match(name, /^[a-z]+-\d{2}-[a-z]+$/);
 });
 
-test("agentText: il compito va in fondo, vuoto si omette", () => {
+test("agentText: the task goes at the end, empty it is omitted", () => {
   const found = findAgent(catalog, "AISA-02")!;
   assert.ok(agentText(found, "  Rivedi i confini dei moduli.  ").endsWith("## Compito\n\nRivedi i confini dei moduli.\n"));
   assert.ok(!agentText(found, "   ").includes("## Compito"));
 });
 
-test("README del pacchetto e della radice (it, en): ogni comando @aigentrica/mcp@x.y.z ha VERSION", () => {
-  // Il sito confronta i suoi comandi con il README pubblicato: la 0.15.0 è uscita con quelli della 0.13.0 (F43).
+test("package and root README (it, en): every @aigentrica/mcp@x.y.z command has VERSION", () => {
+  // The site compares its commands with the published README: 0.15.0 came out with those of 0.13.0 (F43).
   for (const file of ["README.md", "README.it.md", "../../README.md", "../../README.it.md"]) {
     const text = readFileSync(join(import.meta.dirname, "..", file), "utf8");
     const versions = [...text.matchAll(/@aigentrica\/mcp@(\d+\.\d+\.\d+)/g)].map((m) => m[1]);
@@ -94,7 +94,7 @@ test("README del pacchetto e della radice (it, en): ogni comando @aigentrica/mcp
   }
 });
 
-test("VERSION e nome nel registro MCP uguali in package.json e server.json", () => {
+test("VERSION and MCP registry name equal in package.json and server.json", () => {
   const read = (file: string) => JSON.parse(readFileSync(join(import.meta.dirname, "..", file), "utf8"));
   const pkg = read("package.json") as { name: string; version: string; mcpName: string };
   const server = read("server.json") as { name: string; version: string; packages: { identifier: string; version: string }[] };
@@ -109,11 +109,11 @@ test("VERSION e nome nel registro MCP uguali in package.json e server.json", () 
 
 const ids = (squad: ReturnType<typeof selectSquad>) => squad.flatMap((d) => d.agents.map((a) => a.id));
 
-test("selectSquad: senza elenco tutto il catalogo", () => {
+test("selectSquad: without a list the whole catalogue", () => {
   assert.equal(ids(selectSquad(catalog)).length, 56);
 });
 
-test("selectSquad: agenti e reparti, maiuscole indifferenti, ordine del catalogo, niente doppioni", () => {
+test("selectSquad: agents and departments, case-insensitive, catalogue order, no duplicates", () => {
   const squad = selectSquad(catalog, " aiwda-08 , AISA,aisa-02,");
   assert.deepEqual(squad.map((d) => d.code), ["AISA", "AIWDA"]);
   assert.equal(squad[0]!.agents.length, 12);
@@ -121,27 +121,27 @@ test("selectSquad: agenti e reparti, maiuscole indifferenti, ordine del catalogo
   assert.equal(ids(squad).length, 13);
   assert.deepEqual(ids(selectSquad(catalog, "aica-03,aibpd-01")), ["AIBPD-01", "AICA-03"]);
 });
-test("selectSquad: i reparti della squadra non portano il direttore, che può essere fuori squadra", () => {
+test("selectSquad: the team's departments do not bring the director, who may be outside the team", () => {
   for (const squad of [selectSquad(catalog), selectSquad(catalog, "aica-03")]) {
     for (const department of squad) assert.ok(!("director" in department), department.code);
   }
 });
 
-test("selectSquad: nomi sconosciuti o elenco vuoto sono errori che li nominano", () => {
+test("selectSquad: unknown names or an empty list are errors that name them", () => {
   assert.throws(() => selectSquad(catalog, "aisa-02,aisa-99,xyz"), /sconosciuto in --agents: "aisa-99", "xyz"$/);
   assert.throws(() => selectSquad(catalog, "\u001b[31m"), /"\\u001b\[31m"/);
   assert.throws(() => selectSquad(catalog, ""), /--agents è vuoto/);
   assert.throws(() => selectSquad(catalog, " , "), /--agents è vuoto/);
 });
 
-// F33: CHANGELOG.en.md è il gemello inglese, con le stesse versioni e date e gli stessi tipi nello stesso ordine.
+// F33: CHANGELOG.en.md is the English twin, with the same versions and dates and the same types in the same order.
 const KINDS = { "CHANGELOG.md": ["Nuovo", "Cambiato", "Corretto", "Incompatibile"], "CHANGELOG.en.md": ["Added", "Changed", "Fixed", "Breaking"] };
 const changelogShape = (file: keyof typeof KINDS) => {
   const text = readFileSync(join(import.meta.dirname, "..", file), "utf8");
   return [...text.matchAll(/^(##|###) (.+)$|^- /gm)].map((m) => (m[1] === "###" ? KINDS[file].indexOf(m[2]!) : m[1] ? m[2]! : "-"));
 };
 
-test("CHANGELOG.md e CHANGELOG.en.md: la prima voce è VERSION, ogni voce «## x.y.z — AAAA-MM-GG» con i tipi ammessi, dalla 0.1.0", () => {
+test("CHANGELOG.md and CHANGELOG.en.md: the first entry is VERSION, every entry «## x.y.z — YYYY-MM-DD» with the allowed types, from 0.1.0", () => {
   for (const file of ["CHANGELOG.md", "CHANGELOG.en.md"] as const) {
     const shape = changelogShape(file);
     const versions = shape.filter((x): x is string => typeof x === "string" && x !== "-");
@@ -153,9 +153,9 @@ test("CHANGELOG.md e CHANGELOG.en.md: la prima voce è VERSION, ogni voce «## x
   assert.deepEqual(changelogShape("CHANGELOG.en.md"), changelogShape("CHANGELOG.md"));
 });
 
-// F24-08: il testo di un agente entra nel contesto a ogni uso. Da F25 la soglia è di 10 KB (decisione dell'utente del
-// 2026-11-19): l'indice della biblioteca aggiunge circa 0,8 KB e circa 60 byte per scheda. Chi la supera la cambia con una decisione.
-test("agentText: nessun agente supera i 10 KB, con la proposta di valutazione e la biblioteca", () => {
+// F24-08: an agent's text enters the context at every use. Since F25 the threshold is 10 KB (the user's decision of
+// 2026-11-19): the library index adds about 0.8 KB and about 60 bytes per card. Whoever exceeds it changes it with a decision.
+test("agentText: no agent exceeds 10 KB, with the rating offer and the library", () => {
   const big = selectSquad(catalog).flatMap((department) =>
     department.agents.map((agent) => ({ id: agent.id, bytes: Buffer.byteLength(agentText({ department, agent }, undefined, { ratings: true })) })),
   );
@@ -163,9 +163,9 @@ test("agentText: nessun agente supera i 10 KB, con la proposta di valutazione e 
   assert.deepEqual(big.filter((a) => a.bytes > 10_240), []);
 });
 
-// F24-06: il modello consigliato viene dal catalogo, solo per i ruoli misurati; i subagent di .claude/agents/ (copiati
-// anche da init) hanno lo stesso modello del catalogo per il loro file di ruolo.
-test("modelAdvice: modello consigliato solo per i ruoli misurati, nel testo dell'agente", () => {
+// F24-06: the recommended model comes from the catalogue, only for measured roles; the subagents of .claude/agents/
+// (also copied by init) have the same model as the catalogue for their role file.
+test("modelAdvice: recommended model only for measured roles, in the agent text", () => {
   const qa = findAgent(catalog, "aisa-08")!;
   assert.equal(qa.agent.model, "haiku");
   assert.match(agentText(qa), /Modello consigliato: Haiku, misurato sui casi di prova di AIgentrica\. Se il progetto ha i subagent di AIgentrica \(init --subagents\)/);
@@ -174,7 +174,7 @@ test("modelAdvice: modello consigliato solo per i ruoli misurati, nel testo dell
   assert.equal(modelAdvice(architect.agent), undefined);
   assert.doesNotMatch(agentText(architect), /Modello consigliato/);
   const measured = catalog.flatMap((d) => d.agents.filter((a) => a.model !== "inherit").map((a) => `${a.id}:${a.model}`));
-  // F24 (2026-11-19-modelli.md), F37 (2026-11-23-ondata-1.md), F49 (2026-11-27-ondata-2.md), F50 (2026-11-27-ondata-3.md) e F51 (2026-11-27-ondata-4.md): solo i ruoli che superano la soglia.
+  // F24 (2026-11-19-modelli.md), F37 (2026-11-23-ondata-1.md), F49 (2026-11-27-ondata-2.md), F50 (2026-11-27-ondata-3.md) and F51 (2026-11-27-ondata-4.md): only the roles that pass the threshold.
   assert.deepEqual(measured, [
     ...["AIBPD-02", "AIBPD-03", "AIBPD-04", "AIBPD-05", "AIBPD-06", "AIBPD-07"].map((id) => `${id}:sonnet`),
     ...["AIBPD-08", "AIBPD-09", "AIBPD-10", "AIBPD-11", "AIBPD-12"].map((id) => `${id}:sonnet`),
@@ -186,7 +186,7 @@ test("modelAdvice: modello consigliato solo per i ruoli misurati, nel testo dell
   ]);
 });
 
-test("resoconto: con il pannello il testo chiede il tool report, prima della valutazione", () => {
+test("report: with the panel the text asks for the report tool, before the rating", () => {
   const qa = findAgent(catalog, "aisa-08")!;
   assert.doesNotMatch(agentText(qa), /tool report/);
   const text = agentText(qa, "Prova", { report: true, ratings: true });
@@ -194,7 +194,7 @@ test("resoconto: con il pannello il testo chiede il tool report, prima della val
   assert.ok(text.indexOf("## Resoconto") < text.indexOf("## Valutazione"));
 });
 
-test("gerarchia (F34-04): il direttore coordina, lo specialista riporta al direttore o, fuori squadra, all'utente", () => {
+test("hierarchy (F34-04): the director coordinates, the specialist reports to the director or, outside the team, to the user", () => {
   assert.match(agentText(findAgent(catalog, "aisa-01")!), /Sei il direttore del reparto: .*department AISA/);
   assert.match(agentText(findAgent(catalog, "aiwda-08")!), /Riporti a AIWDA-01 · [A-Z]+, il direttore del reparto: .*agent \(id AIWDA-01\)/);
   const alone = findAgent(selectSquad(loadCatalog(), "aiwda-08"), "aiwda-08")!;
@@ -218,7 +218,7 @@ test("subagents: model: equal to the catalogue's recommended model for the role 
   }
 });
 
-test("libraryIndex: una riga per scheda del reparto, ruolo e scadenza segnati, prima del compito", () => {
+test("libraryIndex: one line per department card, role and expiry marked, before the task", () => {
   const found = findAgent(catalog, "AISA-08")!;
   const [heading, intro, list] = libraryIndex(found, "2026-11-19");
   assert.equal(heading, "## Biblioteca del reparto");
@@ -235,7 +235,7 @@ test("libraryIndex: una riga per scheda del reparto, ruolo e scadenza segnati, p
   assert.deepEqual(libraryIndex(empty, "2026-11-19"), []);
 });
 
-test("cardText: fonte con livello e date, niente URL, avviso se scaduta", () => {
+test("cardText: source with level and dates, no URL, notice if expired", () => {
   for (const department of catalog) {
     for (const card of department.library) {
       const text = cardText(card, card.verified);
@@ -248,8 +248,8 @@ test("cardText: fonte con livello e date, niente URL, avviso se scaduta", () => 
   assert.match(cardText(card, "2099-01-01"), /Scaduta: verificala sulla fonte/);
 });
 
-// F40-07: i componenti di --sizes vengono da agentParts; la loro somma è il testo intero, per ogni agente e lingua.
-test("agentSizes: la somma dei componenti è la lunghezza del testo, in italiano e in inglese", () => {
+// F40-07: the --sizes components come from agentParts; their sum is the whole text, for every agent and language.
+test("agentSizes: the sum of the components is the text length, in Italian and in English", () => {
   const variants = [
     [undefined, {}],
     ["Compito «è»", { ratings: true, report: true }],
@@ -276,7 +276,7 @@ test("agentSizes: la somma dei componenti è la lunghezza del testo, in italiano
   }
 });
 
-// F41-01, 04 e 06: con le regole già inviate, al loro posto e al posto dell'indice un riferimento; il resto non cambia.
+// F41-01, 04 and 06: with the rules already sent, a reference in their place and in place of the index; the rest does not change.
 test("known: regole e indice come riferimento, cornice, ruolo, compito e chiusura identici, nelle due lingue", () => {
   try {
     for (const lang of ["it", "en"] as const) {
@@ -291,12 +291,12 @@ test("known: regole e indice come riferimento, cornice, ruolo, compito e chiusur
           for (const c of ["frame", "role", "task", "closing"] as const) assert.equal(knownSizes[c], fullSizes[c], `${lang} ${agent.id} ${c}`);
           assert.ok(knownSizes.rules < fullSizes.rules / 5, `${lang} ${agent.id}`);
           assert.ok(knownSizes.library <= fullSizes.library, `${lang} ${agent.id}`);
-          // Le regole intere non ci sono più; il file di ruolo, con i suoi limiti e le regole di sicurezza, sì.
+          // The full rules are gone; the role file, with its limits and security rules, is still there.
           for (const section of department.rules.sections) assert.ok(!known.includes(section.body), `${lang} ${agent.id} ${section.heading}`);
           for (const section of agent.sections) assert.ok(known.includes(`### ${section.heading}\n\n${section.body}`), `${lang} ${agent.id} ${section.heading}`);
           assert.ok(known.includes(`${agent.id}`) && /full_rules true/.test(known), `${lang} ${agent.id}`);
           assert.ok(known.includes(department.code), `${lang} ${agent.id}`);
-          // Le schede del ruolo restano nominate.
+          // The role's cards stay named.
           for (const card of department.library.filter((c) => c.roles.includes(agent.id))) assert.ok(known.includes(card.id), `${lang} ${agent.id} ${card.id}`);
           assert.equal(agentText(found, "Compito", { ...options, known: false }), full);
         }
@@ -307,9 +307,9 @@ test("known: regole e indice come riferimento, cornice, ruolo, compito e chiusur
   }
 });
 
-// Rilievo di F40 (P2), decisione dell'utente del 2026-11-25: oltre 12 KB con tutto il catalogo si riapre la selezione
-// con metadati e ricerca (decisione «Roadmap consolidata» del piano). Chi la supera apre quella fase.
-test("list_agents: tutto il catalogo entro 12 KB, nelle due lingue", () => {
+// F40 finding (P2), the user's decision of 2026-11-25: beyond 12 KB with the whole catalogue the selection with
+// metadata and search is reopened (the plan's «Consolidated roadmap» decision). Whoever exceeds it opens that phase.
+test("list_agents: the whole catalogue within 12 KB, in both languages", () => {
   try {
     for (const lang of ["it", "en"] as const) {
       setLang(lang);

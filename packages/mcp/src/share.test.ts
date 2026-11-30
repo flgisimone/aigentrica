@@ -1,4 +1,4 @@
-// Invio dei totali di token (F27): parte solo con il codice dell'anteprima e manda esattamente quelle righe.
+// Sending the token totals (F27): it starts only with the preview code and sends exactly those rows.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createShare, sharePreviewText } from "./share.ts";
@@ -15,7 +15,7 @@ function fakeFetch(status: number) {
   return { calls, fetch };
 }
 
-test("draft e confirm: invia esattamente l'anteprima, una volta sola", async () => {
+test("draft and confirm: sends exactly the preview, only once", async () => {
   const { calls, fetch } = fakeFetch(201);
   const share = createShare({ version: "0.7.0", url: "http://127.0.0.1:1/api/usage", fetch });
   const { code, payload } = share.draft([row]);
@@ -23,7 +23,7 @@ test("draft e confirm: invia esattamente l'anteprima, una volta sola", async () 
   assert.deepEqual(await share.confirm(code), { ok: true, rows: 1 });
   assert.deepEqual(calls, [{ url: "http://127.0.0.1:1/api/usage", body: payload }]);
   assert.deepEqual(payload, { mcpVersion: "0.7.0", rows: [row] });
-  assert.equal((await share.confirm(code)).ok, false, "il codice vale una volta");
+  assert.equal((await share.confirm(code)).ok, false, "the code works once");
   assert.equal(calls.length, 1);
 });
 
@@ -48,7 +48,7 @@ test("confirm: codice scaduto, nessuna riga, limite, dati respinti, rete assente
   assert.match(failed.ok ? "" : failed.message, /non è raggiungibile/);
 });
 
-test("sharePreviewText: ogni riga, l'avviso con l'informativa e il codice", () => {
+test("sharePreviewText: every row, the notice with the privacy policy and the code", () => {
   const text = sharePreviewText("0123abcd", { mcpVersion: "0.7.0", rows: [row] }, 2);
   assert.match(text, /1 righe, ultimi 30 giorni, versione 0\.7\.0/);
   assert.match(text, /- 2026-11-18 · AISA-02 · sonnet · medium: ingresso 12\.000, uscita 30, letti dalla cache 5, scritti in cache 0/);

@@ -1,11 +1,11 @@
-// L'export «@aigentrica/mcp/catalog» (F17): legge gli agents/ del pacchetto e package.json punta ai file che tsc produce.
+// The «@aigentrica/mcp/catalog» export (F17): it reads the package's agents/ and package.json points to the files tsc produces.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
 
-test("loadCatalog: gli agents/ tre livelli sopra, cinque reparti e 56 agenti", () => {
+test("loadCatalog: agents/ three levels up, five departments and 56 agents", () => {
   assert.equal(AGENTS_DIR, join(import.meta.dirname, "..", "..", "..", "agents"));
   const catalog = loadCatalog();
   assert.equal(catalog.length, 5);
@@ -22,7 +22,7 @@ test("exports: ./catalog porta a JavaScript e tipi di src/catalog.ts dentro dist
   assert.ok(pkg.files.includes("dist") && pkg.files.includes("agents"));
 });
 
-test("subagentIds: ognuno dei 56 subagent porta al suo agente", () => {
+test("subagentIds: each of the 56 subagents leads to its agent", () => {
   for (const lang of ["it", "en"] as const) {
     const ids = subagentIds(loadCatalog(), subagentsDir(lang));
     assert.equal(ids.size, 56, lang);

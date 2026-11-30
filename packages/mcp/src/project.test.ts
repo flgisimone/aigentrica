@@ -18,7 +18,7 @@ const write = (path: string, text: string) => {
   writeFileSync(join(root, path), text);
 };
 
-test("senza plan/ il pannello dà un'informazione con le due strade, non un problema (F35)", () => {
+test("without plan/ the panel gives information with the two ways, not a problem (F35)", () => {
   const empty = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-empty-")));
   const plan = readPlan(empty);
   const noPlanIssues = checkProject(empty);
@@ -36,11 +36,11 @@ test("senza plan/ il pannello dà un'informazione con le due strade, non un prob
   assert.deepEqual(noPhasesIssues, []);
   assert.match(plan.notice!, /init --existing.*Crea il piano del progetto dal codice esistente/);
   assert.match(noPhases.notice!, /non ha ancora fasi/);
-  assert.equal(noTable.notice, null, "un README senza la tabella «Fasi» resta un problema di formato");
+  assert.equal(noTable.notice, null, "a README without the «Fasi» table stays a format problem");
   assert.match(noTableIssues[0]!.message, /manca la tabella «## Fasi»/);
 });
 
-test("fasi, fase aperta con backlog e criteri, rilievi di fasi e audit", () => {
+test("phases, open phase with backlog and criteria, findings from phases and audits", () => {
   write(
     "plan/README.md",
     [
@@ -49,7 +49,7 @@ test("fasi, fase aperta con backlog e criteri, rilievi di fasi e audit", () => {
       "",
       "| Fase | File | Contenuto | Stato |",
       "|---|---|---|---|",
-      // Lo stato vale per la prima parola: «completata (0.1.0)» è chiusa (F46-UX-01).
+      // The status counts by its first word: «completata (0.1.0)» is closed (F46-UX-01).
       "| F0 | [00-base.md](00-base.md) | Base | completata (0.1.0) |",
       "| F1 | [01-uno.md](01-uno.md) | Prima | aperta |",
       "| F2 | [../fuori.md](../fuori.md) | Fuori | da aprire |",
@@ -80,7 +80,7 @@ test("fasi, fase aperta con backlog e criteri, rilievi di fasi e audit", () => {
 
   const plan = readPlan(root);
   assert.equal(plan.phases.length, 3);
-  assert.equal(plan.phases[2]!.file, null, "un percorso che risale non è un file di fase");
+  assert.equal(plan.phases[2]!.file, null, "a path that walks up is not a phase file");
   assert.deepEqual(plan.openPhase, {
     id: "F1",
     title: "F1 — Prima",
@@ -99,7 +99,7 @@ test("fasi, fase aperta con backlog e criteri, rilievi di fasi e audit", () => {
   ]);
 });
 
-test("un file di fase che è un link fuori dal progetto non si legge", () => {
+test("a phase file that is a link outside the project is not read", () => {
   writeFileSync(join(outside, "segreto.md"), "# Segreto\n## Rilievi aperti\n- P0: segreto\n");
   write("plan/README.md", "## Fasi\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F9 | [09-link.md](09-link.md) | Link | aperta |\n");
   symlinkSync(join(outside, "segreto.md"), join(root, "plan", "09-link.md"));
@@ -111,8 +111,8 @@ test("un file di fase che è un link fuori dal progetto non si legge", () => {
   assert.match(issue!.message, /non si può leggere: è un link fuori dalla cartella del progetto/);
 });
 
-// Il piano di AIgentrica sta da F56 nel repository del sito, che lo controlla con `aigentrica-mcp check` nel suo verify.
-test("il piano del modello starter/ si legge senza problemi, git di questo repository sì", async () => {
+// Since F56 AIgentrica's plan is in the site repository, which checks it with `aigentrica-mcp check` in its verify.
+test("the starter/ template plan reads without problems, this repository's git too", async () => {
   const repo = realpathSync(join(import.meta.dirname, "..", "..", ".."));
   for (const starter of [join(repo, "starter", "it"), join(repo, "starter", "en")]) {
     assert.deepEqual(checkProject(starter), [], `${starter}: plan/ e audit/ passano il controllo (F42)`);

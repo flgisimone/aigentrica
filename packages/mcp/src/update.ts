@@ -1,7 +1,7 @@
-// Controllo della versione nuova (F23): all'avvio una GET ai dist-tag di @aigentrica/mcp sul registro npm, senza
-// parametri né dati. La risposta è un dato esterno: se ne legge al più MAX_BYTES, si accetta solo una versione semver
-// x.y.z e nel testo per il modello entra solo quella. Rete assente o negata, timeout, risposta strana: niente avviso.
-// La versione resta fissata: l'avviso dice solo come aggiornare. --no-update-check lo spegne.
+// New version check (F23): at startup a GET of the @aigentrica/mcp dist-tags on the npm registry, without parameters
+// or data. The answer is external data: at most MAX_BYTES of it are read, only an x.y.z semver version is accepted and
+// only that enters the text for the model. Network missing or denied, timeout, odd answer: no notice.
+// The version stays pinned: the notice only says how to update. --no-update-check turns it off.
 
 import { T } from "./texts/index.ts";
 
@@ -10,7 +10,7 @@ const TIMEOUT_MS = 3_000;
 const MAX_BYTES = 4_096;
 const SEMVER = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/;
 
-/** Come è installato il server: dalla cartella globale di npm (`install`), dalla cache di npx (`add`, `init`) o da un clone. */
+/** How the server is installed: from npm's global folder (`install`), from the npx cache (`add`, `init`) or from a clone. */
 export type InstallKind = "global" | "npx" | "source";
 
 export function installKind(serverPath: string): InstallKind {
@@ -19,7 +19,7 @@ export function installKind(serverPath: string): InstallKind {
   return "source";
 }
 
-/** true se `latest` è una versione x.y.z più nuova di `current`. */
+/** true if `latest` is an x.y.z version newer than `current`. */
 export function isNewer(latest: string, current: string): boolean {
   const a = SEMVER.exec(latest);
   const b = SEMVER.exec(current);
@@ -31,7 +31,7 @@ export function isNewer(latest: string, current: string): boolean {
   return false;
 }
 
-/** La versione `latest` del registro, o undefined per qualunque problema. */
+/** The registry's `latest` version, or undefined for any problem. */
 export async function fetchLatest(url: string = REGISTRY_URL, doFetch: typeof fetch = fetch): Promise<string | undefined> {
   try {
     const response = await doFetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -57,7 +57,7 @@ export async function fetchLatest(url: string = REGISTRY_URL, doFetch: typeof fe
   }
 }
 
-/** L'avviso per l'utente (anche nel banner del pannello), con il comando giusto per come è installato il server. */
+/** The notice for the user (in the panel banner too), with the right command for how the server is installed. */
 export function updateMessage(current: string, latest: string, kind: InstallKind): string {
   const how = kind === "global" ? T.update.global(latest) : kind === "npx" ? T.update.npx(latest) : T.update.source;
   return T.update.message(latest, current, how);

@@ -1,12 +1,12 @@
-// `aigentrica-mcp add` e `aigentrica-mcp install` (F23): registrano il server in Claude Code con un solo comando, uguale su
-// Mac, Windows e Linux. Chiamano `claude mcp add` (e per install `npm install -g`) senza shell, con gli argomenti in un
-// array: niente quoting di PowerShell, cmd, zsh o bash. La versione è sempre quella di questo pacchetto, fissata.
-// - add: il server parte con npx (su Windows `cmd /c npx`, perché npx è npx.cmd); ambito user, --project o --local.
-// - install: installa questa versione con npm -g e registra `node <cartella globale>/…/server.js` con ambito user.
-// Una registrazione con lo stesso nome nello stesso ambito si sostituisce: rilanciare con una versione nuova aggiorna.
-// Se mancano Node ≥ 22, npm o claude, lo dice e stampa i comandi da lanciare a mano.
-// Se AIgentrica è registrato anche in un altro ambito, lo dice dopo la registrazione (F30-08): Claude Code usa quello
-// più vicino al progetto e l'utente vedrebbe due comandi diversi.
+// `aigentrica-mcp add` and `aigentrica-mcp install` (F23): they register the server in Claude Code with a single command,
+// the same on Mac, Windows and Linux. They call `claude mcp add` (and for install `npm install -g`) without a shell, with
+// the arguments in an array: no PowerShell, cmd, zsh or bash quoting. The version is always this package's, pinned.
+// - add: the server starts with npx (on Windows `cmd /c npx`, because npx is npx.cmd); user scope, --project or --local.
+// - install: installs this version with npm -g and registers `node <global folder>/…/server.js` with user scope.
+// A registration with the same name in the same scope is replaced: running again with a new version updates it.
+// If Node ≥ 22, npm or claude are missing, it says so and prints the commands to run by hand.
+// If AIgentrica is also registered in another scope, it says so after the registration (F30-08): Claude Code uses the
+// one closest to the project and the user would see two different commands.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -16,7 +16,7 @@ import { VERSION } from "./prompt.ts";
 import { isLang, T } from "./texts/index.ts";
 
 const NAME = "aigentrica";
-// Il nome di prima di F54: la sua voce nello stesso ambito si toglie, in un altro ambito si segnala.
+// The name before F54: its entry in the same scope is removed, in another scope it is reported.
 const LEGACY = "agentrica";
 const PACKAGE = `@aigentrica/mcp@${VERSION}`;
 const SERVER_IN_PACKAGE = ["@aigentrica", "mcp", "dist", "mcp", "src", "server.js"];
@@ -26,7 +26,7 @@ export interface RunResult {
   status: number | null;
   stdout: string;
   stderr: string;
-  /** Il programma non c'è (ENOENT). */
+  /** The program is missing (ENOENT). */
   missing?: boolean;
 }
 export interface SetupDeps {
@@ -35,16 +35,16 @@ export interface SetupDeps {
   run(command: string, args: string[]): RunResult;
   exists(path: string): boolean;
   out(text: string): void;
-  /** Gli ambiti in cui un server con quel nome è già registrato in Claude Code; assente nei test che non lo usano. */
+  /** The scopes in which a server with that name is already registered in Claude Code; absent in the tests that do not use it. */
   registered?(name: string): Scope[];
 }
 
 /**
- * Su Windows npm e (se installato con npm) claude sono file .cmd, che Node non avvia senza shell: si passa da
- * cmd.exe con ogni argomento fra virgolette. Gli argomenti sono nostri; con " o % (che cmd espande anche fra
- * virgolette) il comando non parte e si stampa quello da lanciare a mano.
- * Il nome del comando resta senza virgolette: con `"npm"` cmd dà al .cmd un %~dp0 sbagliato (la cartella corrente
- * invece della sua), e npm.cmd cerca node_modules\npm\bin\npm-cli.js nel progetto dell'utente.
+ * On Windows npm and (if installed with npm) claude are .cmd files, which Node does not start without a shell: they go
+ * through cmd.exe with every argument in quotes. The arguments are ours; with " or % (which cmd expands even inside
+ * quotes) the command does not start and the one to run by hand is printed.
+ * The command name stays without quotes: with `"npm"` cmd gives the .cmd a wrong %~dp0 (the current folder instead of
+ * its own), and npm.cmd looks for node_modules\npm\bin\npm-cli.js in the user's project.
  */
 export function cmdLine(command: string, args: string[]): string | undefined {
   if (!/^[A-Za-z0-9._-]+$/.test(command) || args.some((arg) => /["%\r\n]/.test(arg))) return undefined;
@@ -59,16 +59,16 @@ function realRun(platform: NodeJS.Platform) {
     const line = cmdLine(command, args);
     if (!line) return { status: null, stdout: "", stderr: "", missing: true };
     const viaCmd = spawnSync("cmd.exe", ["/d", "/s", "/c", line], { encoding: "utf8", windowsVerbatimArguments: true });
-    // cmd risponde 9009 quando il comando non esiste.
+    // cmd answers 9009 when the command does not exist.
     return { status: viaCmd.status, stdout: viaCmd.stdout ?? "", stderr: viaCmd.stderr ?? "", missing: viaCmd.status === 9009 };
   };
 }
 
 /**
- * Gli ambiti con una voce «aigentrica» nei file di Claude Code: `mcpServers` di ~/.claude.json (user), della cartella
- * corrente in `projects` dello stesso file (local) e di ./.mcp.json (project). Un file illeggibile non conta.
- * ponytail: non segue CLAUDE_CONFIG_DIR, un cambio di formato di Claude Code né, su Windows, una chiave di `projects` scritta
- * in altra forma (barre /): l'avviso è un aiuto, non un controllo; da rivedere con la prova su Windows (F23-10).
+ * The scopes with an «aigentrica» entry in Claude Code's files: `mcpServers` of ~/.claude.json (user), of the current
+ * folder in `projects` of the same file (local) and of ./.mcp.json (project). An unreadable file does not count.
+ * ponytail: it does not follow CLAUDE_CONFIG_DIR, a change of Claude Code's format or, on Windows, a `projects` key written
+ * in another form (/ slashes): the warning is a help, not a check; to review with the Windows test (F23-10).
  */
 export function registeredScopes(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8"), name = NAME): Scope[] {
   const json = (path: string): Record<string, unknown> | undefined => {
@@ -99,17 +99,17 @@ const REAL: SetupDeps = {
   registered: (name) => registeredScopes(homedir(), process.cwd(), undefined, name),
 };
 
-/** Il comando con cui il client avvia il server. */
+/** The command the client starts the server with. */
 export function serverCommand(mode: "add" | "install", platform: NodeJS.Platform, flags: string[], globalRoot = ""): string[] {
   if (mode === "install") return ["node", join(globalRoot, ...SERVER_IN_PACKAGE), ...flags];
   const npx = ["npx", "-y", PACKAGE, ...flags];
   return platform === "win32" ? ["cmd", "/c", ...npx] : npx;
 }
 
-/** Il comando da scrivere nel terminale, per i messaggi: gli argomenti con spazi fra virgolette. */
+/** The command to type in the terminal, for the messages: the arguments with spaces in quotes. */
 const shown = (args: string[]) => args.map((arg) => (/[\s"]/.test(arg) ? `"${arg}"` : arg)).join(" ");
 
-/** Esegue il comando; restituisce il codice di uscita. */
+/** Runs the command; returns the exit code. */
 export function runSetup(mode: "add" | "install", args: string[], deps: SetupDeps = REAL): number {
   const say = (line = "") => deps.out(`${line}\n`);
   let scope: Scope = "user";
@@ -127,7 +127,7 @@ export function runSetup(mode: "add" | "install", args: string[], deps: SetupDep
         "no-panel": { type: "boolean" },
         "no-ratings": { type: "boolean" },
         "no-update-check": { type: "boolean" },
-        // ponytail: --from installa da un .tgz di npm pack, per provare install prima del rilascio (F23-10).
+        // ponytail: --from installs from an npm pack .tgz, to try install before the release (F23-10).
         from: { type: "string" },
       },
     });

@@ -1,5 +1,5 @@
-// Difese del pannello locale e giro completo con un client MCP vero: ask_user, risposta dalla pagina, risultato al client.
-// Il browser non si apre: il server gira con un PATH vuoto, quindi open/xdg-open non si trovano (errore ignorato).
+// Defences of the local panel and a full round with a real MCP client: ask_user, answer from the page, result to the client.
+// The browser does not open: the server runs with an empty PATH, so open/xdg-open are not found (error ignored).
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
@@ -22,7 +22,7 @@ interface Reply {
   body: string;
 }
 
-/** Richiesta HTTP con header liberi (fetch non lascia cambiare Host). */
+/** HTTP request with free headers (fetch does not let Host change). */
 function call(url: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<Reply> {
   return new Promise((resolve, reject) => {
     const req = request(url, { method: options.method ?? "GET", headers: options.headers }, (res) => {
@@ -35,7 +35,7 @@ function call(url: string, options: { method?: string; headers?: Record<string, 
   });
 }
 
-/** Apre la sessione con il token e restituisce il cookie. */
+/** Opens the session with the token and returns the cookie. */
 async function login(url: string): Promise<string> {
   const reply = await call(url);
   assert.equal(reply.status, 303);
@@ -54,7 +54,7 @@ const question = {
   multiple: false,
 };
 
-test("parseAnswer accetta solo etichette della domanda, una sola se la scelta è singola", () => {
+test("parseAnswer accepts only labels of the question, a single one if the choice is single", () => {
   assert.deepEqual(parseAnswer(question, { choices: ["B"], note: " ok " }), { choices: ["B"], note: "ok" });
   assert.deepEqual(parseAnswer(question, { choices: [], note: "Nessuna delle due" }), { choices: [], note: "Nessuna delle due" });
   assert.equal(parseAnswer(question, { choices: ["C"] }), null);
@@ -83,7 +83,7 @@ test("parseRate: agente usato, voto intero 1–5, commento fino a 1000 caratteri
   }
 });
 
-test("valutazioni nel pannello: stato, difese e invio con le valutazioni del server", async () => {
+test("ratings in the panel: state, defences and sending with the server's ratings", async () => {
   const sent: RateInput[] = [];
   const shared: string[] = [];
   const rated = new Set<string>();
@@ -113,7 +113,7 @@ test("valutazioni nel pannello: stato, difese e invio con le valutazioni del ser
     const good = { agentId: "AISA-02", rating: 4, comment: "Chiaro", publish: false };
     assert.equal((await rate({ ...json, Origin: "http://evil.example" }, good)).status, 403);
     assert.equal((await rate({ ...json, "Content-Type": "text/plain" }, good)).status, 415);
-    assert.equal((await rate(json, { ...good, agentId: "AISA-03" })).status, 400, "agente non usato");
+    assert.equal((await rate(json, { ...good, agentId: "AISA-03" })).status, 400, "agent not used");
     assert.equal(sent.length, 0);
     const ok = await rate(json, good);
     assert.equal(ok.status, 200);
@@ -121,7 +121,7 @@ test("valutazioni nel pannello: stato, difese e invio con le valutazioni del ser
     assert.deepEqual(sent, [good]);
     assert.deepEqual((await state()).rating.rated, ["AISA-02"]);
 
-    // Totali di token (F27): l'anteprima dà righe e codice, la conferma manda solo il codice.
+    // Token totals (F27): the preview gives rows and code, the confirmation sends only the code.
     const share = (path: string, headers: Record<string, string>, body: unknown) => call(`${base}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
     assert.equal((await share("/api/share/preview", { ...json, Origin: "http://evil.example" }, {})).status, 403);
     const preview = JSON.parse((await share("/api/share/preview", json, {})).body);
@@ -143,26 +143,26 @@ test("valutazioni nel pannello: stato, difese e invio con le valutazioni del ser
     assert.equal(empty.rating, null);
     assert.equal(empty.update, null);
     const headers = { Cookie: cookie, Origin: origin, "Content-Type": "application/json" };
-    assert.equal((await call(`${origin}/api/rate`, { method: "POST", headers, body: "{}" })).status, 404, "senza valutazioni la rotta non c'è");
+    assert.equal((await call(`${origin}/api/rate`, { method: "POST", headers, body: "{}" })).status, 404, "without ratings the route does not exist");
     assert.equal((await call(`${origin}/api/share/preview`, { method: "POST", headers, body: "{}" })).status, 404, "né quella dei totali");
   } finally {
     await without.close();
   }
 });
 
-test("avviso di versione nuova nello stato, per il banner (F23)", async () => {
+test("new version notice in the state, for the banner (F23)", async () => {
   const panel = await startPanel(root, undefined, () => "È uscita la versione 9.9.9 di AIgentrica.");
   try {
     const cookie = await login(panel.url);
     const state = JSON.parse((await call(`${new URL(panel.url).origin}/api/state`, { headers: { Cookie: cookie } })).body);
     assert.equal(state.update, "È uscita la versione 9.9.9 di AIgentrica.");
-    assert.equal(state.version, VERSION, "la versione del server per la testata (F46-04)");
+    assert.equal(state.version, VERSION, "the server version for the header (F46-04)");
   } finally {
     await panel.close();
   }
 });
 
-test("subagent di Claude Code nello stato, separati dagli agenti del server (F34-06)", async () => {
+test("Claude Code subagents in the state, apart from the server's agents (F34-06)", async () => {
   const run = { time: "2026-11-22T10:00:00.000Z", type: "design-ux-writer", description: "Testi del modulo", finished: false, recognized: true };
   const panel = await startPanel(root, undefined, undefined, async () => [run]);
   try {
@@ -175,35 +175,35 @@ test("subagent di Claude Code nello stato, separati dagli agenti del server (F34
   }
 });
 
-test("avviso plan/ senza agenti (F39-02): plan/ modificato dopo l'avvio e nessun agente; sparisce al primo agente", async () => {
+test("plan/ without agents notice (F39-02): plan/ changed after start and no agent; it disappears with the first agent", async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-noagent-")));
   mkdirSync(join(dir, "plan"));
   writeFileSync(join(dir, "plan", "README.md"), "# Piano\n");
   utimesSync(join(dir, "plan", "README.md"), new Date(0), new Date(0));
-  assert.equal(planTouchedAfter(join(dir, "manca"), 0), false, "senza plan/");
+  assert.equal(planTouchedAfter(join(dir, "manca"), 0), false, "without plan/");
   const panel = await startPanel(dir);
   try {
     const cookie = await login(panel.url);
     const state = async () => JSON.parse((await call(`${new URL(panel.url).origin}/api/state`, { headers: { Cookie: cookie } })).body);
-    assert.equal((await state()).noAgent, false, "plan/ fermo da prima dell'avvio");
+    assert.equal((await state()).noAgent, false, "plan/ unchanged since before the start");
     writeFileSync(join(dir, "plan", "01-fase.md"), "# F1\n");
     utimesSync(join(dir, "plan", "01-fase.md"), new Date(), new Date(Date.now() + 1000));
     assert.equal((await state()).noAgent, true);
     panel.record({ id: "AISA-01", codeName: "AISA-01 · SIRIUS", role: "CTO", department: "AISA · Software", director: true, task: "Fase" });
-    assert.equal((await state()).noAgent, false, "con un agente caricato");
+    assert.equal((await state()).noAgent, false, "with an agent loaded");
   } finally {
     await panel.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("resoconto (tool report): sull'ultima chiamata dell'agente, solo per agenti caricati; compito intero", async () => {
+test("report (report tool): on the agent's last call, only for loaded agents; whole task", async () => {
   const panel = await startPanel(root);
   try {
     const cookie = await login(panel.url);
     const state = async () => JSON.parse((await call(`${new URL(panel.url).origin}/api/state`, { headers: { Cookie: cookie } })).body);
     const task = `Prima riga\n${"x".repeat(500)}`;
-    assert.equal(panel.report("AISA-02", "Fatto."), false, "agente non caricato");
+    assert.equal(panel.report("AISA-02", "Fatto."), false, "agent not loaded");
     panel.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false, task });
     panel.record({ id: "AISA-08", codeName: "AISA-08 · DENEB", role: "QA", department: "AISA · Software", director: false, task: "Test" });
     panel.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false, task: "Di nuovo" });
@@ -216,7 +216,7 @@ test("resoconto (tool report): sull'ultima chiamata dell'agente, solo per agenti
   }
 });
 
-test("errori di formato e contraddizioni arrivano alla pagina in due elenchi (F44-06)", async () => {
+test("format errors and contradictions reach the page in two lists (F44-06)", async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-check-")));
   after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, "audit", "a"), { recursive: true });
@@ -260,7 +260,7 @@ test("difese: token, cookie, Host, Origin, tipo e dimensione del corpo", async (
     assert.equal(state.project.name, basename(root));
     assert.deepEqual(state.project.problems, []);
     assert.match(state.project.notice, /init --existing/);
-    // Consumo (F24): stesso cookie delle altre rotte; un progetto senza file di Claude Code dà zero risposte.
+    // Usage (F24): same cookie as the other routes; a project without Claude Code files gives zero answers.
     assert.equal((await call(`${base}/api/usage`, { headers: { Cookie: "aigentrica_panel_1=x" } })).status, 403);
     const usage = JSON.parse((await call(`${base}/api/usage`, { headers: { Cookie: cookie } })).body);
     assert.equal(usage.total.requests, 0);
@@ -270,7 +270,7 @@ test("difese: token, cookie, Host, Origin, tipo e dimensione del corpo", async (
     const post = (headers: Record<string, string>, body = "{}") => call(`${base}/api/answer`, { method: "POST", headers, body });
     assert.equal((await post({ ...json, Origin: "http://evil.example" })).status, 403, "altro sito");
     assert.equal((await post({ Cookie: cookie, "Content-Type": "application/json" })).status, 403, "senza Origin");
-    assert.equal((await post({ ...json, "Content-Type": "text/plain" })).status, 415, "form da un altro sito");
+    assert.equal((await post({ ...json, "Content-Type": "text/plain" })).status, 415, "form from another site");
     assert.equal((await post({ ...json, Cookie: "x=y" })).status, 403);
     assert.equal((await post(json, JSON.stringify({ id: "nessuna" }))).status, 404);
     assert.equal((await post(json, "x".repeat(20_000)).catch(() => ({ status: 400 }))).status, 400, "corpo troppo grande");
@@ -293,8 +293,8 @@ test("difese: token, cookie, Host, Origin, tipo e dimensione del corpo", async (
   }
 });
 
-test("con --panel: open_panel, ask_user con risposta dalla pagina, agenti in uso e voto fino all'endpoint", async () => {
-  // Endpoint finto delle valutazioni: riceve ciò che il server invierebbe al sito.
+test("with --panel: open_panel, ask_user with the answer from the page, agents in use and rating up to the endpoint", async () => {
+  // Fake ratings endpoint: it receives what the server would send to the site.
   const received: Record<string, unknown>[] = [];
   const endpoint = createServer((req, res) => {
     let body = "";
@@ -312,7 +312,7 @@ test("con --panel: open_panel, ask_user con risposta dalla pagina, agenti in uso
       command: process.execPath,
       args: [join(import.meta.dirname, "server.ts"), "--lang", "it", "--panel", "--agents", "aisa", "--no-update-check"],
       cwd: repo,
-      // HOME senza configurazione salvata (F29): conta solo ciò che dicono i flag, la cartella personale vera resta fuori.
+      // HOME without saved configuration (F29): only the flags count, the real home folder stays out.
       env: { PATH: root, HOME: root, USERPROFILE: root, AIGENTRICA_RATINGS_URL: ratingsUrl },
       stderr: "pipe",
     }),
@@ -325,7 +325,7 @@ test("con --panel: open_panel, ask_user con risposta dalla pagina, agenti in uso
     const base = new URL(url).origin;
     const cookie = await login(url);
     await client.getPrompt({ name: "aisa-02-software", arguments: { task: "Rivedi   i confini\ndel modulo." } });
-    // F42: il tool check sul piano di questo repository; report salva sempre e avvisa delle parti mancanti.
+    // F42: the check tool on this repository's plan; report always saves and warns about the missing parts.
     const texts = (result: Record<string, unknown>) => (result.content as { text: string }[]).map((c) => c.text);
     assert.deepEqual(texts(await client.callTool({ name: "check" })), ["plan/ e audit/: nessun problema di formato."]);
     const partial = texts(await client.callTool({ name: "report", arguments: { id: "aisa-02", summary: "Rilievi: due, in check.ts." } }));
@@ -339,10 +339,10 @@ test("con --panel: open_panel, ask_user con risposta dalla pagina, agenti in uso
     do {
       state = JSON.parse((await call(`${base}/api/state`, { headers: { Cookie: cookie } })).body);
     } while (state.questions.length === 0);
-    assert.deepEqual(state.project.problems, [], "il piano di questo repository si legge");
+    assert.deepEqual(state.project.problems, [], "this repository's plan reads");
     assert.deepEqual(state.project.contradictions, []);
     assert.deepEqual(state.activity.map((a) => [a.id, a.department, a.director, a.task]), [["AISA-02", "AISA · Software", false, "Rivedi   i confini\ndel modulo."]]);
-    assert.deepEqual(state.subagents, [], "nessun file di Claude Code in questa HOME");
+    assert.deepEqual(state.subagents, [], "no Claude Code files in this HOME");
 
     const headers = { Cookie: cookie, Origin: base, "Content-Type": "application/json" };
     const body = JSON.stringify({ id: state.questions[0]!.id, choices: ["A (Consigliata)"], note: "procedi" });
@@ -358,16 +358,16 @@ test("con --panel: open_panel, ask_user con risposta dalla pagina, agenti in uso
     const { usageId } = JSON.parse(voted.body);
     assert.deepEqual(received, [{ usageId, agentId: "AISA-02", rating: 5, comment: "Ottimo", publish: true, mcpVersion: VERSION }]);
     const again = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", rating: 1 } });
-    assert.equal(again.isError, true, "già valutato dal pannello");
+    assert.equal(again.isError, true, "already rated from the panel");
   } finally {
     await client.close();
     endpoint.close();
   }
 });
 
-test("keepActivity: le ultime chiamate più l'ultima di ogni agente uscito, così resta valutabile (F30-09)", () => {
+test("keepActivity: the last calls plus the last of every agent that dropped out, so it stays rateable (F30-09)", () => {
   const calls = (ids: string[]) => ids.map((id, n) => ({ id, n }));
-  // Dalla più recente: tre chiamate di AISA-02, poi AIWDA-08 e AICA-04 più vecchie, con max 3.
+  // From the most recent: three calls of AISA-02, then older AIWDA-08 and AICA-04, with max 3.
   const list = calls(["AISA-02", "AISA-02", "AISA-02", "AIWDA-08", "AISA-02", "AICA-04", "AIWDA-08"]);
   assert.deepEqual(keepActivity(list, 3).map((a) => a.n), [0, 1, 2, 3, 5]);
   assert.deepEqual(keepActivity(calls(["A", "B"]), 3).map((a) => a.id), ["A", "B"]);

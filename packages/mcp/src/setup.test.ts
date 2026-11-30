@@ -6,7 +6,7 @@ import { cmdLine, registeredScopes, runSetup, serverCommand, type RunResult, typ
 
 const PKG = `@aigentrica/mcp@${VERSION}`;
 
-/** Dipendenze finte: registra i comandi e risponde con `answers` (per programma) o con successo. */
+/** Fake dependencies: it records the commands and answers with `answers` (per program) or with success. */
 function fake(platform: NodeJS.Platform, answers: Record<string, Partial<RunResult>> = {}, nodeVersion = "22.12.0") {
   const calls: string[][] = [];
   let output = "";
@@ -37,7 +37,7 @@ test("add: npx su Mac e Linux, cmd /c npx su Windows, ambito user, registrazione
   }
 });
 
-test("add: --project e --local, flag del server inoltrati; prima registrazione senza «al posto»", () => {
+test("add: --project and --local, server flags forwarded; first registration without «al posto»", () => {
   const { deps, calls, output } = fake("darwin", { "claude mcp remove": { status: 1 } });
   assert.equal(runSetup("add", ["--project", "--agents", "aisa,aiwda-08", "--panel", "--no-ratings", "--no-update-check"], deps), 0);
   assert.deepEqual(calls[1], ["claude", "mcp", "add", "--scope", "project", "aigentrica", "--", "npx", "-y", PKG, "--agents", "aisa,aiwda-08", "--panel", "--no-ratings", "--no-update-check"]);
@@ -47,7 +47,7 @@ test("add: --project e --local, flag del server inoltrati; prima registrazione s
   assert.equal(local.calls[1]![4], "local");
 });
 
-test("install: npm install -g della stessa versione, poi node <cartella globale>/…/server.js con ambito user", () => {
+test("install: npm install -g of the same version, then node <global folder>/…/server.js with user scope", () => {
   for (const [platform, root] of [
     ["darwin", "/opt/homebrew/lib/node_modules"],
     ["win32", "C:\\Users\\Ada Rossi\\AppData\\Roaming\\npm\\node_modules"],
@@ -59,7 +59,7 @@ test("install: npm install -g della stessa versione, poi node <cartella globale>
   }
 });
 
-test("install: --from installa un .tgz; ambiti di progetto non ammessi", () => {
+test("install: --from installs a .tgz; project scopes not allowed", () => {
   const { deps, calls } = fake("linux", { "npm root -g": { stdout: "/usr/lib/node_modules" } });
   assert.equal(runSetup("install", ["--from", "./aigentrica-mcp-0.6.0.tgz"], deps), 0);
   assert.deepEqual(calls[0], ["npm", "install", "-g", "./aigentrica-mcp-0.6.0.tgz"]);
@@ -73,14 +73,14 @@ test("install: --from installa un .tgz; ambiti di progetto non ammessi", () => {
   assert.equal(runSetup("add", ["--from", "x.tgz"], from.deps), 1);
 });
 
-test("senza claude: codice 1 e il comando da lanciare a mano per quel sistema", () => {
+test("without claude: code 1 and the command to run by hand for that system", () => {
   const { deps, calls, output } = fake("win32", { claude: { missing: true, status: null } });
   assert.equal(runSetup("add", [], deps), 1);
   assert.equal(calls.length, 1);
   assert.match(output(), new RegExp(`claude mcp add --scope user aigentrica -- cmd /c npx -y ${PKG.replace(/[.@/]/g, "\\$&")}`));
 });
 
-test("senza npm, npm che fallisce o Node vecchio: niente registrazione, un messaggio chiaro", () => {
+test("without npm, npm failing or old Node: no registration, a clear message", () => {
   const noNpm = fake("darwin", { npm: { missing: true, status: null } });
   assert.equal(runSetup("install", [], noNpm.deps), 1);
   assert.match(noNpm.output(), /npm non trovato/);
@@ -94,7 +94,7 @@ test("senza npm, npm che fallisce o Node vecchio: niente registrazione, un messa
   assert.match(old.output(), /Node\.js 22 o più recente \(in uso 20\.11\.1\)/);
 });
 
-test("claude mcp add che fallisce: codice 1, errore di claude e comando manuale", () => {
+test("claude mcp add failing: code 1, claude's error and manual command", () => {
   const { deps, output } = fake("linux", { "claude mcp add": { status: 1, stderr: "MCP server aigentrica already exists" } });
   assert.equal(runSetup("add", [], deps), 1);
   assert.match(output(), /already exists[\s\S]*claude mcp add/);
@@ -108,14 +108,14 @@ test("opzioni sbagliate: codice 1 senza comandi", () => {
   }
 });
 
-test("serverCommand e cmdLine: argomenti fra virgolette per cmd, rifiutati se contengono \" o %", () => {
+test("serverCommand and cmdLine: arguments in quotes for cmd, refused if they contain \" or %", () => {
   assert.deepEqual(serverCommand("add", "win32", []), ["cmd", "/c", "npx", "-y", PKG]);
   assert.equal(cmdLine("claude", ["mcp", "add", "C:\\Users\\Ada Rossi\\x.js"]), '"claude "mcp" "add" "C:\\Users\\Ada Rossi\\x.js""');
   assert.equal(cmdLine("claude", ["%PATH%"]), undefined);
   assert.equal(cmdLine("claude", ['a"b']), undefined);
 });
 
-test("registeredScopes: user e local da ~/.claude.json, project da .mcp.json; file illeggibili non contano (F30-08)", () => {
+test("registeredScopes: user and local from ~/.claude.json, project from .mcp.json; unreadable files do not count (F30-08)", () => {
   const files: Record<string, string> = {
     [join("/casa", ".claude.json")]: JSON.stringify({ mcpServers: { aigentrica: {} }, projects: { "/prog": { mcpServers: { aigentrica: {} } }, "/altro": { mcpServers: {} } } }),
     [join("/prog", ".mcp.json")]: JSON.stringify({ mcpServers: { aigentrica: {} } }),
@@ -130,7 +130,7 @@ test("registeredScopes: user e local da ~/.claude.json, project da .mcp.json; fi
   assert.deepEqual(registeredScopes("/vuota", "/rotto", read), []);
 });
 
-test("add --local con AIgentrica già in ambito user: registra e avvisa con il comando per togliere l'altra (F30-08)", () => {
+test("add --local with AIgentrica already in user scope: it registers and warns with the command to remove the other (F30-08)", () => {
   const { deps, output } = fake("darwin");
   deps.registered = () => ["user", "local"];
   assert.equal(runSetup("add", ["--local"], deps), 0);
@@ -150,12 +150,12 @@ test("add --local con AIgentrica già in ambito user: registra e avvisa con il c
   assert.ok(!single.output().includes("Attenzione"));
 });
 
-test("cambio di nome (F54): la voce «agentrica» nello stesso ambito si toglie, in un altro si segnala", () => {
+test("rename (F54): the «agentrica» entry in the same scope is removed, in another it is reported", () => {
   const { deps, calls, output } = fake("darwin");
   deps.registered = (name) => (name === "agentrica" ? ["user", "project"] : ["user"]);
   assert.equal(runSetup("add", [], deps), 0);
   assert.deepEqual(calls.at(-1), ["claude", "mcp", "remove", "agentrica", "--scope", "user"]);
   assert.match(output(), /Tolta la vecchia registrazione «agentrica» \(ambito user/);
   assert.match(output(), /claude mcp remove agentrica --scope project/);
-  assert.ok(!calls.some((c) => c.includes("agentrica") && c.includes("project")), "il .mcp.json del progetto non si tocca");
+  assert.ok(!calls.some((c) => c.includes("agentrica") && c.includes("project")), "the project's .mcp.json is not touched");
 });

@@ -1,8 +1,8 @@
-// Pannello locale: server HTTP nello stesso processo del server MCP, attivo di predefinito da F29 (prima solo con --panel), spento con --no-panel.
-// Chi raggiunge la pagina risponde alle domande dell'agente, quindi le difese sono strette: ascolto solo su 127.0.0.1
-// con porta casuale; token casuale nell'URL aperto dal tool, scambiato con un cookie HttpOnly e SameSite=Strict;
-// Host fisso contro il DNS rebinding; Origin fisso e JSON obbligatorio per le POST; CSP 'self' e nessuna risorsa
-// esterna. Le rotte sono un elenco chiuso: nessun percorso dell'URL diventa un percorso di file.
+// Local panel: HTTP server in the same process as the MCP server, on by default since F29 (before only with --panel), off with --no-panel.
+// Whoever reaches the page answers the agent's questions, so the defences are strict: listening only on 127.0.0.1
+// with a random port; random token in the URL opened by the tool, exchanged for an HttpOnly and SameSite=Strict cookie;
+// fixed Host against DNS rebinding; fixed Origin and mandatory JSON for POSTs; CSP 'self' and no external
+// resources. The routes are a closed list: no URL path becomes a file path.
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
@@ -45,19 +45,19 @@ export interface Activity {
   codeName: string;
   role: string;
   department: string;
-  /** Il direttore del reparto (agente 01): nella catena del pannello è segnato (F34-07). */
+  /** The department director (agent 01): it is marked in the panel's chain (F34-07). */
   director: boolean;
   task: string;
-  /** Il resoconto del lavoro fatto, dal tool report (F34): assente finché il modello non lo manda. */
+  /** The report of the work done, from the report tool (F34): absent until the model sends it. */
   report?: string;
 }
 
-/** Le valutazioni viste dal pannello (F20): il server MCP le passa, il pannello non apre connessioni da solo. */
+/** Ratings as the panel sees them (F20): the MCP server passes them, the panel opens no connections by itself. */
 export interface PanelRatings {
   isRated(agentId: string): boolean;
-  /** Invia una valutazione confermata nella pagina. */
+  /** Sends a rating confirmed in the page. */
   rate(input: RateInput): Promise<SendResult>;
-  /** Totali di token (F27): fissa le righe e dà il codice; la conferma nella pagina le invia. */
+  /** Token totals (F27): fixes the rows and gives the code; the confirmation in the page sends them. */
   previewShare(): Promise<{ code: string; payload: SharePayload; omitted: number }>;
   confirmShare(code: string): Promise<ShareResult>;
 }
@@ -70,12 +70,12 @@ export interface RateInput {
 }
 
 export interface Panel {
-  /** URL con il token: apre la sessione del browser. */
+  /** URL with the token: it opens the browser session. */
   url: string;
-  /** Mostra la domanda nella pagina e aspetta la risposta; con `signal` interrotto la domanda sparisce. */
+  /** Shows the question in the page and waits for the answer; with `signal` aborted the question disappears. */
   ask(question: QuestionInput, signal: AbortSignal): Promise<Answer>;
   record(activity: Omit<Activity, "time" | "report">): void;
-  /** Il resoconto dell'ultima chiamata all'agente `id`; false se l'agente non è stato caricato in questa sessione. */
+  /** The report of the last call to agent `id`; false if the agent was not loaded in this session. */
   report(id: string, summary: string): boolean;
   hasViewers(): boolean;
   close(): Promise<void>;
@@ -86,8 +86,8 @@ const MAX_NOTE = 2000;
 const MAX_ACTIVITY = 100;
 
 /**
- * Le ultime `max` chiamate più l'ultima di ogni agente uscito da quelle (F30-09): ogni agente usato nella sessione resta
- * nell'elenco e si può valutare. Al più `max` voci più una per agente del catalogo.
+ * The last `max` calls plus the last of every agent that dropped out of them (F30-09): every agent used in the session
+ * stays in the list and can be rated. At most `max` entries plus one per catalogue agent.
  */
 export function keepActivity<T extends { id: string }>(list: T[], max = MAX_ACTIVITY): T[] {
   const seen = new Set<string>();
@@ -98,7 +98,7 @@ export function keepActivity<T extends { id: string }>(list: T[], max = MAX_ACTI
   });
 }
 const KEEPALIVE_MS = 25_000;
-// Ogni quanto si guarda se Claude Code ha avviato subagent, solo con la pagina aperta (F34-06).
+// How often to check whether Claude Code started subagents, only with the page open (F34-06).
 const SUBAGENTS_MS = 5_000;
 
 const SECURITY_HEADERS = {
@@ -110,7 +110,7 @@ const SECURITY_HEADERS = {
   "Cross-Origin-Resource-Policy": "same-origin",
 } as const;
 
-// La pagina e i suoi testi nella lingua del server (F32): un file per lingua, index.<lingua>.html e texts.<lingua>.js.
+// The page and its texts in the server language (F32): one file per language, index.<lang>.html and texts.<lang>.js.
 const pageFiles = () =>
   ({
     "/": [`index.${lang}.html`, "text/html; charset=utf-8"],
@@ -155,7 +155,7 @@ function readBody(req: IncomingMessage): Promise<string> {
   });
 }
 
-/** Controlla una risposta della pagina contro la domanda: etichette esistenti, una sola se la scelta è singola. */
+/** Checks an answer from the page against the question: existing labels, a single one if the choice is single. */
 export function parseAnswer(question: QuestionInput, body: unknown): Answer | null {
   if (typeof body !== "object" || body === null) return null;
   const { choices, note = "" } = body as { choices?: unknown; note?: unknown };
@@ -168,7 +168,7 @@ export function parseAnswer(question: QuestionInput, body: unknown): Answer | nu
   return { choices: picked, note: note.trim() };
 }
 
-/** Controlla una valutazione dalla pagina: agente fra quelli usati, voto intero 1–5, commento corto, casella booleana. */
+/** Checks a rating from the page: agent among those used, integer score 1–5, short comment, boolean checkbox. */
 export function parseRate(used: ReadonlySet<string>, body: unknown): RateInput | null {
   if (typeof body !== "object" || body === null) return null;
   const { agentId, rating, comment = "", publish = false } = body as Record<string, unknown>;
@@ -178,7 +178,7 @@ export function parseRate(used: ReadonlySet<string>, body: unknown): RateInput |
   return { agentId, rating, comment: comment.trim(), publish };
 }
 
-/** Apre l'URL nel browser predefinito; se non riesce (es. sessione remota) l'URL resta nella risposta del tool. */
+/** Opens the URL in the default browser; if it fails (e.g. remote session) the URL stays in the tool's answer. */
 export function openBrowser(url: string): void {
   const [command, args] =
     process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
@@ -187,13 +187,13 @@ export function openBrowser(url: string): void {
     child.on("error", () => {});
     child.unref();
   } catch {
-    // Nessun browser: l'utente apre l'URL a mano.
+    // No browser: the user opens the URL by hand.
   }
 }
 
 /**
- * Vero se un file di plan/ è stato modificato dopo `since` (ms), per l'avviso «plan/ senza agenti» (F39-02). Senza
- * plan/ è falso; i link simbolici non si seguono, come nel resto della lettura del progetto.
+ * True if a file in plan/ was changed after `since` (ms), for the «plan/ without agents» notice (F39-02). Without
+ * plan/ it is false; symbolic links are not followed, as in the rest of the project reading.
  */
 export function planTouchedAfter(root: string, since: number): boolean {
   try {
@@ -206,8 +206,8 @@ export function planTouchedAfter(root: string, since: number): boolean {
 }
 
 /**
- * `update` dà l'avviso di versione nuova (F23), se c'è: il pannello lo mostra in un banner. `subagents` dà i subagent
- * di Claude Code avviati in questa sessione (F34-06), che la pagina mostra a parte dagli agenti caricati dal server.
+ * `update` gives the new version notice (F23), if any: the panel shows it in a banner. `subagents` gives the Claude
+ * Code subagents started in this session (F34-06), which the page shows apart from the agents loaded by the server.
  */
 export async function startPanel(
   root: string,
@@ -228,7 +228,7 @@ export async function startPanel(
   };
 
   const server = createServer((req, res) => {
-    // Un errore in una richiesta non deve fermare il processo, che è anche il server MCP della sessione.
+    // An error in a request must not stop the process, which is also the session's MCP server.
     handle(req, res).catch(() => {
       if (!res.headersSent) send(res, 500, T.panel.error);
       else res.end();
@@ -244,7 +244,7 @@ export async function startPanel(
 
     if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("t")) {
       if (!sameSecret(url.searchParams.get("t") ?? undefined, token)) return send(res, 403, T.panel.badToken);
-      // Il token esce dalla barra degli indirizzi e dalla cronologia: da qui vale il cookie.
+      // The token leaves the address bar and the history: from here on the cookie counts.
       res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
       res.end();
       return;
@@ -258,8 +258,8 @@ export async function startPanel(
       return send(res, 200, page.body.toString("utf8"), page.type);
     }
     if (req.method === "GET" && url.pathname === "/api/state") {
-      // F42-04: gli errori di formato e le contraddizioni dal validatore, lo stesso del comando e del tool check;
-      // da F44-06 in due elenchi, che la pagina mostra in due caselle.
+      // F42-04: format errors and contradictions from the validator, the same as the check command and tool;
+      // since F44-06 in two lists, which the page shows in two boxes.
       const issues = checkProject(root);
       const list = (kind: string) => issues.filter((i) => i.kind === kind).map(formatIssue);
       const project = { ...(await readProject(root)), problems: list("error"), contradictions: list("contradiction") };
@@ -267,12 +267,12 @@ export async function startPanel(
       const rated = ratings ? [...new Set(activity.map((a) => a.id))].filter((id) => ratings.isRated(id)) : [];
       const rating = ratings ? { notice: notice(), maxComment: MAX_COMMENT, rated } : null;
       const runs = await subagents();
-      // activity tiene le ultime chiamate ad agent, mai svuotata: vuota vuol dire nessun agente da quando il server è partito.
+      // activity keeps the last calls to agent, never emptied: empty means no agent since the server started.
       const noAgent = activity.length === 0 && planTouchedAfter(root, startedAt);
-      // F46-04: la versione del server, per la testata della pagina.
+      // F46-04: the server version, for the page header.
       return send(res, 200, JSON.stringify({ project, questions, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION }), "application/json; charset=utf-8");
     }
-    // Consumo di token dai file di Claude Code del progetto (F24): si legge solo quando la pagina apre la vista.
+    // Token usage from the project's Claude Code files (F24): read only when the page opens the view.
     if (req.method === "GET" && url.pathname === "/api/usage") {
       return send(res, 200, JSON.stringify(await usageReport(root)), "application/json; charset=utf-8");
     }
@@ -294,13 +294,13 @@ export async function startPanel(
       }
       const input = parseRate(new Set(activity.map((a) => a.id)), body);
       if (!input) return send(res, 400, T.panel.badRating);
-      // L'invio dalla pagina è la conferma dell'utente: la pagina mostra l'avviso accanto al pulsante.
+      // Sending from the page is the user's confirmation: the page shows the notice next to the button.
       const result = await ratings.rate(input);
       changed();
       return send(res, result.ok ? 200 : 502, JSON.stringify(result), "application/json; charset=utf-8");
     }
-    // Totali di token (F27): l'anteprima fissa le righe nel server; la conferma manda solo il codice, quindi parte
-    // esattamente ciò che la pagina ha mostrato.
+    // Token totals (F27): the preview fixes the rows in the server; the confirmation sends only the code, so exactly
+    // what the page showed is sent.
     if (req.method === "POST" && (url.pathname === "/api/share/preview" || url.pathname === "/api/share") && ratings) {
       if (req.headers.origin !== origin) return send(res, 403, T.panel.badOrigin);
       if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
@@ -346,8 +346,8 @@ export async function startPanel(
   const port = (server.address() as AddressInfo).port;
   const keepalive = setInterval(() => viewers.forEach((viewer) => viewer.write(": ping\n\n")), KEEPALIVE_MS);
   keepalive.unref();
-  // Claude Code non avvisa il server quando avvia un subagent: con la pagina aperta si rileggono i file e, se sono
-  // cambiati, la pagina si aggiorna.
+  // Claude Code does not tell the server when it starts a subagent: with the page open the files are read again and,
+  // if they changed, the page updates.
   let seen = "";
   const watch = setInterval(() => {
     if (viewers.size === 0) return;

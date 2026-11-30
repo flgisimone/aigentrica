@@ -1,30 +1,30 @@
-// Reparti di AIgentrica e nomi in codice degli agenti.
-// I testi dei ruoli non stanno qui: si leggono da agents/ (decisione «Fonte unica» del piano).
+// AIgentrica's departments and the agents' code names.
+// The role texts are not here: they are read from agents/ (the plan's «Single source» decision).
 
-/** Lingue dei contenuti (F32): l'italiano in agents/<agenzia>/, l'inglese in agents/<agenzia>/en/. */
+/** Content languages (F32): Italian in agents/<agency>/it/, English in agents/<agency>/en/ (F59). */
 export type Lang = "it" | "en";
 export const LANGS: readonly Lang[] = ["it", "en"];
 
 export type DepartmentCode = "AIBPD" | "AICA" | "AIPCA" | "AISA" | "AIWDA";
 
-/** Modello consigliato per un agente (F24): «inherit» lascia quello della sessione dell'utente. */
+/** Recommended model for an agent (F24): «inherit» keeps the one of the user's session. */
 export type Model = "inherit" | "opus" | "sonnet" | "haiku";
 
 export interface DepartmentInfo {
   code: DepartmentCode;
   name: string;
-  /** Nome breve, nel nome dei prompt dell'MCP («aisa-02-software») e nel pannello: non cambia dopo la pubblicazione (0.6.0). */
+  /** Short name, in the MCP prompt names («aisa-02-software») and in the panel: it does not change after publication (0.6.0). */
   short: string;
-  /** Cartella in agents/. */
+  /** Folder in agents/. */
   folder: string;
-  /** Cosa fa il reparto, in una riga, per lingua. */
+  /** What the department does, in one line, per language. */
   summary: Readonly<Record<Lang, string>>;
-  /** Una stella per file di ruolo: l'indice 0 è il file 01, cioè il direttore. */
+  /** One star per role file: index 0 is file 01, that is the director. */
   stars: readonly string[];
   /**
-   * Modello consigliato per numero di file di ruolo; gli altri ruoli restano «inherit». Ogni voce ha una misura che
-   * supera la soglia in examples/risultati/ (F24, 2026-11-19-modelli.md; F37, F49, F50 e F51, i file ondata-1…4): un ruolo nuovo
-   * entra solo dopo una misura.
+   * Recommended model per role file number; the other roles stay «inherit». Each entry has a measurement that
+   * passes the threshold in examples/risultati/ (F24, 2026-11-19-modelli.md; F37, F49, F50 and F51, the ondata-1…4 files): a new
+   * role enters only after a measurement.
    */
   models?: Readonly<Record<number, Model>>;
 }

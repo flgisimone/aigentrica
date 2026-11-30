@@ -9,12 +9,12 @@ import { loadCatalog } from "./catalog.ts";
 import { agentText, findAgent, selectSquad } from "./prompt.ts";
 
 const SERVER = fileURLToPath(new URL("./server.ts", import.meta.url));
-// Una casa vuota: niente configurazione dell'utente, lingua dal flag.
+// An empty home: no user configuration, language from the flag.
 const HOME = mkdtempSync(join(tmpdir(), "aigentrica-cli-"));
 const run = (...args: string[]) =>
   spawnSync(process.execPath, [SERVER, ...args, "--lang", "it"], { encoding: "utf8", env: { ...process.env, HOME, USERPROFILE: HOME } });
 
-test("list: tutti i reparti o uno solo, sigla in minuscolo; reparto sconosciuto: 1", () => {
+test("list: all departments or just one, acronym in lowercase; unknown department: 1", () => {
   const all = run("list");
   assert.equal(all.status, 0, all.stderr);
   for (const code of ["AIBPD", "AICA", "AIPCA", "AISA", "AIWDA"]) assert.match(all.stdout, new RegExp(`^## ${code} — `, "m"));
@@ -28,7 +28,7 @@ test("list: tutti i reparti o uno solo, sigla in minuscolo; reparto sconosciuto:
   assert.equal(bad.stdout, "");
 });
 
-test("agent: lo stesso testo del tool, con regole intere, compito in fondo e senza valutazione né resoconto", () => {
+test("agent: the same text as the tool, with full rules, task at the end and without rating or report", () => {
   const found = findAgent(selectSquad(loadCatalog("it")), "AISA-12")!;
   const plain = run("agent", "aisa-12");
   assert.equal(plain.status, 0, plain.stderr);
@@ -41,7 +41,7 @@ test("agent: lo stesso testo del tool, con regole intere, compito in fondo e sen
   assert.match(missing.stderr, /Agente non trovato/);
 });
 
-test("library: le schede chieste; scheda o reparto senza schede danno 1, argomenti sbagliati 2", () => {
+test("library: the requested cards; unknown card or department without cards give 1, wrong arguments 2", () => {
   const card = loadCatalog("it").find((d) => d.code === "AICA")!.library[0]!;
   const ok = run("library", "aica-02", card.id);
   assert.equal(ok.status, 0, ok.stderr);

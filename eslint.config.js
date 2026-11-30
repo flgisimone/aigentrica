@@ -1,7 +1,7 @@
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-// Solo TypeScript per Node: il sito, con le regole di Next, è nel repository privato aigentrica-site (F17).
+// Only TypeScript for Node: the site, with the Next rules, is in the private aigentrica-site repository (F17).
 export default defineConfig([
   ...tseslint.configs.recommended,
   {
@@ -10,12 +10,12 @@ export default defineConfig([
     },
   },
   {
-    // Il catalogo è la fonte comune di sito e server MCP: non dipende da Next, React o dal browser.
+    // The catalogue is the common source of site and MCP server: it does not depend on Next, React or the browser.
     files: ["packages/catalog/**/*.ts"],
     rules: {
       "no-restricted-imports": ["error", { patterns: ["next", "next/*", "react", "react/*", "react-dom", "react-dom/*"] }],
     },
   },
-  // I progetti di examples/ sono difettosi di proposito (casi di prova degli agenti): non si controllano.
+  // The examples/ projects are faulty on purpose (agent test cases): they are not checked.
   globalIgnores(["**/dist/**", "**/node_modules/**", "packages/mcp/agents/**", "examples/progetti/**"]),
 ]);

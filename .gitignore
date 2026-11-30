@@ -26,7 +26,7 @@ dist/
 .tokensave/
 
 
-# agents/ e .claude/agents/ sono versionati; plan/, audit/ e docs/ da F56 stanno nel repository privato del sito.
+# agents/ and .claude/agents/ are versioned; since F56 plan/, audit/ and docs/ live in the site's private repository.
 
 # Claude Code: impostazioni personali e lock locali
 .claude/settings.local.json

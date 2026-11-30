@@ -1,10 +1,10 @@
-// Proposta di un progetto dal server MCP (F29-08), per chi non ha un account GitHub: gli stessi campi della issue
-// «Mostra il tuo progetto» (F26), con consenso e licenza obbligatori, verso POST /api/projects del sito, che la tiene
-// in attesa finché il titolare non la approva con `npm run projects`. Come le valutazioni, parte solo dopo la conferma
-// dell'utente (il modulo inviato, o il codice dell'anteprima di submit_project) e manda esattamente l'anteprima.
-// Il codice della proposta (UUID casuale) è l'unico modo per ritirarla: lo vede solo l'utente (PRIV-PRJ-03).
-// ponytail: la validazione dei testi copia plainText di aigentrica-site (src/lib/projects.ts), che resta il controllo
-// finale. Se cambia una delle due, cambiare anche l'altra; da unire se il sito legge un giorno le regole dal pacchetto.
+// Submitting a project from the MCP server (F29-08), for those without a GitHub account: the same fields as the
+// «Show your project» issue (F26), with consent and license required, to the site's POST /api/projects, which keeps it
+// pending until the owner approves it with `npm run projects`. Like the ratings, it starts only after the user's
+// confirmation (the submitted form, or the submit_project preview code) and sends exactly the preview.
+// The submission code (random UUID) is the only way to withdraw it: only the user sees it (PRIV-PRJ-03).
+// ponytail: the text validation copies plainText from aigentrica-site (src/lib/projects.ts), which stays the final
+// check. If one of the two changes, change the other too; to merge if the site one day reads the rules from the package.
 import { randomBytes, randomUUID } from "node:crypto";
 import { legalUrl, T } from "./texts/index.ts";
 
@@ -14,7 +14,7 @@ const CODE_TTL_MS = 10 * 60_000;
 const SEND_TIMEOUT_MS = 5_000;
 
 
-/** Quello che parte verso AIgentrica, e nient'altro. */
+/** What is sent to AIgentrica, and nothing else. */
 export interface ProjectPayload {
   code: string;
   name: string;
@@ -36,7 +36,7 @@ export interface Known {
 const INVISIBLE = /[\p{Cc}\p{Cf}]/gu;
 const MARKUP = /[<>`[\]]|https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|io|dev|app|it|eu|co|me|xyz)\b/i;
 
-/** Testo semplice su una riga: senza invisibili, spazi compattati, nei limiti, senza markup né link. */
+/** Plain text on one line: without invisible characters, spaces collapsed, within limits, without markup or links. */
 export function plainText(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   const text = value.normalize("NFC").replace(INVISIBLE, " ").replace(/\s+/g, " ").trim();
@@ -44,7 +44,7 @@ export function plainText(value: unknown, max: number): string | null {
   return text;
 }
 
-/** Un link https senza credenziali né porta, con un dominio vero, al più 200 caratteri (SEC-PRJ-03). */
+/** An https link without credentials or port, with a real domain, at most 200 characters (SEC-PRJ-03). */
 export function httpsUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const raw = value.trim();
@@ -59,11 +59,11 @@ export function httpsUrl(value: unknown): string | null {
   return url.href.replace(/\/$/, "");
 }
 
-/** Sigle o id separati da virgole o spazi, in maiuscolo e senza doppioni. */
+/** Acronyms or ids separated by commas or spaces, in uppercase and without duplicates. */
 const list = (value: unknown) =>
   typeof value === "string" ? [...new Set(value.split(/[\s,;]+/).map((s) => s.trim().toUpperCase()).filter(Boolean))] : [];
 
-/** I campi della proposta, validati; altrimenti il motivo dello scarto, da dire all'utente. */
+/** The submission fields, validated; otherwise the reason for the rejection, to tell the user. */
 export function parseProjectFields(input: Record<string, unknown>, known: Known): ProjectFields | string {
   const t = T.showcase;
   if (input.consent !== true || input.license !== true) return t.needConsent;
@@ -78,7 +78,7 @@ export function parseProjectFields(input: Record<string, unknown>, known: Known)
   const agents = list(input.agents);
   if (agents.length > PROJECT_LIMITS.agents || agents.some((a) => !known.agents.has(a))) return t.badAgents(PROJECT_LIMITS.agents);
   const given = typeof input.author === "string" && input.author.trim() !== "";
-  // F33-09: senza nome da mostrare l'autore parte vuoto e il sito scrive il nome predefinito nella lingua della pagina.
+  // F33-09: without a display name the author is sent empty and the site writes the default name in the page language.
   const author = given ? plainText(input.author, PROJECT_LIMITS.author) : "";
   if (author === null) return t.badAuthor(PROJECT_LIMITS.author);
   return { name, url, description, departments, agents, author, consent: true, license: true };
@@ -106,7 +106,7 @@ export function createShowcase({ version, url = PROJECTS_URL, fetch: doFetch = f
   const showcase = {
     build: (fields: ProjectFields): ProjectPayload => ({ code: randomUUID(), ...fields, mcpVersion: version }),
 
-    /** Primo passo di submit_project: fissa la proposta e restituisce il codice dell'anteprima. */
+    /** First step of submit_project: fixes the submission and returns the preview code. */
     draft(fields: ProjectFields): { code: string; payload: ProjectPayload } {
       for (const [code, entry] of drafts) if (entry.expires <= now()) drafts.delete(code);
       const payload = showcase.build(fields);
@@ -115,7 +115,7 @@ export function createShowcase({ version, url = PROJECTS_URL, fetch: doFetch = f
       return { code, payload };
     },
 
-    /** Secondo passo: invia la proposta dell'anteprima, una volta sola. */
+    /** Second step: sends the preview's submission, only once. */
     async confirm(code: string): Promise<SendResult> {
       const entry = drafts.get(code);
       drafts.delete(code);
@@ -123,7 +123,7 @@ export function createShowcase({ version, url = PROJECTS_URL, fetch: doFetch = f
       return showcase.send(entry.payload);
     },
 
-    /** Invio di una proposta già confermata dall'utente. */
+    /** Sending a submission already confirmed by the user. */
     async send(payload: ProjectPayload): Promise<SendResult> {
       let response: Response;
       try {
@@ -142,7 +142,7 @@ export function createShowcase({ version, url = PROJECTS_URL, fetch: doFetch = f
       return { ok: false, message: T.showcase.serviceError(response.status) };
     },
 
-    /** Ritiro con il codice della proposta: il sito non dice se il codice esisteva (SEC-PRJ-04). */
+    /** Withdrawal with the submission code: the site does not say whether the code existed (SEC-PRJ-04). */
     async withdraw(code: string): Promise<{ ok: boolean; message: string }> {
       try {
         const response = await post("withdraw", { code });
@@ -160,7 +160,7 @@ export type Showcase = ReturnType<typeof createShowcase>;
 
 export const projectNotice = () => T.showcase.notice(legalUrl("progetti"));
 
-/** Il modulo della proposta (elicitation). */
+/** The submission form (elicitation). */
 export function projectForm() {
   const f = T.showcase.form;
   return {
@@ -181,7 +181,7 @@ export function projectForm() {
 
 export const projectFormMessage = () => T.showcase.formMessage(projectNotice());
 
-/** Testo dell'anteprima di submit_project: cosa parte, l'avviso e il codice. */
+/** The submit_project preview text: what is sent, the notice and the code. */
 export function projectPreviewText(code: string, p: ProjectPayload): string {
   return T.showcase.preview({
     code,
@@ -190,7 +190,7 @@ export function projectPreviewText(code: string, p: ProjectPayload): string {
     description: p.description,
     departments: p.departments.join(", "),
     agents: p.agents.join(", "),
-    // Autore vuoto (F33-09): l'anteprima dice che non parte un nome e quale scrive il sito.
+    // Empty author (F33-09): the preview says that no name is sent and which one the site writes.
     author: p.author || T.showcase.noAuthor,
     version: p.mcpVersion,
     consent: T.showcase.consent,
@@ -199,5 +199,5 @@ export function projectPreviewText(code: string, p: ProjectPayload): string {
   });
 }
 
-/** La frase per il modello dopo un invio riuscito, con il codice per ritirare la proposta. */
+/** The sentence for the model after a successful sending, with the code to withdraw the submission. */
 export const sentText = (name: string, code: string) => T.showcase.sent(name, code, legalUrl("progetti"));

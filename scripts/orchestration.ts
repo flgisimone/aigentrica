@@ -1,5 +1,5 @@
-// Controlla l'orchestrazione di una sessione di Claude Code (F34-01): npm run -s orchestration -- <sessione.jsonl> [--subagents-asked]
-// Il file è in ~/.claude/projects/<progetto>/; si legge solo il file principale, non quelli dei subagent.
+// Checks the orchestration of a Claude Code session (F34-01): npm run -s orchestration -- <session.jsonl> [--subagents-asked]
+// The file is in ~/.claude/projects/<project>/; only the main file is read, not the subagents' ones.
 import { readFileSync } from "node:fs";
 import { checkOrchestration, toolCalls } from "./orchestration-lib.ts";
 

@@ -30,6 +30,8 @@ But the threshold decides role by role. In the third wave, on design, Sonnet fou
 
 The recommended model lives in the catalog, in the `models` field of [packages/catalog/src/departments.ts](../../packages/catalog/src/departments.ts), only for measured roles. The others have `inherit`, meaning they use the model you chose, each with its reason: directors and judgment roles, such as the architect or the Code Reviewer, were not measured because a mistake there is costly; auditors neither, because a mistake of theirs closes an unresolved finding. The server says so in the agent's text, and the choice stays with you. The site's [/agenti](/agenti) catalog lets you filter by model.
 
+Since phase F60 you can repeat the measurement in your environment with the server's `eval` tool, on five test cases in the package, one per department. It copies the project, gives the task to a subagent on the model you want to measure, matches the findings with the expected defects without a model and has your client's model judge the cause blind; then it applies the same threshold. See [Measuring an agent](../../packages/mcp/README.md#measuring-an-agent).
+
 ## Try it
 Pick a repetitive task you often do with your assistant, for example «find the functions without tests in this folder». Prepare a test folder where you already know the answer.
 

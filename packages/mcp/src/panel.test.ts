@@ -265,6 +265,9 @@ test("difese: token, cookie, Host, Origin, tipo e dimensione del corpo", async (
     const usage = JSON.parse((await call(`${base}/api/usage`, { headers: { Cookie: cookie } })).body);
     assert.equal(usage.total.requests, 0);
     assert.equal(usage.prices.date, "2026-11-03");
+    // Evaluations (F60-07): same cookie; the list of the results saved for this user.
+    assert.equal((await call(`${base}/api/eval`, { headers: { Cookie: "aigentrica_panel_1=x" } })).status, 403);
+    assert.ok(Array.isArray(JSON.parse((await call(`${base}/api/eval`, { headers: { Cookie: cookie } })).body)));
 
     const json = { Cookie: cookie, Origin: base, "Content-Type": "application/json" };
     const post = (headers: Record<string, string>, body = "{}") => call(`${base}/api/answer`, { method: "POST", headers, body });
@@ -319,7 +322,7 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
   );
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "ask_user", "check", "library", "list_agents", "open_panel", "rate_agent", "report", "share_usage", "submit_project"]);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "ask_user", "check", "eval", "library", "list_agents", "open_panel", "rate_agent", "report", "share_usage", "submit_project"]);
     const opened = await client.callTool({ name: "open_panel" });
     const url = /(http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]{64})/.exec((opened.content as { text: string }[])[0]!.text)![1]!;
     const base = new URL(url).origin;

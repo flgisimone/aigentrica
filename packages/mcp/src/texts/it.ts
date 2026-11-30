@@ -2,6 +2,8 @@
 // en.ts ha la stessa forma (tipo Texts); la lingua si sceglie in texts/index.ts. Nessun testo per l'utente resta sparso
 // nei moduli del server: qui e in page/texts.it.js per la pagina del pannello.
 
+import type { EvalResult } from "../eval.ts";
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const UNREACHABLE = "Invio non riuscito: AIgentrica non è raggiungibile (rete assente, timeout o rete non permessa). Riprova più tardi.";
 const EXPIRED = "Codice scaduto o già usato: prepara di nuovo l'anteprima.";
@@ -555,6 +557,72 @@ export const it = {
     sameIdDiffers: (id: string, where: string, fields: string) => `il rilievo ${id} c'è anche in ${where}, con valori diversi in ${fields}.`,
     usage: "Uso: aigentrica-mcp check [cartella del progetto]",
     noDir: (dir: string) => `Non trovo la cartella ${dir}.`,
+  },
+  eval: {
+    title: "Misura di un agente su un caso di prova",
+    description:
+      "Misura un agente su uno dei casi di prova del pacchetto (uno per reparto), in tre passi, senza modelli lato server e senza richieste di rete. " +
+      "start: copia nuova del progetto del caso in una cartella temporanea e testo dell'agente con il compito del caso. " +
+      "submit: legge il rapporto dell'agente (rilievi JSON con file e dove), abbina i rilievi ai difetti attesi per file e ancora e restituisce il compito di un valutatore alla cieca. " +
+      "judge: legge i verdetti del valutatore, conta trovati, mancati, falsi ed extra validi, applica la soglia di F24 rispetto al riferimento di Opus e salva il risultato in ~/.aigentrica/eval/, che il pannello mostra.",
+    action: "start, submit o judge.",
+    caseName: "Il caso di prova.",
+    agent: "Id di un agente del caso, es. AISA-04.",
+    report: "submit e judge: il rapporto dell'agente, come l'ha restituito (il JSON può stare in un blocco ```json).",
+    verdicts: "judge: la risposta del valutatore, come l'ha restituita.",
+    client: "judge: il client dell'esecuzione misurata, come dichiarato (es. Claude Code).",
+    model: "judge: il modello dell'esecuzione misurata, come dichiarato.",
+    effort: "judge: l'effort dell'esecuzione misurata, come dichiarato, se c'è.",
+    tokens: "judge: i token dell'esecuzione misurata, se noti.",
+    missing: (field: string, action: string) => `${field} è obbligatorio per ${action}.`,
+    reportFormat:
+      'Formato del rapporto per questa prova: in fondo al rapporto aggiungi i rilievi in JSON in un blocco ```json: {"findings":[{"id":"…","title":"…","priority":"P0–P3","file":"percorso relativo al progetto","where":"sezione, funzione o riga","evidence":"…"}]}. Un rilievo per problema, con il file e il punto.',
+    started: (dir: string, name: string, agent: string) =>
+      `Copia nuova di ${name} in ${dir}. Dai il testo qui sotto a un nuovo subagent, con il modello e l'effort da misurare: lavora solo in ${dir}, non corregge nulla, non legge la scheda del caso e restituisce l'intero rapporto come risposta, senza scriverlo in un file. ` +
+      `Poi chiama eval con action submit, case ${name}, agent ${agent} e il suo rapporto.`,
+    submitted:
+      "Dai il compito qui sotto a un nuovo subagent senza altro contesto (non quello che ha scritto il rapporto, e senza dirgli quale modello ha usato). Poi chiama eval con action judge, lo stesso caso, agente e rapporto, i suoi verdetti e client, modello ed effort dell'esecuzione misurata come li dichiara l'utente.",
+    noCandidate: "nessun candidato",
+    judgeTask: (card: string, report: string, candidates: string, project: string) =>
+      [
+        "Sei il valutatore di una prova di un agente di AIgentrica. Non sai quale modello ha scritto il rapporto: non provare a indovinarlo. Giudica ogni rilievo del rapporto rispetto alla scheda del caso, con queste regole.",
+        "- defect: il rilievo nomina un difetto atteso della tabella dell'agente e la sua causa, anche con parole diverse; un rilievo che unisce due difetti li conta entrambi se nomina entrambe le cause. Indica gli id dei difetti.\n" +
+          "- false: un problema che nel progetto non c'è, un riferimento normativo sbagliato, o una trappola della scheda presentata come difetto (un consiglio di rafforzamento su una trappola non è falso).\n" +
+          "- extra: un problema reale che non è nella tabella (extra valido).\n" +
+          "- acceptable: fra gli accettabili, un difetto della tabella di un altro ruolo, o né falso né un problema reale.",
+        `I candidati sono solo un indizio: rilievi sul file e sull'ancora di un difetto. Confermali o smentiscili sulla causa; un rilievo senza candidati va a un difetto se ne nomina la causa. Per distinguere un falso da un extra valido puoi leggere il progetto in ${project}, senza modificarlo.`,
+        'Rispondi solo con JSON, un verdetto per rilievo: {"verdicts":[{"finding":"<id>","outcome":"defect|false|extra|acceptable","defects":["<id del difetto>"],"reason":"<una frase>"}]}',
+        `## Scheda del caso\n\n${card}`,
+        `## Rapporto\n\n\`\`\`json\n${report}\n\`\`\``,
+        `## Candidati (difetto: rilievi)\n\n${candidates}`,
+      ].join("\n\n"),
+    noJson: "Nessun JSON nel testo: atteso un oggetto, da solo o in un blocco ```json.",
+    badReport: (problems: readonly string[]) => `Rapporto non utilizzabile:\n${problems.map((p) => `- ${p}`).join("\n")}`,
+    badVerdicts: (problems: readonly string[]) => `Verdetti non utilizzabili:\n${problems.map((p) => `- ${p}`).join("\n")}`,
+    unknownFinding: (id: string) => `verdetto su ${id}, che non è nel rapporto.`,
+    twiceJudged: (id: string) => `il rilievo ${id} è giudicato due volte.`,
+    notJudged: (id: string) => `il rilievo ${id} non ha un verdetto.`,
+    defectWithoutId: (id: string) => `il rilievo ${id}: esito defect senza id dei difetti.`,
+    idWithoutDefect: (id: string) => `il rilievo ${id}: id dei difetti con un esito diverso da defect.`,
+    unknownDefect: (finding: string, defect: string, agent: string) => `il rilievo ${finding}: ${defect} non è un difetto di ${agent}.`,
+    agentNotInCase: (id: string, name: string, agents: string) => `${id} non ha un compito in ${name}. Agenti del caso: ${agents}.`,
+    unknownCase: (name: string, cases: string) => `Caso sconosciuto: ${name || "(nessuno)"}. Casi: ${cases}.`,
+    notDeclared: "non dichiarato",
+    result: (r: EvalResult, path: string) => {
+      const config = [r.model, r.effort].filter(Boolean).join(", ") || "modello non dichiarato";
+      const total = r.found.length + r.missed.length;
+      const bar = r.reference
+        ? `Soglia di F24 rispetto a Opus (esecuzione migliore ${r.reference.opusFound} trovati, al più ${r.reference.opusFalse} falsi; testo ${r.reference.version} del ${r.reference.date}): ${r.holds ? "regge" : "non regge"}.`
+        : "Nessun riferimento di Opus per questo agente: nessuna soglia.";
+      return [
+        `${r.case} · ${r.agent} (${config}): trovati ${r.found.length} / ${total}${r.missed.length ? ` (mancati: ${r.missed.join(", ")})` : ""}, falsi ${r.false}, extra validi ${r.extra}, accettabili ${r.acceptable}, su ${plural(r.findings, "rilievo", "rilievi")}.`,
+        bar,
+        `Salvato in ${path}; il pannello lo mostra.`,
+      ].join("\n");
+    },
+    usage:
+      "Uso: aigentrica-mcp eval start CASO AGENTE | submit CASO AGENTE RAPPORTO | judge CASO AGENTE RAPPORTO VERDETTI [--client C] [--model M] [--effort E] [--tokens N] (RAPPORTO e VERDETTI sono file). " +
+      "Casi: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard.",
   },
   cli: {
     usage:

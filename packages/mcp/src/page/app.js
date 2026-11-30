@@ -767,6 +767,35 @@ async function renderUsage() {
   renderUsageDetail();
 }
 
+// Agent measurements (F60-07): the results of the eval tool, the latest first; configuration and tokens as declared.
+async function renderEval() {
+  const response = await fetch("/api/eval").catch(() => null);
+  const results = response && response.ok ? await response.json() : null;
+  if (!results) return $("eval-results").replaceChildren(empty(TEXTS.evalUnreadable));
+  if (results.length === 0) return $("eval-results").replaceChildren(empty(TEXTS.evalNone));
+  const verdict = (r) => (r.holds === null ? TEXTS.evalNoReference : r.holds ? TEXTS.evalHolds : TEXTS.evalFails);
+  const config = (r) => [r.client, r.model, r.effort].filter(Boolean).join(" · ") || TEXTS.evalNotDeclared;
+  $("eval-results").replaceChildren(
+    table(
+      TEXTS.evalHead,
+      results.map((r) =>
+        el(
+          "tr",
+          {},
+          el("td", {}, new Date(r.date).toLocaleDateString(TEXTS.locale)),
+          el("th", { scope: "row", class: "mono" }, `${r.case} · ${r.agent}`),
+          el("td", {}, config(r)),
+          el("td", {}, `${r.found.length} / ${r.found.length + r.missed.length}`),
+          el("td", {}, String(r.false)),
+          el("td", {}, String(r.extra)),
+          el("td", {}, verdict(r)),
+          el("td", {}, r.tokens === null ? TEXTS.evalNotAvailable : tokens(r.tokens)),
+        ),
+      ),
+    ),
+  );
+}
+
 // Token totals (F27): the preview shows the exact rows; «Confirm sending» sends only the preview code.
 const post = (path, body) =>
   fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -821,7 +850,10 @@ function showView(moveFocus) {
     else tab.removeAttribute("aria-current");
   }
   if (moveFocus) document.querySelector(`#view-${current} h1`).focus();
-  if (current === "usage") renderUsage();
+  if (current === "usage") {
+    renderUsage();
+    renderEval();
+  }
   if (state) $("share").hidden = !state.rating;
 }
 
@@ -902,7 +934,7 @@ function connect() {
 
 window.addEventListener("hashchange", () => showView(true));
 $("notify").addEventListener("click", () => Notification.requestPermission().then(renderNotifyButton));
-$("usage-refresh").addEventListener("click", renderUsage);
+$("usage-refresh").addEventListener("click", () => (renderUsage(), renderEval()));
 $("share-preview").addEventListener("click", previewShare);
 $("usage-groups").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-group]");

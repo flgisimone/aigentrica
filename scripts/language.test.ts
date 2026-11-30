@@ -17,6 +17,7 @@ const LOCALIZED = [
   /^packages\/mcp\/(README|CHANGELOG)\.it\.md$/,
   /^packages\/mcp\/src\/texts\/it\.ts$/,
   /^packages\/mcp\/src\/page\/(texts\.it\.js|index\.it\.html)$/,
+  /^\.github\/ISSUE_TEMPLATE\/progetto\.yml$/,
 ];
 
 /** Lines that are localized inside an English file: the Italian name of a source next to «nameEn». */

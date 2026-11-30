@@ -57,7 +57,7 @@ async function readSource(source: Source): Promise<Item[]> {
 const { values } = parseArgs({ options: { today: { type: "string" } } });
 const today = values.today ?? new Date().toISOString().slice(0, 10);
 if (!isDate(today)) {
-  console.error("Uso: npm run study [-- --today AAAA-MM-GG]");
+  console.error("Usage: npm run study [-- --today YYYY-MM-DD]");
   process.exit(1);
 }
 

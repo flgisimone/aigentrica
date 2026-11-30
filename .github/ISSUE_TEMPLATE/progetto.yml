@@ -1,5 +1,6 @@
-# Modulo «Mostra il tuo progetto» (F26). Le etichette dei campi le legge `npm run projects` nel repository del sito
-# (FORM in src/lib/projects.ts di aigentrica-site): se ne cambi una, cambiala anche lì. Il gemello inglese è project.yml.
+# «Show your project» form in Italian (F26), localized content. `npm run projects` in the site repository reads its
+# field labels (FORM in src/lib/projects.ts of aigentrica-site): if you change one, change it there too. The English
+# twin is project.yml.
 name: Mostra il tuo progetto
 description: Chiedi di mostrare sul sito di AIgentrica un progetto pubblico fatto con i suoi agenti.
 title: "Progetto: "

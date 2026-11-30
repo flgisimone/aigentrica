@@ -42,12 +42,13 @@ For each tool, command and page: whether it stays on your computer or what leave
 | `/mcp__aigentrica__configure` | nothing: it writes only `~/.aigentrica/config.json` |
 | `rate_agent`, `/mcp__aigentrica__rate`, «Rate the agents» in the panel | score, comment and version, to AIgentrica, after the preview and your yes |
 | `share_usage`, «Prepare the preview» in the panel | token totals per day, agent, model and effort, to AIgentrica, after the preview and the confirmation code |
+| `share_usage` with `what: "measurements"`, «Send the measurements» in the panel | the `eval` results: case, agent, model, effort and client from closed lists, defects found and counts, to AIgentrica, after the preview and the confirmation code |
 | `submit_project`, `/mcp__aigentrica__project` | the form's fields, to AIgentrica, after your confirmation |
 | version check | at startup a request with no data to the npm registry; `--no-update-check` turns it off |
 | `init`, `reminder` and the [reminder](#reminder) hook they write | nothing: it writes the project files; the hook prints a line locally |
 | `add`, `install` | `install` downloads the package from npm (`npm install -g`), like `npx`; then they register the server with `claude mcp add` |
 
-`--no-ratings` removes the three rows that send to AIgentrica: with `--no-ratings --no-update-check` nothing leaves.
+`--no-ratings` removes the rows that send to AIgentrica: with `--no-ratings --no-update-check` nothing leaves.
 
 ## Installation
 
@@ -164,7 +165,7 @@ The command menu shows only the squad's prompts, and `list_agents` and `agent` s
 | `check` | none | the format errors and contradictions of `plan/` and `audit/` in the project folder, with file and line (see [Format check](#format-check)) |
 | `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent`; `report` for `submit` and `judge`; `verdicts` and optional `client`, `model`, `effort`, `tokens` for `judge` | the copy and the agent's text, the evaluator's task, the counts and the F24 threshold (see [Measuring an agent](#measuring-an-agent)) |
 | `rate_agent` | `id`, `rating` from 1 to 5, optional `comment` and `publish`; then `code` | a preview of the rating and a code; with the code, the sending (see [Ratings](#ratings)) |
-| `share_usage` | none; then `code` | a preview of the project's token totals and a code; with the code, the sending (see [Token totals](#token-totals)) |
+| `share_usage` | optional `what` (`totals`, the default, or `measurements`); then `code` | a preview of the project's token totals, or of the `eval` measurements, and a code; with the code, the sending (see [Token totals](#token-totals) and [Sending the measurements](#sending-the-measurements)) |
 | `submit_project` | `name`, `url`, `description`, `departments`, optional `agents` and `author`, `consent`, `license`; then `code` | a preview of a project proposal and a code; with the code, the sending (see [Show your project](#show-your-project)) |
 
 For example: "Use list_agents, pick the right AIgentrica agent and check the accessibility of the login form".
@@ -295,6 +296,16 @@ npx -y @aigentrica/mcp@1.3.0 eval judge aisa-warehouse-manager AISA-04 report.md
 ```
 
 The exit code is 1 if the report or the verdicts cannot be used, 2 for wrong arguments. The cases are public and may end up in a model's training data: a result is an indication, not a certification.
+
+### Sending the measurements
+
+You can send your results to AIgentrica: the site compares them across models, efforts and clients on the [measurements page](https://aigentrica.it/en/measurements) and in each measured agent's page, next to ours.
+
+- **How.** Ask the agent ("send my eval measurements to AIgentrica"): `share_usage` with `what: "measurements"` shows the preview, result by result, and a code valid for 10 minutes; the model sends only with the code, exactly those results. In the [panel](#local-panel) the «Send the measurements» button under «Agent measurements» does the same: confirming on the page counts as your yes.
+- **What is sent.** The results of the last 12 months, at most 100, the most recent: day, case, agent, model family, effort and client, package version, number of expected defects, ids of the defects found, counts of false findings, valid extras and acceptable ones. Model, effort and client are mapped on your computer to closed lists (model `opus`, `sonnet`, `haiku`, `fable`, `gpt`, `gemini`; client `claude-code`, `claude-desktop`, `cursor`, `codex`, `copilot`); anything else becomes `altro` (other) and the text you declared is not sent. Each result has a key, the SHA-256 of its file name (without the folder): sending it again replaces it. No report text, tokens, time, paths or file names.
+- **On the site** only medians appear, per agent and configuration, labelled as declared by users, from 10 submissions in 12 months and 3 results per configuration; the site recomputes whether a result holds the threshold. At most 5 submissions a day from the same network. `--no-ratings` removes this sending too.
+
+How the measurements are handled: [legal notes](https://aigentrica.it/en/legal#measurements).
 
 ## Ratings
 

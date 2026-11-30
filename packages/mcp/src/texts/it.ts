@@ -170,10 +170,13 @@ export const it = {
       title: "Invia ad AIgentrica i totali di token",
       description:
         "Invia ad AIgentrica, in forma anonima, i totali di token di questo progetto negli ultimi 30 giorni (per giorno, agente, modello ed effort), " +
-        "che il sito somma a quelli degli altri utenti. In due passi: 1) senza code restituisce l'anteprima di ciò che parte e un codice; " +
+        "che il sito somma a quelli degli altri utenti; con what «measurements» invia invece le misure di eval salvate sul computer (caso, agente, modello, effort e client da elenchi chiusi, difetti trovati), " +
+        "che il sito confronta fra modelli. In due passi: 1) senza code restituisce l'anteprima di ciò che parte e un codice; " +
         "2) mostra l'anteprima all'utente, chiedigli se inviarla e solo dopo il suo sì richiama il tool con quel code. Non inviare mai senza il sì dell'utente.",
       code: CODE_STEP,
+      what: "totals (predefinito) per i totali di token, measurements per le misure di eval (primo passo).",
       sent: (rows: number) => `Totali inviati ad AIgentrica (${rows} righe), grazie. Dillo all'utente.`,
+      sentEval: (rows: number) => `Misure inviate ad AIgentrica (${rows} risultati), grazie. Dillo all'utente.`,
     },
 
     rateAgent: {
@@ -346,6 +349,15 @@ export const it = {
     previewHead: (rows: number, version: string) => `Anteprima dei totali di token da inviare ad AIgentrica (${rows} righe, ultimi 30 giorni, versione ${version}):`,
     omitted: (n: number) => `(${n} righe più vecchie restano fuori: al più 300 per invio)`,
     confirm: (code: string) => confirmStep("share_usage", code),
+    evalNotice: (privacy: string) =>
+      "Partono solo questi campi: niente testo del rapporto, token, ora, percorsi né nomi di file; client, modello ed effort dichiarati diventano voci di elenchi chiusi (il resto «altro»). " +
+      `Sul sito si vedono solo mediane, con almeno 3 risultati per configurazione. Informativa: ${privacy}`,
+    evalRejected: "Misure respinte: dati non validi (un caso o un agente che il sito non conosce, o una versione diversa delle schede).",
+    evalRow: (r: { day: string; case: string; agent: string; model: string; effort: string; client: string; version: string; defects: number; found: readonly string[]; false: number; extra: number; acceptable: number }) =>
+      `${r.day} · ${r.case} · ${r.agent} · ${r.model}, ${r.effort}, ${r.client} · versione ${r.version}: trovati ${r.found.length} su ${r.defects}${r.found.length ? ` (${r.found.join(", ")})` : ""}, falsi ${r.false}, extra validi ${r.extra}, accettabili ${r.acceptable}`,
+    evalNothing: "Nessuna misura di eval negli ultimi 12 mesi su questo computer: non c'è nulla da inviare.",
+    evalPreviewHead: (rows: number, version: string) => `Anteprima delle misure da inviare ad AIgentrica (${rows} risultati, ultimi 12 mesi, versione ${version}):`,
+    evalOmitted: (n: number) => `(${n} risultati più vecchi restano fuori: al più 100 per invio)`,
   },
 
   showcase: {

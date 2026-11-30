@@ -17,5 +17,5 @@ export default defineConfig([
     },
   },
   // The examples/ projects are faulty on purpose (agent test cases): they are not checked.
-  globalIgnores(["**/dist/**", "**/node_modules/**", "packages/mcp/agents/**", "examples/projects/**"]),
+  globalIgnores(["**/dist/**", "**/node_modules/**", "packages/mcp/agents/**", "examples/projects/**", "packages/mcp/examples/**"]),
 ]);

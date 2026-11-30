@@ -14,9 +14,12 @@
 // of the current folder and adds the open_panel and ask_user tools; the agent calls stay only in memory.
 // Since F32 the names and parameters of tools and prompts are in English (0.9.0, without aliases) and the texts are in the
 // language chosen with --lang, with «lang» of the configuration file or with the system's (texts/): instructions, answers, agents, panel.
+// Since F60 the eval tool (eval.ts) measures an agent on a test case of examples/: it writes only a temporary copy of the
+// project and the result in ~/.aigentrica/eval/, without models and without network.
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
+import { EVAL_CASES, EvalError, judgeRun, loadCase, startRun, submitRun } from "./eval.ts";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -62,6 +65,11 @@ if (process.argv[2] === "init") {
 if (process.argv[2] === "check") {
   const { runCheck } = await import("./check.ts");
   process.exit(runCheck(process.argv.slice(3)));
+}
+// `eval` (F60) runs a step of an agent's evaluation on a test case and exits (eval.ts).
+if (process.argv[2] === "eval") {
+  const { runEval } = await import("./eval.ts");
+  process.exit(runEval(process.argv.slice(3)));
 }
 // `reminder` (F44-08) adds the reminder to .claude/settings.json of an existing project and exits (init.ts).
 if (process.argv[2] === "reminder") {
@@ -594,6 +602,49 @@ server.registerTool(
       return { isError: true, content: [{ type: "text", text: T.server.check.unreadable(reason(error)) }] };
     }
     return remind({ content: [{ type: "text", text: checkText(checkProject(root)) }] });
+  },
+);
+
+// F60: an agent's evaluation on a test case, in three stateless steps. It writes only the temporary copy (start) and the
+// result in ~/.aigentrica/eval/ (judge); no models, no network.
+server.registerTool(
+  "eval",
+  {
+    title: T.eval.title,
+    description: T.eval.description,
+    inputSchema: {
+      action: z.enum(["start", "submit", "judge"]).describe(T.eval.action),
+      case: z.enum(EVAL_CASES).describe(T.eval.caseName),
+      agent: AGENT_ID.describe(T.eval.agent),
+      report: z.string().max(500_000).optional().describe(T.eval.report),
+      verdicts: z.string().max(200_000).optional().describe(T.eval.verdicts),
+      client: z.string().max(200).optional().describe(T.eval.client),
+      model: z.string().max(200).optional().describe(T.eval.model),
+      effort: z.string().max(200).optional().describe(T.eval.effort),
+      tokens: z.number().int().nonnegative().optional().describe(T.eval.tokens),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  ({ action, case: name, agent, report, verdicts, ...who }) => {
+    const text = (value: string) => remind({ content: [{ type: "text" as const, text: value }] });
+    const error = (value: string) => ({ isError: true, content: [{ type: "text" as const, text: value }] });
+    try {
+      const c = loadCase(name);
+      if (action === "start") {
+        const found = findAgent(selectSquad(full), agent);
+        if (!found) return error(T.server.agent.notFound);
+        const { dir, text: agentTextForRun } = startRun(c, found);
+        return text(`${T.eval.started(dir, c.name, found.agent.id)}\n\n${agentTextForRun}`);
+      }
+      if (report === undefined) return error(T.eval.missing("report", action));
+      if (action === "submit") return text(`${T.eval.submitted}\n\n${submitRun(c, agent, report).task}`);
+      if (verdicts === undefined) return error(T.eval.missing("verdicts", action));
+      const { result, path } = judgeRun(c, agent, report, verdicts, who);
+      return text(T.eval.result(result, path));
+    } catch (e) {
+      if (e instanceof EvalError) return error(e.message);
+      throw e;
+    }
   },
 );
 

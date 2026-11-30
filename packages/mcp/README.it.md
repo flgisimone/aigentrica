@@ -35,6 +35,7 @@ Per ogni tool, comando e pagina, se resta sul tuo computer o cosa esce, verso ch
 |---|---|
 | `list_agents`, `agent`, `library` e i prompt degli agenti | niente: leggono `agents/` del pacchetto |
 | `check`, tool e comando | niente: leggono `plan/` e `audit/` della cartella del progetto |
+| `eval`, tool e comando | niente: copiano un caso di prova del pacchetto in una cartella temporanea e scrivono il risultato in `~/.aigentrica/eval/` |
 | `report`, `ask_user`, `open_panel` e il [pannello](#pannello-locale) | niente: memoria del server e pagina su `127.0.0.1`, che legge `plan/`, `audit/`, `git status` e i conteggi di token di Claude Code |
 | `/mcp__aigentrica__configure` | niente: scrive solo `~/.aigentrica/config.json` |
 | `rate_agent`, `/mcp__aigentrica__rate`, «Valuta gli agenti» nel pannello | voto, commento e versione, ad AIgentrica, dopo l'anteprima e il tuo sì |
@@ -159,6 +160,7 @@ Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` 
 | `agent` | `id` (es. `AISA-02`), `task` (il compito) e `full_rules` facoltativi | le istruzioni dell'agente, con le regole comuni e l'indice della biblioteca del reparto (vedi [Regole comuni](#regole-comuni-una-volta-per-reparto)) |
 | `library` | `id` dell'agente, `cards` (gli id delle schede, al più 10) | le schede della [biblioteca](#biblioteca) del reparto dell'agente, con fonte, versione e date |
 | `check` | nessuno | gli errori di formato e le contraddizioni di `plan/` e `audit/` della cartella del progetto, con file e riga (vedi [Controllo del formato](#controllo-del-formato)) |
+| `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent`; `report` per `submit` e `judge`; `verdicts` e facoltativi `client`, `model`, `effort`, `tokens` per `judge` | la copia e il testo dell'agente, il compito del valutatore, i conteggi e la soglia di F24 (vedi [Misurare un agente](#misurare-un-agente)) |
 | `rate_agent` | `id`, `rating` da 1 a 5, `comment` e `publish` facoltativi; poi `code` | l'anteprima della valutazione e un codice; con il codice, l'invio (vedi [Valutazioni](#valutazioni)) |
 | `share_usage` | nessuno; poi `code` | l'anteprima dei totali di token del progetto e un codice; con il codice, l'invio (vedi [Totali di token](#totali-di-token)) |
 | `submit_project` | `name`, `url`, `description`, `departments`, `agents` e `author` (gli ultimi due facoltativi), `consent`, `license`; poi `code` | l'anteprima della proposta di un progetto e un codice; con il codice, l'invio (vedi [Mostra il tuo progetto](#mostra-il-tuo-progetto)) |
@@ -274,6 +276,24 @@ Gli altri 17 agenti lavorano con il modello della tua sessione: per scelta, perc
 - **Sessione.** In Claude Code il modello della sessione si cambia con `/model`.
 - **Riesame.** Le regole dei reparti chiedono a un agente su un modello più piccolo di proporre il riesame su Opus quando trova un rilievo P0 o P1 o non è sicuro.
 
+## Misurare un agente
+
+I modelli consigliati vengono dalle nostre misure. Con `eval` puoi ripeterle nel tuo ambiente (client, modello, effort) su cinque casi di prova inclusi nel pacchetto, uno per reparto: `aibpd-turnio`, `aica-order-portal`, `aipca-language-school`, `aisa-warehouse-manager` e `aiwda-turnio-dashboard`. Il metodo è quello delle nostre misure ([`examples/README.md`](https://github.com/flgisimone/aigentrica/blob/main/examples/README.md#measuring-with-eval), in inglese), in tre passi. Chiedilo al modello, per esempio: «Misura AISA-04 con il tool eval di AIgentrica, su Sonnet».
+
+1. `start` fa una copia nuova del progetto del caso in una cartella temporanea, il cui nome non dice nulla del modello, e restituisce il testo dell'agente con il compito del caso, per un nuovo subagent con il modello e l'effort da misurare.
+2. `submit` legge il rapporto del subagent (rilievi in JSON con `file` e `where`), abbina i rilievi ai difetti attesi per file e ancora, senza modello, e restituisce il compito di un valutatore alla cieca: il rapporto anonimo, la scheda del caso e i candidati.
+3. `judge` legge i verdetti del valutatore e conta trovati, mancati, falsi ed extra validi, con la nostra soglia: almeno i difetti di Opus meno uno e non più falsi di Opus, sui conteggi di `examples/cases/references.json`. Il risultato si salva in `~/.aigentrica/eval/`, un JSON per esecuzione, e il [pannello](#pannello-locale) lo mostra in «Consumo».
+
+Il valutatore gira sul modello del tuo client: il server non chiama modelli e non invia nulla. Client, modello, effort e token sono quelli che dichiari. Lo stesso rapporto con gli stessi verdetti dà sempre gli stessi conteggi. Dal terminale i passi prendono dei file:
+
+```sh
+npx -y @aigentrica/mcp@1.2.0 eval start aisa-warehouse-manager AISA-04
+npx -y @aigentrica/mcp@1.2.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
+npx -y @aigentrica/mcp@1.2.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
+```
+
+Il codice di uscita è 1 se il rapporto o i verdetti non si possono usare, 2 per argomenti sbagliati. I casi sono pubblici e possono finire nei dati di addestramento di un modello: un risultato è un'indicazione, non una certificazione.
+
 ## Valutazioni
 
 Puoi dare a un agente un voto da 1 a 5 e un commento su cosa migliorare: servono a correggere i file di ruolo.
@@ -371,7 +391,7 @@ Senza cartella usa quella corrente; senza `--name` il nome è quello della carte
 - `.mcp.json` con questo server a versione esatta (il pannello è acceso di predefinito e legge subito il piano) (su Windows con `cmd /c npx`);
 - `.claude/settings.json` con il [promemoria](#promemoria) a ogni richiesta, salvo `--no-reminder`.
 
-Se anche un solo file esiste già, `init` non scrive nulla e dice quali sono. Fuori da un repository git fa il primo commit su `main` e lascia attivo `develop`; dentro un repository non fa commit. Poi apri Claude Code nella cartella e chiedi di aprire la fase F0. `init` e [`reminder`](#promemoria) sono gli unici comandi che scrivono file nel progetto: il server scrive solo la sua [configurazione](#configurazione). Prende il posto di agentic-starter, che non si aggiorna più.
+Se anche un solo file esiste già, `init` non scrive nulla e dice quali sono. Fuori da un repository git fa il primo commit su `main` e lascia attivo `develop`; dentro un repository non fa commit. Poi apri Claude Code nella cartella e chiedi di aprire la fase F0. `init` e [`reminder`](#promemoria) sono gli unici comandi che scrivono file nel progetto: il server scrive solo la sua [configurazione](#configurazione) e le [misure](#misurare-un-agente). Prende il posto di agentic-starter, che non si aggiorna più.
 
 ### Promemoria
 

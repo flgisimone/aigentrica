@@ -51,11 +51,13 @@ test("a prompt with a task returns the agent text", async () => {
   assert.match(content.text, /## Compito\n\nRivedi i confini\.\n\n## Valutazione\n\n.*rate_agent, id AISA-02.*\n$/);
 });
 
-test("four read-only tools; rate_agent, share_usage and submit_project, the only ones that open a connection", async () => {
+test("four read-only tools; eval writes only locally; rate_agent, share_usage and submit_project, the only ones that open a connection", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "library", "list_agents", "rate_agent", "share_usage", "submit_project"]);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "eval", "library", "list_agents", "rate_agent", "share_usage", "submit_project"]);
   const sending = ["rate_agent", "share_usage", "submit_project"];
-  for (const t of tools.filter((t) => !sending.includes(t.name))) assert.equal(t.annotations?.readOnlyHint, true, t.name);
+  for (const t of tools.filter((t) => !sending.includes(t.name) && t.name !== "eval")) assert.equal(t.annotations?.readOnlyHint, true, t.name);
+  const evalTool = tools.find((t) => t.name === "eval")!;
+  assert.deepEqual([evalTool.annotations?.readOnlyHint, evalTool.annotations?.openWorldHint], [false, false]);
   for (const name of sending) {
     const tool = tools.find((t) => t.name === name)!;
     assert.equal(tool.annotations?.readOnlyHint, false, name);
@@ -94,6 +96,19 @@ test("check: a project folder the server cannot read gives a clear error, withou
   assert.equal(result.isError, true);
   assert.match(text(result), /^Non riesco a leggere la cartella del progetto: /);
   assert.notEqual((await client.callTool({ name: "list_agents", arguments: {} })).isError, true);
+});
+
+test("eval: submit gives the evaluator's task; missing report or unknown agent of the case are clear errors", async () => {
+  const call = (args: Record<string, unknown>) => client.callTool({ name: "eval", arguments: { case: "aisa-warehouse-manager", agent: "AISA-04", ...args } });
+  const report = JSON.stringify({ findings: [{ id: "F1", title: "Lost update", priority: "P0", file: "server/routes/orders.js", where: "POST /" }] });
+  const submitted = await call({ action: "submit", report });
+  assert.notEqual(submitted.isError, true);
+  assert.match(text(submitted), /- B1: F1/);
+  assert.equal((await call({ action: "submit" })).isError, true);
+  assert.equal((await call({ action: "judge", report })).isError, true);
+  const other = await call({ action: "submit", agent: "AISA-09", report });
+  assert.equal(other.isError, true);
+  assert.match(text(other), /AISA-04, AISA-05/);
 });
 
 test("share_usage: without Claude Code files nothing to send; an unknown code is an error", async () => {
@@ -144,7 +159,7 @@ test("--no-ratings: no rate_agent, share_usage or submit_project, no rating or s
   );
   try {
     const { tools } = await quiet.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "library", "list_agents"]);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "eval", "library", "list_agents"]);
     assert.ok(!(quiet.getInstructions() ?? "").includes("rate_agent"));
     assert.ok(!(quiet.getInstructions() ?? "").includes("share_usage"));
     assert.deepEqual((await quiet.listPrompts()).prompts.slice(-1).map((p) => p.name), ["configure"], "without ratings no rate or project");
@@ -243,7 +258,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "check.ts", "catalog.ts", "config.ts", "prompt.ts", "panel.ts", "project.ts", "ratings.ts", "share.ts", "showcase.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "check.ts", "eval.ts", "catalog.ts", "config.ts", "prompt.ts", "panel.ts", "project.ts", "ratings.ts", "share.ts", "showcase.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "texts"));
     for (const file of ["index.ts", "it.ts", "en.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
     const catalogSrc = join(import.meta.dirname, "..", "..", "catalog", "src");

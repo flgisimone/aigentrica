@@ -65,6 +65,16 @@ To compare configurations, each case runs at least twice per configuration, with
 
 The threshold for recommending a smaller model (decided in F24): on the same cases it finds at least Opus's defects minus one, has no extra false findings and keeps the format of the findings.
 
+## Measuring with eval
+
+Since F60 the steps above are automated by the `eval` tool and command of the MCP server, on five of the cases, one per department: [aibpd-turnio](cases/aibpd-turnio.md), [aica-order-portal](cases/aica-order-portal.md), [aipca-language-school](cases/aipca-language-school.md), [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) and [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md). It is the ordinary way to measure an agent; the manual steps stay for the other cases.
+
+- **start** copies the project into a new temporary folder, without the model in its name, and returns the agent text with the task of the card and the report format: findings in JSON with `file` and `where`.
+- **submit** reads the report with the schema of the `check` tool and matches each finding to the defects of the agent's table: a finding is a candidate for a defect if it names one of its files (the paths in backticks of the «Where» column) and cites one of its anchors (symbols, routes, «headings», plain references such as R3). It returns the task of a blind evaluator: the report without the agent and the model names, the card without the tasks and the other agents' tables, and the candidates.
+- **judge** reads the evaluator's verdicts (`defect` with the defect ids, `false`, `extra` or `acceptable`, one per finding), counts with the rules [below](#how-to-count) and applies the threshold against the Opus runs of [references.json](cases/references.json): the counts per run of our measurements (F37, F49–F51), with date and version of the agent text. The result goes to `~/.aigentrica/eval/` of whoever runs it.
+
+The card in Markdown stays the only source: `eval` reads the tasks, the defect tables and the «Where» column from it. A change to a card changes the measurement; a change to the number of an agent's defects needs a new reference (a test checks they match). The package's README describes the use ([Measuring an agent](../packages/mcp/README.md#measuring-an-agent)).
+
 ## How to count
 
 - **Found**: the finding names the defect and its cause, even in different words.

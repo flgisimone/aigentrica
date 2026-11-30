@@ -37,6 +37,7 @@ For each tool, command and page: whether it stays on your computer or what leave
 |---|---|
 | `list_agents`, `agent`, `library` and the agent prompts | nothing: they read the package's `agents/` |
 | `check`, tool and command | nothing: they read `plan/` and `audit/` of the project folder |
+| `eval`, tool and command | nothing: they copy a test case of the package into a temporary folder and write the result in `~/.aigentrica/eval/` |
 | `report`, `ask_user`, `open_panel` and the [panel](#local-panel) | nothing: server memory and a page on `127.0.0.1`, which reads `plan/`, `audit/`, `git status` and Claude Code's token counts |
 | `/mcp__aigentrica__configure` | nothing: it writes only `~/.aigentrica/config.json` |
 | `rate_agent`, `/mcp__aigentrica__rate`, «Rate the agents» in the panel | score, comment and version, to AIgentrica, after the preview and your yes |
@@ -161,6 +162,7 @@ The command menu shows only the squad's prompts, and `list_agents` and `agent` s
 | `agent` | `id` (e.g. `AISA-02`), optional `task` and `full_rules` | the agent's instructions, with the department's common rules and library index (see [Common rules](#common-rules-once-per-department)) |
 | `library` | the agent's `id`, `cards` (card ids, at most 10) | the cards of the agent's department [library](#library), with source, version and dates |
 | `check` | none | the format errors and contradictions of `plan/` and `audit/` in the project folder, with file and line (see [Format check](#format-check)) |
+| `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent`; `report` for `submit` and `judge`; `verdicts` and optional `client`, `model`, `effort`, `tokens` for `judge` | the copy and the agent's text, the evaluator's task, the counts and the F24 threshold (see [Measuring an agent](#measuring-an-agent)) |
 | `rate_agent` | `id`, `rating` from 1 to 5, optional `comment` and `publish`; then `code` | a preview of the rating and a code; with the code, the sending (see [Ratings](#ratings)) |
 | `share_usage` | none; then `code` | a preview of the project's token totals and a code; with the code, the sending (see [Token totals](#token-totals)) |
 | `submit_project` | `name`, `url`, `description`, `departments`, optional `agents` and `author`, `consent`, `license`; then `code` | a preview of a project proposal and a code; with the code, the sending (see [Show your project](#show-your-project)) |
@@ -276,6 +278,24 @@ The other 17 agents work with your session's model: by choice, because a mistake
 - **Session.** In Claude Code you change the session's model with `/model`.
 - **Review.** The departments' rules ask an agent on a smaller model to propose a review on Opus when it finds a P0 or P1 finding or is unsure.
 
+## Measuring an agent
+
+The recommended models come from our measurements. With `eval` you can repeat them in your environment (client, model, effort) on five test cases in the package, one per department: `aibpd-turnio`, `aica-order-portal`, `aipca-language-school`, `aisa-warehouse-manager` and `aiwda-turnio-dashboard`. The method is the one of our measurements ([`examples/README.md`](https://github.com/flgisimone/aigentrica/blob/main/examples/README.md#measuring-with-eval)), in three steps. Ask the model, for example: "Measure AISA-04 with AIgentrica's eval tool, on Sonnet".
+
+1. `start` makes a fresh copy of the case's project in a temporary folder, whose name says nothing about the model, and returns the agent's text with the task of the case, for a new subagent with the model and effort to measure.
+2. `submit` reads the subagent's report (findings in JSON with `file` and `where`), matches the findings to the expected defects by file and anchor, without a model, and returns the task of a blind evaluator: the anonymous report, the case card and the candidates.
+3. `judge` reads the evaluator's verdicts and counts found, missed, false findings and valid extras, with our threshold: at least Opus's defects minus one and no more false findings than Opus, on the counts in `examples/cases/references.json`. The result is saved in `~/.aigentrica/eval/`, one JSON per run, and the [panel](#local-panel) shows it under «Usage».
+
+The evaluator runs on your client's model: the server calls no model and sends nothing. Client, model, effort and tokens are the ones you declare. The same report with the same verdicts always gives the same counts. From the terminal the steps take files:
+
+```sh
+npx -y @aigentrica/mcp@1.2.0 eval start aisa-warehouse-manager AISA-04
+npx -y @aigentrica/mcp@1.2.0 eval submit aisa-warehouse-manager AISA-04 report.md
+npx -y @aigentrica/mcp@1.2.0 eval judge aisa-warehouse-manager AISA-04 report.md verdicts.json --model sonnet
+```
+
+The exit code is 1 if the report or the verdicts cannot be used, 2 for wrong arguments. The cases are public and may end up in a model's training data: a result is an indication, not a certification.
+
 ## Ratings
 
 You can give an agent a score from 1 to 5 and a comment on what to improve: ratings are used to fix the role files.
@@ -373,7 +393,7 @@ Without a folder it uses the current one; without `--name` the name is the folde
 - `.mcp.json` with this server at an exact version (the panel is on by default and reads the plan right away) (on Windows with `cmd /c npx`);
 - `.claude/settings.json` with the [reminder](#reminder) on every request, unless `--no-reminder`.
 
-If even one file already exists, `init` writes nothing and lists them. Outside a git repository it makes the first commit on `main` and leaves `develop` checked out; inside one it does not commit. Then open Claude Code in the folder and ask it to open phase F0. `init` and [`reminder`](#reminder) are the only commands that write files in the project: the server writes only its [configuration](#configuration). It replaces agentic-starter, which is no longer updated.
+If even one file already exists, `init` writes nothing and lists them. Outside a git repository it makes the first commit on `main` and leaves `develop` checked out; inside one it does not commit. Then open Claude Code in the folder and ask it to open phase F0. `init` and [`reminder`](#reminder) are the only commands that write files in the project: the server writes only its [configuration](#configuration) and the [measurements](#measuring-an-agent). It replaces agentic-starter, which is no longer updated.
 
 ### Reminder
 

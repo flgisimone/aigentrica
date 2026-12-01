@@ -1,0 +1,14 @@
+{
+  // The page runs in the browser: DOM types and JSX. It imports the API types of the MCP server (type only), so the
+  // format the page reads is the one the server writes.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "vite.config.ts"]
+}

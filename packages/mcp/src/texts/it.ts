@@ -547,6 +547,7 @@ export const it = {
     notPending: "La domanda non è più in attesa.",
     badAnswer: "Risposta non valida.",
     notFound: "Non trovato.",
+    notBuilt: "La pagina del pannello non è costruita: esegui npm run build -w @aigentrica/panel dalla radice del repository.",
   },
 
   project: {

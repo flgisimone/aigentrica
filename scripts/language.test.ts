@@ -17,9 +17,12 @@ const LOCALIZED = [
   /^agents\/[^/]+\/it\//,
   /^packages\/mcp\/(README|CHANGELOG)\.it\.md$/,
   /^packages\/mcp\/src\/texts\/it\.ts$/,
-  /^packages\/mcp\/src\/page\/(texts\.it\.js|index\.it\.html)$/,
+  /^packages\/panel\/src\/texts\/it\.ts$/,
   /^\.github\/ISSUE_TEMPLATE\/progetto\.yml$/,
 ];
+
+/** Files written by tools, not by people: an integrity hash can look like two Italian words (F66). */
+const GENERATED = /(^|\/)package-lock\.json$/;
 
 /** Lines that are localized inside an English file: the Italian name of a source next to «nameEn». */
 const LOCALIZED_LINES: [RegExp, RegExp][] = [[/^agents\/[^/]+\/sources\.json$/, /^\s*"name": /]];
@@ -69,7 +72,7 @@ export function italianLines(root = join(import.meta.dirname, "..")): string[] {
   const files = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
   const found: string[] = [];
   for (const file of files) {
-    if (LOCALIZED.some((path) => path.test(file))) continue;
+    if (GENERATED.test(file) || LOCALIZED.some((path) => path.test(file))) continue;
     const code = CODE.test(file);
     if (!code && !TEXT.test(file)) continue;
     const localizedLine = LOCALIZED_LINES.find(([path]) => path.test(file))?.[1];

@@ -68,3 +68,4 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F62 | models, agents |
 | F63 | orchestration |
 | F65 | no new concept |
+| F66 | no new concept |

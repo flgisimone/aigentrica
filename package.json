@@ -6,13 +6,14 @@
     "packages/*"
   ],
   "scripts": {
-    "typecheck": "tsc -p packages/catalog && tsc -p packages/mcp && tsc -p .",
+    "typecheck": "tsc -p packages/catalog && tsc -p packages/mcp && tsc -p packages/panel && tsc -p .",
     "lint": "eslint",
-    "test": "node --test packages/catalog/src/*.test.ts packages/mcp/src/*.test.ts scripts/*.test.ts",
+    "test": "node --test packages/catalog/src/*.test.ts packages/mcp/src/*.test.ts packages/panel/src/lib/*.test.ts scripts/*.test.ts",
     "stats": "node scripts/stats.ts",
     "ratings": "node scripts/ratings.ts",
     "study": "node scripts/study.ts",
-    "verify": "npm run typecheck && npm run lint && npm test",
+    "build:panel": "npm run build -w @aigentrica/panel",
+    "verify": "npm run build:panel && npm run typecheck && npm run lint && npm test",
     "agent-text": "node scripts/agent-text.ts",
     "orchestration": "node scripts/orchestration.ts",
     "tool-chains": "node scripts/tool-chains.ts",
@@ -22,6 +23,7 @@
     "@neondatabase/serverless": "1.2.0",
     "@types/node": "26.6.6",
     "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0"
   }

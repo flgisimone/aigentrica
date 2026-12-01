@@ -2,6 +2,11 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.6.0 — 2026-12-01
+
+### Added
+- An agent can challenge another agent's finding: the common rules of the five departments say how (verified contrary evidence, written in the challenged finding as `challenges` with `by`, `evidence` and `status: open`; the director of the department that issued it proposes `accepted` or `rejected` with `decided_by` and `reason`, and the user confirms). `check` reports a closed finding with an open challenge as a contradiction, with the evidence of both; a decided challenge without `decided_by`, or without evidence, is a format error. The panel shows it among the contradictions. F63.
+
 ## 1.5.0 — 2026-12-01
 
 ### Added

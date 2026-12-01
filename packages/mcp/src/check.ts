@@ -129,6 +129,19 @@ function checkPlan(root: string, issues: Issue[]) {
 // department's format (observations). An extra field is not an error: every role has its own. `file` and `where`
 // (dove) are optional: the eval reports (F60) give them to match a finding with a defect of the case.
 const nonEmpty = z.string().trim().min(1);
+// F63: an agent challenges another agent's finding with contrary evidence; the director of the department that issued
+// the finding proposes the outcome, the user confirms. A decided challenge says who decided it.
+const OPEN_CHALLENGE = /^(aperta|open)$/i;
+const DECIDED_CHALLENGE = /^(accolta|accepted|respinta|rejected)$/i;
+const ChallengeSchema = z
+  .object({
+    by: nonEmpty,
+    evidence: z.unknown().refine((value) => !isEmpty(value)),
+    status: z.string().refine((status) => OPEN_CHALLENGE.test(status) || DECIDED_CHALLENGE.test(status)),
+    decided_by: z.string().nullish(),
+    reason: z.string().nullish(),
+  })
+  .refine((c) => !DECIDED_CHALLENGE.test(c.status) || !isEmpty(c.decided_by), { path: ["decided_by"] });
 export const FindingSchema = z.object({
   id: nonEmpty,
   title: nonEmpty,
@@ -137,6 +150,7 @@ export const FindingSchema = z.object({
   evidence: z.unknown(),
   file: z.string().nullish(),
   where: z.string().nullish(),
+  challenges: z.array(ChallengeSchema).nullish(),
 });
 const AuditSchema = z.object({ agent: nonEmpty, findings: z.array(FindingSchema) });
 export type AuditFinding = z.infer<typeof FindingSchema>;
@@ -149,6 +163,11 @@ export const FIELD_NAMES: Record<string, string> = {
   title: "titolo/title",
   priority: "priorita/priority",
   status: "stato/status",
+  challenges: "contestazioni/challenges",
+  by: "da/by",
+  evidence: "evidenza/evidence",
+  decided_by: "deciso_da/decided_by",
+  reason: "motivo/reason",
 };
 
 export function normalize(data: unknown): unknown {
@@ -161,7 +180,23 @@ export function normalize(data: unknown): unknown {
       ? list.map((item) => {
           if (typeof item !== "object" || item === null) return item;
           const r = item as Record<string, unknown>;
-          return { id: r.id, title: r.titolo ?? r.title, priority: r.priorita ?? r.priority, status: r.stato ?? r.status, evidence: r.evidenza ?? r.evidenze ?? r.evidence, file: r.file, where: r.dove ?? r.where };
+          const challenges = r.contestazioni ?? r.challenges;
+          return {
+            id: r.id,
+            title: r.titolo ?? r.title,
+            priority: r.priorita ?? r.priority,
+            status: r.stato ?? r.status,
+            evidence: r.evidenza ?? r.evidenze ?? r.evidence,
+            file: r.file,
+            where: r.dove ?? r.where,
+            challenges: Array.isArray(challenges)
+              ? challenges.map((item) => {
+                  if (typeof item !== "object" || item === null) return item;
+                  const c = item as Record<string, unknown>;
+                  return { by: c.da ?? c.by, evidence: c.evidenza ?? c.evidence, status: c.stato ?? c.status, decided_by: c.deciso_da ?? c.decided_by, reason: c.motivo ?? c.reason };
+                })
+              : challenges,
+          };
         })
       : list,
   };
@@ -173,6 +208,13 @@ const isEmpty = (value: unknown): boolean =>
   (typeof value === "string" && value.trim() === "") ||
   (Array.isArray(value) && value.every(isEmpty)) ||
   (typeof value === "object" && !Array.isArray(value) && Object.values(value).every(isEmpty));
+
+/** Evidence in one short line, for the messages that put two positions side by side. */
+// ponytail: cut at 120 characters; the file and line of the finding lead to the full text.
+const brief = (value: unknown): string => {
+  const text = (typeof value === "string" ? value : (JSON.stringify(value) ?? "")).replace(/\s+/g, " ").trim() || "—";
+  return text.length > 120 ? `${text.slice(0, 119)}…` : text;
+};
 
 /** The line of the `nth` (from 0) occurrence of the finding id, to bring the editor to the place. */
 const lineOf = (text: string, id: string, nth = 0) => {
@@ -223,11 +265,14 @@ function checkAudit(root: string, issues: Issue[]) {
       if (!parsed.success) {
         const list = (normalize(data) as { findings?: unknown[] } | undefined)?.findings;
         for (const problem of parsed.error.issues) {
-          const [top, index, field] = problem.path;
+          const [top, index, field, nth, sub] = problem.path;
           if (top === "findings" && typeof index === "number") {
             const raw = list?.[index] as { id?: unknown } | undefined;
             const id = typeof raw?.id === "string" && raw.id ? raw.id : `#${index + 1}`;
-            error(T.check.badField(id, FIELD_NAMES[String(field)] ?? String(field ?? "")), typeof raw?.id === "string" ? lineOf(text, raw.id) : undefined);
+            const name = (key: unknown) => FIELD_NAMES[String(key)] ?? String(key ?? "");
+            // A challenge field: «contestazioni/challenges 1 deciso_da/decided_by».
+            const label = typeof nth === "number" ? `${name(field)} ${nth + 1} ${name(sub)}` : name(field);
+            error(T.check.badField(id, label), typeof raw?.id === "string" ? lineOf(text, raw.id) : undefined);
           } else error(T.check.badField("", FIELD_NAMES[String(top)] ?? String(top ?? "")));
         }
         continue;
@@ -238,8 +283,13 @@ function checkAudit(root: string, issues: Issue[]) {
         const line = lineOf(text, finding.id, count);
         if (count > 0) error(T.check.duplicateFinding(finding.id), line);
         seen.set(finding.id, count + 1);
-        if (finding.status && isClosedFinding(finding.status) && isEmpty(finding.evidence)) {
-          issues.push({ file, line, message: T.check.closedNoEvidence(finding.id), kind: "contradiction" });
+        if (finding.status && isClosedFinding(finding.status)) {
+          if (isEmpty(finding.evidence)) issues.push({ file, line, message: T.check.closedNoEvidence(finding.id), kind: "contradiction" });
+          for (const challenge of finding.challenges ?? []) {
+            if (OPEN_CHALLENGE.test(challenge.status)) {
+              issues.push({ file, line, message: T.check.closedChallenged(finding.id, challenge.by, brief(finding.evidence), brief(challenge.evidence)), kind: "contradiction" });
+            }
+          }
         }
         const first = byId.get(finding.id);
         if (!first) {

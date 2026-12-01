@@ -6,7 +6,9 @@ import { test } from "node:test";
 import { DEPARTMENTS, findAgentsDir, loadCatalog, twinProblems } from "./index.ts";
 import { parseRole } from "./markdown.ts";
 
-const catalog = loadCatalog();
+// From this file, not from the current folder: a run from packages/mcp would find the copy left by prepack (#73).
+const repoAgents = findAgentsDir(import.meta.dirname);
+const catalog = loadCatalog(repoAgents);
 const agents = catalog.flatMap((d) => d.agents);
 
 test("five departments and 56 agents", () => {
@@ -47,7 +49,7 @@ test("every department has mission, workflow, collaboration and common rules fro
 test("a README without workflow makes loading fail", () => {
   const copy = mkdtempSync(join(tmpdir(), "aigentrica-"));
   try {
-    cpSync(findAgentsDir(), join(copy, "agents"), { recursive: true });
+    cpSync(repoAgents, join(copy, "agents"), { recursive: true });
     const readme = join(copy, "agents", DEPARTMENTS[4]!.folder, "it", "README.md");
     writeFileSync(readme, readFileSync(readme, "utf8").replace("## Flusso di lavoro", "## Workflow"));
     assert.throws(() => loadCatalog(join(copy, "agents")), /AIWDA: README.md without «## Flusso di lavoro»/);
@@ -59,7 +61,7 @@ test("a README without workflow makes loading fail", () => {
 test("a role file without a code name makes loading fail", () => {
   const copy = mkdtempSync(join(tmpdir(), "aigentrica-"));
   try {
-    cpSync(findAgentsDir(), join(copy, "agents"), { recursive: true });
+    cpSync(repoAgents, join(copy, "agents"), { recursive: true });
     const folder = join(copy, "agents", DEPARTMENTS[3]!.folder, "it");
     writeFileSync(join(folder, "13-new-role.md"), "# New role\n\n## Mission\nTest.\n");
     assert.throws(() => loadCatalog(join(copy, "agents")), /13 role files in agents\/ai_software_agency\/it\/ but 12 code names/);
@@ -80,7 +82,7 @@ test("parseRole splits title, introduction and sections", () => {
 });
 
 test("the English catalogue has the same departments, agents, code names and cards as the Italian one", () => {
-  const en = loadCatalog(findAgentsDir(), "en");
+  const en = loadCatalog(repoAgents, "en");
   assert.deepEqual(en.map((d) => d.agents.map((a) => [a.id, a.star, a.slug])), catalog.map((d) => d.agents.map((a) => [a.id, a.star, a.slug])));
   assert.deepEqual(twinProblems(catalog, en), []);
   for (const d of en) {
@@ -94,7 +96,7 @@ test("the English catalogue has the same departments, agents, code names and car
 test("the English catalogue stops if a twin is missing or the sections do not match", () => {
   const copy = mkdtempSync(join(tmpdir(), "aigentrica-"));
   try {
-    cpSync(findAgentsDir(), join(copy, "agents"), { recursive: true });
+    cpSync(repoAgents, join(copy, "agents"), { recursive: true });
     const en = join(copy, "agents", DEPARTMENTS[3]!.folder, "en");
     const role = join(en, "02-senior-software-architect.md");
     writeFileSync(role, `${readFileSync(role, "utf8")}\n## Extra\nOne more.\n`);

@@ -28,8 +28,8 @@ const CARD = [
 ].join("\n");
 
 test("the libraries of the five departments: valid cards, level 1 or 2 sources, the department's roles", () => {
-  const catalog = loadCatalog();
-  const dir = findAgentsDir();
+  const dir = findAgentsDir(import.meta.dirname); // not from the current folder (#73)
+  const catalog = loadCatalog(dir);
   for (const department of catalog) {
     const info = DEPARTMENTS.find((d) => d.code === department.code)!;
     const sources = loadSources(dir, info);

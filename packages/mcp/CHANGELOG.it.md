@@ -2,6 +2,12 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.5.0 — 2026-12-01
+
+### Nuovo
+- `eval` misura la squadra di un reparto: con il direttore come agente (`AISA-01` su `aisa-warehouse-manager`, `AIBPD-01` su `aibpd-turnio`) il direttore riceve il compito di reparto della scheda, sceglie e carica gli specialisti, e il rapporto dice quale agente ha trovato ogni rilievo. L'abbinamento e il valutatore alla cieca lavorano sull'unione delle tabelle della scheda; il risultato aggiunge la squadra e, per agente, i difetti trovati e i falsi. La soglia è rispetto alla base misurata del reparto (F62-03). Questi risultati non si inviano con `share_usage`. F62.
+- `eval` ha il caso `orchestration-newsletter`: `start` dà i passi, `judge` con `session` legge un file di sessione di Claude Code (solo un `.jsonl` dentro `~/.claude/projects/`, solo le chiamate ai tool) e conta i criteri C1–C6, con C7 dichiarato da `panel`. Dal terminale: `eval judge orchestration-newsletter sessione.jsonl --panel`. Il pannello mostra queste righe come criteri. F62.
+
 ## 1.4.0 — 2026-12-01
 
 ### Nuovo

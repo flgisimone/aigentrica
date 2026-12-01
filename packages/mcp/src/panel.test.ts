@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -250,6 +250,28 @@ test("format errors and contradictions reach the page in two lists (F44-06)", as
     assert.deepEqual(project.problems, ["audit/a/rotto.json: non è un JSON leggibile."]);
     assert.equal(project.contradictions.length, 1);
     assert.match(project.contradictions[0], /S-1/);
+  } finally {
+    await panel.close();
+  }
+});
+
+test("from a support folder the state carries the git of both repositories (F65-04)", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-support-")));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "aigentrica.json"), JSON.stringify({ code: relative(dir, repo) }));
+  const panel = await startPanel(dir);
+  try {
+    const cookie = await login(panel.url);
+    const state = async () => JSON.parse((await call(`${new URL(panel.url).origin}/api/state`, { headers: { Cookie: cookie } })).body).project;
+    const linked = await state();
+    assert.equal(linked.git, null, "the support folder is not a repository yet");
+    assert.equal(linked.code.path, repo);
+    assert.ok(linked.code.git.branch.length > 0);
+    assert.equal(linked.codeNotice, null);
+    writeFileSync(join(dir, "aigentrica.json"), JSON.stringify({ code: "../non-esiste" }));
+    const broken = await state();
+    assert.equal(broken.code, null);
+    assert.match(broken.codeNotice, /la cartella non esiste/);
   } finally {
     await panel.close();
   }

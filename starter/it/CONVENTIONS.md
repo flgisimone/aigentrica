@@ -147,6 +147,8 @@ Si lavora su `fase/fN-nome` (o `fix/nome` per una correzione fuori fase), parten
 
 Se un passo fallisce ci si ferma, si riferisce l'errore e non si salta ai passi successivi. Una correzione `fix/…` segue gli stessi passi; il messaggio del merge è «Merge fix/nome in develop».
 
+**Variante con la cartella d'appoggio** (`init --for`, `aigentrica.json` alla radice): metodo e codice sono due repository. Il branch della fase e `verify` stanno nel repository del codice, i cui commit non citano il metodo (niente `plan/`, `audit/` o nomi degli agenti nei messaggi); piano e audit si committano nella cartella d'appoggio. I passi 4–7 si fanno in ciascun repository per conto suo: commit, merge e push separati, con la stessa conferma del passo 3; `tokensave sync` dalla radice del codice.
+
 ### 13.8 Rilascio in `main`
 Non fa parte della chiusura di una fase: si fa solo quando l'utente lo chiede, con la CI di `develop` verde.
 1. Pull request da `develop` a `main` (`gh pr create --base main --head develop --title "Rilascio: FN descrizione breve"`), unita con merge commit quando la CI è verde (`gh pr merge --merge`). Conviene un ruleset su `main` che vieti push diretti e force push. **Subito dopo, `develop` torna allo stesso commit di `main`**: `git fetch`, su `develop` `git merge --ff-only origin/main`, push di `develop`, e `origin/develop` e `origin/main` devono avere lo stesso hash. Una nota scritta dopo il rilascio va in `main` con un'altra PR, poi si riallinea di nuovo. `develop` e `main` sono sempre allineati.

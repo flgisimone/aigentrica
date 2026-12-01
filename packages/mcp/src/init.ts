@@ -1,4 +1,4 @@
-// `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing] [--no-reminder]` (F18, in place of agentic-starter):
+// `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing | --for <code>] [--no-reminder]` (F18, in place of agentic-starter):
 // creates a project with AIgentrica's governance. It copies starter/ (AGENTS, CONVENTIONS, plan/, audit/, docs/, CI), the
 // package's agents/ and, only with --subagents (F34-05), the subagents of .claude/agents/ with the project name and the
 // server's agent tool as first step; it writes .mcp.json with this package at an exact version and, outside a git
@@ -9,11 +9,15 @@
 // Since F35 `--existing` brings the rules into a project already under way: it writes only the missing files, skips the
 // others and lists them, makes no commit; the plan starts without phases (no F0 «technical base») and without CI, .nvmrc
 // and .env.example, which are the technical base of a new project.
+// Since F65 `--for <code>` creates a support folder next to the code: the files of --existing, aigentrica.json with the
+// relative path of the code, a CLAUDE.md that imports the code's rules and access to the code in .claude/settings.json.
+// Nothing is written in the code folder.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
+import { LINK_FILE } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import { isLang, lang as serverLang, T, TEXTS, type Lang } from "./texts/index.ts";
 
@@ -97,6 +101,22 @@ export function existingFiles(files: Map<string, string>, lang: Lang): Map<strin
     .replace(/^(Ordine|Order): F0 .*$/m, TEXTS[lang].init.noPhases);
   out.set("plan/README.md", plan);
   return out;
+}
+
+/**
+ * The files of `init --for` (F65-01), from those of --existing: `code` is the code folder relative to the support folder,
+ * with «/», and `codeDir` the same folder on disk, to choose which of its rules CLAUDE.md imports.
+ */
+export function supportFiles(files: Map<string, string>, code: string, codeDir: string, lang: Lang): { files: Map<string, string>; imported: string | null } {
+  const out = new Map(files);
+  out.set(LINK_FILE, `${JSON.stringify({ code }, null, 2)}\n`);
+  const rules = ["AGENTS.md", "CLAUDE.md"].find((file) => existsSync(join(codeDir, file)));
+  const imported = rules ? `${code}/${rules}` : null;
+  if (imported) out.set("CLAUDE.md", `${out.get("CLAUDE.md") ?? "@AGENTS.md\n"}@${imported}\n`);
+  const settings = JSON.parse(out.get(".claude/settings.json") ?? "{}") as Record<string, unknown>;
+  out.set(".claude/settings.json", `${JSON.stringify({ ...settings, permissions: { additionalDirectories: [code] } }, null, 2)}\n`);
+  out.set("plan/README.md", out.get("plan/README.md")!.replace(/^(# .+\n)/, `$1\n${TEXTS[lang].init.forPlan(code)}\n`));
+  return { files: out, imported };
 }
 
 function git(dir: string, args: string[]): string {
@@ -187,19 +207,45 @@ export function runReminder(args: string[]): number {
   }
 }
 
+/**
+ * The code folder of --for, relative to the support folder like the value of aigentrica.json (`init plan --for ../code`),
+ * resolved with realpath (`real`) and written back with «/» (`code`): it must exist, and neither folder may contain the other.
+ */
+function codeLink(code: string, dir: string): { real: string; code: string } {
+  let real: string;
+  try {
+    real = realpathSync(resolve(dir, code));
+    if (!statSync(real).isDirectory()) throw new Error();
+  } catch {
+    throw new Error(T.init.forMissing(code));
+  }
+  // The support folder may not exist yet: compare with its nearest existing ancestor resolved, plus the rest.
+  let base = dir;
+  while (!existsSync(base)) base = dirname(base);
+  const support = join(realpathSync(base), relative(base, dir));
+  const inside = (a: string, b: string) => a === b || a.startsWith(b + sep);
+  if (inside(support, real) || inside(real, support)) throw new Error(T.init.forNested);
+  return { real, code: relative(support, real).split(sep).join("/") };
+}
+
 /** Runs the command; returns the exit code. */
 export function runInit(args: string[]): number {
   try {
-    const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, "no-reminder": { type: "boolean" } }, allowPositionals: true });
+    const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error(T.init.usage);
     if (values.lang !== undefined && !isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
+    if (values.for !== undefined && values.existing) throw new Error(T.init.forExisting);
     const dir = resolve(positionals[0] ?? ".");
-    const name = (values.name ?? basename(dir)).trim();
+    const link = values.for === undefined ? null : codeLink(values.for, dir);
+    const codeDir = link?.real ?? null;
+    const name = (values.name ?? basename(codeDir ?? dir)).trim();
     if (!name || /\p{Cc}/u.test(name)) throw new Error(T.init.badName);
 
     // The language is already the server's (server.ts reads --lang before init): here it only selects the files.
-    const all = projectFiles(name, dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"]);
-    const files = values.existing ? existingFiles(all, serverLang) : all;
+    // With --for the tokensave index is the code's: PROJECT_PATH (graph_root in AGENTS.md) is the code folder.
+    const all = projectFiles(name, codeDir ?? dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"]);
+    const support = link ? supportFiles(existingFiles(all, serverLang), link.code, link.real, serverLang) : null;
+    const files = support?.files ?? (values.existing ? existingFiles(all, serverLang) : all);
     const taken = [...files.keys()].filter((file) => existsSync(join(dir, file)));
     if (taken.length > 0 && !values.existing) throw new Error(T.init.taken(taken.slice(0, 5).join(", "), Math.max(0, taken.length - 5)));
     const written = [...files].filter(([file]) => !taken.includes(file));
@@ -213,7 +259,9 @@ export function runInit(args: string[]): number {
       ...(taken.includes("CLAUDE.md") && !taken.includes("AGENTS.md") ? [T.init.importAgents] : []),
       ...(taken.includes(".claude/settings.json") ? [T.init.reminderSkipped] : []),
     ];
-    const lines = values.existing
+    const lines = support && codeDir
+      ? [T.init.forCreated(name, dir, files.size, codeDir), support.imported ? T.init.forImport(support.imported) : T.init.forNoImport, initGit(dir), "", T.init.next, T.init.forStep1(dir), T.init.stepExisting]
+      : values.existing
       ? [T.init.added(name, dir, written.length), ...(taken.length > 0 ? [T.init.skipped(summarize(taken))] : []), ...claude, T.init.noCommit, "", T.init.next, taken.includes(".mcp.json") ? T.init.step1Registered(dir) : T.init.step1(dir), T.init.stepExisting]
       : [T.init.created(name, dir, files.size), initGit(dir), "", T.init.next, T.init.step1(dir), T.init.step2];
     process.stdout.write([...lines, ""].join("\n"));

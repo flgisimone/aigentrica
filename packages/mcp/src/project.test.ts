@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject } from "./check.ts";
-import { readGit, readPlan } from "./project.ts";
+import { readCodeLink, readGit, readPlan, readProject } from "./project.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-project-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-outside-")));
@@ -121,4 +121,30 @@ test("the starter/ template plan reads without problems, this repository's git t
   const git = await readGit(repo);
   assert.ok(git && git.branch.length > 0 && git.changed >= 0 && git.untracked >= 0);
   assert.equal(await readGit(outside), null);
+});
+
+test("aigentrica.json (F65-03): fixed schema, path relative to the folder and resolved; otherwise as before, with a notice", async () => {
+  const support = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-support-")));
+  after(() => rmSync(support, { recursive: true, force: true }));
+  const link = (text: string) => writeFileSync(join(support, "aigentrica.json"), text);
+  assert.equal(readCodeLink(support), null, "no file: a project as before");
+  assert.deepEqual(await readProject(support).then((p) => [p.code, p.codeNotice]), [null, null]);
+  const code = join(outside, "codice");
+  mkdirSync(code);
+  link(JSON.stringify({ code: `../${basename(outside)}/codice` }));
+  assert.deepEqual(readCodeLink(support), { path: realpathSync(code) });
+  const project = await readProject(support);
+  assert.equal(project.code?.path, realpathSync(code));
+  assert.equal(project.code?.git, null, "the code folder is not a repository");
+  for (const text of ["{", "[]", '{"code": 1}', '{"code": ""}', JSON.stringify({ code: "../x", other: 1 }), JSON.stringify({ code: `../${"x".repeat(5000)}` })]) {
+    link(text);
+    assert.match((readCodeLink(support) as { error: string }).error, /aigentrica\.json non è valido/, text.slice(0, 30));
+  }
+  for (const path of ["../non-esiste", ".", `../${basename(outside)}/segreto.md`]) {
+    link(JSON.stringify({ code: path }));
+    assert.match((readCodeLink(support) as { error: string }).error, /la cartella non esiste/, path);
+  }
+  const broken = await readProject(support);
+  assert.equal(broken.code, null);
+  assert.match(broken.codeNotice!, /il pannello mostra solo questa cartella/);
 });

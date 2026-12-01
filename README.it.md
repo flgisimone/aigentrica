@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.6.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.7.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -112,6 +112,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F61 | Confronto fra modelli della community: `share_usage` con `what: "measurements"` invia i risultati di `eval` con elenchi chiusi per modello, effort e client, dopo l'anteprima e la conferma; il sito li mostra in `/misure` e nelle pagine degli agenti, da 10 invii e 3 risultati per configurazione; export `@aigentrica/mcp/eval` | completata (1.4.0) |
 | F62 | Orchestrazione adattiva: `eval` misura la squadra di un reparto (compito unico del direttore su due casi, copertura sull'unione delle tabelle) e il caso di orchestrazione dal file di sessione di Claude Code; la base non mostra specialisti che non servono, la squadra proposta dal server resta rinviata | completata (1.5.0) |
 | F63 | Contestazione fra agenti: un agente contesta con evidenza il rilievo di un altro nel rilievo stesso (regola comune dei cinque reparti), il direttore propone l'esito e l'utente conferma; `check` segnala un rilievo chiuso con una contestazione aperta. Misura con `eval` rinviata finché un'esecuzione non mostra falsi | completata (1.6.0) |
+| F65 | Cartella d'appoggio: `init <cartella> --for <codice>` crea accanto al codice una cartella con solo il metodo, repository git a sé, senza scrivere nel codice; `aigentrica.json` con il percorso del codice, istruzioni del server e pannello con il git di entrambi i repository | completata (1.7.0) |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

@@ -10,6 +10,9 @@ const TEXTS = {
   untracked: (n) => `${n} ${n === 1 ? "nuovo" : "nuovi"}`,
   branch: (name) => ` · branch ${name}`,
   noGit: " · non è un repository git",
+  planRepo: "piano",
+  codeRepo: "codice",
+  codeLink: "Cartella del codice",
   // Avvisi (F46-02): titolo con il conteggio, azione suggerita, punti file:riga a scomparsa.
   formatErrors: (n) => (n === 1 ? "1 errore di formato in plan/ o audit/" : `${n} errori di formato in plan/ o audit/`),
   formatAction: "Finché restano, piano e rilievi possono essere incompleti. Chiedi a Claude di correggerli, o esegui npx @aigentrica/mcp check.",

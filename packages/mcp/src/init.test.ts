@@ -2,7 +2,7 @@
 // The command runs as npx launches it: server.ts with «init», from a temporary folder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -244,4 +244,65 @@ test("init --existing with .claude/settings.json already there: it does not touc
   const fresh = init("con-hook", "--existing");
   assert.doesNotMatch(fresh.stdout, /promemoria non è stato aggiunto/);
   assert.match(readFileSync(join(tmp, "con-hook", ".claude", "settings.json"), "utf8"), /UserPromptSubmit/);
+});
+
+/** Every file and folder under `dir`, .git included, with the contents: the code tree before and after init --for. */
+const tree = (dir: string) =>
+  readdirSync(dir, { recursive: true, withFileTypes: true })
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort()
+    .map((path) => [path, statSync(path).isFile() ? readFileSync(path, "base64") : "dir"]);
+
+test("init --for (F65-01/02): support folder with git, link, import and access; the code tree stays identical", () => {
+  const code = (name: string, rules: string[]) => {
+    const dir = join(tmp, name);
+    mkdirSync(dir);
+    for (const file of rules) writeFileSync(join(dir, file), `# ${file}\n`);
+    writeFileSync(join(dir, "index.js"), "console.log(1);\n");
+    spawnSync("git", ["init", "-q"], { cwd: dir });
+    spawnSync("git", ["add", "-A"], { cwd: dir });
+    spawnSync("git", ["commit", "-q", "-m", "first"], { cwd: dir, env: { ...process.env, ...identity } });
+    return dir;
+  };
+  const cases = [
+    ["codice-agents", ["AGENTS.md", "CLAUDE.md"], "@../codice-agents/AGENTS.md"],
+    ["codice-claude", ["CLAUDE.md"], "@../codice-claude/CLAUDE.md"],
+    ["codice-nudo", [], null],
+  ] as const;
+  for (const [name, rules, imported] of cases) {
+    const dir = code(name, [...rules]);
+    const before = tree(dir);
+    const result = init(`${name}-piano`, "--for", `../${name}`);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(tree(dir), before, `${name}: nothing written in the code`);
+    const support = join(tmp, `${name}-piano`);
+    const read = (file: string) => readFileSync(join(support, file), "utf8");
+    assert.deepEqual(JSON.parse(read("aigentrica.json")), { code: `../${name}` });
+    assert.deepEqual(JSON.parse(read(".claude/settings.json")).permissions, { additionalDirectories: [`../${name}`] });
+    assert.ok(JSON.parse(read(".claude/settings.json")).hooks.UserPromptSubmit, "the reminder as today");
+    assert.equal(read("CLAUDE.md"), imported ? `@AGENTS.md\n${imported}\n` : "@AGENTS.md\n");
+    assert.match(read("plan/README.md"), new RegExp(`^# Piano di ${name}\\n\\nIl codice è in \`\\.\\./${name}\``));
+    assert.ok(!existsSync(join(support, ".github")) && !existsSync(join(support, "plan", "00-base.md")), "the files of --existing");
+    assert.match(read("AGENTS.md"), new RegExp(`graph_root: "${realpathSync(dir)}"`), "tokensave reads the code");
+    assert.match(result.stdout, imported ? /importa/ : /né CLAUDE\.md/);
+    const git = (...args: string[]) => spawnSync("git", args, { cwd: support, encoding: "utf8" }).stdout.trim();
+    assert.equal(git("status", "--porcelain"), "");
+    assert.equal(git("log", "--format=%s", "main"), "Progetto creato con @aigentrica/mcp init");
+    assert.deepEqual(readPlan(realpathSync(support)).phases, []);
+  }
+  const nested = code("codice-annidato", []);
+  const errors = [
+    init("piano-x", "--for", "../manca"),
+    init("piano-y", "--for", "../codice-nudo/index.js"),
+    init("piano-z", "--for", "../codice-nudo", "--existing"),
+    init(join(nested, "piano"), "--for", ".."),
+    init(".", "--for", "codice-annidato"),
+    init(join(tmp, "piano-assoluto"), "--for", join(tmp, "codice-nudo")),
+  ];
+  assert.deepEqual(errors.map((r) => r.status), [1, 1, 1, 1, 1, 0], errors.at(-1)!.stderr);
+  assert.match(errors[0]!.stderr, /\.\.\/manca non esiste o non è una cartella/);
+  assert.match(errors[2]!.stderr, /--for e --existing non vanno insieme/);
+  assert.match(errors[3]!.stderr, /una fuori dall'altra/);
+  assert.ok(!existsSync(join(tmp, "piano-x")) && !existsSync(join(nested, "piano")));
+  assert.deepEqual(JSON.parse(readFileSync(join(tmp, "piano-assoluto", "aigentrica.json"), "utf8")), { code: "../codice-nudo" }, "an absolute path is stored relative");
 });

@@ -7,7 +7,7 @@
 // are read in both languages, whatever the server's.
 import { execFile } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { basename, join, sep } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { T } from "./texts/index.ts";
 
@@ -53,9 +53,20 @@ export interface GitState {
   untracked: number;
 }
 
+/** The code repository of a support folder (F65): `aigentrica.json` at the root names it. */
+export interface CodeLink {
+  /** The code folder, resolved with realpath. */
+  path: string;
+  git: GitState | null;
+}
+
 export interface Project {
   name: string;
   git: GitState | null;
+  /** null without `aigentrica.json`: the plan and the code are in the same folder, as before F65. */
+  code: CodeLink | null;
+  /** Information when `aigentrica.json` exists but cannot be used: the server goes on as without it. */
+  codeNotice: string | null;
   phases: Phase[];
   openPhase: OpenPhase | null;
   findings: Finding[];
@@ -245,8 +256,43 @@ export async function readGit(root: string): Promise<GitState | null> {
   }
 }
 
+/** The file that links a support folder to its code (F65), at the root of the folder where the session opens. */
+export const LINK_FILE = "aigentrica.json";
+const MAX_LINK_BYTES = 4096;
+
+/**
+ * The code folder named by `aigentrica.json` of `root` (F65-03): fixed schema, only `{ "code": "<path>" }`, at most 4 KB;
+ * the path is relative to `root` and resolved with realpath. null without the file; an error message if it is unusable.
+ */
+export function readCodeLink(root: string): { path: string } | { error: string } | null {
+  const file = join(root, LINK_FILE);
+  let text: string;
+  try {
+    if (statSync(file).size > MAX_LINK_BYTES) return { error: T.project.linkInvalid };
+    text = readInside(root, file);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : { error: T.project.linkInvalid };
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { error: T.project.linkInvalid };
+  }
+  const keys = typeof data === "object" && data !== null && !Array.isArray(data) ? Object.keys(data) : [];
+  const code = (data as { code?: unknown } | null)?.code;
+  if (keys.length !== 1 || typeof code !== "string" || code.trim() === "" || /\p{Cc}/u.test(code)) return { error: T.project.linkInvalid };
+  try {
+    const path = realpathSync(resolve(root, code));
+    if (!statSync(path).isDirectory() || path === root) return { error: T.project.linkMissing(code) };
+    return { path };
+  } catch {
+    return { error: T.project.linkMissing(code) };
+  }
+}
+
 /** Reads plan/ and audit/ of `root` (the project folder, already resolved with realpath). */
-export function readPlan(root: string): Omit<Project, "git"> {
+export function readPlan(root: string): Omit<Project, "git" | "code" | "codeNotice"> {
   let notice: string | null = null;
   const plan = join(root, "plan");
   const phases = readPhases(root, plan, (text) => (notice = text));
@@ -261,5 +307,7 @@ export function readPlan(root: string): Omit<Project, "git"> {
 }
 
 export async function readProject(root: string): Promise<Project> {
-  return { ...readPlan(root), git: await readGit(root) };
+  const link = readCodeLink(root);
+  const code = link && "path" in link ? { path: link.path, git: await readGit(link.path) } : null;
+  return { ...readPlan(root), git: await readGit(root), code, codeNotice: link && "error" in link ? link.error : null };
 }

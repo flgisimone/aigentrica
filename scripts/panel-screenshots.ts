@@ -1,7 +1,7 @@
 // Screenshots of the local panel for the site's /pannello page (F47-02, script added after F48): a test project created
 // with `init`, this repository's server started with a real MCP client, the page photographed with Playwright.
 // Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site]
-// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, seven views per language. Playwright and the installed
+// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, eight views per language. Playwright and the installed
 // Chrome come from the site repository, as for its e2e: no extra dependency here.
 // Everything happens in temporary folders: HOME (AIgentrica configuration) and CLAUDE_CONFIG_DIR (fake session files)
 // are not the user's, and a fake `open` in the PATH stops the server from opening the browser.
@@ -14,6 +14,8 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { caseDefects, caseKey, loadReferences, threshold } from "../packages/mcp/src/cases.ts";
+import { evalDir } from "../packages/mcp/src/eval.ts";
 import { claudeProjectDir } from "../packages/mcp/src/usage.ts";
 
 type Lang = "it" | "en";
@@ -25,6 +27,7 @@ interface Locator {
   waitFor(options: { state: "visible"; timeout: number }): Promise<void>;
   boundingBox(): Promise<{ height: number } | null>;
   click(): Promise<void>;
+  screenshot(options: { path: string }): Promise<unknown>;
 }
 interface Page {
   goto(url: string): Promise<unknown>;
@@ -160,6 +163,29 @@ function writeSubagent(dir: string, description: string) {
   writeFileSync(join(sub, "agent-q1.meta.json"), JSON.stringify({ agentType: "sw-qa-engineer", description, finished: true }));
 }
 
+/** Two results of the eval tool, as judgeRun saves them: one that holds and one that does not (Agent measurements). */
+function writeMeasures(home: string) {
+  const dir = evalDir(home);
+  mkdirSync(dir, { recursive: true });
+  const runs = [
+    { case: "aibpd-turnio", agent: "AIBPD-02", model: "claude-sonnet-5-5", missed: 0, tokens: 48_200, date: "2026-11-30T10:12:00.000Z" },
+    { case: "aiwda-turnio-dashboard", agent: "AIWDA-05", model: "claude-haiku-5-5", missed: 3, tokens: 31_900, date: "2026-11-30T11:40:00.000Z" },
+  ] as const;
+  for (const run of runs) {
+    const ids = caseDefects().get(caseKey(run.case, run.agent))!;
+    const found = ids.slice(0, ids.length - run.missed);
+    const reference = loadReferences()[run.case]![run.agent];
+    const bar = threshold(reference, found.length, 0);
+    const result = {
+      date: run.date, version: "1.6.0", case: run.case, agent: run.agent, client: "claude-code", model: run.model, effort: null, tokens: run.tokens,
+      found, missed: ids.slice(found.length), false: 0, extra: 1, acceptable: 0, findings: found.length + 1,
+      holds: bar?.holds ?? null,
+      reference: bar && reference ? { opusFound: bar.opusFound, opusFalse: bar.opusFalse, version: reference.version, date: reference.date } : null,
+    };
+    writeFileSync(join(dir, `${run.date.replace(/[:.]/g, "-")}-${run.case}-${run.agent.toLowerCase()}.json`), `${JSON.stringify(result, null, 2)}\n`);
+  }
+}
+
 async function shoot(lang: Lang, browser: Browser) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-shots-")));
   try {
@@ -184,6 +210,7 @@ async function shoot(lang: Lang, browser: Browser) {
     execFileSync("git", ["add", "-A"], { cwd: project, env });
     execFileSync("git", ["-c", "user.name=prova", "-c", "user.email=prova@example.invalid", "commit", "-qm", "piano"], { cwd: project, env });
     writeSessions(claudeProjectDir(project, env));
+    writeMeasures(home);
 
     const client = new Client({ name: "panel-screenshots", version: "1.0.0" });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [server, "--lang", lang, "--no-update-check"], cwd: project, env, stderr: "ignore" }));
@@ -215,6 +242,10 @@ async function shoot(lang: Lang, browser: Browser) {
         await view(hash);
         await save(name);
       }
+      // Agent measurements, under the usage tables (F60-07, F61-04).
+      await view("usage");
+      await page.locator("#eval-results tbody tr").filter({ hasText: /AIWDA-05/ }).waitFor({ state: "visible", timeout: 20_000 });
+      await page.locator('section[aria-labelledby="h-eval"]').screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
       // The lane map of the Agents page (F52-03).
       await view("agents/map");
       await save("agents-map", 520);

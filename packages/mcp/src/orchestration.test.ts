@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkOrchestration, toolCalls, type Call } from "./orchestration-lib.ts";
+import { checkOrchestration, toolCalls, type Call } from "./orchestration.ts";
 
 const line = (id: string, blocks: object[], extra: object = {}) =>
   JSON.stringify({ type: "assistant", message: { id, content: blocks }, ...extra });

@@ -161,7 +161,7 @@ Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` 
 | `agent` | `id` (es. `AISA-02`), `task` (il compito) e `full_rules` facoltativi | le istruzioni dell'agente, con le regole comuni e l'indice della biblioteca del reparto (vedi [Regole comuni](#regole-comuni-una-volta-per-reparto)) |
 | `library` | `id` dell'agente, `cards` (gli id delle schede, al più 10) | le schede della [biblioteca](#biblioteca) del reparto dell'agente, con fonte, versione e date |
 | `check` | nessuno | gli errori di formato e le contraddizioni di `plan/` e `audit/` della cartella del progetto, con file e riga (vedi [Controllo del formato](#controllo-del-formato)) |
-| `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent`; `report` per `submit` e `judge`; `verdicts` e facoltativi `client`, `model`, `effort`, `tokens` per `judge` | la copia e il testo dell'agente, il compito del valutatore, i conteggi e la soglia di F24 (vedi [Misurare un agente](#misurare-un-agente)) |
+| `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent` (il direttore per il compito di reparto; nessuno per `orchestration-newsletter`, che in `judge` prende `session` e `panel`); `report` per `submit` e `judge`; `verdicts` e facoltativi `client`, `model`, `effort`, `tokens` per `judge` | la copia e il testo dell'agente, il compito del valutatore, i conteggi e la soglia di F24 (vedi [Misurare un agente](#misurare-un-agente)) |
 | `rate_agent` | `id`, `rating` da 1 a 5, `comment` e `publish` facoltativi; poi `code` | l'anteprima della valutazione e un codice; con il codice, l'invio (vedi [Valutazioni](#valutazioni)) |
 | `share_usage` | `what` facoltativo (`totals`, il predefinito, o `measurements`); poi `code` | l'anteprima dei totali di token del progetto, o delle misure di `eval`, e un codice; con il codice, l'invio (vedi [Totali di token](#totali-di-token) e [Inviare le misure](#inviare-le-misure)) |
 | `submit_project` | `name`, `url`, `description`, `departments`, `agents` e `author` (gli ultimi due facoltativi), `consent`, `license`; poi `code` | l'anteprima della proposta di un progetto e un codice; con il codice, l'invio (vedi [Mostra il tuo progetto](#mostra-il-tuo-progetto)) |
@@ -293,7 +293,14 @@ npx -y @aigentrica/mcp@1.4.0 eval submit aisa-warehouse-manager AISA-04 rapporto
 npx -y @aigentrica/mcp@1.4.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
 ```
 
-Il codice di uscita è 1 se il rapporto o i verdetti non si possono usare, 2 per argomenti sbagliati. I casi sono pubblici e possono finire nei dati di addestramento di un modello: un risultato è un'indicazione, non una certificazione.
+Il codice di uscita è 1 se il rapporto o i verdetti non si possono usare, 2 per argomenti sbagliati.
+
+Due misure in più dalla 1.5.0:
+
+- **La squadra di un reparto.** Con il direttore come `agent` (`AISA-01` su `aisa-warehouse-manager`, `AIBPD-01` su `aibpd-turnio`) il subagent riceve un compito unico di reparto e lavora da direttore: sceglie gli specialisti e li carica con `agent`. Il rapporto elenca gli agenti caricati e, su ogni rilievo, l'agente che l'ha trovato; il valutatore lo giudica su tutte le tabelle della scheda e il risultato aggiunge la squadra e, per ogni agente, i difetti trovati e i falsi. Questi risultati non si inviano con `share_usage`.
+- **Orchestrazione.** `eval start orchestration-newsletter` dà la richiesta da provare in un progetto nuovo; `judge` con `session` (il file di sessione di Claude Code, un `.jsonl` in `~/.claude/projects/`) conta i criteri C1–C6 dalle sole chiamate ai tool, senza leggere i testi, e prende C7, il pannello, come lo dichiari (`panel`). Regge se passano tutti e sette. Dal terminale: `eval judge orchestration-newsletter sessione.jsonl --panel`.
+
+I casi sono pubblici e possono finire nei dati di addestramento di un modello: un risultato è un'indicazione, non una certificazione.
 
 ### Inviare le misure
 

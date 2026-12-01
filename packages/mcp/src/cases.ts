@@ -10,6 +10,8 @@ import { join } from "node:path";
 export const EVAL_CASES = ["aibpd-turnio", "aica-order-portal", "aipca-language-school", "aisa-warehouse-manager", "aiwda-turnio-dashboard"] as const;
 export type CaseName = (typeof EVAL_CASES)[number];
 export const isCaseName = (value: string): value is CaseName => (EVAL_CASES as readonly string[]).includes(value);
+/** The orchestration case (F62-01): criteria on a Claude Code session, not defects; its results are not sent. */
+export const ORCHESTRATION_CASE = "orchestration-newsletter";
 
 export const EXAMPLES_DIR = join(import.meta.dirname, "..", "..", "..", "examples");
 
@@ -62,6 +64,8 @@ export interface EvalCase {
   project: string;
   text: string;
   agents: CaseAgent[];
+  /** F62-02: the single task of the department, given to its director; the expected defects are all the tables'. */
+  department?: { id: string; task: string };
 }
 
 /** The cells of a Markdown table row; «\|» stays inside the cell. */
@@ -136,7 +140,8 @@ export function parseCase(name: CaseName, text: string, projectFiles: readonly s
     if (!task) throw new Error(`${name}: ${id} without a task`);
     return [{ id, task, defects: rows.map((cells) => ({ id: cells[at!]!, text: cells[defect!]!, where: cells[where!]!, ...places(cells[where!]!, projectFiles) })) }];
   });
-  return { name, project, text, agents };
+  const [department] = firstTable(all.find((s) => s.heading.startsWith("Department task"))?.lines ?? []).rows;
+  return { name, project, text, agents, ...(department?.[0] && department[1] ? { department: { id: department[0], task: department[1] } } : {}) };
 }
 
 /** A case of the package, read from examples/. */

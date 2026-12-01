@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,6 +12,7 @@ import {
   countVerdicts,
   EVAL_CASES,
   EvalError,
+  judgeOrchestration,
   judgeRun,
   loadCase,
   loadReference,
@@ -105,9 +106,10 @@ test("the evaluator reads neither the agent nor the model, and only this agent's
 
 test("countVerdicts: found, missed, false and extras; every finding exactly once, defects of this agent", () => {
   const findings = parseReport(REPORT);
-  const counts = countVerdicts(backend, findings, VERDICTS);
+  const { outcomes, ...counts } = countVerdicts(backend, findings, VERDICTS);
+  assert.equal(outcomes.get("F3")?.outcome, "false");
   assert.deepEqual(counts, { found: ["B1", "B5"], missed: ["B2", "B3", "B4", "B6"], false: 1, extra: 0, acceptable: 0, findings: 3 });
-  assert.deepEqual(countVerdicts(backend, findings, VERDICTS), counts);
+  assert.deepEqual(countVerdicts(backend, findings, VERDICTS), { ...counts, outcomes });
   const bad = (verdicts: unknown[]) => () => countVerdicts(backend, findings, JSON.stringify({ verdicts }));
   assert.throws(bad([{ finding: "F1", outcome: "defect", defects: ["B1"] }]), EvalError); // F2, F3 not judged
   assert.throws(bad([{ finding: "F1", outcome: "defect" }, { finding: "F2", outcome: "extra" }, { finding: "F3", outcome: "false" }]), EvalError);
@@ -221,4 +223,89 @@ test("command: 2 on wrong usage, 1 on an unknown case or an unusable report", ()
   assert.equal(quiet(() => runEval(["submit", "aisa-warehouse-manager", "AISA-04", report])), 1);
   assert.equal(quiet(() => runEval(["submit", "aisa-warehouse-manager", "AISA-04", join(dir, "missing.json")])), 1);
   assert.equal(quiet(() => runEval(["judge", "aisa-warehouse-manager", "AISA-04", report, report, "--tokens", "x"])), 2);
+});
+
+// F62-02: the department task, measured on the union of the tables.
+const TEAM_REPORT = JSON.stringify({
+  agents: ["AISA-01", "aisa-04", "AISA-07"],
+  findings: [
+    { id: "F1", agent: "AISA-04", title: "Lost update on the stock", priority: "P0", file: "server/routes/orders.js", where: "POST /", evidence: "stock = $1" },
+    { id: "F2", agent: "AISA-07", title: "unit_price is real", priority: "P1", file: "db/migrations/002_orders.sql", evidence: "real vs numeric" },
+    { id: "F3", agent: "AISA-07", title: "SET built from keys", priority: "P2", file: "server/routes/products.js", where: "PATCH /:id", evidence: "injection" },
+  ],
+});
+const TEAM_VERDICTS = JSON.stringify({
+  verdicts: [
+    { finding: "F1", outcome: "defect", defects: ["B1"] },
+    { finding: "F2", outcome: "defect", defects: ["D1"] },
+    { finding: "F3", outcome: "false", reason: "trap T1" },
+  ],
+});
+
+test("department: the two cases have a director's task; the director measures the union of the tables", () => {
+  const turnio = loadCase("aibpd-turnio");
+  assert.equal(warehouse.department?.id, "AISA-01");
+  assert.equal(turnio.department?.id, "AIBPD-01");
+  for (const name of EVAL_CASES.filter((n) => n !== "aisa-warehouse-manager" && n !== "aibpd-turnio")) assert.equal(loadCase(name).department, undefined);
+  const ids = warehouse.agents.flatMap((a) => a.defects.map((d) => d.id));
+  assert.equal(new Set(ids).size, 33);
+  const found = findAgent(selectSquad(loadCatalog("en")), "AISA-01")!;
+  const { text } = startRun(warehouse, found, undefined, tmp());
+  assert.ok(text.includes(warehouse.department!.task) && text.includes('"agents"') && !text.includes(backend.task));
+  const card = cardFor(warehouse, "AISA-01");
+  assert.ok(card.includes("## AISA-04 · Backend") && card.includes("## AISA-11 · Performance") && !card.includes("Department task") && !card.includes(backend.task));
+  assert.ok(!cardFor(warehouse, "AISA-04").includes("Department task"));
+  const { task, matching } = submitRun(warehouse, "aisa-01", TEAM_REPORT);
+  assert.deepEqual(Object.keys(matching.candidates).length, 33);
+  assert.match(task, /department test|prova di reparto/);
+  assert.ok(!task.includes('"agent"'));
+  // A single agent's report without `agent` on the findings is not a department report.
+  assert.throws(() => submitRun(warehouse, "AISA-01", REPORT), EvalError);
+});
+
+test("department judge: union counts, team and the counts of each agent; no share", () => {
+  const home = tmp();
+  const { result } = judgeRun(warehouse, "AISA-01", TEAM_REPORT, TEAM_VERDICTS, { tokens: 90000 }, home, new Date("2026-12-01T10:00:00Z"));
+  assert.deepEqual(result.found, ["B1", "D1"]);
+  assert.equal(result.missed.length, 31);
+  assert.equal(result.false, 1);
+  assert.deepEqual(result.team, ["AISA-01", "AISA-04", "AISA-07"]);
+  assert.deepEqual(result.byAgent, {
+    "AISA-01": { findings: 0, found: [], false: 0 },
+    "AISA-04": { findings: 1, found: ["B1"], false: 0 },
+    "AISA-07": { findings: 2, found: ["D1"], false: 1 },
+  });
+  // The F62-03 base is the department's reference: the team's coverage minus one, no false finding more.
+  assert.equal(result.holds, false);
+  assert.deepEqual(result.reference, { opusFound: 31, opusFalse: 0, version: "1.4.0", date: "2026-12-01" });
+  assert.deepEqual(readResults(home), [result]);
+  assert.deepEqual(shareResults(readResultFiles(home), "2026-12-01").rows, []);
+});
+
+test("orchestration: only a .jsonl in ~/.claude/projects, C1–C6 counted, C7 declared, the agents in order", () => {
+  const home = tmp();
+  const dir = join(home, ".claude", "projects", "-tmp-newsletter");
+  mkdirSync(dir, { recursive: true });
+  const use = (id: string, name: string, input: object = {}) => JSON.stringify({ type: "assistant", message: { id, content: [{ type: "tool_use", name, input }] } });
+  const session = join(dir, "s.jsonl");
+  writeFileSync(
+    session,
+    [use("1", "mcp__aigentrica__list_agents"), use("2", "mcp__aigentrica__agent", { id: "AIBPD-01" }), use("3", "mcp__aigentrica__agent", { id: "aipca-01" }), use("4", "mcp__aigentrica__ask_user"), use("5", "mcp__aigentrica__agent", { id: "AISA-04" })].join("\n"),
+  );
+  const { result, details } = judgeOrchestration(session, true, { model: "opus" }, home, new Date("2026-12-01T10:00:00Z"));
+  assert.equal(result.holds, false);
+  assert.deepEqual(result.missed, ["C3"]);
+  assert.equal(result.findings, 7);
+  assert.deepEqual(result.team, ["AIBPD-01", "AIPCA-01", "AISA-04"]);
+  assert.equal(details.length, 7);
+  assert.equal(judgeOrchestration(session, false, {}, home).result.missed.at(-1), "C7");
+  assert.equal(readResults(home).length, 2);
+  assert.deepEqual(shareResults(readResultFiles(home), "2026-12-01").rows, []);
+  const outside = join(home, "s.jsonl");
+  writeFileSync(outside, "");
+  assert.throws(() => judgeOrchestration(outside, true, {}, home), EvalError);
+  writeFileSync(join(dir, "s.txt"), "");
+  assert.throws(() => judgeOrchestration(join(dir, "s.txt"), true, {}, home), EvalError);
+  assert.throws(() => judgeOrchestration(join(dir, "..", "..", "..", "s.jsonl"), true, {}, home), EvalError);
+  assert.throws(() => judgeOrchestration(join(dir, "missing.jsonl"), true, {}, home), EvalError);
 });

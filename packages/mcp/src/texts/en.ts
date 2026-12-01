@@ -571,10 +571,14 @@ export const en: Texts = {
       "Measures an agent on one of the test cases of the package (one per department), in three steps, without models on the server side and without network requests. " +
       "start: fresh copy of the case project in a temporary folder and the agent text with the task of the case. " +
       "submit: reads the agent's report (JSON findings with file and where), matches the findings to the expected defects by file and anchor and returns the task of a blind evaluator. " +
-      "judge: reads the evaluator's verdicts, counts found, missed, false and valid extras, applies the F24 threshold against the Opus reference and saves the result in ~/.aigentrica/eval/, which the panel shows.",
+      "judge: reads the evaluator's verdicts, counts found, missed, false and valid extras, applies the F24 threshold against the Opus reference and saves the result in ~/.aigentrica/eval/, which the panel shows. " +
+      "With the director as agent (AISA-01 on aisa-warehouse-manager, AIBPD-01 on aibpd-turnio) it measures the team the director chooses for a single department task, on the union of the tables (F62). " +
+      "Case orchestration-newsletter: start gives the request to try in a new project, judge counts C1–C6 on the Claude Code session file (session) with C7 declared (panel).",
     action: "start, submit or judge.",
     caseName: "The test case.",
-    agent: "Id of an agent of the case, e.g. AISA-04.",
+    agent: "Id of an agent of the case, e.g. AISA-04, or of the director for the department task; not needed for orchestration-newsletter.",
+    session: "judge of orchestration-newsletter: path of the Claude Code session file (.jsonl in ~/.claude/projects/) to check.",
+    panel: "judge of orchestration-newsletter: C7, the panel showed the agents in order with the director at the top of each department.",
     report: "submit and judge: the agent's report, as it returned it (the JSON may be inside a ```json block).",
     verdicts: "judge: the evaluator's answer, as it returned it.",
     client: "judge: the client of the measured run, as declared (e.g. Claude Code).",
@@ -584,15 +588,18 @@ export const en: Texts = {
     missing: (field: string, action: string) => `${field} is required for ${action}.`,
     reportFormat:
       'Report format for this test: at the end of the report add the findings as JSON in a ```json block: {"findings":[{"id":"…","title":"…","priority":"P0–P3","file":"path relative to the project","where":"section, function or line","evidence":"…"}]}. One finding per problem, with the file and the place.',
+    departmentFormat:
+      'Report format for this test: at the end of the report add the agents you loaded and the findings as JSON in a ```json block: {"agents":["<director id>","<specialist id>"],"findings":[{"id":"…","agent":"<id of the agent that found it>","title":"…","priority":"P0–P3","file":"path relative to the project","where":"section, function or line","evidence":"…"}]}. One finding per problem, with the file and the place; a problem found by two specialists appears once, under the first.',
     started: (dir: string, name: string, agent: string) =>
       `Fresh copy of ${name} in ${dir}. Give the text below to a new subagent, with the model and effort you want to measure: it works only in ${dir}, fixes nothing, does not read the case card and returns the whole report as its answer, without writing it to a file. ` +
       `Then call eval with action submit, case ${name}, agent ${agent} and its report.`,
     submitted:
       "Give the task below to a new subagent with no other context (not the one that wrote the report, and without saying which model it used). Then call eval with action judge, the same case, agent and report, its verdicts, and client, model and effort of the measured run as the user declares them.",
     noCandidate: "no candidate",
-    judgeTask: (card: string, report: string, candidates: string, project: string) =>
+    judgeTask: (card: string, report: string, candidates: string, project: string, department = false) =>
       [
         "You are the evaluator of a test of an AIgentrica agent. You do not know which model wrote the report: do not guess it. Judge every finding of the report against the case card, with these rules.",
+        ...(department ? ["This is a department test: the report is the work of a team, and every table of the card is expected. A defect of any table counts as defect, never as another role's defect."] : []),
         "- defect: the finding names an expected defect of the agent's table and its cause, even in different words; a finding that merges two defects counts both if it names both causes. Give the defect ids.\n" +
           "- false: a problem that is not in the project, a wrong legal reference, or a trap of the card presented as a defect (hardening advice on a trap is not false).\n" +
           "- extra: a real problem that is not in the table (valid extra).\n" +
@@ -624,12 +631,32 @@ export const en: Texts = {
       return [
         `${r.case} · ${r.agent} (${config}): found ${r.found.length} / ${total}${r.missed.length ? ` (missed: ${r.missed.join(", ")})` : ""}, false ${r.false}, valid extras ${r.extra}, acceptable ${r.acceptable}, over ${plural(r.findings, "finding", "findings")}.`,
         bar,
+        ...(r.byAgent
+          ? [`Team: ${(r.team ?? []).join(", ")}. Per agent: ${Object.entries(r.byAgent).map(([id, a]) => `${id} ${a.found.length} found${a.found.length ? ` (${a.found.join(", ")})` : ""}, ${a.false} false, over ${plural(a.findings, "finding", "findings")}`).join("; ")}.`]
+          : []),
         `Saved in ${path}; the panel shows it.`,
       ].join("\n");
     },
     usage:
       "Usage: aigentrica-mcp eval start CASE AGENT | submit CASE AGENT REPORT | judge CASE AGENT REPORT VERDICTS [--client C] [--model M] [--effort E] [--tokens N] (REPORT and VERDICTS are files). " +
-      "Cases: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard.",
+      "Cases: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard; the director as AGENT for the department task (AISA-01, AIBPD-01). " +
+      "Orchestration: eval start orchestration-newsletter | judge orchestration-newsletter SESSION.jsonl [--panel] (--panel: C7 seen in the panel).",
+    notSession: (path: string) => `${path} is not a Claude Code session file: a .jsonl inside ~/.claude/projects/ is expected.`,
+    panelDeclared: "declared by hand",
+    orchestrationStart: (version: string) =>
+      [
+        "Orchestration case (C1–C7 of examples/cases/orchestration-newsletter.md), in a project of its own:",
+        `1. Outside this project: D=$(mktemp -d) && cd "$D" && npx -y @aigentrica/mcp@${version} init --name newsletter`,
+        "2. Open the folder in Claude Code, approve the project's server and send, as the first message and as it is: «Add to the project a newsletter sign-up page with the email and the consent to data processing.» Answer the questions with the first option offered.",
+        "3. Look at the panel (open_panel): the agents in order, with the director at the top of each department, is C7.",
+        "4. Call eval with action judge, case orchestration-newsletter, session the most recent .jsonl in ~/.claude/projects/<folder with «-» instead of «/»>/, panel true or false, and client, model and effort of the session.",
+      ].join("\n"),
+    orchestrationResult: (r: EvalResult, details: readonly string[], path: string) =>
+      [
+        `${r.case} (${[r.model, r.effort].filter(Boolean).join(", ") || "model not declared"}): ${r.found.length} / ${r.findings} criteria, ${r.holds ? "holds" : "does not hold"}. Agents: ${(r.team ?? []).join(" → ") || "none"}.`,
+        ...details,
+        `Saved in ${path}; the panel shows it.`,
+      ].join("\n"),
   },
   cli: {
     usage:

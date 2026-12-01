@@ -95,6 +95,7 @@ const TEXTS = {
   evalNoReference: "no reference",
   evalNotDeclared: "not declared",
   evalNotAvailable: "not available",
+  evalCriteria: "criteria",
   usageUnreadable: "Cannot read the usage: is the session still open?",
   noClaudeFiles: "No Claude Code files for this project: usage is visible only with Claude Code.",
   tileSpent: "Tokens spent",

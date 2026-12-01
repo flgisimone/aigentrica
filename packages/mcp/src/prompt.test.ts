@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { loadCatalog } from "../../catalog/src/index.ts";
-import { loadCatalog as loadPackaged, subagentsDir } from "./catalog.ts";
+import { loadCatalog, subagentsDir } from "./catalog.ts";
 import { setLang } from "./texts/index.ts";
 import { agentList, agentSizes, agentText, cardText, directorOf, findAgent, introLine, libraryIndex, modelAdvice, promptName, selectSquad, VERSION } from "./prompt.ts";
 
@@ -259,7 +258,7 @@ test("agentSizes: the sum of the components is the text length, in Italian and i
   try {
     for (const lang of ["it", "en"] as const) {
       setLang(lang);
-      for (const department of selectSquad(loadPackaged(lang))) {
+      for (const department of selectSquad(loadCatalog(lang))) {
         for (const agent of department.agents) {
           for (const [task, options] of variants) {
             const sizes = agentSizes({ department, agent }, task, { ...options, date: "2026-11-25" });
@@ -281,7 +280,7 @@ test("known: regole e indice come riferimento, cornice, ruolo, compito e chiusur
   try {
     for (const lang of ["it", "en"] as const) {
       setLang(lang);
-      for (const department of selectSquad(loadPackaged(lang))) {
+      for (const department of selectSquad(loadCatalog(lang))) {
         for (const agent of department.agents) {
           const found = { department, agent };
           const options = { report: true, ratings: true, date: "2026-11-25" };
@@ -313,7 +312,7 @@ test("list_agents: the whole catalogue within 12 KB, in both languages", () => {
   try {
     for (const lang of ["it", "en"] as const) {
       setLang(lang);
-      assert.ok(Buffer.byteLength(agentList(selectSquad(loadPackaged(lang)))) <= 12_288, lang);
+      assert.ok(Buffer.byteLength(agentList(selectSquad(loadCatalog(lang)))) <= 12_288, lang);
     }
   } finally {
     setLang("it");

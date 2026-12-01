@@ -163,7 +163,7 @@ The command menu shows only the squad's prompts, and `list_agents` and `agent` s
 | `agent` | `id` (e.g. `AISA-02`), optional `task` and `full_rules` | the agent's instructions, with the department's common rules and library index (see [Common rules](#common-rules-once-per-department)) |
 | `library` | the agent's `id`, `cards` (card ids, at most 10) | the cards of the agent's department [library](#library), with source, version and dates |
 | `check` | none | the format errors and contradictions of `plan/` and `audit/` in the project folder, with file and line (see [Format check](#format-check)) |
-| `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent`; `report` for `submit` and `judge`; `verdicts` and optional `client`, `model`, `effort`, `tokens` for `judge` | the copy and the agent's text, the evaluator's task, the counts and the F24 threshold (see [Measuring an agent](#measuring-an-agent)) |
+| `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent` (the director for the department task; none for `orchestration-newsletter`, which takes `session` and `panel` in `judge`); `report` for `submit` and `judge`; `verdicts` and optional `client`, `model`, `effort`, `tokens` for `judge` | the copy and the agent's text, the evaluator's task, the counts and the F24 threshold (see [Measuring an agent](#measuring-an-agent)) |
 | `rate_agent` | `id`, `rating` from 1 to 5, optional `comment` and `publish`; then `code` | a preview of the rating and a code; with the code, the sending (see [Ratings](#ratings)) |
 | `share_usage` | optional `what` (`totals`, the default, or `measurements`); then `code` | a preview of the project's token totals, or of the `eval` measurements, and a code; with the code, the sending (see [Token totals](#token-totals) and [Sending the measurements](#sending-the-measurements)) |
 | `submit_project` | `name`, `url`, `description`, `departments`, optional `agents` and `author`, `consent`, `license`; then `code` | a preview of a project proposal and a code; with the code, the sending (see [Show your project](#show-your-project)) |
@@ -295,7 +295,14 @@ npx -y @aigentrica/mcp@1.4.0 eval submit aisa-warehouse-manager AISA-04 report.m
 npx -y @aigentrica/mcp@1.4.0 eval judge aisa-warehouse-manager AISA-04 report.md verdicts.json --model sonnet
 ```
 
-The exit code is 1 if the report or the verdicts cannot be used, 2 for wrong arguments. The cases are public and may end up in a model's training data: a result is an indication, not a certification.
+The exit code is 1 if the report or the verdicts cannot be used, 2 for wrong arguments.
+
+Two more measurements since 1.5.0:
+
+- **A department's team.** With the director as `agent` (`AISA-01` on `aisa-warehouse-manager`, `AIBPD-01` on `aibpd-turnio`) the subagent gets a single department task and works as the director: it chooses the specialists and loads them with `agent`. The report lists the agents loaded and, on every finding, the agent that found it; the evaluator judges it against all the tables of the card, and the result adds the team and, for each agent, the defects it found and its false findings. These results are not sent with `share_usage`.
+- **Orchestration.** `eval start orchestration-newsletter` gives the request to try in a new project; `judge` with `session` (the Claude Code session file, a `.jsonl` in `~/.claude/projects/`) counts criteria C1–C6 from the tool calls alone, without reading the texts, and takes C7, the panel, as you declare it (`panel`). It holds if all seven pass. From the terminal: `eval judge orchestration-newsletter session.jsonl --panel`.
+
+The cases are public and may end up in a model's training data: a result is an indication, not a certification.
 
 ### Sending the measurements
 

@@ -19,7 +19,7 @@
 import { realpathSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
-import { EVAL_CASES, EvalError, judgeRun, loadCase, readResultFiles, shareResults, startRun, submitRun } from "./eval.ts";
+import { EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, readResultFiles, shareResults, startRun, submitRun } from "./eval.ts";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -615,7 +615,8 @@ server.registerTool(
 );
 
 // F60: an agent's evaluation on a test case, in three stateless steps. It writes only the temporary copy (start) and the
-// result in ~/.aigentrica/eval/ (judge); no models, no network.
+// result in ~/.aigentrica/eval/ (judge); no models, no network. F62: the director measures the department's team, and
+// orchestration-newsletter reads only the tool calls of a Claude Code session file.
 server.registerTool(
   "eval",
   {
@@ -623,8 +624,10 @@ server.registerTool(
     description: T.eval.description,
     inputSchema: {
       action: z.enum(["start", "submit", "judge"]).describe(T.eval.action),
-      case: z.enum(EVAL_CASES).describe(T.eval.caseName),
-      agent: AGENT_ID.describe(T.eval.agent),
+      case: z.enum([...EVAL_CASES, ORCHESTRATION_CASE]).describe(T.eval.caseName),
+      agent: AGENT_ID.optional().describe(T.eval.agent),
+      session: z.string().max(4096).optional().describe(T.eval.session),
+      panel: z.boolean().optional().describe(T.eval.panel),
       report: z.string().max(500_000).optional().describe(T.eval.report),
       verdicts: z.string().max(200_000).optional().describe(T.eval.verdicts),
       client: z.string().max(200).optional().describe(T.eval.client),
@@ -634,10 +637,19 @@ server.registerTool(
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
-  ({ action, case: name, agent, report, verdicts, ...who }) => {
+  ({ action, case: name, agent, report, verdicts, session, panel, ...who }) => {
     const text = (value: string) => remind({ content: [{ type: "text" as const, text: value }] });
     const error = (value: string) => ({ isError: true, content: [{ type: "text" as const, text: value }] });
     try {
+      if (name === ORCHESTRATION_CASE) {
+        if (action === "start") return text(T.eval.orchestrationStart(VERSION));
+        if (action !== "judge") return error(T.eval.usage);
+        if (session === undefined) return error(T.eval.missing("session", action));
+        if (panel === undefined) return error(T.eval.missing("panel", action));
+        const { result, details, path } = judgeOrchestration(session, panel, who);
+        return text(T.eval.orchestrationResult(result, details, path));
+      }
+      if (agent === undefined) return error(T.eval.missing("agent", action));
       const c = loadCase(name);
       if (action === "start") {
         const found = findAgent(selectSquad(full), agent);

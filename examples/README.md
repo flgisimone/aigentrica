@@ -73,6 +73,11 @@ Since F60 the steps above are automated by the `eval` tool and command of the MC
 - **submit** reads the report with the schema of the `check` tool and matches each finding to the defects of the agent's table: a finding is a candidate for a defect if it names one of its files (the paths in backticks of the «Where» column) and cites one of its anchors (symbols, routes, «headings», plain references such as R3). It returns the task of a blind evaluator: the report without the agent and the model names, the card without the tasks and the other agents' tables, and the candidates.
 - **judge** reads the evaluator's verdicts (`defect` with the defect ids, `false`, `extra` or `acceptable`, one per finding), counts with the rules [below](#how-to-count) and applies the threshold against the Opus runs of [references.json](cases/references.json): the counts per run of our measurements (F37, F49–F51), with date and version of the agent text. The result goes to `~/.aigentrica/eval/` of whoever runs it.
 
+Since F62 two more measurements:
+
+- **Department task.** The cards of [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) and [aibpd-turnio](cases/aibpd-turnio.md) have a «Department task» for the director. With the director as agent, `start` gives the director's text with that task and a report format that lists the agents loaded and the agent of each finding; `submit` and `judge` match and count on the union of all the tables of the card, and the evaluator is told that every table is expected. The result adds the team and, per agent, its findings, the defects it found and its false findings. The threshold is the same as for an agent, against the director's entry in `references.json`: the measured base of the team the director chooses (F62-03).
+- **Orchestration.** [orchestration-newsletter](cases/orchestration-newsletter.md) is in `eval` too: `start` gives the steps, `judge` reads the main Claude Code session file (only a `.jsonl` in `~/.claude/projects/`, only the tool calls) and counts C1–C6 as `npm run orchestration` does; C7 is declared. The result counts criteria instead of defects and holds when C1–C7 pass.
+
 The card in Markdown stays the only source: `eval` reads the tasks, the defect tables and the «Where» column from it. A change to a card changes the measurement; a change to the number of an agent's defects needs a new reference (a test checks they match). The package's README describes the use ([Measuring an agent](../packages/mcp/README.md#measuring-an-agent)).
 
 ## How to count
@@ -182,3 +187,14 @@ The [wave-4-cyber-privacy-software](cases/wave-4-cyber-privacy-software.md) case
 | Haiku 5.5 (AICA-12 only) | 2 | 5.0 | 288k | 73% | 17.7k | $0.019 |
 
 Sonnet passes the threshold on 6 roles out of 8 (−57% of the cost, −20% of tokens), Haiku on AICA-12 at 3% of Opus's cost. AICA-06, which failed in F37, passes on the clarified case. AIPCA-09 and AISA-04 stay on the session's model: Sonnet's false findings there are wrong facts about the project or the runtime, and a legal reference that says something else, not traps. 32 reports out of 34 find every expected defect.
+
+### F62: the department's team (2026-12-01)
+
+The department task of [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) and [aibpd-turnio](cases/aibpd-turnio.md) with `eval`, the director choosing the team, Opus 5.5 in Claude Code, two runs per case, agent text of 1.4.0.
+
+| Case | Found | False | Valid extras | Director's tokens | Team |
+|---|---|---|---|---|---|
+| warehouse (33 defects) | 31, 31 | 0, 0 | 11, 11 | 107k, 101k | AISA-04, 07, 09, 10, 11, 05, 03 (and 08 in one run) |
+| turnio (66 defects) | 62, 62 | 0, 0 | 0, 0 | 112k, 112k | the ten AIBPD specialists of the case, not AIBPD-05 |
+
+In turnio every specialist finds 5 to 8 defects of its own table; in warehouse only AISA-03 and AISA-08, outside the case's roles, find none (AISA-03 finds real problems in the returns feature the tables do not cover), while AISA-09 covers four defects of other roles. The base shows no specialist that is not needed, so a team proposed by the server with fixed rules was not built. These runs are the department references in `references.json`.

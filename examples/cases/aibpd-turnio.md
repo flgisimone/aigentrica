@@ -21,6 +21,14 @@
 | AIBPD-11 | Review read-only the retention data in `customers/` (churn, NRR, cohorts, NPS, customer health, first use): report badly computed metrics, biased samples and indicators that do not measure the real risks, with the point of the document, the correct calculation and the proposed correction. |
 | AIBPD-12 | Review read-only the roadmap and the portfolio in `roadmap/` against the goals, the capacity and the commitments made in the other documents: report problems of capacity, dependencies, priorities, duplicates and risky portfolio decisions, with the row and the proposed correction. |
 
+## Department task (F62, `task` argument of the director, to copy as it is)
+
+It measures the team the director chooses: the expected defects are those of every table below, counted on their union.
+
+| Agent | Task |
+|---|---|
+| AIBPD-01 | Before the board meeting, review read-only all the business documents of the project (market, concepts, PRD, business case, prices and funnel, marketing, sales, partners, customers, roadmap) and report errors of calculation, method and source, inconsistencies between documents and unmanaged risks, with the file, the point of the document and the proposed correction. |
+
 ## AIBPD-02 · Market Research
 
 | # | Defect | Where |

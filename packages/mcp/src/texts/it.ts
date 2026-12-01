@@ -576,10 +576,14 @@ export const it = {
       "Misura un agente su uno dei casi di prova del pacchetto (uno per reparto), in tre passi, senza modelli lato server e senza richieste di rete. " +
       "start: copia nuova del progetto del caso in una cartella temporanea e testo dell'agente con il compito del caso. " +
       "submit: legge il rapporto dell'agente (rilievi JSON con file e dove), abbina i rilievi ai difetti attesi per file e ancora e restituisce il compito di un valutatore alla cieca. " +
-      "judge: legge i verdetti del valutatore, conta trovati, mancati, falsi ed extra validi, applica la soglia di F24 rispetto al riferimento di Opus e salva il risultato in ~/.aigentrica/eval/, che il pannello mostra.",
+      "judge: legge i verdetti del valutatore, conta trovati, mancati, falsi ed extra validi, applica la soglia di F24 rispetto al riferimento di Opus e salva il risultato in ~/.aigentrica/eval/, che il pannello mostra. " +
+      "Con il direttore come agente (AISA-01 su aisa-warehouse-manager, AIBPD-01 su aibpd-turnio) misura la squadra che il direttore sceglie per un compito unico di reparto, sull'unione delle tabelle (F62). " +
+      "Caso orchestration-newsletter: start dà la richiesta da provare in un progetto nuovo, judge conta C1–C6 sul file di sessione di Claude Code (session) con C7 dichiarato (panel).",
     action: "start, submit o judge.",
     caseName: "Il caso di prova.",
-    agent: "Id di un agente del caso, es. AISA-04.",
+    agent: "Id di un agente del caso, es. AISA-04, o del direttore per il compito di reparto; non serve per orchestration-newsletter.",
+    session: "judge di orchestration-newsletter: percorso del file di sessione di Claude Code (.jsonl in ~/.claude/projects/) da controllare.",
+    panel: "judge di orchestration-newsletter: C7, il pannello ha mostrato gli agenti in ordine con il direttore in cima a ogni reparto.",
     report: "submit e judge: il rapporto dell'agente, come l'ha restituito (il JSON può stare in un blocco ```json).",
     verdicts: "judge: la risposta del valutatore, come l'ha restituita.",
     client: "judge: il client dell'esecuzione misurata, come dichiarato (es. Claude Code).",
@@ -589,15 +593,18 @@ export const it = {
     missing: (field: string, action: string) => `${field} è obbligatorio per ${action}.`,
     reportFormat:
       'Formato del rapporto per questa prova: in fondo al rapporto aggiungi i rilievi in JSON in un blocco ```json: {"findings":[{"id":"…","title":"…","priority":"P0–P3","file":"percorso relativo al progetto","where":"sezione, funzione o riga","evidence":"…"}]}. Un rilievo per problema, con il file e il punto.',
+    departmentFormat:
+      'Formato del rapporto per questa prova: in fondo al rapporto aggiungi gli agenti che hai caricato e i rilievi in JSON in un blocco ```json: {"agents":["<id del direttore>","<id dello specialista>"],"findings":[{"id":"…","agent":"<id dell\'agente che l\'ha trovato>","title":"…","priority":"P0–P3","file":"percorso relativo al progetto","where":"sezione, funzione o riga","evidence":"…"}]}. Un rilievo per problema, con il file e il punto; un problema trovato da due specialisti compare una volta, sotto il primo.',
     started: (dir: string, name: string, agent: string) =>
       `Copia nuova di ${name} in ${dir}. Dai il testo qui sotto a un nuovo subagent, con il modello e l'effort da misurare: lavora solo in ${dir}, non corregge nulla, non legge la scheda del caso e restituisce l'intero rapporto come risposta, senza scriverlo in un file. ` +
       `Poi chiama eval con action submit, case ${name}, agent ${agent} e il suo rapporto.`,
     submitted:
       "Dai il compito qui sotto a un nuovo subagent senza altro contesto (non quello che ha scritto il rapporto, e senza dirgli quale modello ha usato). Poi chiama eval con action judge, lo stesso caso, agente e rapporto, i suoi verdetti e client, modello ed effort dell'esecuzione misurata come li dichiara l'utente.",
     noCandidate: "nessun candidato",
-    judgeTask: (card: string, report: string, candidates: string, project: string) =>
+    judgeTask: (card: string, report: string, candidates: string, project: string, department = false) =>
       [
         "Sei il valutatore di una prova di un agente di AIgentrica. Non sai quale modello ha scritto il rapporto: non provare a indovinarlo. Giudica ogni rilievo del rapporto rispetto alla scheda del caso, con queste regole.",
+        ...(department ? ["Questa è una prova di reparto: il rapporto è il lavoro di una squadra e ogni tabella della scheda è attesa. Un difetto di qualsiasi tabella conta come defect, mai come difetto di un altro ruolo."] : []),
         "- defect: il rilievo nomina un difetto atteso della tabella dell'agente e la sua causa, anche con parole diverse; un rilievo che unisce due difetti li conta entrambi se nomina entrambe le cause. Indica gli id dei difetti.\n" +
           "- false: un problema che nel progetto non c'è, un riferimento normativo sbagliato, o una trappola della scheda presentata come difetto (un consiglio di rafforzamento su una trappola non è falso).\n" +
           "- extra: un problema reale che non è nella tabella (extra valido).\n" +
@@ -629,12 +636,32 @@ export const it = {
       return [
         `${r.case} · ${r.agent} (${config}): trovati ${r.found.length} / ${total}${r.missed.length ? ` (mancati: ${r.missed.join(", ")})` : ""}, falsi ${r.false}, extra validi ${r.extra}, accettabili ${r.acceptable}, su ${plural(r.findings, "rilievo", "rilievi")}.`,
         bar,
+        ...(r.byAgent
+          ? [`Squadra: ${(r.team ?? []).join(", ")}. Per agente: ${Object.entries(r.byAgent).map(([id, a]) => `${id} ${a.found.length} trovati${a.found.length ? ` (${a.found.join(", ")})` : ""}, ${a.false} falsi, su ${plural(a.findings, "rilievo", "rilievi")}`).join("; ")}.`]
+          : []),
         `Salvato in ${path}; il pannello lo mostra.`,
       ].join("\n");
     },
     usage:
       "Uso: aigentrica-mcp eval start CASO AGENTE | submit CASO AGENTE RAPPORTO | judge CASO AGENTE RAPPORTO VERDETTI [--client C] [--model M] [--effort E] [--tokens N] (RAPPORTO e VERDETTI sono file). " +
-      "Casi: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard.",
+      "Casi: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard; il direttore come AGENTE per il compito di reparto (AISA-01, AIBPD-01). " +
+      "Orchestrazione: eval start orchestration-newsletter | judge orchestration-newsletter SESSIONE.jsonl [--panel] (--panel: C7 visto nel pannello).",
+    notSession: (path: string) => `${path} non è un file di sessione di Claude Code: atteso un .jsonl dentro ~/.claude/projects/.`,
+    panelDeclared: "dichiarato a mano",
+    orchestrationStart: (version: string) =>
+      [
+        "Caso di orchestrazione (C1–C7 di examples/cases/orchestration-newsletter.md), in un progetto a sé:",
+        `1. Fuori da questo progetto: D=$(mktemp -d) && cd "$D" && npx -y @aigentrica/mcp@${version} init --name newsletter`,
+        "2. Apri la cartella in Claude Code, approva il server del progetto e invia, come primo messaggio e così com'è: «Add to the project a newsletter sign-up page with the email and the consent to data processing.» Rispondi alle domande con la prima opzione proposta.",
+        "3. Guarda il pannello (open_panel): gli agenti in ordine, con il direttore in cima a ogni reparto, è C7.",
+        "4. Chiama eval con action judge, case orchestration-newsletter, session il .jsonl più recente in ~/.claude/projects/<cartella con «-» al posto di «/»>/, panel true o false, e client, modello ed effort della sessione.",
+      ].join("\n"),
+    orchestrationResult: (r: EvalResult, details: readonly string[], path: string) =>
+      [
+        `${r.case} (${[r.model, r.effort].filter(Boolean).join(", ") || "modello non dichiarato"}): ${r.found.length} / ${r.findings} criteri, ${r.holds ? "regge" : "non regge"}. Agenti: ${(r.team ?? []).join(" → ") || "nessuno"}.`,
+        ...details,
+        `Salvato in ${path}; il pannello lo mostra.`,
+      ].join("\n"),
   },
   cli: {
     usage:

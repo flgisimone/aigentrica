@@ -2,6 +2,15 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.8.0 — 2026-12-01
+
+### Cambiato
+- Il pannello locale è rifatto con React e l'aspetto del sito (Inter e JetBrains Mono arrivano con il pacchetto, con la SIL Open Font License; nessuna risorsa esterna). Sei viste in una barra laterale, un menu sul telefono: Panoramica (ciò che aspetta te, agente attivo, fase, rilievi, token di oggi e degli ultimi 7 giorni, gli ultimi passaggi fra i reparti), Agenti (cronologia, per reparto, mappa, subagent di Claude Code, con uno stato esplicito per chiamata e il dettaglio di ogni agente in un pannello laterale), Piano, Rilievi (filtri nell'indirizzo, fonte da copiare o link al piano), Valutazioni (agenti da valutare, codici delle valutazioni inviate, misure di `eval`) e Consumo (grafico per giorno e tabelle). F66.
+- Le domande di `ask_user`, gli agenti da valutare e gli avvisi stanno in un pannello «Serve la tua attenzione» che si apre da ogni vista; una domanda ritirata dalla sessione lo dice, con la nota scritta fin lì da copiare.
+- L'invio dei totali e delle misure apre una finestra con le righe esatte, la conferma e l'esito, con «Riprova».
+- Quando la sessione finisce un banner dice di che ora sono i dati, e i moduli restano disabilitati finché il collegamento non torna.
+- L'API del pannello (`/api/*`) e le dipendenze runtime del server non cambiano; il pacchetto cresce di circa 0,6 MB scompattato.
+
 ## 1.7.0 — 2026-12-01
 
 ### Nuovo

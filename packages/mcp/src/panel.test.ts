@@ -10,7 +10,7 @@ import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { VERSION } from "./prompt.ts";
-import { keepActivity, parseAnswer, parseRate, planTouchedAfter, startPanel, type RateInput } from "./panel.ts";
+import { keepActivity, pageFiles, parseAnswer, parseRate, planTouchedAfter, startPanel, type RateInput } from "./panel.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-")));
 const repo = realpathSync(join(import.meta.dirname, "..", "..", ".."));
@@ -277,6 +277,22 @@ test("from a support folder the state carries the git of both repositories (F65-
   }
 });
 
+test("pageFiles: only known extensions, URL paths from the folder, language in index.html, nothing without the folder (F66-02)", () => {
+  const dir = join(root, "page-fixture");
+  mkdirSync(join(dir, "assets"), { recursive: true });
+  writeFileSync(join(dir, "index.html"), '<!doctype html><html lang="en"><head></head></html>');
+  writeFileSync(join(dir, "assets", "app-1.js"), "1");
+  writeFileSync(join(dir, "assets", "font-2.woff2"), "2");
+  writeFileSync(join(dir, "assets", "style-3.css"), "3");
+  writeFileSync(join(dir, "assets", "map-4.js.map"), "4");
+  writeFileSync(join(dir, "fonts-license.txt"), "5");
+  const routes = pageFiles(dir);
+  assert.deepEqual([...routes.keys()].sort(), ["/", "/assets/app-1.js", "/assets/font-2.woff2", "/assets/style-3.css"]);
+  assert.equal(routes.get("/assets/font-2.woff2")?.type, "font/woff2");
+  assert.match(routes.get("/")!.body.toString(), /<html lang="(it|en)">/);
+  assert.equal(pageFiles(join(root, "missing")).size, 0);
+});
+
 test("difese: token, cookie, Host, Origin, tipo e dimensione del corpo", async () => {
   const panel = await startPanel(root);
   const base = new URL(panel.url).origin;
@@ -293,6 +309,16 @@ test("difese: token, cookie, Host, Origin, tipo e dimensione del corpo", async (
     assert.match(String(page.headers["content-security-policy"]), /default-src 'self'.*frame-ancestors 'none'/);
     assert.equal(page.headers["x-content-type-options"], "nosniff");
     assert.match(page.body, /<html lang="it">/);
+    // F66-02: the bundle's script, style and font are served with their type; nothing inline in the page.
+    const script = /<script type="module" crossorigin src="([^"]+)">/.exec(page.body)?.[1];
+    assert.ok(script, "the page loads the bundle");
+    const js = await call(`${base}${script}`, { headers: { Cookie: cookie } });
+    assert.equal(js.status, 200);
+    assert.match(String(js.headers["content-type"]), /^text\/javascript/);
+    assert.match(String(js.headers["content-security-policy"]), /default-src 'self'/);
+    assert.doesNotMatch(page.body, /<script>|<style|style="/);
+    assert.equal((await call(`${base}${script}`, { method: "POST", headers: { Cookie: cookie } })).status, 404);
+    assert.equal((await call(`${base}/index.html`, { headers: { Cookie: cookie } })).status, 404, "the page only at /");
     assert.equal((await call(`${base}/../server.ts`, { headers: { Cookie: cookie } })).status, 404);
     assert.equal((await call(`${base}/%2e%2e/package.json`, { headers: { Cookie: cookie } })).status, 404);
     assert.equal((await call(`${base}/api/state`, { headers: { Cookie: "aigentrica_panel_1=x" } })).status, 403);

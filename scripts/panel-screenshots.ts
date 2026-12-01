@@ -1,12 +1,16 @@
 // Screenshots of the local panel for the site's /pannello page (F47-02, script added after F48): a test project created
 // with `init`, this repository's server started with a real MCP client, the page photographed with Playwright.
-// Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site]
-// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, eight views per language. Playwright and the installed
+// Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site] [--serve it|en]
+// With --serve (F66) it takes no screenshots: it prints the URL of the test project's panel and keeps it on until Ctrl-C,
+// for trying the page by hand or with `PANEL_URL=<url> npm run dev -w @aigentrica/panel`.
+// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, nine images per language. Playwright and the installed
 // Chrome come from the site repository, as for its e2e: no extra dependency here.
 // Everything happens in temporary folders: HOME (AIgentrica configuration) and CLAUDE_CONFIG_DIR (fake session files)
 // are not the user's, and a fake `open` in the PATH stops the server from opening the browser.
 // ponytail: the fake command is an sh script, so the script runs on macOS and Linux; on Windows an open.cmd is needed.
 import { execFileSync } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
@@ -43,7 +47,9 @@ interface Playwright {
   chromium: { launch(options: { channel: string }): Promise<Browser> };
 }
 
-const { values } = parseArgs({ options: { site: { type: "string", default: join(import.meta.dirname, "..", "..", "aigentrica-site") } } });
+const { values } = parseArgs({
+  options: { site: { type: "string", default: join(import.meta.dirname, "..", "..", "aigentrica-site") }, serve: { type: "string" } },
+});
 const site = resolve(values.site);
 const out = join(site, "src", "assets", "pannello");
 const server = join(import.meta.dirname, "..", "packages", "mcp", "src", "server.ts");
@@ -186,8 +192,22 @@ function writeMeasures(home: string) {
   }
 }
 
-async function shoot(lang: Lang, browser: Browser) {
+/**
+ * A fake AIgentrica site on 127.0.0.1 that refuses everything (F66-14): ratings and sending from the test panel never reach
+ * aigentrica.it, and the page shows how it handles a refusal.
+ */
+async function fakeSite(): Promise<{ url: string; close: () => void }> {
+  const server = createServer((_req, res) => {
+    res.writeHead(503, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "fake site: refused" }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, close: () => server.close() };
+}
+
+async function shoot(lang: Lang, browser: Browser | null) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-shots-")));
+  const site = await fakeSite();
   try {
     const home = join(tmp, "home");
     const bin = join(tmp, "bin");
@@ -200,7 +220,8 @@ async function shoot(lang: Lang, browser: Browser) {
       writeFileSync(join(bin, name), "#!/bin/sh\nexit 0\n");
       chmodSync(join(bin, name), 0o755);
     }
-    const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: join(tmp, "claude"), PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` } as Record<string, string>;
+    const fake = Object.fromEntries(["RATINGS", "USAGE", "EVAL", "PROJECTS"].map((name) => [`AIGENTRICA_${name}_URL`, `${site.url}${name.toLowerCase()}`]));
+    const env = { ...process.env, ...fake, HOME: home, CLAUDE_CONFIG_DIR: join(tmp, "claude"), PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` } as Record<string, string>;
     execFileSync(process.execPath, [server, "init", "--name", f.name, "--lang", lang], { cwd: project, env, stdio: "ignore" });
     rmSync(join(project, "plan"), { recursive: true, force: true });
     for (const [path, text] of Object.entries(f.files)) {
@@ -220,6 +241,16 @@ async function shoot(lang: Lang, browser: Browser) {
       if (!url) throw new Error("panel URL not found");
       const base = new URL(url).origin;
       writeSubagent(claudeProjectDir(project, env), f.subagent);
+      if (!browser) {
+        for (const [i, [id, task]] of f.agents.entries()) {
+          await client.callTool({ name: "agent", arguments: { id, task } });
+          if (i < f.agents.length - 1) await client.callTool({ name: "report", arguments: { id, summary: f.report } });
+        }
+        void client.callTool({ name: "ask_user", arguments: f.question }, undefined, { timeout: 3_600_000 }).catch(() => {});
+        console.log(url);
+        await new Promise((done) => process.once("SIGINT", done));
+        return;
+      }
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: "dark", permissions: ["notifications"] });
       await page.goto(url);
       for (const [i, [id, task]] of f.agents.entries()) {
@@ -229,41 +260,54 @@ async function shoot(lang: Lang, browser: Browser) {
       // The question stays open: the client waits for it until it closes, and the page shows it in Session.
       void client.callTool({ name: "ask_user", arguments: f.question }, undefined, { timeout: 600_000 }).catch(() => {});
 
+      // The attention button counts the open question and the three agents to rate: then the data has arrived.
+      const ready = page.locator("button").filter({ hasText: lang === "it" ? /4 cose aspettano te/ : /4 things need you/ });
       const view = async (hash: string) => {
-        await page.goto(`${base}/#${hash}`);
-        await page.locator("#count-agents").filter({ hasText: /^4$/ }).waitFor({ state: "visible", timeout: 20_000 });
+        await page.goto(`${base}/#/${hash}`);
+        await ready.waitFor({ state: "visible", timeout: 20_000 });
         await page.waitForTimeout(1500);
       };
       const save = async (name: string, maxHeight = 800) => {
         const height = Math.min(maxHeight, Math.ceil((await page.locator("body").boundingBox())?.height ?? maxHeight));
         await page.screenshot({ path: join(out, `pannello-${name}-${lang}.png`), clip: { x: 0, y: 0, width: 1280, height } });
       };
-      for (const [hash, name] of [["session", "session"], ["agents", "agents"], ["plan", "plan"], ["findings", "findings"], ["usage", "usage"]] as const) {
-        await view(hash);
+      for (const name of ["overview", "agents", "plan", "findings", "quality", "usage"] as const) {
+        await view(name === "overview" ? "" : name);
         await save(name);
       }
-      // Agent measurements, under the usage tables (F60-07, F61-04).
-      await view("usage");
-      await page.locator("#eval-results tbody tr").filter({ hasText: /AIWDA-05/ }).waitFor({ state: "visible", timeout: 20_000 });
-      await page.locator('section[aria-labelledby="h-eval"]').screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
+      // Agent measurements, in Ratings (F60-07, F61-04, F66-10).
+      await view("quality");
+      const measures = page.locator('[data-slot="card"]').filter({ hasText: /aiwda-turnio-dashboard/ });
+      await measures.waitFor({ state: "visible", timeout: 20_000 });
+      await measures.screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
       // The lane map of the Agents page (F52-03).
       await view("agents/map");
       await save("agents-map", 520);
-      // Notices: a duplicate id in the backlog, like a real format error; the panel shows it above the view.
+      // Notices: a duplicate id in the backlog, like a real format error; the attention Sheet lists it with the places.
       const phaseFile = join(project, "plan", f.phaseFile);
       writeFileSync(phaseFile, readFileSync(phaseFile, "utf8").replace(f.tasks[3]!, `${f.tasks[3]!}\n${f.tasks[3]!}`));
-      await view("plan");
-      await page.locator("#alerts").waitFor({ state: "visible", timeout: 20_000 });
-      await page.locator("#alerts summary").click();
-      await save("avvisi", 520);
+      await page.goto(`${base}/#/plan`);
+      const notice = page.locator("button").filter({ hasText: lang === "it" ? /5 cose aspettano te/ : /5 things need you/ });
+      await notice.waitFor({ state: "visible", timeout: 20_000 });
+      await notice.click();
+      const where = page.locator('[role="dialog"] button').filter({ hasText: lang === "it" ? /^Dove/ : /^Where/ });
+      await where.waitFor({ state: "visible", timeout: 20_000 });
+      await where.click();
+      await page.waitForTimeout(800);
+      await save("avvisi", 800);
     } finally {
       await client.close();
     }
   } finally {
+    site.close();
     rmSync(tmp, { recursive: true, force: true });
   }
 }
 
+if (values.serve === "it" || values.serve === "en") {
+  await shoot(values.serve, null);
+  process.exit(0);
+}
 const browser = await chromium.launch({ channel: "chrome" });
 try {
   for (const lang of ["it", "en"] as const) await shoot(lang, browser);

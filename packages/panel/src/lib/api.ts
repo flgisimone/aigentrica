@@ -1,0 +1,23 @@
+// The panel's API (panel.ts), unchanged since F66: GET for the data, POST with JSON. The server checks the Origin and the
+// cookie; the page sends nothing else.
+
+/** GET as JSON; null if the session does not answer or answers with an error. */
+export async function getJson<T>(path: string): Promise<T | null> {
+  const response = await fetch(path).catch(() => null);
+  if (!response?.ok) return null;
+  return (await response.json().catch(() => null)) as T | null;
+}
+
+/** POST with JSON: the status and the body (JSON or text); status 0 if the session does not answer. */
+export async function post(path: string, body: unknown): Promise<{ status: number; json: unknown; text: string }> {
+  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  if (!response) return { status: 0, json: null, text: "" };
+  const text = await response.text();
+  let json: unknown = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // A text answer: the server's error message.
+  }
+  return { status: response.status, json, text };
+}

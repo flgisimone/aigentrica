@@ -1,0 +1,51 @@
+// The panel page (F66): Vite builds it into packages/mcp/src/page, where panel.ts serves it from (also from the source
+// server) and prepack copies it into the package. The panel's CSP is `default-src 'self'`: no inline assets (data: URIs),
+// no inline scripts or styles in the HTML.
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type Plugin } from "vite";
+
+// `npm run dev`: the URL printed by `npm run panel-screenshots -- --serve`; the proxy adds the cookie and the Origin
+// that the panel server requires, so the page in Vite talks to a real server.
+// The SIL Open Font License asks that the licence travel with the fonts: one text file per font next to the bundle (the
+// server does not serve .txt files).
+const require = createRequire(import.meta.url);
+const fontLicenses: Plugin = {
+  name: "font-licenses",
+  generateBundle() {
+    for (const font of ["inter", "jetbrains-mono"]) {
+      const source = readFileSync(require.resolve(`@fontsource-variable/${font}/LICENSE`), "utf8");
+      this.emitFile({ type: "asset", fileName: `fonts/${font}-LICENSE.txt`, source });
+    }
+  },
+};
+
+const panel = process.env.PANEL_URL ? new URL(process.env.PANEL_URL) : null;
+
+export default defineConfig({
+  plugins: [react(), tailwindcss(), fontLicenses],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  build: {
+    outDir: fileURLToPath(new URL("../mcp/src/page", import.meta.url)),
+    emptyOutDir: true,
+    assetsInlineLimit: 0,
+    modulePreload: { polyfill: false },
+    // ponytail: one chunk of about 535 kB (166 kB gzip), read from 127.0.0.1 once per opening; split it only if the first
+    // load of the panel shows a visible wait beyond the loading states.
+    chunkSizeWarningLimit: 600,
+  },
+  server: panel
+    ? {
+        proxy: {
+          "/api": {
+            target: panel.origin,
+            changeOrigin: true,
+            headers: { cookie: `aigentrica_panel_${panel.port}=${panel.searchParams.get("t")}`, origin: panel.origin },
+          },
+        },
+      }
+    : {},
+});

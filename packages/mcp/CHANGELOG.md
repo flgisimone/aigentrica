@@ -2,6 +2,15 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.8.0 — 2026-12-01
+
+### Changed
+- The local panel is rebuilt with React and the look of the site (Inter and JetBrains Mono come with the package, under the SIL Open Font License; no external resources). Six views in a sidebar, a menu on the phone: Overview (what needs you, active agent, phase, findings, tokens of today and of the last 7 days, the last steps between departments), Agents (timeline, by department, map, Claude Code subagents, with an explicit state per call and the detail of each agent in a side panel), Plan, Findings (filters in the address, source to copy or link to the plan), Ratings (agents to rate, codes of the ratings sent, `eval` measurements) and Usage (chart by day and tables). F66.
+- Questions from `ask_user`, agents to rate and notices are in a «Needs you» panel that opens from every view; a question withdrawn by the session says so, with the note written so far to copy.
+- Sending totals and measurements opens a window with the exact rows, the confirmation and the outcome, with «Retry».
+- When the session ends a banner says from what time the data is, and the forms are disabled until the connection is back.
+- The panel's API (`/api/*`) and the server's runtime dependencies do not change; the package grows by about 0.6 MB unpacked.
+
 ## 1.7.0 — 2026-12-01
 
 ### Added

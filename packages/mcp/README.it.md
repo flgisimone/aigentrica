@@ -38,8 +38,8 @@ Per ogni tool, comando e pagina, se resta sul tuo computer o cosa esce, verso ch
 | `eval`, tool e comando | niente: copiano un caso di prova del pacchetto in una cartella temporanea e scrivono il risultato in `~/.aigentrica/eval/` |
 | `report`, `ask_user`, `open_panel` e il [pannello](#pannello-locale) | niente: memoria del server e pagina su `127.0.0.1`, che legge `plan/`, `audit/`, `git status` e i conteggi di token di Claude Code |
 | `/mcp__aigentrica__configure` | niente: scrive solo `~/.aigentrica/config.json` |
-| `rate_agent`, `/mcp__aigentrica__rate`, «Valuta gli agenti» nel pannello | voto, commento e versione, ad AIgentrica, dopo l'anteprima e il tuo sì |
-| `share_usage`, «Prepara l'anteprima» nel pannello | totali di token per giorno, agente, modello ed effort, ad AIgentrica, dopo l'anteprima e il codice di conferma |
+| `rate_agent`, `/mcp__aigentrica__rate`, «Valuta» nel pannello | voto, commento e versione, ad AIgentrica, dopo l'anteprima e il tuo sì |
+| `share_usage`, «Condividi i totali» nel pannello | totali di token per giorno, agente, modello ed effort, ad AIgentrica, dopo l'anteprima e il codice di conferma |
 | `share_usage` con `what: "measurements"`, «Invia le misure» nel pannello | i risultati di `eval`: caso, agente, modello, effort e client da elenchi chiusi, difetti trovati e conteggi, ad AIgentrica, dopo l'anteprima e il codice di conferma |
 | `submit_project`, `/mcp__aigentrica__project` | i campi del modulo, ad AIgentrica, dopo la tua conferma |
 | controllo della versione | all'avvio una richiesta senza dati al registro npm; `--no-update-check` la spegne |
@@ -55,7 +55,7 @@ Serve Node 22 o successivo, con npm. I comandi sono gli stessi su Mac, Windows (
 **Su tutto il computer (consigliato)**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 install
+npx -y @aigentrica/mcp@1.8.0 install
 ```
 
 Installa il pacchetto con `npm install -g` e lo registra in Claude Code con ambito `user`: ogni progetto che apri ha già AIgentrica. Il server parte con `node` dalla cartella globale di npm: parte in fretta e funziona anche offline. Riavvia Claude Code e controlla con `claude mcp list`.
@@ -63,13 +63,13 @@ Installa il pacchetto con `npm install -g` e lo registra in Claude Code con ambi
 **Senza installare nulla**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 add
+npx -y @aigentrica/mcp@1.8.0 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache. L'ambito è `user`, tutti i tuoi progetti; con `--project` scrive `.mcp.json` nella cartella corrente, da condividere con il team (vale per il sistema su cui l'hai creato), con `--local` vale solo per il progetto corrente e solo per te. Per il team, dalla cartella del progetto:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 add --project
+npx -y @aigentrica/mcp@1.8.0 add --project
 ```
 
 Le opzioni del server (`--lang`, `--agents`, `--no-panel`, `--no-ratings`, `--no-update-check`) si aggiungono in fondo a `install` e `add`, che le passano al server. Lanciati di nuovo, sostituiscono la registrazione di AIgentrica nello stesso ambito. Se mancano Node 22, npm o il comando `claude`, lo dicono e stampano i comandi da lanciare a mano.
@@ -79,10 +79,10 @@ La versione resta quella indicata finché non la cambi tu: un aggiornamento dei 
 **A mano in Claude Code**, senza `install` né `add`:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@1.7.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@1.8.0
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@1.7.0`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@1.8.0`.
 
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
@@ -91,7 +91,7 @@ Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@1.7.0"]
+      "args": ["-y", "@aigentrica/mcp@1.8.0"]
     }
   }
 }
@@ -104,7 +104,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@1.7.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@1.8.0"]
     }
   }
 }
@@ -113,7 +113,7 @@ Su Windows:
 **Permessi minimi (consigliato).** Installa il pacchetto in una cartella sua e avvialo con il permission model di Node: il server può solo leggere quella cartella, e Node blocca scritture su file, connessioni di rete e processi figli. Il server non ne ha bisogno, quindi funziona uguale; i permessi limitano i danni di un eventuale difetto futuro. Con questi permessi l'invio di una [valutazione](#valutazioni) fallisce con un messaggio chiaro e il controllo della versione non parte: se vuoi votare gli agenti aggiungi `--allow-net`, altrimenti aggiungi `--no-ratings --no-update-check` in fondo al comando. Il [pannello](#pannello-locale) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@1.7.0
+npm install -g --ignore-scripts @aigentrica/mcp@1.8.0
 npm root -g
 ```
 
@@ -148,7 +148,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 **Squadra.** Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@1.8.0 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.
@@ -202,10 +202,10 @@ I file degli agenti, i testi del server e il pannello esistono in italiano e in 
 Gli stessi testi di `list_agents`, `agent` e `library` sono anche comandi, da usare fuori da un client MCP: in uno script, o passati alla riga di comando di un altro assistente. Stampano su stdout e terminano, senza avviare il server né inviare nulla:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 list [REPARTO]
-npx -y @aigentrica/mcp@1.7.0 agent AISA-12 [--task "Rivedi il diff"]
-npx -y @aigentrica/mcp@1.7.0 library AICA-02 owasp-top-10-2025
-npx -y @aigentrica/mcp@1.7.0 agent aisa-12 --task "Rivedi il diff" | claude -p
+npx -y @aigentrica/mcp@1.8.0 list [REPARTO]
+npx -y @aigentrica/mcp@1.8.0 agent AISA-12 [--task "Rivedi il diff"]
+npx -y @aigentrica/mcp@1.8.0 library AICA-02 owasp-top-10-2025
+npx -y @aigentrica/mcp@1.8.0 agent aisa-12 --task "Rivedi il diff" | claude -p
 ```
 
 `agent` stampa sempre regole comuni e indice della biblioteca interi, perché ogni comando è una sessione a sé; non c'è la valutazione né il resoconto, che restano al server. Il codice d'uscita è 0 se riesce, 1 per un agente, un reparto o una scheda che non esistono, 2 per argomenti sbagliati.
@@ -283,14 +283,14 @@ I modelli consigliati vengono dalle nostre misure. Con `eval` puoi ripeterle nel
 
 1. `start` fa una copia nuova del progetto del caso in una cartella temporanea, il cui nome non dice nulla del modello, e restituisce il testo dell'agente con il compito del caso, per un nuovo subagent con il modello e l'effort da misurare.
 2. `submit` legge il rapporto del subagent (rilievi in JSON con `file` e `where`), abbina i rilievi ai difetti attesi per file e ancora, senza modello, e restituisce il compito di un valutatore alla cieca: il rapporto anonimo, la scheda del caso e i candidati.
-3. `judge` legge i verdetti del valutatore e conta trovati, mancati, falsi ed extra validi, con la nostra soglia: almeno i difetti di Opus meno uno e non più falsi di Opus, sui conteggi di `examples/cases/references.json`. Il risultato si salva in `~/.aigentrica/eval/`, un JSON per esecuzione, e il [pannello](#pannello-locale) lo mostra in «Consumo».
+3. `judge` legge i verdetti del valutatore e conta trovati, mancati, falsi ed extra validi, con la nostra soglia: almeno i difetti di Opus meno uno e non più falsi di Opus, sui conteggi di `examples/cases/references.json`. Il risultato si salva in `~/.aigentrica/eval/`, un JSON per esecuzione, e il [pannello](#pannello-locale) lo mostra in «Valutazioni».
 
 Il valutatore gira sul modello del tuo client: il server non chiama modelli e non invia nulla. Client, modello, effort e token sono quelli che dichiari. Lo stesso rapporto con gli stessi verdetti dà sempre gli stessi conteggi. Dal terminale i passi prendono dei file:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 eval start aisa-warehouse-manager AISA-04
-npx -y @aigentrica/mcp@1.7.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
-npx -y @aigentrica/mcp@1.7.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
+npx -y @aigentrica/mcp@1.8.0 eval start aisa-warehouse-manager AISA-04
+npx -y @aigentrica/mcp@1.8.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
+npx -y @aigentrica/mcp@1.8.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
 ```
 
 Il codice di uscita è 1 se il rapporto o i verdetti non si possono usare, 2 per argomenti sbagliati.
@@ -306,7 +306,7 @@ I casi sono pubblici e possono finire nei dati di addestramento di un modello: u
 
 Puoi inviare i tuoi risultati ad AIgentrica: il sito li confronta fra modelli, effort e client nella [pagina delle misure](https://aigentrica.it/it/misure) e nella pagina di ogni agente misurato, accanto ai nostri.
 
-- **Come.** Chiedilo all'agente («invia le mie misure di eval ad AIgentrica»): `share_usage` con `what: "measurements"` mostra l'anteprima, risultato per risultato, e un codice valido 10 minuti; il modello invia solo con il codice, esattamente quei risultati. Nel [pannello](#pannello-locale) fa lo stesso il pulsante «Invia le misure» sotto «Misure degli agenti»: la conferma dalla pagina vale come sì.
+- **Come.** Chiedilo all'agente («invia le mie misure di eval ad AIgentrica»): `share_usage` con `what: "measurements"` mostra l'anteprima, risultato per risultato, e un codice valido 10 minuti; il modello invia solo con il codice, esattamente quei risultati. Nel [pannello](#pannello-locale) fa lo stesso il pulsante «Invia le misure» sotto «Misure degli agenti», nella vista Valutazioni: la conferma nella sua finestra vale come sì.
 - **Cosa parte.** I risultati degli ultimi 12 mesi, al più 100, i più recenti: giorno, caso, agente, famiglia del modello, effort e client, versione del pacchetto, numero di difetti attesi, id dei difetti trovati, conteggi dei falsi, degli extra validi e degli accettabili. Modello, effort e client sono ricondotti sul tuo computer a elenchi chiusi (modello `opus`, `sonnet`, `haiku`, `fable`, `gpt`, `gemini`; client `claude-code`, `claude-desktop`, `cursor`, `codex`, `copilot`); il resto diventa `altro` e il testo che hai dichiarato non parte. Ogni risultato ha una chiave, lo SHA-256 del nome del suo file (senza la cartella): reinviarlo lo sostituisce. Niente testo del rapporto, token, ora, percorsi né nomi di file.
 - **Sul sito** compaiono solo mediane, per agente e configurazione, indicate come dichiarate dagli utenti, da 10 invii in 12 mesi e 3 risultati per configurazione; il sito ricalcola se un risultato regge la soglia. Al più 5 invii al giorno dalla stessa rete. `--no-ratings` toglie anche questo invio.
 
@@ -318,7 +318,7 @@ Puoi dare a un agente un voto da 1 a 5 e un commento su cosa migliorare: servono
 
 - **Il modulo.** Se il client mostra moduli (elicitation MCP, come Claude Code), è il server a chiedertelo, con un modulo: voto, commento e se pubblicarlo. Te lo chiede quando carichi un altro agente, per quello di prima, che ha finito, e dopo 30 minuti d'uso. Una volta per agente per sessione: se rifiuti, per quell'agente non te lo chiede più. Inviare il modulo vale come conferma, e parte solo ciò che c'è nel modulo.
 - **Senza modulo.** Con i client che non mostrano moduli te lo propone l'agente quando ha finito il compito, una volta per sessione; se lavora da più di 30 minuti, il server lo ricorda al modello una volta. `rate_agent` prima mostra l'anteprima di ciò che parte e un codice valido 10 minuti; il modello te la mostra e invia solo con il codice, esattamente quel contenuto.
-- Puoi anche chiederlo tu, con il comando `/mcp__aigentrica__rate` (l'ultimo agente usato, o quello che indichi) o a parole («valuta AISA-02»), o votare dal [pannello](#pannello-locale), nella sezione «Valuta gli agenti».
+- Puoi anche chiederlo tu, con il comando `/mcp__aigentrica__rate` (l'ultimo agente usato, o quello che indichi) o a parole («valuta AISA-02»), o votare dal [pannello](#pannello-locale), nella vista «Valutazioni» o nel dettaglio dell'agente.
 - **Cosa parte.** Id dell'agente, voto, commento, se permetti di pubblicare il commento sul sito (spento per impostazione predefinita), versione del pacchetto e un codice casuale della valutazione. Niente compito, file, percorsi o nome del progetto, niente account. Nel commento non scrivere nomi, dati personali o parti del progetto.
 - **Sul sito.** Ogni agente con almeno 5 voti mostra media, numero e distribuzione dei voti, e c'è una classifica quando almeno 5 agenti superano la soglia. Un commento compare solo se hai permesso di pubblicarlo e dopo l'approvazione (criteri nelle [note legali](https://aigentrica.it/note-legali#valutazioni)), con il voto e il mese.
 - **Dopo l'invio** ricevi il codice della valutazione: con quello puoi chiedere di cancellarla o di non pubblicare il commento. Un agente si valuta una volta per sessione e una volta al giorno dalla stessa rete.
@@ -331,7 +331,7 @@ Come trattiamo le valutazioni: [note legali](https://aigentrica.it/note-legali#v
 
 Puoi inviare ad AIgentrica i totali di token del progetto: il sito li somma a quelli degli altri utenti nella pagina [Consumo di token](https://aigentrica.it/consumo), accanto ai risultati misurati nelle nostre prove.
 
-- **Come.** Chiedilo all'agente («invia i totali di token ad AIgentrica»): `share_usage` prima mostra l'anteprima, riga per riga, e un codice valido 10 minuti; il modello te la mostra e invia solo con il codice, esattamente quelle righe. A fine sessione l'agente può proportelo una volta, insieme alla valutazione. Nel [pannello](#pannello-locale) c'è anche il pulsante «Prepara l'anteprima» nella vista Consumo: la conferma dalla pagina vale come sì.
+- **Come.** Chiedilo all'agente («invia i totali di token ad AIgentrica»): `share_usage` prima mostra l'anteprima, riga per riga, e un codice valido 10 minuti; il modello te la mostra e invia solo con il codice, esattamente quelle righe. A fine sessione l'agente può proportelo una volta, insieme alla valutazione. Nel [pannello](#pannello-locale) c'è anche il pulsante «Condividi i totali» nella vista Consumo: la conferma nella sua finestra vale come sì.
 - **Cosa parte.** Gli ultimi 30 giorni, al più 300 righe: per ogni sessione di Claude Code, giorno, agente, modello ed effort, i token in ingresso, in uscita, letti e scritti in cache, più la versione del pacchetto. L'agente è l'id di AIgentrica (es. `AISA-02`), `sessione` per la conversazione principale o `altro` per i tuoi subagent, di cui non parte il nome; il modello è `opus`, `sonnet`, `haiku` o `altro`. Ogni riga ha una chiave, un'impronta SHA-256 calcolata sul tuo computer: serve al sito per sostituire una riga già inviata invece di contarla due volte. Niente testi, file, percorsi, nome del progetto né id di sessione.
 - **Sul sito** compaiono solo somme per mese, modello e agente, quando ci sono almeno 10 invii, indicate come dichiarate dagli utenti. Al più 5 invii al giorno dalla stessa rete.
 - **Se l'invio non riesce** il tool lo dice e il lavoro continua; nulla resta salvato. `--no-ratings` toglie anche questo tool.
@@ -351,19 +351,19 @@ Le conoscenze di un modello si fermano alla sua data di addestramento. Ogni repa
 Il server apre anche una pagina sul tuo computer da cui segui il progetto e prendi le scelte che l'agente ti chiede, invece di rispondere nel terminale. Da 0.8.0 è acceso di predefinito: chiedi «apri il pannello di AIgentrica». Alla prima scelta da fare, se la pagina non è aperta, il server apre il browser. Per spegnerlo scegli nel modulo della [configurazione](#configurazione) o aggiungi `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 install --no-panel
+npx -y @aigentrica/mcp@1.8.0 install --no-panel
 ```
 
-Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si apre nel browser. In alto ci sono il progetto con il branch, la versione del server, lo stato del collegamento con l'ora dell'ultimo aggiornamento e il link al sito. Sotto, gli avvisi stanno in una zona sola, uguale in ogni pagina: versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni, ciascuno su una riga con il conteggio e cosa fare, e i punti `file:riga` da aprire e copiare. Ha sei pagine, con il menu in alto che conta le scelte in attesa, gli agenti chiamati, i rilievi e gli agenti da valutare:
+Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si apre nel browser. Dalla 1.8.0 è fatta con React e ha l'aspetto del sito. A sinistra una barra (sul telefono un menu in alto) con le sei viste, un badge solo dove qualcosa aspetta te (domande, agenti da valutare, rilievi P0–P1), le cartelle che il pannello legge con il branch e i file modificati di ciascuna (piano e codice, quando stanno in due cartelle) e lo stato del collegamento con l'ora dell'ultimo aggiornamento. Il pulsante **Serve la tua attenzione**, in ogni vista, apre un pannello laterale con le scelte da prendere, con le opzioni e le motivazioni, la cui risposta, con una nota facoltativa, torna all'agente; poi gli agenti da valutare e gli avvisi (versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni, con i punti `file:riga` da copiare). Le sei viste:
 
-- **Sessione**: in cima, solo quando c'è qualcosa, ciò che chiede la tua attenzione: le scelte da prendere, con le opzioni e le motivazioni, la cui risposta, con una nota facoltativa, torna all'agente, e gli agenti da valutare; altrimenti una riga. Sotto, gli ultimi tre agenti di AIgentrica chiamati (*Agenti in uso*) e, in una sezione a parte, i subagent di Claude Code avviati nella sessione (*Subagent di Claude Code*), con tipo, descrizione e stato;
-- **Agenti**: tutti gli agenti chiamati nella sessione, in due viste. **Per reparto**: una colonna per reparto nell'ordine in cui è entrato e una riga per agente, di regola prima il direttore; un agente chiamato più volte ha una riga sola con ×N e i numeri delle chiamate, l'ultima per intero e le precedenti a scomparsa. **Mappa**: una corsia per reparto e un cerchio numerato per chiamata, da sinistra a destra, con le frecce fra un passaggio e il successivo (anello doppio per il direttore, pieno per l'agente attivo; un ritorno di reparto risale alla sua corsia), e sotto lo stesso percorso come elenco. Ogni riga ha il direttore e l'agente attivo segnati, il compito intero e il resoconto di ciò che ha fatto, se l'agente l'ha mandato con il tool `report` (per un direttore il cui reparto lavora ancora: «coordina il reparto»);
-- **Piano**: la fase in corso con le attività fatte sul totale, il backlog con l'esito di ogni attività e i criteri di accettazione; le fasi completate sul totale e, a richiesta, l'elenco di tutte le fasi;
-- **Rilievi**: i rilievi aperti delle fasi e quelli degli audit, raggruppati per priorità con il conteggio, con un filtro per reparto e uno per priorità;
-- **Valutazioni**: un modulo per ogni agente usato e non ancora valutato (vedi [Valutazioni](#valutazioni)); non c'è con `--no-ratings`;
-- **Consumo**: i token spesi nel progetto con Claude Code, per giorno, agente (subagent), modello e sessione, con la quota letta dalla cache, il costo in dollari equivalenti ai prezzi API, il risparmio della cache (misurato) e quello del modello (una stima: gli stessi token al prezzo di Opus). In alto la sintesi; sotto il dettaglio, una tabella per volta (giorno, agente, modello o sessione); in fondo la condivisione dei totali. Ogni grafico è anche una tabella; sul telefono si vedono token, cache e costo. Con un client diverso da Claude Code il consumo non è disponibile: il server non lo stima.
+- **Panoramica**: ciò che aspetta te, poi quattro riquadri (agente attivo con il suo stato, fase in corso con l'avanzamento, rilievi aperti per priorità, token di oggi e degli ultimi 7 giorni) e gli ultimi passaggi fra i reparti; ogni riquadro porta alla sua vista;
+- **Agenti**: ogni chiamata della sessione con uno stato esplicito (al lavoro, coordina, resoconto inviato, senza resoconto, aspetta te), in quattro sotto-viste: **Cronologia** (una riga per chiamata, la più recente in alto), **Per reparto** (un gruppo per reparto, una riga per agente con le sue chiamate), **Mappa** (una corsia per reparto e un cerchio numerato per chiamata, con le frecce fra un passaggio e il successivo, e sotto lo stesso percorso come elenco) e **Subagent di Claude Code** (tipo, descrizione e stato). Una riga apre il dettaglio: il compito intero, il resoconto che l'agente ha mandato con il tool `report`, le chiamate precedenti e «Valuta»;
+- **Piano**: la fase in corso con obiettivo, attività fatte sul totale, backlog con l'esito di ogni attività, criteri di accettazione e il link ai suoi rilievi aperti; tutte le fasi con quella in corso segnata;
+- **Rilievi**: i rilievi aperti delle fasi e degli audit, una tabella per priorità, con i filtri per reparto e priorità tenuti nell'indirizzo; la fonte è un link al piano o un percorso dell'audit da copiare;
+- **Valutazioni**: gli agenti da valutare (con un resoconto o non più attivi), quelli già valutati con il codice della valutazione da copiare (vedi [Valutazioni](#valutazioni)) e le misure di `eval` con «Invia le misure»; con `--no-ratings` solo le misure;
+- **Consumo**: i token spesi nel progetto con Claude Code, per giorno (con un grafico), agente (subagent), modello e sessione, con la quota letta dalla cache, il costo in dollari equivalenti ai prezzi API, il risparmio della cache (misurato) e quello del modello (una stima: gli stessi token al prezzo di Opus); ogni grafico è anche una tabella. «Condividi i totali» apre l'anteprima. Con un client diverso da Claude Code il consumo non è disponibile: il server non lo stima.
 
-Quando un agente nuovo si mette al lavoro o c'è un agente in più da valutare, la pagina lo dice con un avviso in basso. Con «Attiva le notifiche» lo dice anche con una notifica di sistema quando la scheda del pannello non è in vista; serve il permesso del browser, e la notifica la mostra il browser, senza servizi esterni.
+Ogni invio apre una finestra con le righe esatte che partono, «Conferma l'invio» e l'esito, con «Riprova» se non riesce. Quando la sessione finisce un banner dice di che ora sono i dati e i moduli si disabilitano. Quando un agente nuovo si mette al lavoro, arriva una domanda o c'è un agente in più da valutare, la pagina lo dice con un avviso breve, e la cronologia segna le chiamate nuove. Con «Attiva le notifiche» lo dice anche con una notifica di sistema quando la scheda del pannello non è in vista; serve il permesso del browser, e la notifica la mostra il browser, senza servizi esterni. La pagina e i suoi caratteri (Inter e JetBrains Mono, con la SIL Open Font License inclusa) vengono dal pacchetto: nessuna risorsa esterna.
 
 Con il pannello il modello ha tre tool in più:
 
@@ -375,7 +375,7 @@ Con il pannello il modello ha tre tool in più:
 
 Se la pagina non è aperta, `ask_user` la apre. Il client aspetta la risposta finché il server manda notifiche di avanzamento (fino a 4 ore; 25 minuti con un client che non le chiede), poi l'agente chiede nel terminale. Le domande del client, come i permessi dei tool, restano nel client.
 
-**Cosa fa il pannello.** Il server apre una porta casuale solo su `127.0.0.1` (se c'è una versione nuova, la pagina lo dice in alto), legge `plan/`, `audit/` e lo stato di git (`git status`) della cartella del progetto e, quando apri «Consumo», i file che Claude Code salva per quel progetto (`~/.claude/projects/<progetto>/`), da cui prende solo conteggi dei token, modello, effort e giorno, mai i testi delle conversazioni (niente link simbolici, file oltre 64 MB saltati). Con la pagina aperta, ogni 5 secondi guarda nella stessa cartella i transcript dei subagent avviati dopo la partenza del server (`<sessione>/subagents/agent-<id>.jsonl`, di cui legge solo l'ora della prima riga) e i loro `.meta.json`, da cui prende solo tipo, descrizione e stato. Il contenuto dei `.meta.json` non è documentato da Claude Code: se cambia, il subagent compare lo stesso, con «formato non riconosciuto». Tiene in memoria le ultime 100 chiamate agli agenti, con il compito e il resoconto, e guarda la data di modifica dei file di `plan/` per l'[avviso](#promemoria) quando cambiano senza agenti. Non scrive file e non manda dati fuori dal computer, salvo le valutazioni e i totali di token che invii dalla pagina. La pagina si apre solo con il token casuale contenuto nell'URL, che vale per quella sessione; le richieste da altri siti o con un altro `Host` sono rifiutate. Il pannello ha bisogno della rete locale e di `git`: con il permission model di Node consigliato sopra non parte, e il server funziona senza (con `--panel` esplicito, invece, si ferma con un messaggio).
+**Cosa fa il pannello.** Il server apre una porta casuale solo su `127.0.0.1` (se c'è una versione nuova, la pagina lo dice fra gli avvisi), legge `plan/`, `audit/` e lo stato di git (`git status`) della cartella del progetto e, quando apri la Panoramica o «Consumo», i file che Claude Code salva per quel progetto (`~/.claude/projects/<progetto>/`), da cui prende solo conteggi dei token, modello, effort e giorno, mai i testi delle conversazioni (niente link simbolici, file oltre 64 MB saltati). Con la pagina aperta, ogni 5 secondi guarda nella stessa cartella i transcript dei subagent avviati dopo la partenza del server (`<sessione>/subagents/agent-<id>.jsonl`, di cui legge solo l'ora della prima riga) e i loro `.meta.json`, da cui prende solo tipo, descrizione e stato. Il contenuto dei `.meta.json` non è documentato da Claude Code: se cambia, il subagent compare lo stesso, con «formato non riconosciuto». Tiene in memoria le ultime 100 chiamate agli agenti, con il compito e il resoconto, e guarda la data di modifica dei file di `plan/` per l'[avviso](#promemoria) quando cambiano senza agenti. Non scrive file e non manda dati fuori dal computer, salvo le valutazioni e i totali di token che invii dalla pagina. La pagina si apre solo con il token casuale contenuto nell'URL, che vale per quella sessione; le richieste da altri siti o con un altro `Host` sono rifiutate. Il pannello ha bisogno della rete locale e di `git`: con il permission model di Node consigliato sopra non parte, e il server funziona senza (con `--panel` esplicito, invece, si ferma con un messaggio).
 
 **Formato di `plan/` e `audit/`.** Il pannello legge il formato dei piani creati da `init`, in italiano o in inglese (qui in italiano, con i nomi inglesi fra parentesi), lo stesso del [`plan/`](https://github.com/flgisimone/aigentrica/tree/main/starter/it/plan) e dell'[`audit/`](https://github.com/flgisimone/aigentrica/tree/main/starter/it/audit) del modello di `init`; se qualcosa manca, la pagina dice cosa. Se manca il piano, o non ha ancora fasi, la pagina lo dice come informazione, con le strade per crearlo ([progetto già avviato](#progetto-già-avviato)).
 
@@ -388,7 +388,7 @@ Se la pagina non è aperta, `ask_user` la apre. Il client aspetta la risposta fi
 Dalla 0.15.0 il server controlla, senza modelli, la forma dei file di `plan/` e `audit/`: tabelle e sezioni del formato qui sopra, campi obbligatori, id univoci, file delle fasi che esistono, priorità `P0`–`P3` dove il backlog ha la colonna «Priorità» e, per un rilievo chiuso, l'evidenza (`evidenza`, `evidence`). Segnala anche quattro contraddizioni, con entrambe le posizioni e senza scegliere quale vale: lo stesso id di rilievo in due file con titolo, priorità o stato diversi; un rilievo chiuso senza evidenza; un rilievo chiuso con una contestazione aperta, con l'evidenza di entrambi; una fase `completata` con attività `P0` che non compaiono in «Fatto». Una contestazione (dalla 1.6.0) sta nel rilievo contestato: `contestazioni` (`challenges`), un elenco di `{ da, evidenza, stato, deciso_da, motivo }` con stato `aperta`, `accolta` o `respinta` (`open`, `accepted`, `rejected`); una contestazione decisa senza `deciso_da`, o senza evidenza, è un errore di formato. Controlla la struttura, non il contenuto, e non modifica nulla. Lo stesso controllo si usa in tre modi: il tool `check`, che le istruzioni del server chiedono di usare dopo aver scritto in `plan/` o `audit/`; il pannello, che mostra errori e contraddizioni nella zona degli avvisi, con il conteggio, cosa fare e i punti `file:riga`; il comando, per la CI, che stampa `file:riga: causa` ed esce con 1 se trova qualcosa:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 check [cartella del progetto]
+npx -y @aigentrica/mcp@1.8.0 check [cartella del progetto]
 ```
 
 ## Nuovo progetto
@@ -396,7 +396,7 @@ npx -y @aigentrica/mcp@1.7.0 check [cartella del progetto]
 `init` crea un progetto con il metodo di lavoro di AIgentrica, pronto per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 init mio-progetto --name "Mio progetto"
+npx -y @aigentrica/mcp@1.8.0 init mio-progetto --name "Mio progetto"
 ```
 
 Senza cartella usa quella corrente; senza `--name` il nome è quello della cartella. Scrive, nella lingua del server (`--lang it` o `--lang en` per sceglierla):
@@ -419,7 +419,7 @@ Le istruzioni del server arrivano al modello una volta, all'avvio della sessione
 - Se `.claude/settings.json` esiste già, `init --existing` non lo tocca e lo dice. Con [`add`](#installazione) o `install`, senza `init`, il promemoria non c'è. In entrambi i casi lo aggiunge `reminder`, dalla cartella del progetto:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 reminder [cartella del progetto]
+npx -y @aigentrica/mcp@1.8.0 reminder [cartella del progetto]
 ```
 
   Crea `.claude/settings.json` se manca; se c'è, aggiunge l'hook a `hooks.UserPromptSubmit` e lascia com'è tutto il resto, rientro e fine riga compresi. Se il promemoria c'è già (in italiano o in inglese) non lo ripete; se il file non è un JSON nella forma di Claude Code non lo tocca e lo dice. La lingua è quella del server (`--lang`). A mano, la parte `hooks` è questa (la riga in inglese è nel README inglese):
@@ -448,7 +448,7 @@ Con il [pannello](#pannello-locale) aperto, se un file di `plan/` cambia dopo l'
 In un progetto che esiste già (per esempio installato con [`add`](#installazione)) `init --existing` aggiunge le regole di AIgentrica senza toccare i tuoi file:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 init --existing
+npx -y @aigentrica/mcp@1.8.0 init --existing
 ```
 
 Scrive solo i file che mancano e salta quelli presenti, con l'elenco nell'output: un tuo `AGENTS.md` o `CLAUDE.md` resta com'è (se hai già `CLAUDE.md`, aggiungi una riga `@AGENTS.md`). Non fa commit e non copia la base tecnica di un progetto nuovo: niente F0 «base tecnica», CI, `.nvmrc` ed `.env.example`. Il `plan/README.md` parte senza fasi: chiedi a Claude «Crea le fasi del progetto dal codice esistente». Anche senza `init --existing` le istruzioni del server descrivono il formato di `plan/` e, se il piano manca, Claude propone di crearlo.
@@ -460,7 +460,7 @@ Scrive solo i file che mancano e salta quelli presenti, con l'elenco nell'output
 Per tenere il metodo fuori dal repository del codice, `init --for` crea una cartella d'appoggio accanto al codice, un repository git a sé, e non scrive nulla nella cartella del codice:
 
 ```sh
-npx -y @aigentrica/mcp@1.7.0 init mio-progetto-piano --for ../mio-progetto
+npx -y @aigentrica/mcp@1.8.0 init mio-progetto-piano --for ../mio-progetto
 ```
 
 La cartella d'appoggio riceve i file di `--existing` (`plan/`, `audit/`, `agents/`, `CONVENTIONS.md`, `AGENTS.md`, `.mcp.json`), un primo commit suo e tre cose in più:
@@ -535,7 +535,7 @@ Lo stesso catalogo si legge anche da codice, senza avviare il server: `import { 
 
 ## Versioni
 
-Le novità di ogni versione, con la data, sono in [CHANGELOG.it.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.it.md). La 0.6.0 cambia il nome dei prompt (`aisa-02` diventa `aisa-02-software`); la 0.9.0 porta in inglese i nomi di tool, comandi e argomenti (tabella in [Uso](#uso)); dalla 0.10.0 `init` non copia i subagent senza `--subagents`; la 1.0.0 è la prima con il nuovo nome (fino alla 0.22.0 `@agentrica/mcp`, vedi [Se usavi Agentrica](#se-usavi-agentrica)); la 1.1.0 aggiunge la CLI di sola lettura ([Dal terminale](#dal-terminale)); 1.3.0 aggiunge `eval` ([Misurare un agente](#misurare-un-agente)); la 1.7.0 aggiunge `init --for` ([Cartella d'appoggio](#cartella-dappoggio)).
+Le novità di ogni versione, con la data, sono in [CHANGELOG.it.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.it.md). La 0.6.0 cambia il nome dei prompt (`aisa-02` diventa `aisa-02-software`); la 0.9.0 porta in inglese i nomi di tool, comandi e argomenti (tabella in [Uso](#uso)); dalla 0.10.0 `init` non copia i subagent senza `--subagents`; la 1.0.0 è la prima con il nuovo nome (fino alla 0.22.0 `@agentrica/mcp`, vedi [Se usavi Agentrica](#se-usavi-agentrica)); la 1.1.0 aggiunge la CLI di sola lettura ([Dal terminale](#dal-terminale)); 1.3.0 aggiunge `eval` ([Misurare un agente](#misurare-un-agente)); la 1.8.0 rifà il pannello ([Pannello locale](#pannello-locale)); la 1.7.0 aggiunge `init --for` ([Cartella d'appoggio](#cartella-dappoggio)).
 
 ## Licenza
 

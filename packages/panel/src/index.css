@@ -1,0 +1,175 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn.css";
+
+/* Design tokens copied from the site (aigentrica-site, src/app/globals.css, F28 and F55): same colours, radius and fonts, so
+   the panel looks like AIgentrica (F66-UI-03). Contrast measured there on --background, --card and --secondary. The fonts are
+   the latin subset of Inter and JetBrains Mono, served by the panel itself (CSP 'self'). */
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+:root {
+  color-scheme: dark;
+
+  --background: #070b16;
+  --foreground: #e8ebf4;
+  --card: #0d1426;
+  --card-foreground: #e8ebf4;
+  --popover: #0d1426;
+  --popover-foreground: #e8ebf4;
+  --primary: #e8ebf4;
+  --primary-foreground: #070b16;
+  --secondary: #141d33;
+  --secondary-foreground: #e8ebf4;
+  --muted: #141d33;
+  --muted-foreground: #a8b1c7;
+  --accent: #141d33;
+  --accent-foreground: #e8ebf4;
+  --destructive: #ff7a6b;
+  --border: #222d48;
+  --input: #222d48;
+  --ring: #ffffff;
+  --radius: 0.625rem;
+
+  /* The sidebar is the page background with the card edge. */
+  --sidebar: #0a1020;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--secondary);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  /* Status colours (F66-UI-04): the department colours are only for departments, always with the acronym. */
+  --ok: #4ade80;
+  --warn: #f5b544;
+
+  --aibpd: #f5b544;
+  --aica: #ff7a6b;
+  --aipca: #b49cff;
+  --aisa: #38d6f0;
+  --aiwda: #4fe0a8;
+  --dept: var(--primary);
+}
+
+[data-dept="AIBPD"] { --dept: var(--aibpd); }
+[data-dept="AICA"] { --dept: var(--aica); }
+[data-dept="AIPCA"] { --dept: var(--aipca); }
+[data-dept="AISA"] { --dept: var(--aisa); }
+[data-dept="AIWDA"] { --dept: var(--aiwda); }
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-dept: var(--dept);
+  --color-aibpd: var(--aibpd);
+  --color-aica: var(--aica);
+  --color-aipca: var(--aipca);
+  --color-aisa: var(--aisa);
+  --color-aiwda: var(--aiwda);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
+  --font-heading: var(--font-sans);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    min-height: 100dvh;
+    line-height: 1.55;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Links look like links (F66-UI-02): underlined, the colour of the text. */
+  a:not([data-slot]) {
+    @apply underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-foreground;
+  }
+}
+
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+/* Touch targets of 44 px on touch screens (F46), without enlarging the compact layout on the computer. */
+@media (pointer: coarse) {
+  [data-slot="button"],
+  [data-slot="toggle"],
+  [data-slot="tabs-trigger"],
+  [data-slot="sidebar-menu-button"] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
+/* The style element of Base UI's ScrollArea, which the CSP blocks (CSPProvider disableStyleElements in App.tsx). */
+.base-ui-disable-scrollbar {
+  scrollbar-width: none;
+}
+.base-ui-disable-scrollbar::-webkit-scrollbar {
+  display: none;
+}

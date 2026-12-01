@@ -1,0 +1,189 @@
+// Small pieces shared by the views (F66-13): states of a block, department and status badges, copy, Markdown text.
+import { CheckIcon, CircleDotIcon, CopyIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Empty as ShadcnEmpty, EmptyDescription } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/lib/i18n";
+import { inlineParts, type AgentStatus } from "@/lib/model";
+import { cn } from "@/lib/utils";
+
+/** The name with the I in cyan (F55-UI-01, F66-UI-01): whole for screen readers, copy and search. */
+export function Brand() {
+  return (
+    <span>
+      A<span className="text-aisa">I</span>gentrica
+    </span>
+  );
+}
+
+/** A text with the name in it: each «AIgentrica» becomes <Brand />, all in one span (brandify of the site, F58). */
+export function brandify(text: string | null | undefined): ReactNode {
+  if (!text?.includes("AIgentrica")) return text;
+  return <span>{text.split("AIgentrica").flatMap((part, i) => (i === 0 ? [part] : [<Brand key={i} />, part]))}</span>;
+}
+
+/** Wordmark of the site (brand-mark.tsx of aigentrica-site, F55). */
+export function Wordmark() {
+  return (
+    <>
+      <span className="sr-only">AIgentrica</span>
+      <span aria-hidden>
+        A<span className="text-aisa">I</span>gentrica
+      </span>
+    </>
+  );
+}
+
+/** Symbol of the site (BrandMark, F55): a network, the cyan centre (you) and five nodes (the departments). */
+export function BrandMark({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden focusable="false" viewBox="0 0 32 32" className={className}>
+      <rect x=".5" y=".5" width="31" height="31" rx="7.5" fill="#0d1426" stroke="#222d48" />
+      <g stroke="#e8ebf4" strokeOpacity=".45" strokeWidth="1.4">
+        <line x1="16" y1="16" x2="16" y2="6" />
+        <line x1="16" y1="16" x2="25.51" y2="12.91" />
+        <line x1="16" y1="16" x2="21.88" y2="24.09" />
+        <line x1="16" y1="16" x2="10.12" y2="24.09" />
+        <line x1="16" y1="16" x2="6.49" y2="12.91" />
+      </g>
+      <g fill="#e8ebf4">
+        <circle cx="16" cy="6" r="2.5" />
+        <circle cx="25.51" cy="12.91" r="2.5" />
+        <circle cx="21.88" cy="24.09" r="2.5" />
+        <circle cx="10.12" cy="24.09" r="2.5" />
+        <circle cx="6.49" cy="12.91" r="2.5" />
+      </g>
+      <circle cx="16" cy="16" r="3.6" fill="#38d6f0" />
+    </svg>
+  );
+}
+
+/** Text of Markdown files: `code` in mono, links and bold as plain text. */
+export function Inline({ text }: { text: string }) {
+  return (
+    <>
+      {inlineParts(text).map((p, i) =>
+        p.code ? (
+          <code key={i} className="rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]">
+            {p.text}
+          </code>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+/** The department: its colour only next to its acronym (F66-UI-04). */
+export function DeptTag({ code, className }: { code: string; className?: string }) {
+  return (
+    <span data-dept={code} className={cn("inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground", className)}>
+      <span aria-hidden className="size-2 shrink-0 rounded-full bg-dept" />
+      {code}
+    </span>
+  );
+}
+
+const STATUS_ICON: Record<AgentStatus, typeof CheckIcon> = {
+  working: CircleDotIcon,
+  waiting: MessageCircleQuestionIcon,
+  coordinating: UsersIcon,
+  reported: CheckIcon,
+  silent: MinusCircleIcon,
+};
+
+/** The status of a call (F66-UX-01): text and icon, not only colour. */
+export function StatusBadge({ status }: { status: AgentStatus }) {
+  const Icon = STATUS_ICON[status];
+  const tone =
+    status === "waiting"
+      ? "border-warn/40 bg-warn/10 text-warn"
+      : status === "working"
+        ? "border-ok/40 bg-ok/10 text-ok"
+        : status === "reported"
+          ? "text-foreground"
+          : "text-muted-foreground";
+  return (
+    <Badge variant="outline" className={tone}>
+      <Icon aria-hidden />
+      {t.status[status]}
+    </Badge>
+  );
+}
+
+/** The four states of a block (F66-13): loading, empty, error with «Retry»; the content otherwise. */
+export function LoadingRows({ rows = 3, className }: { rows?: number; className?: string }) {
+  return (
+    <div className={cn("flex flex-col gap-2", className)} aria-busy="true">
+      <span className="sr-only">{t.loading}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-9 w-full" />
+      ))}
+    </div>
+  );
+}
+
+/** An empty block: shadcn Empty, compact, with the text that says what to do. */
+export function Empty({ children }: { children: ReactNode }) {
+  return (
+    <ShadcnEmpty className="items-start border border-dashed p-4 text-left">
+      <EmptyDescription className="text-left">{children}</EmptyDescription>
+    </ShadcnEmpty>
+  );
+}
+
+/** A block that could not be read: a destructive Alert with «Retry». */
+export function Failed({ text, onRetry }: { text: string; onRetry: () => void }) {
+  return (
+    <Alert variant="destructive">
+      <TriangleAlertIcon aria-hidden />
+      <AlertTitle>{text}</AlertTitle>
+      <AlertAction>
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          {t.retry}
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
+}
+
+/** Copies a text (a code, file:line places, a note); «Copied» for two seconds. */
+export function CopyButton({ text, label = t.copy }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    await navigator.clipboard.writeText(text).catch(() => {});
+    setDone(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setDone(false), 2000);
+  };
+  return (
+    <Button variant="outline" size="sm" onClick={() => void copy()}>
+      {done ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+      <span aria-live="polite">{done ? t.copied : label}</span>
+    </Button>
+  );
+}
+
+/** Priority as a badge: P0 and P1 stand out, without department colours. */
+export function PriorityBadge({ priority }: { priority: string }) {
+  if (!priority) return <span className="text-muted-foreground">—</span>;
+  const strong = priority === "P0" || priority === "P1";
+  return (
+    <Badge variant={priority === "P0" ? "destructive" : strong ? "secondary" : "outline"} className="font-mono">
+      {priority}
+    </Badge>
+  );
+}
+
+/** A «new» mark next to a call not seen yet (F66-UX-08). */
+export function NewMark() {
+  return (
+    <Badge variant="default">{t.newMark}</Badge>
+  );
+}

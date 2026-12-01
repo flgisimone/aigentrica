@@ -2,6 +2,16 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.4.0 — 2026-12-01
+
+### Added
+- `share_usage` takes `what: "measurements"` to send the `eval` results of the last 12 months (at most 100) to https://aigentrica.it/api/eval, with the same two steps as the token totals: a preview with a code, then the send of exactly what was shown. Each row has case, agent, model, effort and client mapped on your computer to closed lists (anything else becomes «altro»), package version, day, the ids of the defects found and the counts; the key is the SHA-256 of the result file's name. No free text, tokens, time or paths. Results whose defects no longer match the current case are left out. `--no-ratings` turns this off too. F61.
+- The panel has a «Send the measurements» button under «Usage», with the preview.
+- The `@aigentrica/mcp/eval` export: the test cases, their expected defects, the references and the F24 threshold, without the SDK or zod.
+
+### Fixed
+- The lockfile takes `cross-spawn` 7.1.2 (GHSA-ghv9-86vm-4v8m); installs from npm already get it within the SDK's range.
+
 ## 1.3.0 — 2026-11-30
 
 ### Added

@@ -802,14 +802,43 @@ const post = (path, body) =>
     .then((r) => r.json())
     .catch(() => null);
 
-async function previewShare() {
-  const preview = await post("/api/share/preview", {});
+// The token totals and, since F61, the eval measurements: same two steps, each with its rows and texts.
+const SENDS = {
+  totals: {
+    body: "share-body",
+    nothing: () => TEXTS.nothingToShare,
+    sent: (n) => TEXTS.shared(n),
+    head: (n, v) => TEXTS.shareHead(n, v),
+    columns: () => TEXTS.shareColumns,
+    omitted: (n) => TEXTS.shareOmitted(n),
+    row: (r) => el("tr", {}, el("th", { scope: "row", class: "mono" }, r.day), ...[r.agent, r.model, r.effort].map((v) => el("td", {}, v)), ...[r.input, r.output, r.cacheRead, r.cacheWrite].map((v) => el("td", {}, nf.format(v)))),
+  },
+  measurements: {
+    body: "eval-share-body",
+    nothing: () => TEXTS.nothingToShareEval,
+    sent: (n) => TEXTS.sharedEval(n),
+    head: (n, v) => TEXTS.shareEvalHead(n, v),
+    columns: () => TEXTS.shareEvalColumns,
+    omitted: (n) => TEXTS.shareEvalOmitted(n),
+    row: (r) =>
+      el(
+        "tr",
+        {},
+        el("th", { scope: "row", class: "mono" }, r.day),
+        ...[`${r.case} · ${r.agent}`, r.model, r.effort, r.client, r.version, `${r.found.length} / ${r.defects}`, r.false, r.extra, r.acceptable].map((v) => el("td", {}, String(v))),
+      ),
+  },
+};
+
+async function previewShare(what) {
+  const kind = SENDS[what];
+  const preview = await post("/api/share/preview", { what });
   if (!preview) {
-    $("share-body").replaceChildren(el("p", { class: "error", role: "alert" }, TEXTS.noResponse));
+    $(kind.body).replaceChildren(el("p", { class: "error", role: "alert" }, TEXTS.noResponse));
     return;
   }
   if (preview.rows.length === 0) {
-    $("share-body").replaceChildren(empty(TEXTS.nothingToShare));
+    $(kind.body).replaceChildren(empty(kind.nothing()));
     return;
   }
   const status = el("p", { role: "status" });
@@ -818,17 +847,12 @@ async function previewShare() {
     confirm.disabled = true;
     const result = await post("/api/share", { code: preview.code });
     status.className = result?.ok ? "sent" : "error";
-    status.textContent = result?.ok ? TEXTS.shared(result.rows) : (result?.message ?? TEXTS.noResponse);
+    status.textContent = result?.ok ? kind.sent(result.rows) : (result?.message ?? TEXTS.noResponse);
   });
-  $("share-body").replaceChildren(
-    el("p", {}, TEXTS.shareHead(preview.rows.length, preview.version)),
-    table(
-      TEXTS.shareColumns,
-      preview.rows.map((r) =>
-        el("tr", {}, el("th", { scope: "row", class: "mono" }, r.day), ...[r.agent, r.model, r.effort].map((v) => el("td", {}, v)), ...[r.input, r.output, r.cacheRead, r.cacheWrite].map((v) => el("td", {}, nf.format(v)))),
-      ),
-    ),
-    ...(preview.omitted > 0 ? [el("p", { class: "hint" }, TEXTS.shareOmitted(preview.omitted))] : []),
+  $(kind.body).replaceChildren(
+    el("p", {}, kind.head(preview.rows.length, preview.version)),
+    table(kind.columns(), preview.rows.map(kind.row)),
+    ...(preview.omitted > 0 ? [el("p", { class: "hint" }, kind.omitted(preview.omitted))] : []),
     el("p", { class: "hint" }, preview.notice),
     confirm,
     status,
@@ -854,7 +878,7 @@ function showView(moveFocus) {
     renderUsage();
     renderEval();
   }
-  if (state) $("share").hidden = !state.rating;
+  if (state) $("share").hidden = $("eval-share").hidden = !state.rating;
 }
 
 // Notices (F34): a new agent in use or one more agent to rate. Always in the page; with the browser's permission also
@@ -905,7 +929,7 @@ function render() {
   if (location.hash === "#ratings" && !state.rating) showView(false);
   renderFilters();
   renderFindings(state);
-  $("share").hidden = !state.rating;
+  $("share").hidden = $("eval-share").hidden = !state.rating;
 }
 
 async function refresh() {
@@ -935,7 +959,8 @@ function connect() {
 window.addEventListener("hashchange", () => showView(true));
 $("notify").addEventListener("click", () => Notification.requestPermission().then(renderNotifyButton));
 $("usage-refresh").addEventListener("click", () => (renderUsage(), renderEval()));
-$("share-preview").addEventListener("click", previewShare);
+$("share-preview").addEventListener("click", () => previewShare("totals"));
+$("eval-share-preview").addEventListener("click", () => previewShare("measurements"));
 $("usage-groups").addEventListener("click", (event) => {
   const button = event.target.closest("button[data-group]");
   if (!button) return;

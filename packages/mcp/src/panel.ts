@@ -14,7 +14,7 @@ import { readResults } from "./eval.ts";
 import { readProject } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import { MAX_COMMENT, notice, type SendResult } from "./ratings.ts";
-import { shareNotice, type SharePayload, type ShareResult } from "./share.ts";
+import { evalShareNotice, shareNotice, type EvalSharePayload, type SharePayload, type ShareResult } from "./share.ts";
 import { lang, T } from "./texts/index.ts";
 import { usageReport, type SubagentRun } from "./usage.ts";
 
@@ -60,6 +60,7 @@ export interface PanelRatings {
   rate(input: RateInput): Promise<SendResult>;
   /** Token totals (F27): fixes the rows and gives the code; the confirmation in the page sends them. */
   previewShare(): Promise<{ code: string; payload: SharePayload; omitted: number }>;
+  previewEvalShare(): { code: string; payload: EvalSharePayload; omitted: number };
   confirmShare(code: string): Promise<ShareResult>;
 }
 
@@ -309,11 +310,15 @@ export async function startPanel(
     if (req.method === "POST" && (url.pathname === "/api/share/preview" || url.pathname === "/api/share") && ratings) {
       if (req.headers.origin !== origin) return send(res, 403, T.panel.badOrigin);
       if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-      let body: { code?: unknown };
+      let body: { code?: unknown; what?: unknown };
       try {
         body = JSON.parse(await readBody(req));
       } catch {
         return send(res, 400, T.panel.badRequest);
+      }
+      if (url.pathname === "/api/share/preview" && body?.what === "measurements") {
+        const { code, payload, omitted } = ratings.previewEvalShare();
+        return send(res, 200, JSON.stringify({ code, rows: payload.results, omitted, version: payload.mcpVersion, notice: evalShareNotice() }), "application/json; charset=utf-8");
       }
       if (url.pathname === "/api/share/preview") {
         const { code, payload, omitted } = await ratings.previewShare();

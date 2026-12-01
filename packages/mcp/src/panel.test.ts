@@ -88,6 +88,21 @@ test("ratings in the panel: state, defences and sending with the server's rating
   const shared: string[] = [];
   const rated = new Set<string>();
   const shareRow = { key: "a".repeat(64), day: "2026-11-18", agent: "AISA-02", model: "opus" as const, effort: "medium", input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
+  const evalRow = {
+    key: "b".repeat(64),
+    day: "2026-11-30",
+    case: "aisa-warehouse-manager" as const,
+    agent: "AISA-04",
+    model: "sonnet" as const,
+    effort: "predefinito" as const,
+    client: "claude-code" as const,
+    version: "1.4.0",
+    defects: 6,
+    found: ["B1"],
+    false: 0,
+    extra: 1,
+    acceptable: 0,
+  };
   const panel = await startPanel(root, {
     isRated: (id) => rated.has(id),
     rate: async (input) => {
@@ -96,9 +111,10 @@ test("ratings in the panel: state, defences and sending with the server's rating
       return { ok: true, usageId: "00000000-0000-4000-8000-000000000000" };
     },
     previewShare: async () => ({ code: "0123abcd", payload: { mcpVersion: "0.7.0", rows: [shareRow] }, omitted: 0 }),
+    previewEvalShare: () => ({ code: "4567cdef", payload: { mcpVersion: "1.4.0", results: [evalRow] }, omitted: 0 }),
     confirmShare: async (code) => {
       shared.push(code);
-      return { ok: true, rows: 1 };
+      return { ok: true, rows: 1, kind: "totals" };
     },
   });
   const base = new URL(panel.url).origin;
@@ -126,6 +142,9 @@ test("ratings in the panel: state, defences and sending with the server's rating
     assert.equal((await share("/api/share/preview", { ...json, Origin: "http://evil.example" }, {})).status, 403);
     const preview = JSON.parse((await share("/api/share/preview", json, {})).body);
     assert.deepEqual(preview.rows, [shareRow]);
+    const evalPreview = JSON.parse((await share("/api/share/preview", json, { what: "measurements" })).body);
+    assert.deepEqual(evalPreview.rows, [evalRow]);
+    assert.equal(evalPreview.code, "4567cdef");
     assert.equal(preview.code, "0123abcd");
     assert.match(preview.notice, /note-legali#consumo/);
     assert.equal((await share("/api/share", json, { code: "<script>" })).status, 400);

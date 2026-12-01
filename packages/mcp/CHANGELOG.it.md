@@ -2,6 +2,16 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.4.0 — 2026-12-01
+
+### Nuovo
+- `share_usage` accetta `what: "measurements"` per inviare a https://aigentrica.it/api/eval i risultati di `eval` degli ultimi 12 mesi (al massimo 100), con gli stessi due passi dei totali di token: un'anteprima con un codice, poi l'invio di esattamente ciò che si è visto. Ogni riga ha caso, agente, modello, effort e client ricondotti sul computer a elenchi chiusi (il resto diventa «altro»), versione del pacchetto, giorno, gli id dei difetti trovati e i conteggi; la chiave è lo SHA-256 del nome del file del risultato. Niente testo libero, token, ora né percorsi. I risultati i cui difetti non corrispondono più al caso attuale restano fuori. Anche questo si spegne con `--no-ratings`. F61.
+- Nel pannello, in «Consumo», il pulsante «Invia le misure» con l'anteprima.
+- L'export `@aigentrica/mcp/eval`: i casi di prova, i difetti attesi, i riferimenti e la soglia di F24, senza SDK né zod.
+
+### Corretto
+- Il lockfile prende `cross-spawn` 7.1.2 (GHSA-ghv9-86vm-4v8m); le installazioni da npm lo ricevono già nell'intervallo dell'SDK.
+
 ## 1.3.0 — 2026-11-30
 
 ### Nuovo

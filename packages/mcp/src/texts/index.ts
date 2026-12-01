@@ -21,7 +21,7 @@ export function setLang(value: Lang): void {
 export const isLang = (value: unknown): value is Lang => value === "it" || value === "en";
 
 // F33: the site has the legal notes in /it/note-legali and /en/legal, with translated anchors (aigentrica-site, src/i18n/config.ts).
-const LEGAL_ANCHORS = { valutazioni: "ratings", consumo: "usage", progetti: "projects" } as const;
+const LEGAL_ANCHORS = { valutazioni: "ratings", consumo: "usage", misure: "measurements", progetti: "projects" } as const;
 
 /** The site's legal notes in the server language, at the `anchor` section. */
 export function legalUrl(anchor: keyof typeof LEGAL_ANCHORS): string {

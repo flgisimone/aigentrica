@@ -40,12 +40,13 @@ Per ogni tool, comando e pagina, se resta sul tuo computer o cosa esce, verso ch
 | `/mcp__aigentrica__configure` | niente: scrive solo `~/.aigentrica/config.json` |
 | `rate_agent`, `/mcp__aigentrica__rate`, «Valuta gli agenti» nel pannello | voto, commento e versione, ad AIgentrica, dopo l'anteprima e il tuo sì |
 | `share_usage`, «Prepara l'anteprima» nel pannello | totali di token per giorno, agente, modello ed effort, ad AIgentrica, dopo l'anteprima e il codice di conferma |
+| `share_usage` con `what: "measurements"`, «Invia le misure» nel pannello | i risultati di `eval`: caso, agente, modello, effort e client da elenchi chiusi, difetti trovati e conteggi, ad AIgentrica, dopo l'anteprima e il codice di conferma |
 | `submit_project`, `/mcp__aigentrica__project` | i campi del modulo, ad AIgentrica, dopo la tua conferma |
 | controllo della versione | all'avvio una richiesta senza dati al registro npm; `--no-update-check` la spegne |
 | `init`, `reminder` e il [promemoria](#promemoria) che scrivono | niente: scrive i file del progetto; l'hook stampa una riga in locale |
 | `add`, `install` | `install` scarica il pacchetto da npm (`npm install -g`), come `npx`; poi registrano il server con `claude mcp add` |
 
-`--no-ratings` toglie le tre righe che inviano ad AIgentrica: con `--no-ratings --no-update-check` non esce niente.
+`--no-ratings` toglie le righe che inviano ad AIgentrica: con `--no-ratings --no-update-check` non esce niente.
 
 ## Installazione
 
@@ -54,7 +55,7 @@ Serve Node 22 o successivo, con npm. I comandi sono gli stessi su Mac, Windows (
 **Su tutto il computer (consigliato)**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 install
+npx -y @aigentrica/mcp@1.4.0 install
 ```
 
 Installa il pacchetto con `npm install -g` e lo registra in Claude Code con ambito `user`: ogni progetto che apri ha già AIgentrica. Il server parte con `node` dalla cartella globale di npm: parte in fretta e funziona anche offline. Riavvia Claude Code e controlla con `claude mcp list`.
@@ -62,13 +63,13 @@ Installa il pacchetto con `npm install -g` e lo registra in Claude Code con ambi
 **Senza installare nulla**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 add
+npx -y @aigentrica/mcp@1.4.0 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache. L'ambito è `user`, tutti i tuoi progetti; con `--project` scrive `.mcp.json` nella cartella corrente, da condividere con il team (vale per il sistema su cui l'hai creato), con `--local` vale solo per il progetto corrente e solo per te. Per il team, dalla cartella del progetto:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 add --project
+npx -y @aigentrica/mcp@1.4.0 add --project
 ```
 
 Le opzioni del server (`--lang`, `--agents`, `--no-panel`, `--no-ratings`, `--no-update-check`) si aggiungono in fondo a `install` e `add`, che le passano al server. Lanciati di nuovo, sostituiscono la registrazione di AIgentrica nello stesso ambito. Se mancano Node 22, npm o il comando `claude`, lo dicono e stampano i comandi da lanciare a mano.
@@ -78,10 +79,10 @@ La versione resta quella indicata finché non la cambi tu: un aggiornamento dei 
 **A mano in Claude Code**, senza `install` né `add`:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@1.3.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@1.4.0
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@1.3.0`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@1.4.0`.
 
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
@@ -90,7 +91,7 @@ Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@1.3.0"]
+      "args": ["-y", "@aigentrica/mcp@1.4.0"]
     }
   }
 }
@@ -103,7 +104,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@1.3.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@1.4.0"]
     }
   }
 }
@@ -112,7 +113,7 @@ Su Windows:
 **Permessi minimi (consigliato).** Installa il pacchetto in una cartella sua e avvialo con il permission model di Node: il server può solo leggere quella cartella, e Node blocca scritture su file, connessioni di rete e processi figli. Il server non ne ha bisogno, quindi funziona uguale; i permessi limitano i danni di un eventuale difetto futuro. Con questi permessi l'invio di una [valutazione](#valutazioni) fallisce con un messaggio chiaro e il controllo della versione non parte: se vuoi votare gli agenti aggiungi `--allow-net`, altrimenti aggiungi `--no-ratings --no-update-check` in fondo al comando. Il [pannello](#pannello-locale) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@1.3.0
+npm install -g --ignore-scripts @aigentrica/mcp@1.4.0
 npm root -g
 ```
 
@@ -147,7 +148,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 **Squadra.** Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@1.4.0 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.
@@ -162,7 +163,7 @@ Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` 
 | `check` | nessuno | gli errori di formato e le contraddizioni di `plan/` e `audit/` della cartella del progetto, con file e riga (vedi [Controllo del formato](#controllo-del-formato)) |
 | `eval` | `action` (`start`, `submit`, `judge`), `case`, `agent`; `report` per `submit` e `judge`; `verdicts` e facoltativi `client`, `model`, `effort`, `tokens` per `judge` | la copia e il testo dell'agente, il compito del valutatore, i conteggi e la soglia di F24 (vedi [Misurare un agente](#misurare-un-agente)) |
 | `rate_agent` | `id`, `rating` da 1 a 5, `comment` e `publish` facoltativi; poi `code` | l'anteprima della valutazione e un codice; con il codice, l'invio (vedi [Valutazioni](#valutazioni)) |
-| `share_usage` | nessuno; poi `code` | l'anteprima dei totali di token del progetto e un codice; con il codice, l'invio (vedi [Totali di token](#totali-di-token)) |
+| `share_usage` | `what` facoltativo (`totals`, il predefinito, o `measurements`); poi `code` | l'anteprima dei totali di token del progetto, o delle misure di `eval`, e un codice; con il codice, l'invio (vedi [Totali di token](#totali-di-token) e [Inviare le misure](#inviare-le-misure)) |
 | `submit_project` | `name`, `url`, `description`, `departments`, `agents` e `author` (gli ultimi due facoltativi), `consent`, `license`; poi `code` | l'anteprima della proposta di un progetto e un codice; con il codice, l'invio (vedi [Mostra il tuo progetto](#mostra-il-tuo-progetto)) |
 
 Per esempio: «Usa list_agents, scegli l'agente di AIgentrica adatto e verifica l'accessibilità del form di login».
@@ -201,10 +202,10 @@ I file degli agenti, i testi del server e il pannello esistono in italiano e in 
 Gli stessi testi di `list_agents`, `agent` e `library` sono anche comandi, da usare fuori da un client MCP: in uno script, o passati alla riga di comando di un altro assistente. Stampano su stdout e terminano, senza avviare il server né inviare nulla:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 list [REPARTO]
-npx -y @aigentrica/mcp@1.3.0 agent AISA-12 [--task "Rivedi il diff"]
-npx -y @aigentrica/mcp@1.3.0 library AICA-02 owasp-top-10-2025
-npx -y @aigentrica/mcp@1.3.0 agent aisa-12 --task "Rivedi il diff" | claude -p
+npx -y @aigentrica/mcp@1.4.0 list [REPARTO]
+npx -y @aigentrica/mcp@1.4.0 agent AISA-12 [--task "Rivedi il diff"]
+npx -y @aigentrica/mcp@1.4.0 library AICA-02 owasp-top-10-2025
+npx -y @aigentrica/mcp@1.4.0 agent aisa-12 --task "Rivedi il diff" | claude -p
 ```
 
 `agent` stampa sempre regole comuni e indice della biblioteca interi, perché ogni comando è una sessione a sé; non c'è la valutazione né il resoconto, che restano al server. Il codice d'uscita è 0 se riesce, 1 per un agente, un reparto o una scheda che non esistono, 2 per argomenti sbagliati.
@@ -287,12 +288,22 @@ I modelli consigliati vengono dalle nostre misure. Con `eval` puoi ripeterle nel
 Il valutatore gira sul modello del tuo client: il server non chiama modelli e non invia nulla. Client, modello, effort e token sono quelli che dichiari. Lo stesso rapporto con gli stessi verdetti dà sempre gli stessi conteggi. Dal terminale i passi prendono dei file:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 eval start aisa-warehouse-manager AISA-04
-npx -y @aigentrica/mcp@1.3.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
-npx -y @aigentrica/mcp@1.3.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
+npx -y @aigentrica/mcp@1.4.0 eval start aisa-warehouse-manager AISA-04
+npx -y @aigentrica/mcp@1.4.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
+npx -y @aigentrica/mcp@1.4.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
 ```
 
 Il codice di uscita è 1 se il rapporto o i verdetti non si possono usare, 2 per argomenti sbagliati. I casi sono pubblici e possono finire nei dati di addestramento di un modello: un risultato è un'indicazione, non una certificazione.
+
+### Inviare le misure
+
+Puoi inviare i tuoi risultati ad AIgentrica: il sito li confronta fra modelli, effort e client nella [pagina delle misure](https://aigentrica.it/it/misure) e nella pagina di ogni agente misurato, accanto ai nostri.
+
+- **Come.** Chiedilo all'agente («invia le mie misure di eval ad AIgentrica»): `share_usage` con `what: "measurements"` mostra l'anteprima, risultato per risultato, e un codice valido 10 minuti; il modello invia solo con il codice, esattamente quei risultati. Nel [pannello](#pannello-locale) fa lo stesso il pulsante «Invia le misure» sotto «Misure degli agenti»: la conferma dalla pagina vale come sì.
+- **Cosa parte.** I risultati degli ultimi 12 mesi, al più 100, i più recenti: giorno, caso, agente, famiglia del modello, effort e client, versione del pacchetto, numero di difetti attesi, id dei difetti trovati, conteggi dei falsi, degli extra validi e degli accettabili. Modello, effort e client sono ricondotti sul tuo computer a elenchi chiusi (modello `opus`, `sonnet`, `haiku`, `fable`, `gpt`, `gemini`; client `claude-code`, `claude-desktop`, `cursor`, `codex`, `copilot`); il resto diventa `altro` e il testo che hai dichiarato non parte. Ogni risultato ha una chiave, lo SHA-256 del nome del suo file (senza la cartella): reinviarlo lo sostituisce. Niente testo del rapporto, token, ora, percorsi né nomi di file.
+- **Sul sito** compaiono solo mediane, per agente e configurazione, indicate come dichiarate dagli utenti, da 10 invii in 12 mesi e 3 risultati per configurazione; il sito ricalcola se un risultato regge la soglia. Al più 5 invii al giorno dalla stessa rete. `--no-ratings` toglie anche questo invio.
+
+Come trattiamo le misure: [note legali](https://aigentrica.it/it/note-legali#misure).
 
 ## Valutazioni
 
@@ -333,7 +344,7 @@ Le conoscenze di un modello si fermano alla sua data di addestramento. Ogni repa
 Il server apre anche una pagina sul tuo computer da cui segui il progetto e prendi le scelte che l'agente ti chiede, invece di rispondere nel terminale. Da 0.8.0 è acceso di predefinito: chiedi «apri il pannello di AIgentrica». Alla prima scelta da fare, se la pagina non è aperta, il server apre il browser. Per spegnerlo scegli nel modulo della [configurazione](#configurazione) o aggiungi `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 install --no-panel
+npx -y @aigentrica/mcp@1.4.0 install --no-panel
 ```
 
 Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si apre nel browser. In alto ci sono il progetto con il branch, la versione del server, lo stato del collegamento con l'ora dell'ultimo aggiornamento e il link al sito. Sotto, gli avvisi stanno in una zona sola, uguale in ogni pagina: versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni, ciascuno su una riga con il conteggio e cosa fare, e i punti `file:riga` da aprire e copiare. Ha sei pagine, con il menu in alto che conta le scelte in attesa, gli agenti chiamati, i rilievi e gli agenti da valutare:
@@ -370,7 +381,7 @@ Se la pagina non è aperta, `ask_user` la apre. Il client aspetta la risposta fi
 Dalla 0.15.0 il server controlla, senza modelli, la forma dei file di `plan/` e `audit/`: tabelle e sezioni del formato qui sopra, campi obbligatori, id univoci, file delle fasi che esistono, priorità `P0`–`P3` dove il backlog ha la colonna «Priorità» e, per un rilievo chiuso, l'evidenza (`evidenza`, `evidence`). Segnala anche tre contraddizioni, con entrambe le posizioni e senza scegliere quale vale: lo stesso id di rilievo in due file con titolo, priorità o stato diversi; un rilievo chiuso senza evidenza; una fase `completata` con attività `P0` che non compaiono in «Fatto». Controlla la struttura, non il contenuto, e non modifica nulla. Lo stesso controllo si usa in tre modi: il tool `check`, che le istruzioni del server chiedono di usare dopo aver scritto in `plan/` o `audit/`; il pannello, che mostra errori e contraddizioni nella zona degli avvisi, con il conteggio, cosa fare e i punti `file:riga`; il comando, per la CI, che stampa `file:riga: causa` ed esce con 1 se trova qualcosa:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 check [cartella del progetto]
+npx -y @aigentrica/mcp@1.4.0 check [cartella del progetto]
 ```
 
 ## Nuovo progetto
@@ -378,7 +389,7 @@ npx -y @aigentrica/mcp@1.3.0 check [cartella del progetto]
 `init` crea un progetto con il metodo di lavoro di AIgentrica, pronto per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 init mio-progetto --name "Mio progetto"
+npx -y @aigentrica/mcp@1.4.0 init mio-progetto --name "Mio progetto"
 ```
 
 Senza cartella usa quella corrente; senza `--name` il nome è quello della cartella. Scrive, nella lingua del server (`--lang it` o `--lang en` per sceglierla):
@@ -401,7 +412,7 @@ Le istruzioni del server arrivano al modello una volta, all'avvio della sessione
 - Se `.claude/settings.json` esiste già, `init --existing` non lo tocca e lo dice. Con [`add`](#installazione) o `install`, senza `init`, il promemoria non c'è. In entrambi i casi lo aggiunge `reminder`, dalla cartella del progetto:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 reminder [cartella del progetto]
+npx -y @aigentrica/mcp@1.4.0 reminder [cartella del progetto]
 ```
 
   Crea `.claude/settings.json` se manca; se c'è, aggiunge l'hook a `hooks.UserPromptSubmit` e lascia com'è tutto il resto, rientro e fine riga compresi. Se il promemoria c'è già (in italiano o in inglese) non lo ripete; se il file non è un JSON nella forma di Claude Code non lo tocca e lo dice. La lingua è quella del server (`--lang`). A mano, la parte `hooks` è questa (la riga in inglese è nel README inglese):
@@ -430,7 +441,7 @@ Con il [pannello](#pannello-locale) aperto, se un file di `plan/` cambia dopo l'
 In un progetto che esiste già (per esempio installato con [`add`](#installazione)) `init --existing` aggiunge le regole di AIgentrica senza toccare i tuoi file:
 
 ```sh
-npx -y @aigentrica/mcp@1.3.0 init --existing
+npx -y @aigentrica/mcp@1.4.0 init --existing
 ```
 
 Scrive solo i file che mancano e salta quelli presenti, con l'elenco nell'output: un tuo `AGENTS.md` o `CLAUDE.md` resta com'è (se hai già `CLAUDE.md`, aggiungi una riga `@AGENTS.md`). Non fa commit e non copia la base tecnica di un progetto nuovo: niente F0 «base tecnica», CI, `.nvmrc` ed `.env.example`. Il `plan/README.md` parte senza fasi: chiedi a Claude «Crea le fasi del progetto dal codice esistente». Anche senza `init --existing` le istruzioni del server descrivono il formato di `plan/` e, se il piano manca, Claude propone di crearlo.

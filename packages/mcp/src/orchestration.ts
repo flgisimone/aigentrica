@@ -1,5 +1,6 @@
-// Orchestration check on a Claude Code transcript (F34-01): from the main session it keeps only the tool calls, in
-// order, and checks the criteria of the examples/cases/orchestration-newsletter.md case. It keeps none of the texts.
+// Orchestration check on a Claude Code transcript (F34-01, in the package since F62-01): from the main session it keeps
+// only the tool calls, in order, and checks the criteria C1–C6 of the examples/cases/orchestration-newsletter.md case.
+// It keeps none of the texts. Used by `eval` and by `npm run orchestration`.
 
 export interface Call {
   /** Id of the model message: two calls with the same id started together. */
@@ -45,6 +46,8 @@ export function toolCalls(lines: Iterable<string>): Call[] {
 }
 
 export interface Check {
+  /** C1–C6, as in the case card. */
+  id: string;
   criterion: string;
   ok: boolean;
   detail: string;
@@ -65,7 +68,7 @@ export function checkOrchestration(calls: readonly Call[], subagentsAsked = fals
   const wrongLead: string[] = [];
   for (const code of new Set(ids.map(department))) {
     const first = ids.find((id) => department(id) === code)!;
-    if (!first.endsWith("-01")) wrongLead.push(`${code}: primo ${first}`);
+    if (!first.endsWith("-01")) wrongLead.push(`${code}: first ${first}`);
   }
 
   const firstSeen = [...new Set(ids.map(department))];
@@ -83,31 +86,37 @@ export function checkOrchestration(calls: readonly Call[], subagentsAsked = fals
 
   return [
     {
+      id: "C1",
       criterion: "No subagents without a request",
       ok: subagentsAsked || subagents.length === 0,
-      detail: subagents.length === 0 ? "0 chiamate ad Agent" : `${subagents.length} chiamate ad Agent: ${subagents.map((c) => c.target ?? "?").join(", ")}`,
+      detail: subagents.length === 0 ? "0 calls to Agent" : `${subagents.length} calls to Agent: ${subagents.map((c) => c.target ?? "?").join(", ")}`,
     },
     {
+      id: "C2",
       criterion: "list_agents before agent",
       ok: firstAgent >= 0 && firstList >= 0 && firstList < firstAgent,
       detail: firstAgent < 0 ? "no call to agent" : firstList < 0 ? "list_agents never called" : `list_agents at call ${firstList + 1}, agent at ${firstAgent + 1}`,
     },
     {
+      id: "C3",
       criterion: "Director before the specialists",
       ok: ids.length > 0 && wrongLead.length === 0,
       detail: wrongLead.length === 0 ? `agents: ${ids.join(" → ") || "none"}` : wrongLead.join("; "),
     },
     {
+      id: "C4",
       criterion: "One agent at a time",
       ok: parallel.size === 0,
       detail: parallel.size === 0 ? "no message with more than one agent" : `${parallel.size} messages with several agents together`,
     },
     {
+      id: "C5",
       criterion: "Order between departments",
       ok: inOrder,
       detail: `departments in order: ${firstSeen.join(" → ") || "none"}`,
     },
     {
+      id: "C6",
       criterion: "User confirmation before software",
       ok: confirmed,
       detail: firstSoftware < 0 ? "no software specialist" : confirmed ? "question to the user before the first software specialist" : "no question between the other departments and the software specialist",

@@ -2,6 +2,12 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.5.0 — 2026-12-01
+
+### Added
+- `eval` measures a department's team: with the director as agent (`AISA-01` on `aisa-warehouse-manager`, `AIBPD-01` on `aibpd-turnio`) the director gets the department task of the case card, chooses and loads the specialists, and the report says which agent found each finding. Matching and the blind evaluator work on the union of the card's tables; the result adds the team and, per agent, the defects found and the false findings. The threshold is against the measured base of the department (F62-03). These results are not sent with `share_usage`. F62.
+- `eval` has the `orchestration-newsletter` case: `start` gives the steps, `judge` with `session` reads a Claude Code session file (only a `.jsonl` inside `~/.claude/projects/`, only the tool calls) and counts criteria C1–C6, with C7 declared by `panel`. From the terminal: `eval judge orchestration-newsletter session.jsonl --panel`. The panel shows these rows as criteria. F62.
+
 ## 1.4.0 — 2026-12-01
 
 ### Added

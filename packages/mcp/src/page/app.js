@@ -775,6 +775,8 @@ async function renderEval() {
   if (results.length === 0) return $("eval-results").replaceChildren(empty(TEXTS.evalNone));
   const verdict = (r) => (r.holds === null ? TEXTS.evalNoReference : r.holds ? TEXTS.evalHolds : TEXTS.evalFails);
   const config = (r) => [r.client, r.model, r.effort].filter(Boolean).join(" · ") || TEXTS.evalNotDeclared;
+  // F62-01: the orchestration case counts criteria C1–C7, not defects.
+  const orchestration = (r) => r.case === "orchestration-newsletter";
   $("eval-results").replaceChildren(
     table(
       TEXTS.evalHead,
@@ -783,9 +785,9 @@ async function renderEval() {
           "tr",
           {},
           el("td", {}, new Date(r.date).toLocaleDateString(TEXTS.locale)),
-          el("th", { scope: "row", class: "mono" }, `${r.case} · ${r.agent}`),
+          el("th", { scope: "row", class: "mono" }, orchestration(r) ? r.case : `${r.case} · ${r.agent}`),
           el("td", {}, config(r)),
-          el("td", {}, `${r.found.length} / ${r.found.length + r.missed.length}`),
+          el("td", {}, `${r.found.length} / ${r.found.length + r.missed.length}${orchestration(r) ? ` ${TEXTS.evalCriteria}` : ""}`),
           el("td", {}, String(r.false)),
           el("td", {}, String(r.extra)),
           el("td", {}, verdict(r)),

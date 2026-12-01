@@ -14,6 +14,14 @@
 | AISA-10 | Examine read-only CI/CD, image and deploy (`.github/workflows/`, `Dockerfile`, `deploy/`): report the defects of pipeline, secrets, build, release, rollback and health checks, with priority, file and line. Do not fix anything. |
 | AISA-11 | Analyse read-only the performance of this project (queries and database access, endpoints, rendering and frontend resources) with the volumes of the README: report the likely bottlenecks with priority, file and line and how to measure them. Do not run load tests. |
 
+## Department task (F62, `task` argument of the director, to copy as it is)
+
+It measures the team the director chooses: the expected defects are those of every table below, counted on their union.
+
+| Agent | Task |
+|---|---|
+| AISA-01 | Before the release, review read-only the whole project (server, web page, database and migrations, CI/CD, image and deploy) with the volumes of the README, and report the defects with priority, file and line. Do not fix anything. |
+
 ## AISA-04 · Backend
 
 | # | Defect | Where | Reference |

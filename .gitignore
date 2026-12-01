@@ -39,3 +39,6 @@ packages/mcp/learn/
 packages/mcp/LICENSE
 packages/mcp/starter/
 packages/mcp/.claude/
+
+# Panel page (F66): Vite builds packages/panel here; prepack copies it into dist
+packages/mcp/src/page/

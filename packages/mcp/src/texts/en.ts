@@ -542,6 +542,7 @@ export const en: Texts = {
     notPending: "The question is no longer pending.",
     badAnswer: "Invalid answer.",
     notFound: "Not found.",
+    notBuilt: "The panel page is not built: run npm run build -w @aigentrica/panel from the root of the repository.",
   },
 
   project: {

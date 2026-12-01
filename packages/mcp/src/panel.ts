@@ -8,7 +8,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
+import { extname, join, relative, sep } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
 import { readResults } from "./eval.ts";
 import { readProject } from "./project.ts";
@@ -112,14 +112,35 @@ const SECURITY_HEADERS = {
   "Cross-Origin-Resource-Policy": "same-origin",
 } as const;
 
-// The page and its texts in the server language (F32): one file per language, index.<lang>.html and texts.<lang>.js.
-const pageFiles = () =>
-  ({
-    "/": [`index.${lang}.html`, "text/html; charset=utf-8"],
-    "/texts.js": [`texts.${lang}.js`, "text/javascript; charset=utf-8"],
-    "/app.js": ["app.js", "text/javascript; charset=utf-8"],
-    "/style.css": ["style.css", "text/css; charset=utf-8"],
-  }) as const;
+// F66: the page is the bundle Vite writes into page/ (packages/panel). The routes are the files found there at startup,
+// only with a known extension, so no URL path becomes a disk path; the language goes into index.html (F32).
+const PAGE_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".woff2": "font/woff2",
+  ".svg": "image/svg+xml",
+};
+
+export function pageFiles(pageDir: string): Map<string, { body: Buffer; type: string }> {
+  const routes = new Map<string, { body: Buffer; type: string }>();
+  let entries;
+  try {
+    entries = readdirSync(pageDir, { recursive: true, withFileTypes: true });
+  } catch {
+    return routes;
+  }
+  for (const entry of entries) {
+    const type = PAGE_TYPES[extname(entry.name)];
+    if (!entry.isFile() || !type) continue;
+    const path = join(entry.parentPath, entry.name);
+    const route = `/${relative(pageDir, path).split(sep).join("/")}`;
+    const body = readFileSync(path);
+    if (route === "/index.html") routes.set("/", { body: Buffer.from(body.toString("utf8").replace(/<html lang="[a-z]+">/, `<html lang="${lang}">`)), type });
+    else routes.set(route, { body, type });
+  }
+  return routes;
+}
 
 function sameSecret(given: string | undefined, token: string): boolean {
   if (!given) return false;
@@ -217,9 +238,8 @@ export async function startPanel(
   update: () => string | undefined = () => undefined,
   subagents: () => Promise<SubagentRun[]> = async () => [],
 ): Promise<Panel> {
-  const pageDir = join(import.meta.dirname, "page");
   const token = randomBytes(32).toString("hex");
-  const pages = Object.fromEntries(Object.entries(pageFiles()).map(([route, [file, type]]) => [route, { body: readFileSync(join(pageDir, file)), type }]));
+  const pages = pageFiles(join(import.meta.dirname, "page"));
   const pending = new Map<string, { question: Question; resolve: (answer: Answer) => void }>();
   const activity: Activity[] = [];
   const startedAt = Date.now();
@@ -255,10 +275,14 @@ export async function startPanel(
       return send(res, 403, T.panel.openFromTool);
     }
 
-    if (req.method === "GET" && url.pathname in pages) {
-      const page = pages[url.pathname]!;
-      return send(res, 200, page.body.toString("utf8"), page.type);
+    const page = req.method === "GET" ? pages.get(url.pathname) : undefined;
+    if (page) {
+      res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": page.type });
+      res.end(page.body);
+      return;
     }
+    // From the source without the bundle: the page says how to build it instead of a bare 404.
+    if (req.method === "GET" && url.pathname === "/" && !pages.has("/")) return send(res, 503, T.panel.notBuilt);
     if (req.method === "GET" && url.pathname === "/api/state") {
       // F42-04: format errors and contradictions from the validator, the same as the check command and tool;
       // since F44-06 in two lists, which the page shows in two boxes.

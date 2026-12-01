@@ -10,6 +10,9 @@ const TEXTS = {
   untracked: (n) => `${n} new`,
   branch: (name) => ` · branch ${name}`,
   noGit: " · not a git repository",
+  planRepo: "plan",
+  codeRepo: "code",
+  codeLink: "Code folder",
   // Notices (F46-02): title with the count, suggested action, file:line locations on request.
   formatErrors: (n) => (n === 1 ? "1 format error in plan/ or audit/" : `${n} format errors in plan/ or audit/`),
   formatAction: "While they remain, plan and findings may be incomplete. Ask Claude to fix them, or run npx @aigentrica/mcp check.",

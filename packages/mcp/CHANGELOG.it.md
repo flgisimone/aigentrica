@@ -2,6 +2,12 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.7.0 — 2026-12-01
+
+### Nuovo
+- `init <cartella> --for <codice>` crea una cartella d'appoggio accanto al codice, un repository git a sé con un primo commit: i file di `--existing`, `aigentrica.json` con il percorso del codice, un `CLAUDE.md` che importa anche l'`AGENTS.md` o il `CLAUDE.md` del codice, e `.claude/settings.json` con `permissions.additionalDirectories` sul codice. Nella cartella del codice non viene scritto nulla. F65.
+- Da una cartella con `aigentrica.json` (solo `{ "code": "<percorso relativo>" }`, al massimo 4 KB) le istruzioni del server dicono dove sta il codice, e il pannello mostra branch e file cambiati di entrambi i repository, con le etichette «piano» e «codice». Un file non utilizzabile è un avviso nel pannello; il server funziona come prima.
+
 ## 1.6.0 — 2026-12-01
 
 ### Nuovo

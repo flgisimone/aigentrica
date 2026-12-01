@@ -42,7 +42,7 @@ export const it = {
     configSaved: (path: string) => `Configurazione di AIgentrica salvata in ${path}: vale dalla prossima sessione. Dillo all'utente in una riga.`,
     configDefaultsSaved: (path: string) =>
       `L'utente ha chiuso il modulo della configurazione: salvati i valori predefiniti in ${path}, il modulo non ricompare. Si cambiano con il comando configure di AIgentrica.`,
-    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: boolean; ratings: boolean }) =>
+    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: boolean; ratings: boolean; code?: string | undefined }) =>
       `AIgentrica: ${plural(o.agents, "agente IA", "agenti IA")} in ${plural(o.departments, "reparto", "reparti")} (${o.codes}). ` +
       "Ogni lavoro sul progetto dell'utente (funzioni, modifiche, scelte di stack, fasi, audit) passa dagli agenti di AIgentrica, anche se l'utente non li nomina; senza agenti solo se l'utente lo chiede. " +
       "Per scegliere un agente usa list_agents; per lavorare come quell'agente carica le sue istruzioni con agent. " +
@@ -69,6 +69,10 @@ export const it = {
       (o.ratings
         ? " Se il testo di un agente chiede di proporre la valutazione, fallo con rate_agent (una volta per agente per sessione); niente parte senza il sì dell'utente all'anteprima." +
           " A fine sessione, insieme alla valutazione e una volta sola, puoi proporre di inviare i totali di token del progetto con share_usage; se l'utente rifiuta, non insistere."
+        : "") +
+      // F65-03: la sessione è nella cartella d'appoggio, il codice in un repository a sé.
+      (o.code
+        ? ` Questa è la cartella d'appoggio del metodo (plan/, audit/, agents/): il codice è in ${o.code} (aigentrica.json), con il suo git; regole del codice, sorgenti e percorsi citati nelle fasi si leggono e si modificano lì.`
         : ""),
     task: "Il compito da affidare all'agente nel progetto corrente.",
     agentIdFormat: "Formato dell'id: SIGLA-NN, es. AISA-02.",
@@ -497,7 +501,16 @@ export const it = {
     commit: "Progetto creato con @aigentrica/mcp init",
     commitFailed: "git: commit non riuscito (configura user.name e user.email), file lasciati in stage su main",
     committed: "git: commit iniziale su main, branch develop attivo",
-    usage: 'uso: aigentrica-mcp init [cartella] [--name "Nome"] [--lang it|en] [--subagents] [--existing] [--no-reminder]',
+    usage: 'uso: aigentrica-mcp init [cartella] [--name "Nome"] [--lang it|en] [--subagents] [--existing | --for <codice>] [--no-reminder]',
+    forExisting: "--for e --existing non vanno insieme: --for crea una cartella d'appoggio nuova, accanto al codice",
+    forMissing: (code: string) => `--for: ${code} non esiste o non è una cartella`,
+    forNested: "--for: la cartella d'appoggio e quella del codice devono stare una fuori dall'altra (di solito sorelle)",
+    forCreated: (name: string, dir: string, count: number, code: string) => `Cartella d'appoggio di «${name}» creata in ${dir}: ${count} file. Il codice resta in ${code}, senza nessun file nuovo.`,
+    forImport: (file: string) => `CLAUDE.md importa ${file}: al primo avvio Claude Code chiede di approvare l'import esterno.`,
+    forNoImport: "Il codice non ha AGENTS.md né CLAUDE.md: CLAUDE.md importa solo le regole di AIgentrica.",
+    forStep1: (dir: string) => `  1. cd "${dir}" e apri Claude Code lì, senza --add-dir: .claude/settings.json gli dà accesso al codice`,
+    /** La riga di plan/README.md di una cartella d'appoggio (F65-01). */
+    forPlan: (code: string) => `Il codice è in \`${code}\`, un repository git a sé (\`aigentrica.json\`): i percorsi dei file citati nelle fasi si leggono lì; \`plan/\` e \`audit/\` restano qui.`,
     badName: "--name: serve un nome su una riga",
     taken: (files: string, more: number) => `nessun file scritto, esistono già: ${files}${more > 0 ? ` e altri ${more}` : ""}`,
     created: (name: string, dir: string, count: number) => `Progetto «${name}» creato in ${dir}: ${count} file.`,
@@ -540,6 +553,8 @@ export const it = {
     noPlan:
       "Questo progetto non ha ancora un piano (plan/README.md). Per crearlo esegui `npx @aigentrica/mcp init --existing`, che aggiunge le regole di AIgentrica senza toccare i tuoi file, oppure chiedi a Claude «Crea il piano del progetto dal codice esistente».",
     emptyPlan: "Il piano non ha ancora fasi. Chiedi a Claude «Crea le fasi del progetto dal codice esistente»: scrive solo plan/ e si ferma al backlog.",
+    linkInvalid: 'aigentrica.json non è valido: deve contenere solo { "code": "<percorso>" }, al massimo 4 KB. Il pannello mostra solo questa cartella.',
+    linkMissing: (code: string) => `aigentrica.json indica il codice in ${code}, ma la cartella non esiste: il pannello mostra solo questa cartella.`,
   },
 
   check: {

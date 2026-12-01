@@ -147,6 +147,8 @@ Work happens on `phase/fN-name` (or `fix/name` for a fix outside a phase), start
 
 If a step fails, stop, report the error and do not skip to the next steps. A `fix/…` follows the same steps; the merge message is «Merge fix/name into develop».
 
+**Variant with a support folder** (`init --for`, `aigentrica.json` at the root): the method and the code are two repositories. The phase branch and `verify` are in the code repository, whose commits do not mention the method (no `plan/`, `audit/` or agent names in the messages); plan and audits are committed in the support folder. Steps 4–7 happen in each repository on its own: commit, merge and push separately, with the same confirmation of step 3; `tokensave sync` from the code root.
+
 ### 13.8 Release to `main`
 It is not part of closing a phase: it is done only when the user asks, with `develop` CI green.
 1. Pull request from `develop` to `main` (`gh pr create --base main --head develop --title "Release: FN short description"`), merged with a merge commit when CI is green (`gh pr merge --merge`). A ruleset on `main` that forbids direct pushes and force pushes is advisable. **Right after, `develop` goes back to the same commit as `main`**: `git fetch`, on `develop` `git merge --ff-only origin/main`, push `develop`, and `origin/develop` and `origin/main` must have the same hash. A note written after the release goes into `main` with another PR, then realign again. `develop` and `main` are always aligned.

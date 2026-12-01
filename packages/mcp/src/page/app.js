@@ -57,12 +57,20 @@ function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }
 
+/** Branch and changed files of a repository, or that the folder is not one. */
+function gitText(git) {
+  if (!git) return TEXTS.noGit;
+  const files = [git.changed > 0 && TEXTS.changed(git.changed), git.untracked > 0 && TEXTS.untracked(git.untracked)].filter(Boolean);
+  return [TEXTS.branch(git.branch), ...files].join(" · ");
+}
+
 function renderHeader({ project, version }) {
-  const files = project.git
-    ? [project.git.changed > 0 && TEXTS.changed(project.git.changed), project.git.untracked > 0 && TEXTS.untracked(project.git.untracked)].filter(Boolean)
-    : [];
-  const git = project.git ? [TEXTS.branch(project.git.branch), ...files].join(" · ") : TEXTS.noGit;
-  setText($("project"), project.name + git);
+  // F65-04: from a support folder, the git of both repositories, labelled «plan» and «code».
+  const header = project.code
+    ? `${project.name} — ${TEXTS.planRepo}${gitText(project.git)} — ${TEXTS.codeRepo}${gitText(project.code.git)}`
+    : project.name + gitText(project.git);
+  setText($("project"), header);
+  $("project").title = project.code ? project.code.path : "";
   setText($("version"), version ? `v${version}` : "");
 }
 
@@ -78,6 +86,7 @@ function renderAlerts({ project, update, noAgent }) {
     update && { kind: "update", title: TEXTS.newVersion, text: update },
     noAgent && { kind: "agent", title: TEXTS.noAgent, text: TEXTS.noAgentAction },
     project.notice && { kind: "notice", title: TEXTS.noPlan, text: project.notice },
+    project.codeNotice && { kind: "code", title: TEXTS.codeLink, text: project.codeNotice },
     problems.length > 0 && { kind: "error", title: TEXTS.formatErrors(problems.length), text: TEXTS.formatAction, items: problems },
     contradictions.length > 0 && { kind: "contradiction", title: TEXTS.contradictions(contradictions.length), text: TEXTS.contradictionsAction, items: contradictions },
   ].filter(Boolean);

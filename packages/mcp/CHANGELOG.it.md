@@ -2,6 +2,11 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.6.0 — 2026-12-01
+
+### Nuovo
+- Un agente può contestare il rilievo di un altro agente: le regole comuni dei cinque reparti dicono come (evidenza contraria verificata, scritta nel rilievo contestato come `contestazioni` con `da`, `evidenza` e `stato: aperta`; il direttore del reparto che l'ha emesso propone `accolta` o `respinta` con `deciso_da` e `motivo`, e l'utente conferma). `check` segnala un rilievo chiuso con una contestazione aperta come contraddizione, con l'evidenza di entrambi; una contestazione decisa senza `deciso_da`, o senza evidenza, è un errore di formato. Il pannello la mostra fra le contraddizioni. F63.
+
 ## 1.5.0 — 2026-12-01
 
 ### Nuovo

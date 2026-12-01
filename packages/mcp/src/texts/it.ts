@@ -566,6 +566,8 @@ export const it = {
     badField: (id: string, field: string) => (id ? `il rilievo ${id}: campo ${field} mancante o non valido.` : `campo ${field} mancante o non valido.`),
     duplicateFinding: (id: string) => `il rilievo ${id} compare due volte nel file.`,
     closedNoEvidence: (id: string) => `il rilievo ${id} è chiuso ma non ha l'evidenza (evidenza/evidence).`,
+    closedChallenged: (id: string, by: string, finding: string, challenge: string) =>
+      `il rilievo ${id} è chiuso ma ha una contestazione aperta di ${by}. Rilievo: «${finding}». Contestazione: «${challenge}». La decide il direttore del reparto che l'ha emesso, con la conferma dell'utente.`,
     sameIdDiffers: (id: string, where: string, fields: string) => `il rilievo ${id} c'è anche in ${where}, con valori diversi in ${fields}.`,
     usage: "Uso: aigentrica-mcp check [cartella del progetto]",
     noDir: (dir: string) => `Non trovo la cartella ${dir}.`,

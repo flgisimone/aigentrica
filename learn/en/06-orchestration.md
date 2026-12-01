@@ -23,6 +23,8 @@ The order is written in the server's instructions and in [AGENTS.md](../../AGENT
 
 The rules did not enforce themselves. The test case [examples/cases/orchestration-newsletter.md](../../examples/cases/orchestration-newsletter.md) asks a model to build a feature in a new project, and the run of 2026-11-22 in [examples/README.md](../../examples/README.md#f34-orchestration-before-and-after-2026-11-22) shows the before and after. With version 0.9.0 the model started two subagents on its own and never called the server. After phase F34 the same task went like this: list of agents, business, design and privacy directors one at a time, a question to the user, then the software director and one specialist. No subagents.
 
+Roles that work in sequence can also check each other. Since phase F63 an agent with verified contrary evidence can challenge another agent's finding: it writes the challenge inside that finding, the director of the department that issued it proposes accepting or rejecting it, and the user decides. The deterministic check in [packages/mcp/src/check.ts](../../packages/mcp/src/check.ts) refuses to treat as settled a closed finding with an open challenge, and shows both pieces of evidence side by side.
+
 To watch orchestration as it happens there is the local panel: since phase F52 the «Map» view draws each loaded agent in a lane per department, in the order of the calls. The code is in [packages/mcp/src/page/app.js](../../packages/mcp/src/page/app.js); the site's [/orchestrazione](/orchestrazione) page explains the flow with a diagram.
 
 ## Try it

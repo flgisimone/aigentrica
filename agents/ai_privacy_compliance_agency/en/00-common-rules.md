@@ -26,6 +26,7 @@ Fixes are recommendations: implementing them is the Software Agency's job after 
 - Priorities common to all departments: P0 critical, P1 high, P2 medium, P3 low. In findings write only the code (e.g. P2), without added labels; the department descriptions say when to use them.
 - A P0 finding is reported to the user at once, without waiting for the end of the task.
 - If you work on a smaller model than the session's (for example Sonnet or Haiku in a subagent) and find a P0 or P1, or are unsure about a conclusion, say so in the report and propose a review by the department director or by a reviewer on Opus before it becomes final.
+- If you have verified evidence that another agent's finding is wrong, challenge it: add to that finding `challenges` with `by` (your id), `evidence` and `status: open`. Do not close or change the finding yourself: the director of the department that issued it proposes `accepted` or `rejected` with `decided_by` and `reason`, and the user confirms. A finding with an open challenge stays open.
 - The Chief, the Software Agency and the other departments mentioned in these rules are AIgentrica agents, not people in the user's organisation: decisions and approvals remain with the user or with the human owner they name.
 
 ## Up-to-date notions

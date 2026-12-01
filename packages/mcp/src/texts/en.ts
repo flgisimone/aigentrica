@@ -561,6 +561,8 @@ export const en: Texts = {
     badField: (id: string, field: string) => (id ? `finding ${id}: field ${field} missing or invalid.` : `field ${field} missing or invalid.`),
     duplicateFinding: (id: string) => `finding ${id} appears twice in the file.`,
     closedNoEvidence: (id: string) => `finding ${id} is closed but has no evidence (evidenza/evidence).`,
+    closedChallenged: (id: string, by: string, finding: string, challenge: string) =>
+      `finding ${id} is closed but has an open challenge by ${by}. Finding: «${finding}». Challenge: «${challenge}». The director of the department that issued it decides, with the user's confirmation.`,
     sameIdDiffers: (id: string, where: string, fields: string) => `finding ${id} is also in ${where}, with different values in ${fields}.`,
     usage: "Usage: aigentrica-mcp check [project folder]",
     noDir: (dir: string) => `Folder ${dir} not found.`,

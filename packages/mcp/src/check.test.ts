@@ -130,6 +130,34 @@ test("contradictions: both places are reported, without choosing", () => {
   assert.match(checkText(issues), /^3 contraddizioni \(entrambe le posizioni/);
 });
 
+// F63: a challenge lives in the challenged finding; a closed finding with an open challenge shows both positions.
+test("challenges: valid in both languages, open on a closed finding is a contradiction, decided without who is an error", () => {
+  const root = project({
+    "audit/a/it.json": json({
+      agente: "AISA-07",
+      rilievi: [
+        { id: "Q-1", titolo: "Uno", priorita: "P1", stato: "Risolto", evidenza: "a.ts:3", contestazioni: [{ da: "AISA-09", evidenza: "b.ts:8 copre il caso", stato: "aperta" }] },
+        { id: "Q-2", titolo: "Due", priorita: "P2", stato: "Chiuso", evidenza: "a.ts:4", contestazioni: [{ da: "AISA-09", evidenza: "c.ts:1", stato: "respinta", deciso_da: "AISA-01", motivo: "c.ts non è usato" }] },
+        { id: "Q-3", titolo: "Tre", priorita: "P2", stato: "Nuovo", evidenza: "a.ts:5", contestazioni: [{ da: "AISA-09", evidenza: "d.ts:2", stato: "aperta" }] },
+      ],
+    }),
+    "audit/a/en.json": json({
+      agent: "AICA-02",
+      findings: [
+        { id: "E-1", title: "One", priority: "P1", status: "closed", evidence: "x.ts:1", challenges: [{ by: "AICA-03", evidence: "y.ts:2", status: "accepted", decided_by: "user" }] },
+        { id: "E-2", title: "Two", priority: "P2", status: "open", evidence: "x.ts:2", challenges: [{ by: "AICA-03", evidence: " ", status: "maybe" }] },
+        { id: "E-3", title: "Three", priority: "P2", status: "open", evidence: "x.ts:3", challenges: [{ by: "AICA-03", evidence: "y.ts:3", status: "rejected" }] },
+      ],
+    }),
+  });
+  assert.deepEqual(where(checkProject(root)), [
+    "audit/a/en.json:20: il rilievo E-2: campo contestazioni/challenges 1 evidenza/evidence mancante o non valido.",
+    "audit/a/en.json:20: il rilievo E-2: campo contestazioni/challenges 1 stato/status mancante o non valido.",
+    "audit/a/en.json:34: il rilievo E-3: campo contestazioni/challenges 1 deciso_da/decided_by mancante o non valido.",
+    "audit/a/it.json:5: il rilievo Q-1 è chiuso ma ha una contestazione aperta di AISA-09. Rilievo: «a.ts:3». Contestazione: «b.ts:8 copre il caso». La decide il direttore del reparto che l'ha emesso, con la conferma dell'utente.",
+  ]);
+});
+
 test("handover: the missing parts, in Italian or in English", () => {
   assert.deepEqual(missingHandoff("Esito: fatto. Rilievi: nessuno. Domande aperte: nessuna."), []);
   assert.deepEqual(missingHandoff("Outcome: done. Findings: none. Open questions: none."), []);

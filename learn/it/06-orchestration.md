@@ -23,6 +23,8 @@ L'ordine è scritto nelle istruzioni del server e in [AGENTS.md](../../AGENTS.md
 
 Le regole non si sono imposte da sole. Il caso di prova [examples/cases/orchestration-newsletter.md](../../examples/cases/orchestration-newsletter.md) chiede a un modello di costruire una funzione in un progetto nuovo, e la prova del 2026-11-22 in [examples/README.md](../../examples/README.md#f34-orchestration-before-and-after-2026-11-22) mostra il prima e il dopo. Con la versione 0.9.0 il modello ha avviato due subagent per conto suo e non ha mai chiamato il server. Dopo la fase F34 lo stesso compito è andato così: elenco degli agenti, direttori di business, design e privacy uno alla volta, domanda all'utente, poi direttore del software e uno specialista. Nessun subagent.
 
+I ruoli che lavorano in sequenza possono anche controllarsi a vicenda. Dalla fase F63 un agente con un'evidenza contraria verificata può contestare il rilievo di un altro agente: scrive la contestazione dentro quel rilievo, il direttore del reparto che l'ha emesso propone di accoglierla o respingerla, e decide l'utente. Il controllo deterministico in [packages/mcp/src/check.ts](../../packages/mcp/src/check.ts) non considera chiuso un rilievo con una contestazione aperta, e mette le due evidenze una accanto all'altra.
+
 Per vedere l'orchestrazione mentre succede c'è il pannello locale: dalla fase F52 la vista «Mappa» disegna ogni agente caricato in una corsia per reparto, nell'ordine delle chiamate. Il codice è in [packages/mcp/src/page/app.js](../../packages/mcp/src/page/app.js); la pagina [/orchestrazione](/orchestrazione) del sito spiega il flusso con un diagramma.
 
 ## Prova

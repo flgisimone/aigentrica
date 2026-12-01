@@ -379,7 +379,8 @@ test("from a support folder the instructions say where the code is (F65-03); wit
     }),
   );
   try {
-    assert.match(linked.getInstructions() ?? "", new RegExp(`Questa è la cartella d'appoggio del metodo \\(plan/, audit/, agents/\\): il codice è in ${realpathSync(repo)} \\(aigentrica\\.json\\)`));
+    // includes, not a RegExp: on Windows the path has backslashes.
+    assert.ok((linked.getInstructions() ?? "").includes(`Questa è la cartella d'appoggio del metodo (plan/, audit/, agents/): il codice è in ${realpathSync(repo)} (aigentrica.json)`));
     assert.doesNotMatch(client.getInstructions() ?? "", /cartella d'appoggio/);
   } finally {
     await linked.close();

@@ -283,7 +283,8 @@ test("init --for (F65-01/02): support folder with git, link, import and access; 
     assert.equal(read("CLAUDE.md"), imported ? `@AGENTS.md\n${imported}\n` : "@AGENTS.md\n");
     assert.match(read("plan/README.md"), new RegExp(`^# Piano di ${name}\\n\\nIl codice è in \`\\.\\./${name}\``));
     assert.ok(!existsSync(join(support, ".github")) && !existsSync(join(support, "plan", "00-base.md")), "the files of --existing");
-    assert.match(read("AGENTS.md"), new RegExp(`graph_root: "${realpathSync(dir)}"`), "tokensave reads the code");
+    // includes, not a RegExp: on Windows the path has backslashes.
+    assert.ok(read("AGENTS.md").includes(`graph_root: "${realpathSync(dir)}"`), "tokensave reads the code");
     assert.match(result.stdout, imported ? /importa/ : /né CLAUDE\.md/);
     const git = (...args: string[]) => spawnSync("git", args, { cwd: support, encoding: "utf8" }).stdout.trim();
     assert.equal(git("status", "--porcelain"), "");

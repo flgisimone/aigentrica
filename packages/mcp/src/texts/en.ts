@@ -39,7 +39,7 @@ export const en: Texts = {
     configSaved: (path: string) => `AIgentrica configuration saved in ${path}: it applies from the next session. Tell the user in one line.`,
     configDefaultsSaved: (path: string) =>
       `The user closed the configuration form: the default values were saved in ${path}, so the form will not appear again. They can be changed with AIgentrica's configure command.`,
-    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: boolean; ratings: boolean }) =>
+    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: boolean; ratings: boolean; code?: string | undefined }) =>
       `AIgentrica: ${plural(o.agents, "AI agent", "AI agents")} in ${plural(o.departments, "department", "departments")} (${o.codes}). ` +
       "All work on the user's project (features, changes, stack choices, phases, audits) goes through AIgentrica's agents, even if the user does not name them; without agents only if the user asks for it. " +
       "To choose an agent use list_agents; to work as that agent load its instructions with agent. " +
@@ -66,6 +66,10 @@ export const en: Texts = {
       (o.ratings
         ? " If an agent's text asks you to offer a rating, do it with rate_agent (once per agent per session); nothing is sent without the user's yes to the preview." +
           " At the end of the session, together with the rating and only once, you can offer to send the project's token totals with share_usage; if the user declines, do not insist."
+        : "") +
+      // F65-03: the session is in the support folder, the code in a repository of its own.
+      (o.code
+        ? ` This is the method's support folder (plan/, audit/, agents/): the code is in ${o.code} (aigentrica.json), with its own git; the code's rules, sources and the paths named in the phases are read and changed there.`
         : ""),
     task: "The task to give the agent in the current project.",
     agentIdFormat: "Id format: CODE-NN, e.g. AISA-02.",
@@ -493,7 +497,16 @@ export const en: Texts = {
     commit: "Project created with @aigentrica/mcp init",
     commitFailed: "git: commit failed (set user.name and user.email), files left staged on main",
     committed: "git: initial commit on main, develop branch active",
-    usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--subagents] [--existing] [--no-reminder]',
+    usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--subagents] [--existing | --for <code>] [--no-reminder]',
+    forExisting: "--for and --existing do not go together: --for creates a new support folder, next to the code",
+    forMissing: (code: string) => `--for: ${code} does not exist or is not a folder`,
+    forNested: "--for: the support folder and the code folder must be outside each other (usually siblings)",
+    forCreated: (name: string, dir: string, count: number, code: string) => `Support folder of «${name}» created in ${dir}: ${count} files. The code stays in ${code}, with no new files.`,
+    forImport: (file: string) => `CLAUDE.md imports ${file}: on the first start Claude Code asks to approve the external import.`,
+    forNoImport: "The code has neither AGENTS.md nor CLAUDE.md: CLAUDE.md imports only AIgentrica's rules.",
+    forStep1: (dir: string) => `  1. cd "${dir}" and open Claude Code there, without --add-dir: .claude/settings.json gives it access to the code`,
+    /** The plan/README.md line of a support folder (F65-01). */
+    forPlan: (code: string) => `The code is in \`${code}\`, a git repository of its own (\`aigentrica.json\`): the file paths named in the phases are read there; \`plan/\` and \`audit/\` stay here.`,
     badName: "--name: a name on one line is required",
     taken: (files: string, more: number) => `no files written, these already exist: ${files}${more > 0 ? ` and ${more} more` : ""}`,
     created: (name: string, dir: string, count: number) => `Project «${name}» created in ${dir}: ${count} files.`,
@@ -535,6 +548,8 @@ export const en: Texts = {
     noPlan:
       "This project has no plan yet (plan/README.md). To create one run `npx @aigentrica/mcp init --existing`, which adds AIgentrica's rules without touching your files, or ask Claude «Create the project plan from the existing code».",
     emptyPlan: "The plan has no phases yet. Ask Claude «Create the project phases from the existing code»: it writes only plan/ and stops at the backlog.",
+    linkInvalid: 'aigentrica.json is not valid: it must contain only { "code": "<path>" }, at most 4 KB. The panel shows only this folder.',
+    linkMissing: (code: string) => `aigentrica.json puts the code in ${code}, but the folder does not exist: the panel shows only this folder.`,
   },
 
   check: {

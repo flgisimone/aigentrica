@@ -26,6 +26,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
+import { readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, cardText, codeName, findAgent, introLine, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { createRatings, formMessage, MAX_COMMENT, parseForm, previewText, ratingForm, RATINGS_URL, REMINDER_AFTER_MS, type RatingInput, type Ratings } from "./ratings.ts";
 import { createShare, EVAL_SHARE_URL, evalPreviewText, SHARE_URL, sharePreviewText, type Share } from "./share.ts";
@@ -356,6 +357,16 @@ async function firstCall(): Promise<string | undefined> {
 }
 
 
+// F65-03: in a support folder, aigentrica.json names the code folder; an unusable file only leaves the line out.
+function codeAtStart(): string | undefined {
+  try {
+    const link = readCodeLink(realpathSync(process.cwd()));
+    return link && "path" in link ? link.path : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const server = new McpServer(
   { name: "aigentrica", version: VERSION },
   {
@@ -367,6 +378,7 @@ const server = new McpServer(
       exampleId: all[0]!.agent.id,
       panel: Boolean(panel),
       ratings: Boolean(ratings),
+      code: codeAtStart(),
     }),
   },
 );

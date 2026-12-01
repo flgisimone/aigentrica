@@ -3,9 +3,9 @@
 // or a child process would make the tests fail. The last test checks stderr and the folder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { after, before, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -364,6 +364,28 @@ test("panel on by default, but with the permission model without network or chil
   assert.match(run.stderr, /^aigentrica: pannello non avviato: /);
   const both = spawnSync(process.execPath, [join(import.meta.dirname, "server.ts"), "--lang", "it", "--panel", "--no-panel"], { cwd, input: "", encoding: "utf8" });
   assert.match(both.stderr, /--panel o --no-panel/);
+});
+
+test("from a support folder the instructions say where the code is (F65-03); without aigentrica.json they do not", async () => {
+  const support = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-mcp-support-")));
+  writeFileSync(join(support, "aigentrica.json"), JSON.stringify({ code: relative(support, repo) }));
+  const linked = new Client({ name: "test-appoggio", version: "0" });
+  await linked.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["--permission", `--allow-fs-read=${repo}`, `--allow-fs-read=${support}`, join(import.meta.dirname, "server.ts"), "--lang", "it", "--no-panel"],
+      cwd: support,
+      stderr: "pipe",
+    }),
+  );
+  try {
+    // includes, not a RegExp: on Windows the path has backslashes.
+    assert.ok((linked.getInstructions() ?? "").includes(`Questa è la cartella d'appoggio del metodo (plan/, audit/, agents/): il codice è in ${realpathSync(repo)} (aigentrica.json)`));
+    assert.doesNotMatch(client.getInstructions() ?? "", /cartella d'appoggio/);
+  } finally {
+    await linked.close();
+    rmSync(support, { recursive: true, force: true });
+  }
 });
 
 test("after all the calls: empty stderr, no file in the project folder", () => {

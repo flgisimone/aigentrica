@@ -17,10 +17,10 @@ const sameForm = (markdown: string, lang: Lang) =>
     return link.kind === "term" ? `term:${link.id}` : target;
   });
 
-test("lessons: ten per language, same ids and numbers, unique slugs, the five sections", () => {
+test("lessons: eleven per language, same ids and numbers, unique slugs, the five sections", () => {
   for (const lang of LANGS) {
-    assert.equal(lessons[lang].length, 10, lang);
-    assert.equal(new Set(lessons[lang].map((l) => l.slug)).size, 10, `${lang}: slug ripetuti`);
+    assert.equal(lessons[lang].length, 11, lang);
+    assert.equal(new Set(lessons[lang].map((l) => l.slug)).size, 11, `${lang}: slug ripetuti`);
     for (const lesson of lessons[lang]) assert.deepEqual(lesson.sections.map((s) => s.heading), LESSON_SECTIONS[lang]);
   }
   assert.deepEqual(lessons.en.map((l) => `${l.number}-${l.id}`), lessons.it.map((l) => `${l.number}-${l.id}`));

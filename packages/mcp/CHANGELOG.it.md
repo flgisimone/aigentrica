@@ -2,6 +2,13 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.9.0 — 2026-12-02
+
+### Nuovo
+- `init` scrive in `.claude/settings.json` regole `permissions.ask` di Claude Code per `git push`, `git merge`, `gh pr merge`, `npm publish` e `vercel`: Claude Code chiede il sì dell'utente prima di lanciarli, qualunque cosa ricordi il modello. Con `--existing` e un file delle impostazioni già presente si aggiungono solo le regole mancanti in fondo a `permissions.ask`, conservando il resto, i rientri e i fine riga; `--no-confirm` le lascia fuori. Con `--for` stanno accanto a `additionalDirectories`. F69.
+- `check` segnala una quinta contraddizione: una fase `completata` con la sezione delle verifiche («Verifiche», «Checks», o le forme più vecchie «Esito», «Outcome», «Verifica») assente, vuota o senza un comando fra backtick con il suo esito sulla stessa riga. F69.
+- Impara: lezione 11, «Modello, harness e metodo», e il termine «Harness» nel glossario.
+
 ## 1.8.0 — 2026-12-01
 
 ### Cambiato

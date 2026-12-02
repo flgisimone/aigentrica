@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { AGENTS_DIR, subagentsDir } from "./catalog.ts";
-import { existingFiles, projectFiles, reminderCommand, subagentProject } from "./init.ts";
+import { CONFIRM_RULES, existingFiles, projectFiles, reminderCommand, subagentProject } from "./init.ts";
 import { checkProject } from "./check.ts";
 import { readPlan } from "./project.ts";
 import { VERSION } from "./prompt.ts";
@@ -182,11 +182,11 @@ test("reminder (F39-01): UserPromptSubmit hook in .claude/settings.json, which p
     const out = spawnSync(command, { shell: true, encoding: "utf8" });
     assert.equal(out.stdout.trim(), TEXTS[lang].init.reminder, lang);
   }
-  assert.ok(!projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false).has(".claude/settings.json"));
+  assert.equal(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false).get(".claude/settings.json")!).hooks, undefined);
   assert.throws(() => reminderCommand("l'agente"), /shell characters/);
   const result = init("senza-promemoria", "--no-reminder");
   assert.equal(result.status, 0, result.stderr);
-  assert.throws(() => readFileSync(join(tmp, "senza-promemoria", ".claude", "settings.json")));
+  assert.equal(JSON.parse(readFileSync(join(tmp, "senza-promemoria", ".claude", "settings.json"), "utf8")).hooks, undefined);
 });
 
 test("reminder (F44-08): creates settings.json or adds the hook keeping the rest, only once; an unreadable file stays as it is", () => {
@@ -233,17 +233,61 @@ test("reminder (F44-08): creates settings.json or adds the hook keeping the rest
   }
 });
 
-test("init --existing with .claude/settings.json already there: it does not touch it and says how to add the reminder", () => {
+test("init --existing with .claude/settings.json already there: it does not add the reminder and says how to", () => {
   const dir = join(tmp, "con-impostazioni");
   mkdirSync(join(dir, ".claude"), { recursive: true });
   writeFileSync(join(dir, ".claude", "settings.json"), "{}\n");
   const result = init("con-impostazioni", "--existing");
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Il promemoria non è stato aggiunto.+npx @aigentrica\/mcp reminder/);
-  assert.equal(readFileSync(join(dir, ".claude", "settings.json"), "utf8"), "{}\n");
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8")), { permissions: { ask: CONFIRM_RULES } }, "only the confirmation rules (F69-01)");
   const fresh = init("con-hook", "--existing");
   assert.doesNotMatch(fresh.stdout, /promemoria non è stato aggiunto/);
   assert.match(readFileSync(join(tmp, "con-hook", ".claude", "settings.json"), "utf8"), /UserPromptSubmit/);
+});
+
+test("confirmations (F69-01): permissions.ask with the irreversible actions in a new project; --no-confirm leaves them out", () => {
+  for (const lang of ["it", "en"] as const) {
+    const settings = JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", lang).get(".claude/settings.json")!);
+    assert.deepEqual(settings.permissions, { ask: CONFIRM_RULES }, lang);
+  }
+  for (const rule of ["git push", "git merge", "gh pr merge", "npm publish", "vercel"]) assert.ok(CONFIRM_RULES.includes(`Bash(${rule}:*)`), rule);
+  const onlyReminder = JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, true, false).get(".claude/settings.json")!);
+  assert.equal(onlyReminder.permissions, undefined);
+  assert.deepEqual(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, true).get(".claude/settings.json")!), { permissions: { ask: CONFIRM_RULES } });
+  assert.ok(!projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, false).has(".claude/settings.json"));
+  assert.equal(init("senza-conferme", "--no-confirm").status, 0);
+  assert.equal(JSON.parse(readFileSync(join(tmp, "senza-conferme", ".claude", "settings.json"), "utf8")).permissions, undefined);
+});
+
+test("confirmations (F69-01): init --existing merges the missing rules into settings.json, keeping the rest and its style", () => {
+  const file = (dir: string) => join(tmp, dir, ".claude", "settings.json");
+  const prepare = (dir: string, text: string) => {
+    mkdirSync(join(tmp, dir, ".claude"), { recursive: true });
+    writeFileSync(file(dir), text);
+  };
+  const before = { permissions: { allow: ["Bash(ls)"], ask: ["Bash(git push:*)", "Bash(rm:*)"], deny: ["Read(.env)"] }, hooks: { Stop: [] } };
+  prepare("conf-pieno", JSON.stringify(before, null, "\t").replace(/\n/g, "\r\n"));
+  let result = init("conf-pieno", "--existing");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /aggiunte 4 regole di conferma/);
+  const expected = { ...before, permissions: { ...before.permissions, ask: ["Bash(git push:*)", "Bash(rm:*)", ...CONFIRM_RULES.slice(1)] } };
+  assert.equal(readFileSync(file("conf-pieno"), "utf8"), JSON.stringify(expected, null, "\t").replace(/\n/g, "\r\n"), "same indentation and line endings, no final newline added");
+  // A second run finds them all and changes nothing.
+  result = init("conf-pieno", "--existing");
+  assert.match(result.stdout, /già in \.claude\/settings\.json/);
+  // An unreadable or out-of-shape file stays as it is, and init still succeeds.
+  for (const text of ["{ rotto", '{"permissions": []}', '{"permissions": {"ask": "Bash(x)"}}']) {
+    prepare("conf-rotto", text);
+    result = init("conf-rotto", "--existing");
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /non l'ho toccato e le regole di conferma non sono state aggiunte/, text);
+    assert.equal(readFileSync(file("conf-rotto"), "utf8"), text);
+  }
+  prepare("conf-no", "{}\n");
+  result = init("conf-no", "--existing", "--no-confirm");
+  assert.doesNotMatch(result.stdout, /regole di conferma/);
+  assert.equal(readFileSync(file("conf-no"), "utf8"), "{}\n");
 });
 
 /** Every file and folder under `dir`, .git included, with the contents: the code tree before and after init --for. */
@@ -278,7 +322,7 @@ test("init --for (F65-01/02): support folder with git, link, import and access; 
     const support = join(tmp, `${name}-piano`);
     const read = (file: string) => readFileSync(join(support, file), "utf8");
     assert.deepEqual(JSON.parse(read("aigentrica.json")), { code: `../${name}` });
-    assert.deepEqual(JSON.parse(read(".claude/settings.json")).permissions, { additionalDirectories: [`../${name}`] });
+    assert.deepEqual(JSON.parse(read(".claude/settings.json")).permissions, { ask: CONFIRM_RULES, additionalDirectories: [`../${name}`] });
     assert.ok(JSON.parse(read(".claude/settings.json")).hooks.UserPromptSubmit, "the reminder as today");
     assert.equal(read("CLAUDE.md"), imported ? `@AGENTS.md\n${imported}\n` : "@AGENTS.md\n");
     assert.match(read("plan/README.md"), new RegExp(`^# Piano di ${name}\\n\\nIl codice è in \`\\.\\./${name}\``));

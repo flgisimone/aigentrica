@@ -21,8 +21,9 @@ function project(files: Record<string, string>): string {
 }
 
 const README = (rows: string) => `# Piano\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n${rows}\n`;
-const PHASE = (backlog: string, done = "") =>
-  `# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| # | Attività | Priorità |\n|---|---|---|\n${backlog}\n\n## Fatto\n\n${done}\n`;
+const CHECKS = "## Verifiche\n\n- `npm run verify`: 10/10.\n";
+const PHASE = (backlog: string, done = "", checks = CHECKS) =>
+  `# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| # | Attività | Priorità |\n|---|---|---|\n${backlog}\n\n## Fatto\n\n${done}\n\n${checks}`;
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 const where = (issues: Issue[]) => issues.map(formatIssue);
 
@@ -89,7 +90,7 @@ test("malformed plan: every error with file, line and cause", () => {
 test("backlog without a Priority column (old phases): the priority is not checked", () => {
   const root = project({
     "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | completata |"),
-    "plan/01-uno.md": "# F1\n\n**Obiettivo**: x.\n\n## Backlog\n\n| ID | Attività | Repository |\n|---|---|---|\n| F1-01 | A | sito |\n",
+    "plan/01-uno.md": "# F1\n\n**Obiettivo**: x.\n\n## Backlog\n\n| ID | Attività | Repository |\n|---|---|---|\n| F1-01 | A | sito |\n\n## Verifica\n\n`npm test` verde.\n",
   });
   assert.deepEqual(checkProject(root), []);
 });
@@ -131,6 +132,27 @@ test("contradictions: both places are reported, without choosing", () => {
 });
 
 // F63: a challenge lives in the challenged finding; a closed finding with an open challenge shows both positions.
+test("checks (F69-02): a completed phase without checks, with an empty section or without a command and its outcome", () => {
+  const phase = (checks: string, status = "completata") =>
+    checkProject(project({ "plan/README.md": README(`| F1 | [01-uno.md](01-uno.md) | Uno | ${status} |`), "plan/01-uno.md": PHASE("| F1-01 | A | P1 |", "", checks) }));
+  // Accepted: the headings in both languages and the older forms, with a date; outcomes as words, counts or the review.
+  for (const checks of [
+    CHECKS,
+    "## Checks\n\n- `npm run verify` passed.\n",
+    "## Esito (2026-12-02)\n\n| F1-01 | `verify:e2e` 59 passati |\n",
+    "## Outcome\n\nCode Reviewer on `git diff`: APPROVE.\n",
+    "## Verifiche\n\n- `npm run verify:e2e`: 1 fallito per timeout.\n",
+  ]) assert.deepEqual(phase(checks), [], checks);
+  // Reported as contradictions, at the section when there is one.
+  const messages = (checks: string) => phase(checks).map((i) => `${i.kind} ${formatIssue(i)}`);
+  assert.deepEqual(messages(""), ["contradiction plan/01-uno.md: la fase F1 è completata (plan/README.md:7), ma non ha la sezione «Verifiche» con i comandi eseguiti e il loro esito."]);
+  for (const checks of ["## Verifiche\n\n", "## Verifiche\n\ntutto ok.\n", "## Verifiche\n\n- `npm run verify`\n", "## Verifiche\n\n- `npm run verify`\n- tutto superato.\n"]) {
+    assert.deepEqual(messages(checks), [`contradiction plan/01-uno.md:15: la fase F1 è completata (plan/README.md:7), ma «Verifiche» non riporta un comando fra backtick con il suo esito (es. \`npm run verify\`: 120/120).`], checks);
+  }
+  // A phase not completed is not checked.
+  assert.deepEqual(phase("", "in corso"), []);
+});
+
 test("challenges: valid in both languages, open on a closed finding is a contradiction, decided without who is an error", () => {
   const root = project({
     "audit/a/it.json": json({

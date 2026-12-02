@@ -69,3 +69,6 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F63 | orchestration |
 | F65 | no new concept |
 | F66 | no new concept |
+| F67 | no new concept |
+| F68 | no new concept |
+| F69 | harness |

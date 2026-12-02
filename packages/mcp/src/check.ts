@@ -25,6 +25,12 @@ export const formatIssue = (issue: Issue) => `${issue.file}${issue.line ? `:${is
 
 const COMPLETED = new Set(["completata", "completed"]);
 const SAFE_FILE = /^[\w.-]+\.md$/;
+// F69-02: where a completed phase records its checks. «Verifica» (F49) and «Esito»/«Outcome» (since F57) are older
+// forms of the same section; the heading may carry a date, «## Esito (2026-12-02)».
+const CHECKS_HEADING = /^## (?:Verifiche|Verifica|Checks|Esito|Outcome)\b/;
+// The outcome of a command: passed or failed, a count «253/253» or «82 test», the Code Reviewer's outcome.
+// ponytail: words in Italian and English only, like the headings; another language needs its own words here.
+const CHECK_OUTCOME = /\b(?:verd[ei]|green|superat[oi]|passat[oi]|passed|pass|fallit[oi]|failed|fail|ok|APPROVE|REQUEST_CHANGES|COMMENT|\d+\s*\/\s*\d+|\d+ (?:test|tests|passed|passati))\b/i;
 
 // A file that does not exist is information (missing plan, phase without a file); one that exists but cannot be read is
 // an error. With the Node permission model (`--permission` without `--allow-fs-read` for the folder) a missing file
@@ -64,6 +70,7 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   }
   const lines = text.split("\n");
   const error = (message: string, line?: number) => issues.push({ file: path, line, message, kind: "error" });
+  if (COMPLETED.has(phaseState(phase.status))) checkChecks(lines, path, phase, issues);
   if (!/^# .+/m.test(text)) error(T.check.noTitle);
   if (!/^\*\*(?:Obiettivo|Goal)\*\*:\s*\S/m.test(text)) error(T.check.noGoal);
   const backlog = tableAt(lines, HEADINGS.backlog);
@@ -89,6 +96,21 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
       issues.push({ file: path, line, message: T.check.openP0(id, phase.id, phase.line), kind: "contradiction" });
     }
   }
+}
+
+/**
+ * Contradiction (F69-02): the phase says it is completed and its checks are missing, empty or without a command between
+ * backticks next to its outcome on the same line. Whether the command really ran is not knowable from the file.
+ */
+function checkChecks(lines: readonly string[], path: string, phase: { id: string; line: number }, issues: Issue[]) {
+  const starts = lines.flatMap((line, i) => (CHECKS_HEADING.test(line.trim()) ? [i] : []));
+  const body = starts.flatMap((start) => {
+    const end = lines.findIndex((line, i) => i > start && line.startsWith("## "));
+    return lines.slice(start + 1, end === -1 ? undefined : end);
+  });
+  if (body.some((line) => /`[^`]+`/.test(line) && CHECK_OUTCOME.test(line))) return;
+  const message = starts.length === 0 ? T.check.noChecks(phase.id, phase.line) : T.check.checksNoOutcome(phase.id, phase.line);
+  issues.push({ file: path, line: starts[0] === undefined ? undefined : starts[0] + 1, message, kind: "contradiction" });
 }
 
 function checkPlan(root: string, issues: Issue[]) {

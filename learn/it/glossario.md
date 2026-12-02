@@ -176,3 +176,8 @@ L'elenco delle attività di una fase, ciascuna con un identificativo e una prior
 Id: acceptance-criteria
 
 Le condizioni verificabili che dicono quando una fase o un'attività è fatta.
+
+## Harness
+Id: harness
+
+Il software intorno a un modello che fa girare il ciclo dell'agente, gli dà gli strumenti e fa rispettare cosa può fare; in Claude Code è Claude Code stesso.

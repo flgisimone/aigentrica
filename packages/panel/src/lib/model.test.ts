@@ -47,7 +47,7 @@ const state = (extra: Partial<PanelState> = {}): PanelState => ({
   rating: { notice: "", maxComment: 1000, rated: [] },
   update: null,
   noAgent: false,
-  version: "1.8.0",
+  version: "1.9.0",
   ...extra,
 });
 

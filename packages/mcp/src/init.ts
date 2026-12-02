@@ -1,4 +1,4 @@
-// `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing | --for <code>] [--no-reminder]` (F18, in place of agentic-starter):
+// `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm]` (F18, in place of agentic-starter):
 // creates a project with AIgentrica's governance. It copies starter/ (AGENTS, CONVENTIONS, plan/, audit/, docs/, CI), the
 // package's agents/ and, only with --subagents (F34-05), the subagents of .claude/agents/ with the project name and the
 // server's agent tool as first step; it writes .mcp.json with this package at an exact version and, outside a git
@@ -12,6 +12,9 @@
 // Since F65 `--for <code>` creates a support folder next to the code: the files of --existing, aigentrica.json with the
 // relative path of the code, a CLAUDE.md that imports the code's rules and access to the code in .claude/settings.json.
 // Nothing is written in the code folder.
+// Since F69 `.claude/settings.json` also has `permissions.ask` rules for the irreversible actions (CONFIRM_RULES): Claude
+// Code asks the user before running them, whatever the model remembers. With --existing they are merged into a settings
+// file already there, adding only the missing ones; --no-confirm leaves them out.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -60,8 +63,14 @@ export function reminderCommand(text: string): string {
   return `node -e "console.log('${ascii}')"`;
 }
 
+/**
+ * The actions the user confirms (F69-01), as Claude Code `permissions.ask` rules: pushes, merges, releases and deploys,
+ * which the common rules already put after the user's yes. An `ask` rule wins over an `allow` rule for the same command.
+ */
+export const CONFIRM_RULES = ["Bash(git push:*)", "Bash(git merge:*)", "Bash(gh pr merge:*)", "Bash(npm publish:*)", "Bash(vercel:*)"];
+
 /** The files of the new project, by relative path, with the placeholders already replaced; subagents only with `subagents`. */
-export function projectFiles(name: string, path: string, date: string, platform: NodeJS.Platform = process.platform, lang: Lang = "it", subagents = false, reminder = true): Map<string, string> {
+export function projectFiles(name: string, path: string, date: string, platform: NodeJS.Platform = process.platform, lang: Lang = "it", subagents = false, reminder = true, confirm = true): Map<string, string> {
   const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
   const files = new Map<string, string>();
@@ -82,10 +91,11 @@ export function projectFiles(name: string, path: string, date: string, platform:
   const npx = ["-y", `@aigentrica/mcp@${VERSION}`];
   const server = platform === "win32" ? { command: "cmd", args: ["/c", "npx", ...npx] } : { command: "npx", args: npx };
   files.set(".mcp.json", `${JSON.stringify({ mcpServers: { aigentrica: server } }, null, 2)}\n`);
-  if (reminder) {
-    const hooks = { UserPromptSubmit: [{ hooks: [{ type: "command", command: reminderCommand(TEXTS[lang].init.reminder) }] }] };
-    files.set(".claude/settings.json", `${JSON.stringify({ hooks }, null, 2)}\n`);
-  }
+  const settings = {
+    ...(reminder ? { hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: reminderCommand(TEXTS[lang].init.reminder) }] }] } } : {}),
+    ...(confirm ? { permissions: { ask: CONFIRM_RULES } } : {}),
+  };
+  if (reminder || confirm) files.set(".claude/settings.json", `${JSON.stringify(settings, null, 2)}\n`);
   return files;
 }
 
@@ -113,8 +123,8 @@ export function supportFiles(files: Map<string, string>, code: string, codeDir: 
   const rules = ["AGENTS.md", "CLAUDE.md"].find((file) => existsSync(join(codeDir, file)));
   const imported = rules ? `${code}/${rules}` : null;
   if (imported) out.set("CLAUDE.md", `${out.get("CLAUDE.md") ?? "@AGENTS.md\n"}@${imported}\n`);
-  const settings = JSON.parse(out.get(".claude/settings.json") ?? "{}") as Record<string, unknown>;
-  out.set(".claude/settings.json", `${JSON.stringify({ ...settings, permissions: { additionalDirectories: [code] } }, null, 2)}\n`);
+  const settings = JSON.parse(out.get(".claude/settings.json") ?? "{}") as { permissions?: Record<string, unknown> };
+  out.set(".claude/settings.json", `${JSON.stringify({ ...settings, permissions: { ...settings.permissions, additionalDirectories: [code] } }, null, 2)}\n`);
   out.set("plan/README.md", out.get("plan/README.md")!.replace(/^(# .+\n)/, `$1\n${TEXTS[lang].init.forPlan(code)}\n`));
   return { files: out, imported };
 }
@@ -151,11 +161,36 @@ function summarize(files: string[]): string {
   return [...groups].map(([key, count]) => (key.endsWith("/") ? `${key} (${count})` : key)).join(", ");
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Changes an existing `.claude/settings.json` with `edit`, which returns false if there is nothing to do. A file that is
+ * not a JSON object, or whose parts are not in Claude Code's shape (edit throws), is not touched: `bad` is thrown. The
+ * rewritten file keeps its indentation (the first of the first indented line, 2 spaces if there is none), line endings
+ * and final newline.
+ */
+function editSettings(file: string, bad: string, edit: (settings: Record<string, unknown>) => boolean): boolean {
+  let settings: unknown;
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+    settings = JSON.parse(text);
+    if (!isObject(settings)) throw new Error();
+    if (!edit(settings)) return false;
+  } catch {
+    throw new Error(bad);
+  }
+  const indent = /^([ \t]+)\S/m.exec(text)?.[1] ?? 2;
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const json = JSON.stringify(settings, null, indent).replace(/\n/g, eol);
+  writeFileSync(file, /\r?\n$/.test(text) ? `${json}${eol}` : json);
+  return true;
+}
+
 /**
  * Adds the reminder to `.claude/settings.json` of an existing project (F44-08, `reminder` command): it creates the file
  * if missing, otherwise adds the hook to `hooks.UserPromptSubmit` leaving the rest as it is. If the reminder is already
- * there, in either language, it does not repeat it. A file that is not a JSON object is not touched. The rewritten file
- * keeps its indentation (the first of the first indented line, 2 spaces if there is none), line endings and final newline.
+ * there, in either language, it does not repeat it.
  */
 export function addReminder(dir: string, lang: Lang): "added" | "present" {
   const file = join(dir, ".claude", "settings.json");
@@ -165,29 +200,37 @@ export function addReminder(dir: string, lang: Lang): "added" | "present" {
     writeFileSync(file, `${JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [hook] }] } }, null, 2)}\n`, { flag: "wx" });
     return "added";
   }
-  let settings: unknown;
-  let text: string;
-  try {
-    text = readFileSync(file, "utf8");
-    settings = JSON.parse(text);
-  } catch {
-    throw new Error(T.init.reminderBadSettings);
-  }
-  const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-  if (!isObject(settings)) throw new Error(T.init.reminderBadSettings);
-  const hooks = settings.hooks ?? {};
-  if (!isObject(hooks)) throw new Error(T.init.reminderBadSettings);
-  const groups = hooks.UserPromptSubmit ?? [];
-  if (!Array.isArray(groups)) throw new Error(T.init.reminderBadSettings);
   const ours = new Set(Object.values(TEXTS).map((texts) => reminderCommand(texts.init.reminder)));
-  const present = groups.some((group) => isObject(group) && Array.isArray(group.hooks) && group.hooks.some((h) => isObject(h) && ours.has(String(h.command))));
-  if (present) return "present";
-  settings.hooks = { ...hooks, UserPromptSubmit: [...groups, { hooks: [hook] }] };
-  const indent = /^([ \t]+)\S/m.exec(text)?.[1] ?? 2;
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const json = JSON.stringify(settings, null, indent).replace(/\n/g, eol);
-  writeFileSync(file, /\r?\n$/.test(text) ? `${json}${eol}` : json);
-  return "added";
+  const added = editSettings(file, T.init.reminderBadSettings, (settings) => {
+    const hooks = settings.hooks ?? {};
+    if (!isObject(hooks)) throw new Error();
+    const groups = hooks.UserPromptSubmit ?? [];
+    if (!Array.isArray(groups)) throw new Error();
+    if (groups.some((group) => isObject(group) && Array.isArray(group.hooks) && group.hooks.some((h) => isObject(h) && ours.has(String(h.command))))) return false;
+    settings.hooks = { ...hooks, UserPromptSubmit: [...groups, { hooks: [hook] }] };
+    return true;
+  });
+  return added ? "added" : "present";
+}
+
+/**
+ * Merges CONFIRM_RULES into `permissions.ask` of an existing `.claude/settings.json` (F69-01, init --existing): only the
+ * missing rules, at the end, leaving the rest as it is. Returns how many it added.
+ */
+export function addConfirmRules(file: string): number {
+  let count = 0;
+  editSettings(file, T.init.confirmBadSettings, (settings) => {
+    const permissions = settings.permissions ?? {};
+    if (!isObject(permissions)) throw new Error();
+    const ask = permissions.ask ?? [];
+    if (!Array.isArray(ask)) throw new Error();
+    const missing = CONFIRM_RULES.filter((rule) => !ask.includes(rule));
+    count = missing.length;
+    if (count === 0) return false;
+    settings.permissions = { ...permissions, ask: [...ask, ...missing] };
+    return true;
+  });
+  return count;
 }
 
 /** `aigentrica-mcp reminder [folder]`: the reminder in an existing project; returns the exit code. */
@@ -231,7 +274,7 @@ function codeLink(code: string, dir: string): { real: string; code: string } {
 /** Runs the command; returns the exit code. */
 export function runInit(args: string[]): number {
   try {
-    const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" } }, allowPositionals: true });
+    const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error(T.init.usage);
     if (values.lang !== undefined && !isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
     if (values.for !== undefined && values.existing) throw new Error(T.init.forExisting);
@@ -243,7 +286,7 @@ export function runInit(args: string[]): number {
 
     // The language is already the server's (server.ts reads --lang before init): here it only selects the files.
     // With --for the tokensave index is the code's: PROJECT_PATH (graph_root in AGENTS.md) is the code folder.
-    const all = projectFiles(name, codeDir ?? dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"]);
+    const all = projectFiles(name, codeDir ?? dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"], !values["no-confirm"]);
     const support = link ? supportFiles(existingFiles(all, serverLang), link.code, link.real, serverLang) : null;
     const files = support?.files ?? (values.existing ? existingFiles(all, serverLang) : all);
     const taken = [...files.keys()].filter((file) => existsSync(join(dir, file)));
@@ -254,10 +297,22 @@ export function runInit(args: string[]): number {
       writeFileSync(join(dir, file), text, { flag: "wx" });
     }
 
+    // A settings file already there gets the confirmation rules it lacks; one Claude Code could not read stays as it is.
+    let confirm: string[] = [];
+    if (taken.includes(".claude/settings.json") && !values["no-confirm"]) {
+      try {
+        const added = addConfirmRules(join(dir, ".claude", "settings.json"));
+        confirm = [added > 0 ? T.init.confirmAdded(added) : T.init.confirmPresent];
+      } catch (error) {
+        confirm = [error instanceof Error ? error.message : String(error)];
+      }
+    }
+
     // A user's CLAUDE.md does not import the AGENTS.md just written: say so, without touching it.
     const claude = [
       ...(taken.includes("CLAUDE.md") && !taken.includes("AGENTS.md") ? [T.init.importAgents] : []),
       ...(taken.includes(".claude/settings.json") ? [T.init.reminderSkipped] : []),
+      ...confirm,
     ];
     const lines = support && codeDir
       ? [T.init.forCreated(name, dir, files.size, codeDir), support.imported ? T.init.forImport(support.imported) : T.init.forNoImport, initGit(dir), "", T.init.next, T.init.forStep1(dir), T.init.stepExisting]

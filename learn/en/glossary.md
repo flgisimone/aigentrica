@@ -176,3 +176,8 @@ The list of a phase's tasks, each with an identifier and a priority.
 Id: acceptance-criteria
 
 The checkable conditions that say when a phase or a task is done.
+
+## Harness
+Id: harness
+
+The software around a model that runs the agent's loop, gives it tools and enforces what it may do; in Claude Code, Claude Code itself.

@@ -39,6 +39,8 @@ Here is how the eight blocks are shared:
 
 The guardrails are where a method layer can do more than text. Since phase F69 the `init` command writes Claude Code `permissions.ask` rules for pushes, merges, releases and deploys into `.claude/settings.json`: Claude Code asks for your yes before running them, whatever the model remembers. The code is in [init.ts](../../packages/mcp/src/init.ts). In the same phase the `check` tool learned to report a phase marked completed without checks, that is without a command between backticks and its outcome: a [deterministic check](glossary.md#deterministic-check) of what the agent claims, in [check.ts](../../packages/mcp/src/check.ts). Neither replaces your judgement; both make it harder to skip.
 
+Since phase F73 the two meet. `init` also writes a Claude Code `Stop` hook, which runs `check` each time an answer is about to end: if the plan contradicts itself, for example a phase marked completed without checks, the harness does not let the answer end and hands the model the contradictions with file and line. It blocks once, because a contradiction may not be solvable in that turn: then the model has to tell you which remain. It calls no models and takes about half a second per answer. The rule «run check after writing the plan» stops depending on the model remembering it.
+
 ## Try it
 Open `.claude/settings.json` in a project of yours (or create it) and add a rule that makes Claude Code ask before a push:
 

@@ -1,4 +1,4 @@
-// `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm]` (F18, in place of agentic-starter):
+// `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm] [--no-stop-check]` (F18, in place of agentic-starter):
 // creates a project with AIgentrica's governance. It copies starter/ (AGENTS, CONVENTIONS, plan/, audit/, docs/, CI), the
 // package's agents/ and, only with --subagents (F34-05), the subagents of .claude/agents/ with the project name and the
 // server's agent tool as first step; it writes .mcp.json with this package at an exact version and, outside a git
@@ -15,6 +15,8 @@
 // Since F69 `.claude/settings.json` also has `permissions.ask` rules for the irreversible actions (CONFIRM_RULES): Claude
 // Code asks the user before running them, whatever the model remembers. With --existing they are merged into a settings
 // file already there, adding only the missing ones; --no-confirm leaves them out.
+// Since F73 a `Stop` hook runs `check --hook` at the end of every answer: with contradictions in plan/ or audit/ the
+// answer does not close, once. Merged the same way into a settings file already there; --no-stop-check leaves it out.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -69,8 +71,18 @@ export function reminderCommand(text: string): string {
  */
 export const CONFIRM_RULES = ["Bash(git push:*)", "Bash(git merge:*)", "Bash(gh pr merge:*)", "Bash(npm publish:*)", "Bash(vercel:*)"];
 
+/**
+ * The command of the Stop hook (F73-03): `check --hook` of this package at the exact version, from the npx cache when it
+ * is there (about 0.6 s; 3.5 s the first time, when npx downloads it). The same text in sh, PowerShell and cmd.
+ */
+export const STOP_COMMAND = `npx -y --prefer-offline @aigentrica/mcp@${VERSION} check --hook`;
+// ponytail: 30 s, then Claude Code drops the hook and the answer closes; a first download on a slow network may need more.
+const STOP_HOOK = { type: "command", command: STOP_COMMAND, timeout: 30 };
+// Ours at any version: a project created with an older one already has it.
+const isStopCheck = (hook: unknown) => isObject(hook) && /@aigentrica\/mcp@\S+ check --hook\b/.test(String(hook.command));
+
 /** The files of the new project, by relative path, with the placeholders already replaced; subagents only with `subagents`. */
-export function projectFiles(name: string, path: string, date: string, platform: NodeJS.Platform = process.platform, lang: Lang = "it", subagents = false, reminder = true, confirm = true): Map<string, string> {
+export function projectFiles(name: string, path: string, date: string, platform: NodeJS.Platform = process.platform, lang: Lang = "it", subagents = false, reminder = true, confirm = true, stopCheck = true): Map<string, string> {
   const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
   const files = new Map<string, string>();
@@ -91,11 +103,15 @@ export function projectFiles(name: string, path: string, date: string, platform:
   const npx = ["-y", `@aigentrica/mcp@${VERSION}`];
   const server = platform === "win32" ? { command: "cmd", args: ["/c", "npx", ...npx] } : { command: "npx", args: npx };
   files.set(".mcp.json", `${JSON.stringify({ mcpServers: { aigentrica: server } }, null, 2)}\n`);
+  const hooks = {
+    ...(reminder ? { UserPromptSubmit: [{ hooks: [{ type: "command", command: reminderCommand(TEXTS[lang].init.reminder) }] }] } : {}),
+    ...(stopCheck ? { Stop: [{ hooks: [STOP_HOOK] }] } : {}),
+  };
   const settings = {
-    ...(reminder ? { hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: reminderCommand(TEXTS[lang].init.reminder) }] }] } } : {}),
+    ...(reminder || stopCheck ? { hooks } : {}),
     ...(confirm ? { permissions: { ask: CONFIRM_RULES } } : {}),
   };
-  if (reminder || confirm) files.set(".claude/settings.json", `${JSON.stringify(settings, null, 2)}\n`);
+  if (reminder || confirm || stopCheck) files.set(".claude/settings.json", `${JSON.stringify(settings, null, 2)}\n`);
   return files;
 }
 
@@ -233,6 +249,22 @@ export function addConfirmRules(file: string): number {
   return count;
 }
 
+/**
+ * Adds the Stop hook (F73-03, init --existing and --for) to `hooks.Stop` of an existing `.claude/settings.json`, leaving
+ * the rest as it is; not if it is already there, at any version. Returns whether it added it.
+ */
+export function addStopCheck(file: string): boolean {
+  return editSettings(file, T.init.stopCheckBadSettings, (settings) => {
+    const hooks = settings.hooks ?? {};
+    if (!isObject(hooks)) throw new Error();
+    const groups = hooks.Stop ?? [];
+    if (!Array.isArray(groups)) throw new Error();
+    if (groups.some((group) => isObject(group) && Array.isArray(group.hooks) && group.hooks.some(isStopCheck))) return false;
+    settings.hooks = { ...hooks, Stop: [...groups, { hooks: [STOP_HOOK] }] };
+    return true;
+  });
+}
+
 /** `aigentrica-mcp reminder [folder]`: the reminder in an existing project; returns the exit code. */
 export function runReminder(args: string[]): number {
   try {
@@ -274,7 +306,7 @@ function codeLink(code: string, dir: string): { real: string; code: string } {
 /** Runs the command; returns the exit code. */
 export function runInit(args: string[]): number {
   try {
-    const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" } }, allowPositionals: true });
+    const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" }, "no-stop-check": { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error(T.init.usage);
     if (values.lang !== undefined && !isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
     if (values.for !== undefined && values.existing) throw new Error(T.init.forExisting);
@@ -286,7 +318,7 @@ export function runInit(args: string[]): number {
 
     // The language is already the server's (server.ts reads --lang before init): here it only selects the files.
     // With --for the tokensave index is the code's: PROJECT_PATH (graph_root in AGENTS.md) is the code folder.
-    const all = projectFiles(name, codeDir ?? dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"], !values["no-confirm"]);
+    const all = projectFiles(name, codeDir ?? dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"], !values["no-confirm"], !values["no-stop-check"]);
     const support = link ? supportFiles(existingFiles(all, serverLang), link.code, link.real, serverLang) : null;
     const files = support?.files ?? (values.existing ? existingFiles(all, serverLang) : all);
     const taken = [...files.keys()].filter((file) => existsSync(join(dir, file)));
@@ -305,6 +337,15 @@ export function runInit(args: string[]): number {
         confirm = [added > 0 ? T.init.confirmAdded(added) : T.init.confirmPresent];
       } catch (error) {
         confirm = [error instanceof Error ? error.message : String(error)];
+      }
+    }
+
+    // The same for the Stop hook (F73-03).
+    if (taken.includes(".claude/settings.json") && !values["no-stop-check"]) {
+      try {
+        confirm.push(addStopCheck(join(dir, ".claude", "settings.json")) ? T.init.stopCheckAdded : T.init.stopCheckPresent);
+      } catch (error) {
+        confirm.push(error instanceof Error ? error.message : String(error));
       }
     }
 

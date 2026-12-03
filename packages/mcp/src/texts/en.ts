@@ -497,7 +497,7 @@ export const en: Texts = {
     commit: "Project created with @aigentrica/mcp init",
     commitFailed: "git: commit failed (set user.name and user.email), files left staged on main",
     committed: "git: initial commit on main, develop branch active",
-    usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm]',
+    usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm] [--no-stop-check]',
     forExisting: "--for and --existing do not go together: --for creates a new support folder, next to the code",
     forMissing: (code: string) => `--for: ${code} does not exist or is not a folder`,
     forNested: "--for: the support folder and the code folder must be outside each other (usually siblings)",
@@ -526,6 +526,9 @@ export const en: Texts = {
     confirmAdded: (count: number) => `.claude/settings.json: ${count} confirmation rules added to permissions.ask (push, merge, publish, deploy); the rest is unchanged.`,
     confirmPresent: "The confirmation rules are already in .claude/settings.json: nothing changed.",
     confirmBadSettings: ".claude/settings.json is not a JSON object with permissions.ask in the shape Claude Code uses: I left it untouched, without the confirmation rules (see «Confirmations» in the @aigentrica/mcp README).",
+    stopCheckAdded: ".claude/settings.json: added the Stop hook that runs check at the end of every answer; the rest is unchanged.",
+    stopCheckPresent: "The check Stop hook is already in .claude/settings.json: nothing changed.",
+    stopCheckBadSettings: ".claude/settings.json is not a JSON object with hooks and Stop in the shape Claude Code uses: I left it untouched, without the check hook (see «Check at the end of the answer» in the @aigentrica/mcp README).",
     importAgents: "Your CLAUDE.md was not touched: add a line «@AGENTS.md» so that Claude Code reads AIgentrica's rules.",
     noCommit: "git: no commit, review the new files and add them yourself",
     stepExisting: "  2. ask Claude «Create the project phases from the existing code»: it writes only plan/, stops at the backlog and suggests /clear",
@@ -588,7 +591,10 @@ export const en: Texts = {
     closedChallenged: (id: string, by: string, finding: string, challenge: string) =>
       `finding ${id} is closed but has an open challenge by ${by}. Finding: «${finding}». Challenge: «${challenge}». The director of the department that issued it decides, with the user's confirmation.`,
     sameIdDiffers: (id: string, where: string, fields: string) => `finding ${id} is also in ${where}, with different values in ${fields}.`,
-    usage: "Usage: aigentrica-mcp check [project folder]",
+    usage: "Usage: aigentrica-mcp check [project folder] [--hook]",
+    hookReason: (n: number) =>
+      `check: ${n === 1 ? "1 open contradiction" : `${n} open contradictions`} in plan/ or audit/. Resolve them before closing the answer; if that is not possible in this turn, tell the user which remain and why.`,
+    hookMore: (n: number) => `- and ${n} more: npx @aigentrica/mcp check lists them all.`,
     noDir: (dir: string) => `Folder ${dir} not found.`,
   },
   eval: {

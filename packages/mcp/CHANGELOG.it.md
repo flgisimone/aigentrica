@@ -2,6 +2,15 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.11.0 — 2026-12-03
+
+### Nuovo
+- `check --hook`: legge l'input `Stop` di Claude Code e, con contraddizioni in `plan/` o `audit/`, stampa `{"decision":"block"}` con le contraddizioni e il loro `file:riga` (al massimo dieci), così la risposta non si chiude. Blocca una volta sola per risposta (`stop_hook_active`); errori di formato e guasti non bloccano mai, e il codice di uscita è sempre 0. La cartella è quella indicata, altrimenti `CLAUDE_PROJECT_DIR`, altrimenti il `cwd` dell'input. F73.
+- `init` scrive l'hook `Stop` in `.claude/settings.json`: `npx -y --prefer-offline @aigentrica/mcp@<versione> check --hook`, con un timeout di 30 secondi (circa 0,6 s per risposta dalla cache di npx). Con `--existing` o `--for` e un file di impostazioni già presente lo aggiunge a `hooks.Stop`, tenendo il resto; `--no-stop-check` lo lascia fuori. F73.
+
+### Cambiato
+- Impara: la lezione «Modello, harness e metodo» aggiunge il check alla fine della risposta.
+
 ## 1.10.0 — 2026-12-03
 
 ### Nuovo

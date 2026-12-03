@@ -39,6 +39,8 @@ Ecco come si dividono gli otto blocchi:
 
 I guardrail sono il punto in cui uno strato di metodo può fare più del testo. Dalla fase F69 il comando `init` scrive in `.claude/settings.json` regole `permissions.ask` di Claude Code per push, merge, pubblicazioni e deploy: Claude Code chiede il tuo sì prima di lanciarli, qualunque cosa ricordi il modello. Il codice è in [init.ts](../../packages/mcp/src/init.ts). Nella stessa fase lo strumento `check` ha imparato a segnalare una fase segnata come completata senza verifiche, cioè senza un comando fra backtick con il suo esito: un [controllo deterministico](glossario.md#deterministic-check) di quello che l'agente dichiara, in [check.ts](../../packages/mcp/src/check.ts). Nessuno dei due sostituisce il tuo giudizio; tutti e due rendono più difficile saltarlo.
 
+Dalla fase F73 le due cose si incontrano. `init` scrive anche un hook `Stop` di Claude Code, che lancia `check` ogni volta che una risposta sta per chiudersi: se il piano si contraddice, per esempio una fase segnata come completata senza verifiche, l'harness non lascia chiudere la risposta e passa al modello le contraddizioni con file e riga. Blocca una volta sola, perché una contraddizione può non essere risolvibile in quel turno: allora il modello deve dirti quali restano. Non chiama modelli e costa circa mezzo secondo per risposta. La regola «lancia check dopo aver scritto il piano» smette di dipendere dalla memoria del modello.
+
 ## Prova
 Apri `.claude/settings.json` in un tuo progetto (o crealo) e aggiungi una regola che fa chiedere a Claude Code prima di un push:
 

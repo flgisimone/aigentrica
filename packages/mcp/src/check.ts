@@ -3,7 +3,7 @@
 // the panel reads (project.ts). Two kinds of report: format errors and contradictions between two places in the
 // files, for which both positions are reported without choosing which one holds. No model calls.
 // Used by the `check` command (CI of this repository), the `check` MCP tool and the panel.
-import { readdirSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -391,13 +391,49 @@ export function missingHandoff(summary: string): ("outcome" | "findings" | "ques
   return HANDOFF_PARTS.filter(([, pattern]) => !pattern.test(summary)).map(([part]) => part);
 }
 
-/** The `aigentrica-mcp check [folder]` command: prints the reports; 1 if there are any, 0 if not. */
+// ponytail: at most 10 contradictions in the hook's reason, so a project with many does not flood the context; the
+// count says how many there are and `check` run by hand lists them all.
+const HOOK_MAX = 10;
+
+/**
+ * The Stop hook (F73-02): with contradictions in plan/ or audit/ it asks Claude Code not to close the answer, with the
+ * reason the model reads. Only once (`stopHookActive`: Claude Code is already going on because of a Stop hook), since a
+ * contradiction may not be solvable in that turn. Format errors do not block: `check` by hand and CI report them.
+ */
+export function stopDecision(issues: readonly Issue[], stopHookActive: boolean): string | null {
+  const contradictions = issues.filter((i) => i.kind === "contradiction");
+  if (stopHookActive || contradictions.length === 0) return null;
+  const lines = contradictions.slice(0, HOOK_MAX).map((i) => `- ${formatIssue(i)}`);
+  const more = contradictions.length > HOOK_MAX ? [T.check.hookMore(contradictions.length - HOOK_MAX)] : [];
+  return JSON.stringify({ decision: "block", reason: [T.check.hookReason(contradictions.length), ...lines, ...more].join("\n") });
+}
+
+/**
+ * `check --hook`: reads Claude Code's Stop input on stdin and prints the decision, if any. The folder is the one given,
+ * else the project's (CLAUDE_PROJECT_DIR, then the input's cwd): no shell variable in the command, which stays the same
+ * in sh, PowerShell and cmd. Always exit 0: a failure (unreadable input, missing folder) never blocks the answer.
+ */
+function runHook(dir: string | undefined): number {
+  try {
+    const input: unknown = process.stdin.isTTY ? {} : JSON.parse(readFileSync(0, "utf8") || "{}");
+    const { cwd, stop_hook_active } = (typeof input === "object" && input !== null ? input : {}) as { cwd?: unknown; stop_hook_active?: unknown };
+    const root = realpathSync(dir ?? process.env.CLAUDE_PROJECT_DIR ?? (typeof cwd === "string" ? cwd : "."));
+    const decision = stopDecision(checkProject(root), stop_hook_active === true);
+    if (decision) process.stdout.write(`${decision}\n`);
+  } catch {
+    // Nothing to print: the answer closes as it would without the hook.
+  }
+  return 0;
+}
+
+/** The `aigentrica-mcp check [folder] [--hook]` command: prints the reports; 1 if there are any, 0 if not. */
 export function runCheck(args: string[]): number {
   let dir: string;
   try {
     // The server already read --lang at startup; here it is just accepted.
-    const { positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
+    const { positionals, values } = parseArgs({ args, options: { lang: { type: "string" }, hook: { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error("troppe cartelle");
+    if (values.hook) return runHook(positionals[0]);
     dir = positionals[0] ?? ".";
   } catch {
     process.stderr.write(`${T.check.usage}\n`);

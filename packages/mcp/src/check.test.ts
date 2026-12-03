@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { checkProject, checkText, formatIssue, missingHandoff, type Issue } from "./check.ts";
+import { checkProject, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
 
 const dirs: string[] = [];
 after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -226,4 +226,42 @@ test("the check command: 0 without problems, 1 with problems, 2 with wrong argum
   const denied = spawnSync(process.execPath, ["--permission", `--allow-fs-read=${join(import.meta.dirname, "..", "..", "..")}`, server, "check", project({}), "--lang", "it"], { encoding: "utf8" });
   assert.equal(denied.status, 2);
   assert.match(denied.stderr, /non si può leggere: accesso negato dal permission model di Node/);
+});
+
+test("the Stop hook (F73-02): blocks once on contradictions, never on format errors or failures, always exit 0", () => {
+  const server = join(import.meta.dirname, "server.ts");
+  const contradiction = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | completata |"),
+    "plan/01-uno.md": PHASE("| F1-01 | A | P0 |"),
+  });
+  const formatOnly = project({ "plan/README.md": "# Piano\n" });
+  const hook = (input: unknown, ...args: string[]) => {
+    const env = { ...process.env };
+    delete env.CLAUDE_PROJECT_DIR;
+    return spawnSync(process.execPath, [server, "check", "--hook", ...args, "--lang", "it"], { encoding: "utf8", input: typeof input === "string" ? input : JSON.stringify(input), env });
+  };
+  // The folder comes from the input's cwd, as Claude Code sends it.
+  const blocked = hook({ hook_event_name: "Stop", cwd: contradiction, stop_hook_active: false });
+  assert.equal(blocked.status, 0, blocked.stderr);
+  const decision = JSON.parse(blocked.stdout);
+  assert.equal(decision.decision, "block");
+  assert.equal(decision.reason, "check: 1 contraddizione aperta in plan/ o audit/. Risolvile prima di chiudere la risposta; se in questo turno non si può, di' all'utente quali restano e perché.\n- plan/01-uno.md:9: la fase F1 è completata (plan/README.md:7), ma l'attività P0 F1-01 non è in «Fatto».");
+  // Once: Claude Code is already going on because of the hook.
+  for (const result of [
+    hook({ cwd: contradiction, stop_hook_active: true }),
+    hook({ cwd: formatOnly }),
+    hook("non è JSON", contradiction),
+    hook({ cwd: join(tmpdir(), "aigentrica-non-esiste") }),
+  ]) {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, "");
+  }
+  // The folder given wins over the input's.
+  assert.equal(JSON.parse(hook({ cwd: formatOnly }, contradiction).stdout).decision, "block");
+  // Many contradictions: the first ten and how many more.
+  const many: Issue[] = Array.from({ length: 12 }, (_, i) => ({ file: "plan/01-uno.md", line: i + 1, message: "x", kind: "contradiction" }));
+  const reason: string = JSON.parse(stopDecision(many, false)!).reason;
+  assert.equal(reason.split("\n").length, 12);
+  assert.match(reason, /e altre 2: npx @aigentrica\/mcp check/);
+  assert.equal(stopDecision([{ file: "plan/README.md", message: "x", kind: "error" }], false), null);
 });

@@ -501,7 +501,7 @@ export const it = {
     commit: "Progetto creato con @aigentrica/mcp init",
     commitFailed: "git: commit non riuscito (configura user.name e user.email), file lasciati in stage su main",
     committed: "git: commit iniziale su main, branch develop attivo",
-    usage: 'uso: aigentrica-mcp init [cartella] [--name "Nome"] [--lang it|en] [--subagents] [--existing | --for <codice>] [--no-reminder] [--no-confirm]',
+    usage: 'uso: aigentrica-mcp init [cartella] [--name "Nome"] [--lang it|en] [--subagents] [--existing | --for <codice>] [--no-reminder] [--no-confirm] [--no-stop-check]',
     forExisting: "--for e --existing non vanno insieme: --for crea una cartella d'appoggio nuova, accanto al codice",
     forMissing: (code: string) => `--for: ${code} non esiste o non è una cartella`,
     forNested: "--for: la cartella d'appoggio e quella del codice devono stare una fuori dall'altra (di solito sorelle)",
@@ -530,6 +530,9 @@ export const it = {
     confirmAdded: (count: number) => `.claude/settings.json: aggiunte ${count} regole di conferma in permissions.ask (push, merge, pubblicazione, deploy); il resto è invariato.`,
     confirmPresent: "Le regole di conferma sono già in .claude/settings.json: nulla di cambiato.",
     confirmBadSettings: ".claude/settings.json non è un oggetto JSON con permissions.ask nella forma di Claude Code: non l'ho toccato e le regole di conferma non sono state aggiunte (vedi «Conferme» nel README di @aigentrica/mcp).",
+    stopCheckAdded: ".claude/settings.json: aggiunto l'hook Stop che fa girare check alla fine di ogni risposta; il resto è invariato.",
+    stopCheckPresent: "L'hook Stop di check è già in .claude/settings.json: nulla di cambiato.",
+    stopCheckBadSettings: ".claude/settings.json non è un oggetto JSON con hooks e Stop nella forma di Claude Code: non l'ho toccato e l'hook di check non è stato aggiunto (vedi «Check alla fine della risposta» nel README di @aigentrica/mcp).",
     importAgents: "Il tuo CLAUDE.md non è stato toccato: aggiungi una riga «@AGENTS.md» perché Claude Code legga le regole di AIgentrica.",
     noCommit: "git: nessun commit, i file nuovi sono da rivedere e da aggiungere tu",
     stepExisting: "  2. chiedi a Claude «Crea le fasi del progetto dal codice esistente»: scrive solo plan/, si ferma al backlog e propone /clear",
@@ -593,7 +596,10 @@ export const it = {
     closedChallenged: (id: string, by: string, finding: string, challenge: string) =>
       `il rilievo ${id} è chiuso ma ha una contestazione aperta di ${by}. Rilievo: «${finding}». Contestazione: «${challenge}». La decide il direttore del reparto che l'ha emesso, con la conferma dell'utente.`,
     sameIdDiffers: (id: string, where: string, fields: string) => `il rilievo ${id} c'è anche in ${where}, con valori diversi in ${fields}.`,
-    usage: "Uso: aigentrica-mcp check [cartella del progetto]",
+    usage: "Uso: aigentrica-mcp check [cartella del progetto] [--hook]",
+    hookReason: (n: number) =>
+      `check: ${n === 1 ? "1 contraddizione aperta" : `${n} contraddizioni aperte`} in plan/ o audit/. Risolvile prima di chiudere la risposta; se in questo turno non si può, di' all'utente quali restano e perché.`,
+    hookMore: (n: number) => `- e altre ${n}: npx @aigentrica/mcp check le elenca tutte.`,
     noDir: (dir: string) => `Non trovo la cartella ${dir}.`,
   },
   eval: {

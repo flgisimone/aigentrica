@@ -2,6 +2,15 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.12.0 — 2026-12-03
+
+### Added
+- The phase file can name its GitHub issue with an optional «**Issue**: #12» line or with the full address of the issue. The panel shows it as a link under the goal of the phase in progress: for «#12» it builds the address from the `origin` remote of the code repository (the one in `aigentrica.json`, if any), without network and without calling GitHub; without a GitHub `origin` it shows «#12» as text. `check` reports a value in another form. F74.
+
+### Changed
+- `init` template: CONVENTIONS §2.6 explains the «Issue» field and parallel work with `claude --worktree`, one session per worktree, with the limits (panel and index per folder); the `gitignore` ignores `.claude/worktrees/`; `plan/00-base.md` has the field in a comment. F74.
+- Learn: the «Working in phases» lesson adds the phase's issue and parallel work.
+
 ## 1.11.0 — 2026-12-03
 
 ### Added

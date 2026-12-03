@@ -121,6 +121,8 @@ export const it: Texts = {
   openPhase: "Fase in corso",
   noOpenPhase: "Nessuna fase in corso: tutte le fasi sono completate, sospese o da aprire.",
   goal: "Obiettivo",
+  issue: "Issue",
+  issueLink: (label) => `${label} su GitHub (si apre in una nuova scheda)`,
   backlog: "Backlog",
   tasksProgress: (done, total) => `${done} attività fatte su ${total}`,
   taskHead: ["Attività", "Descrizione", "Priorità", "Stato"],

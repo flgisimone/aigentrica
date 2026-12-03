@@ -579,6 +579,7 @@ export const it = {
     missingPhaseFile: (file: string, id: string) => `non trovo plan/${file}, il file della fase ${id}.`,
     noTitle: "manca il titolo «# …».",
     noGoal: "manca la riga «**Obiettivo**: …».",
+    badIssue: "la riga «**Issue**: …» vuole «#12» o l'indirizzo completo di un'issue di GitHub (https://github.com/proprietario/repository/issues/12).",
     noBacklog: "manca la sezione «## Backlog» con la tabella (# | Attività | Priorità).",
     taskNoId: "riga del backlog senza id dell'attività.",
     taskPriority: (id: string) => `l'attività ${id} non ha una priorità P0–P3.`,

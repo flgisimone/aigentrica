@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject } from "./check.ts";
-import { readCodeLink, readGit, readPlan, readProject } from "./project.ts";
+import { readCodeLink, readGit, readGitHubRepo, readPlan, readProject } from "./project.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-project-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-outside-")));
@@ -85,6 +86,7 @@ test("phases, open phase with backlog and criteria, findings from phases and aud
     id: "F1",
     title: "F1 — Prima",
     goal: "fare la prima cosa.",
+    issue: null,
     status: "aperta",
     tasks: [
       { id: "F1-01", task: "Scrivere `a`", priority: "P1", done: true },
@@ -147,4 +149,36 @@ test("aigentrica.json (F65-03): fixed schema, path relative to the folder and re
   const broken = await readProject(support);
   assert.equal(broken.code, null);
   assert.match(broken.codeNotice!, /il pannello mostra solo questa cartella/);
+});
+
+test("issue (F74): «#12» links to the GitHub origin of the code repository, without network; an address stays as written", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-issue-")));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+  const phase = (issue: string) => {
+    mkdirSync(join(dir, "plan"), { recursive: true });
+    writeFileSync(join(dir, "plan", "README.md"), "## Fasi\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | [01-uno.md](01-uno.md) | Uno | aperta |\n");
+    writeFileSync(join(dir, "plan", "01-uno.md"), `# F1\n\n**Obiettivo**: x.\n${issue}\n`);
+  };
+  phase("**Issue**: #12");
+  assert.deepEqual((await readProject(dir)).openPhase!.issue, { label: "#12", url: null }, "not a git repository: text without a link");
+  git("init", "-q");
+  const remotes: [string, string | null][] = [
+    ["git@github.com:owner/repo.git", "https://github.com/owner/repo"],
+    ["ssh://git@github.com/owner/repo", "https://github.com/owner/repo"],
+    ["https://user:token@github.com/owner/my.repo.git", "https://github.com/owner/my.repo"],
+    ["https://gitlab.com/owner/repo.git", null],
+    ["https://github.com.evil.example/owner/repo", null],
+  ];
+  git("remote", "add", "origin", remotes[0]![0]);
+  for (const [remote, repo] of remotes) {
+    git("remote", "set-url", "origin", remote);
+    assert.equal(await readGitHubRepo(dir), repo, remote);
+  }
+  git("remote", "set-url", "origin", remotes[0]![0]);
+  assert.deepEqual((await readProject(dir)).openPhase!.issue, { label: "#12", url: "https://github.com/owner/repo/issues/12" });
+  phase("**Issue**: https://github.com/other/place/issues/3");
+  assert.deepEqual((await readProject(dir)).openPhase!.issue, { label: "other/place#3", url: "https://github.com/other/place/issues/3" });
+  phase("**Issue**: 12");
+  assert.equal((await readProject(dir)).openPhase!.issue, null, "an invalid value is not shown (check reports it)");
 });

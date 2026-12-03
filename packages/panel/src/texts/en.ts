@@ -124,6 +124,8 @@ export const en = {
   openPhase: "Phase in progress",
   noOpenPhase: "No phase in progress: all phases are completed, on hold or to open.",
   goal: "Goal",
+  issue: "Issue",
+  issueLink: (label: string) => `${label} on GitHub (opens in a new tab)`,
   backlog: "Backlog",
   tasksProgress: (done: number, total: number) => `${done} of ${total} tasks done`,
   taskHead: ["Task", "Description", "Priority", "Status"],

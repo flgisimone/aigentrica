@@ -574,6 +574,7 @@ export const en: Texts = {
     missingPhaseFile: (file: string, id: string) => `plan/${file} not found, the file of phase ${id}.`,
     noTitle: "the «# …» title is missing.",
     noGoal: "the «**Goal**: …» line is missing.",
+    badIssue: "the «**Issue**: …» line takes «#12» or the full address of a GitHub issue (https://github.com/owner/repository/issues/12).",
     noBacklog: "the «## Backlog» section with its table (# | Task | Priority) is missing.",
     taskNoId: "backlog row without a task id.",
     taskPriority: (id: string) => `task ${id} has no P0–P3 priority.`,

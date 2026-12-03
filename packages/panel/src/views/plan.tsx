@@ -1,17 +1,18 @@
-// Plan (F66-08): the phase in progress with goal, progress, backlog, criteria and the link to its open findings
+// Plan (F66-08): the phase in progress with goal, its GitHub issue (F74), progress, backlog, criteria and the link to its open findings
 // (F66-IA-06); all phases with the current one marked.
 import { CheckIcon } from "lucide-react";
 import { Empty, Inline, LoadingRows, PriorityBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { t } from "@/lib/i18n";
 import { isCompleted, splitPriority, type PanelState } from "@/lib/model";
 import { href } from "@/lib/route";
+import { cn } from "@/lib/utils";
 
 function OpenPhase({ state }: { state: PanelState }) {
   const open = state.project.openPhase;
@@ -44,6 +45,21 @@ function OpenPhase({ state }: { state: PanelState }) {
             <h3 className="eyebrow">{t.goal}</h3>
             <p>
               <Inline text={open.goal} />
+            </p>
+          </section>
+        )}
+        {open.issue && (
+          <section className="flex flex-col gap-1">
+            <h3 className="eyebrow">{t.issue}</h3>
+            <p>
+              {open.issue.url ? (
+                // A plain <a> with the link style: Button with render would give it role="button".
+                <a href={open.issue.url} target="_blank" rel="noreferrer" className={cn(buttonVariants({ variant: "link" }), "h-auto px-0")}>
+                  {t.issueLink(open.issue.label)}
+                </a>
+              ) : (
+                open.issue.label
+              )}
             </p>
           </section>
         )}

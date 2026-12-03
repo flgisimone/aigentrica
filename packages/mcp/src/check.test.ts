@@ -87,6 +87,19 @@ test("malformed plan: every error with file, line and cause", () => {
   assert.deepEqual(where(checkProject(project({ "plan/README.md": "# Piano\n" }))), ["plan/README.md: manca la tabella «## Fasi» (Fase | File | Contenuto | Stato)."]);
 });
 
+test("issue (F74): «#12» or a GitHub issue address; any other value is an error with its line", () => {
+  const phase = (issue: string) => PHASE("| F1-01 | A | P1 |").replace("**Obiettivo**: fare.\n", `**Obiettivo**: fare.\n**Issue**: ${issue}\n`);
+  const readme = README("| F1 | [01-uno.md](01-uno.md) | Uno | da fare |");
+  for (const issue of ["#12", "https://github.com/owner/repo.name/issues/7 "]) {
+    assert.deepEqual(checkProject(project({ "plan/README.md": readme, "plan/01-uno.md": phase(issue) })), [], issue);
+  }
+  for (const issue of ["12", "", "https://gitlab.com/o/r/issues/1", "https://github.com/o/r/pull/1", "#12 e #13"]) {
+    assert.deepEqual(where(checkProject(project({ "plan/README.md": readme, "plan/01-uno.md": phase(issue) }))), [
+      "plan/01-uno.md:4: la riga «**Issue**: …» vuole «#12» o l'indirizzo completo di un'issue di GitHub (https://github.com/proprietario/repository/issues/12).",
+    ], issue);
+  }
+});
+
 test("backlog without a Priority column (old phases): the priority is not checked", () => {
   const root = project({
     "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | completata |"),

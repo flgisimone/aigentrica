@@ -153,6 +153,31 @@ test("checks (F69-02): a completed phase without checks, with an empty section o
   assert.deepEqual(phase("", "in corso"), []);
 });
 
+test("retrospective (F72-02): empty on a completed phase is a contradiction; missing, filled or on an open phase is fine", () => {
+  const phase = (retro: string, status = "completata") =>
+    checkProject(project({ "plan/README.md": README(`| F1 | [01-uno.md](01-uno.md) | Uno | ${status} |`), "plan/01-uno.md": PHASE("| F1-01 | A | P1 |", "", `${CHECKS}\n${retro}`) }));
+  for (const retro of ["", "## Retrospettiva\n\n- Nessun cambiamento.\n", "## Retrospective\n\n<!-- template -->\n- New row in «Decisions»: Tests.\n"]) {
+    assert.deepEqual(phase(retro), [], retro);
+  }
+  const empty = "la fase F1 è completata (plan/README.md:7), ma «Retrospettiva» è vuota: scrivi cosa cambiare nel modo di lavorare («nessun cambiamento», una riga di «Decisioni» o un'attività di una fase futura).";
+  for (const retro of ["## Retrospettiva\n\n", "## Retrospective\n\n<!-- At the end of the phase:\nwhat to change. -->\n\n## Next\n\ntext\n"]) {
+    assert.deepEqual(phase(retro).map((i) => `${i.kind} ${formatIssue(i)}`), [`contradiction plan/01-uno.md:19: ${empty}`], retro);
+  }
+  assert.deepEqual(phase("## Retrospettiva\n\n", "in corso"), []);
+});
+
+test("decisions (F72-03): «sostituita da» must name a topic of the table; without the Status column nothing is checked", () => {
+  const plan = (decisions: string) =>
+    checkProject(project({ "plan/README.md": `# Piano\n\n## Decisioni\n\n${decisions}\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | — | Uno | da fare |\n` }));
+  const table = "| Tema | Decisione | Motivo | Stato |\n|---|---|---|---|\n| Rilascio | Locale | Scelta | sostituita da «Pubblicazione» |\n| Pubblicazione | Vercel | Scelta | accettata |";
+  assert.deepEqual(plan(table), []);
+  assert.deepEqual(plan("| Topic | Decision | Reason | Status |\n|---|---|---|---|\n| Release | Local | Choice | superseded by Publishing |\n| Publishing | Vercel | Choice | |"), []);
+  assert.deepEqual(plan("| Tema | Decisione | Motivo |\n|---|---|---|\n| Rilascio | sostituita da «Niente» | Scelta |"), []);
+  assert.deepEqual(where(plan(table.replace("| Pubblicazione | Vercel", "| Deploy | Vercel"))), [
+    "plan/README.md:7: la decisione «Rilascio» è «sostituita da «Pubblicazione»», ma nella tabella non c'è un tema con quel nome.",
+  ]);
+});
+
 test("challenges: valid in both languages, open on a closed finding is a contradiction, decided without who is an error", () => {
   const root = project({
     "audit/a/it.json": json({

@@ -20,14 +20,15 @@ Un ritmo che funziona:
 1. **Pianificare** in una sessione a parte: si scrive la fase, la confermi, e basta. Niente codice.
 2. **Sviluppare** in una sessione nuova, su un branch dedicato alla fase, con il piano come guida. Ciò che esce dal perimetro diventa una voce del backlog, non una modifica di passaggio.
 3. **Verificare** con [controlli deterministici](glossario.md#deterministic-check): test, typecheck, lint, e un comando unico che li esegue tutti.
-4. **Chiudere**: si aggiornano il piano con cosa è stato fatto e le evidenze, poi commit e merge con la tua conferma. Poi si apre una sessione nuova per la fase dopo.
+4. **Guardarsi indietro**: chiediti cosa cambieresti nel modo di lavorare. Ogni risposta diventa qualcosa di concreto: «nessun cambiamento», una decisione nuova nel piano o un'attività di una fase successiva. Una decisione che ne sostituisce una più vecchia non la cancella: la riga vecchia dice «sostituita da» e nomina quella nuova, così si vede perché le cose sono cambiate.
+5. **Chiudere**: si aggiornano il piano con cosa è stato fatto e l'evidenza di ogni criterio di accettazione, poi commit e merge con la tua conferma. Poi si apre una sessione nuova per la fase dopo.
 
 Il vantaggio più grande è la fiducia. Quando l'agente dice «fatto», puoi controllare un elenco preciso invece di fidarti di una frase.
 
 ## In AIgentrica
 AIgentrica è stata costruita così, dalla prima fase all'ultima. Il piano ha le decisioni con data e motivo e la tabella delle fasi; ogni fase ha il suo file, con «Fatto», «Verifiche» e «Rilievi aperti» alla chiusura. La procedura di chiusura è in [CONVENTIONS.md](../../CONVENTIONS.md), paragrafo 13.7: piano aggiornato, `npm run verify`, un'unica domanda di conferma per commit, merge e push, poi sessione nuova. Dalla fase F16 il metodo è scritto lì; le fasi dei rilievi, come F15, chiudono i problemi lasciati aperti dalle precedenti.
 
-Il metodo arriva anche nei tuoi progetti. Dalla fase F18 il comando `init` copia un modello con il piano già impostato, [starter/it/plan/README.md](../../starter/it/plan/README.md); dalla F35 `init --existing` lo aggiunge a un progetto già avviato, con il piano creato leggendo il codice. Dalla F42 il tool `check` controlla la forma di `plan/` senza modelli, e il pannello locale mostra fasi, backlog e rilievi.
+Il metodo arriva anche nei tuoi progetti. Dalla fase F18 il comando `init` copia un modello con il piano già impostato, [starter/it/plan/README.md](../../starter/it/plan/README.md); dalla F35 `init --existing` lo aggiunge a un progetto già avviato, con il piano creato leggendo il codice. Dalla F42 il tool `check` controlla la forma di `plan/` senza modelli, e il pannello locale mostra fasi, backlog e rilievi. Dalla F72 il modello ha la sezione «Retrospettiva» e la tabella delle decisioni la colonna «Stato»: `check` segnala una fase completata con la retrospettiva lasciata vuota e una decisione «sostituita da» un tema che non esiste.
 
 Anche questo percorso segue le fasi: a ogni chiusura si aggiorna la lezione toccata e si aggiunge la riga in [learn/phases.md](../../learn/phases.md), e `npm run verify` fallisce se una fase completata non ce l'ha.
 

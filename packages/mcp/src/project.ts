@@ -95,6 +95,8 @@ export const HEADINGS = {
   done: ["Fatto", "Done"],
   criteria: ["Criteri di accettazione", "Acceptance criteria"],
   findings: ["Rilievi aperti", "Open findings"],
+  retrospective: ["Retrospettiva", "Retrospective"],
+  decisions: ["Decisioni", "Decisions"],
 } as const;
 
 /** Reads a text file under `root`, refusing symbolic links that lead out and files that are too large. */

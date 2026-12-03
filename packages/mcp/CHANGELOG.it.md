@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.10.0 — 2026-12-03
+
+### Nuovo
+- Il modello di fase di `init` finisce con la sezione «Retrospettiva»: cosa cambiare nel modo di lavorare, ogni punto come «nessun cambiamento», una riga nuova in «Decisioni» o un'attività di una fase futura. CONVENTIONS §13.7 del modello la chiede alla chiusura di una fase. F72.
+- `check` segnala una sesta contraddizione: una fase `completata` con la «Retrospettiva» («Retrospective») presente ma vuota, o con il solo commento del modello. Una fase senza la sezione non è segnalata, così le fasi chiuse prima non danno errori. F72.
+- La tabella delle decisioni del modello ha la colonna «Stato»: «accettata», oppure «sostituita da «Tema»» per una decisione che una successiva sostituisce, e che tiene la sua riga. `check` segnala una decisione sostituita da un tema che non c'è nella tabella. F72.
+
+### Cambiato
+- «Verifiche» del modello chiede ogni criterio di accettazione con la sua evidenza, non solo i comandi eseguiti. AGENTS.md del modello dice che le regole del progetto stanno nel repository, non solo nella memoria dell'assistente. F72.
+- Impara: la lezione «Lavorare per fasi» aggiunge lo sguardo indietro a fine fase e le decisioni sostituite da successive.
+
 ## 1.9.0 — 2026-12-02
 
 ### Nuovo

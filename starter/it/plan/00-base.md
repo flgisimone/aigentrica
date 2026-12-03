@@ -40,8 +40,12 @@
 
 ## Verifiche
 
-<!-- A fine fase: comandi eseguiti con l'esito reale; cosa non è stato verificato e perché. -->
+<!-- A fine fase: ogni criterio di accettazione con la sua evidenza (il comando e il suo esito reale, il file e la riga, la pagina provata); cosa non è stato verificato e perché. -->
 
 ## Rilievi aperti
 
 <!-- A fine fase: rilievi con priorità motivata (P0–P3) e dove verranno affrontati. -->
+
+## Retrospettiva
+
+<!-- A fine fase: cosa cambiare nel modo di lavorare. Una riga per punto, ciascuna con uno di tre esiti: «nessun cambiamento»; una riga nuova in «Decisioni» di `plan/README.md` (il suo tema); un'attività di una fase futura (il suo id). `check` segnala questa sezione se la fase è completata e lei è ancora vuota. -->

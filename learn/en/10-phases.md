@@ -20,14 +20,15 @@ A rhythm that works:
 1. **Plan** in a separate session: the phase gets written, you confirm it, and that is all. No code.
 2. **Develop** in a new session, on a branch dedicated to the phase, with the plan as a guide. Anything outside the scope becomes a backlog item, not a change made in passing.
 3. **Verify** with [deterministic checks](glossary.md#deterministic-check): tests, typecheck, lint, and a single command that runs them all.
-4. **Close**: the plan is updated with what was done and the evidence, then commit and merge with your confirmation. Then a new session opens for the next phase.
+4. **Look back**: ask yourself what you would change in the way of working. Each answer becomes something concrete: «no change», a new decision in the plan, or a task of a later phase. A decision that replaces an older one does not delete it: the old row says «superseded by» and names the new one, so you can see why things changed.
+5. **Close**: the plan is updated with what was done and the evidence for each acceptance criterion, then commit and merge with your confirmation. Then a new session opens for the next phase.
 
 The biggest benefit is trust. When the agent says «done», you can check a precise list instead of trusting a sentence.
 
 ## In AIgentrica
 AIgentrica was built this way, from the first phase to the latest. The plan holds the decisions with date and reason and the table of phases; each phase has its own file, with «Fatto» (done), «Verifiche» (checks) and «Rilievi aperti» (open findings) at closure. The closing procedure is in [CONVENTIONS.md](../../CONVENTIONS.md), section 13.7: updated plan, `npm run verify`, a single confirmation question for commit, merge and push, then a new session. Since phase F16 the method is written there; findings phases, such as F15, close the problems left open by earlier ones.
 
-The method reaches your projects too. Since phase F18 the `init` command copies a template with the plan already set up, [starter/it/plan/README.md](../../starter/it/plan/README.md); since F35 `init --existing` adds it to a project already under way, with the plan created by reading the code. Since F42 the `check` tool checks the shape of `plan/` without models, and the local panel shows phases, backlog and findings.
+The method reaches your projects too. Since phase F18 the `init` command copies a template with the plan already set up, [starter/it/plan/README.md](../../starter/it/plan/README.md); since F35 `init --existing` adds it to a project already under way, with the plan created by reading the code. Since F42 the `check` tool checks the shape of `plan/` without models, and the local panel shows phases, backlog and findings. Since F72 the template has a «Retrospective» section and the decisions table a «Status» column: `check` reports a completed phase whose retrospective is left empty, and a decision «superseded by» a topic that does not exist.
 
 This course follows the phases too: at every closure the affected lesson is updated and the phase's row is added to [learn/phases.md](../../learn/phases.md), and `npm run verify` fails if a completed phase does not have one.
 

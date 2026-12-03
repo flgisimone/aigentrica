@@ -48,7 +48,7 @@
     "update": "rss",
     "feed": "https://www.rfc-editor.org/rfcrss.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-03"
   },
   {
     "id": "mcp-spec",
@@ -78,7 +78,7 @@
     "update": "rss",
     "feed": "https://nodejs.org/en/feed/blog.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-03"
   },
   {
     "id": "typescript",
@@ -222,7 +222,7 @@
     "update": "rss",
     "feed": "https://vercel.com/atom",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-03"
   },
   {
     "id": "neon-docs",
@@ -236,7 +236,7 @@
     "update": "rss",
     "feed": "https://neon.com/docs/changelog/rss.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-03"
   },
   {
     "id": "web-dev",

@@ -24,7 +24,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/OWASP/ASVS/releases",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-03"
   },
   {
     "id": "owasp-cheatsheets",
@@ -220,7 +220,7 @@
     "update": "rss",
     "feed": "https://openssf.org/feed/",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-03"
   },
   {
     "id": "iso-27001",

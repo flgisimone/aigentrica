@@ -123,7 +123,7 @@
     "update": "rss",
     "feed": "https://www.nngroup.com/feed/rss/",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-03"
   },
   {
     "id": "webaim",
@@ -136,7 +136,7 @@
     "update": "rss",
     "feed": "https://webaim.org/blog/feed",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-03"
   },
   {
     "id": "web-dev",

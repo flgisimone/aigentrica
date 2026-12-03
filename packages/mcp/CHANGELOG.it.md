@@ -13,6 +13,8 @@ Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, 
 
 ## 1.10.0 — 2026-12-03
 
+Non pubblicata su npm: le sue novità sono arrivate su npm con la 1.11.0, il 2026-12-03.
+
 ### Nuovo
 - Il modello di fase di `init` finisce con la sezione «Retrospettiva»: cosa cambiare nel modo di lavorare, ogni punto come «nessun cambiamento», una riga nuova in «Decisioni» o un'attività di una fase futura. CONVENTIONS §13.7 del modello la chiede alla chiusura di una fase. F72.
 - `check` segnala una sesta contraddizione: una fase `completata` con la «Retrospettiva» («Retrospective») presente ma vuota, o con il solo commento del modello. Una fase senza la sezione non è segnalata, così le fasi chiuse prima non danno errori. F72.

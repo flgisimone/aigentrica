@@ -13,6 +13,8 @@ Each version with its npm publication date and its changes by type: Added, Chang
 
 ## 1.10.0 — 2026-12-03
 
+Not published on npm: its changes reached npm with 1.11.0, on 2026-12-03.
+
 ### Added
 - The phase template of `init` ends with a «Retrospective» section: what to change in the way of working, each point as «no change», a new row in «Decisions» or a task of a future phase. CONVENTIONS §13.7 of the template asks for it when a phase closes. F72.
 - `check` reports a sixth contradiction: a `completed` phase whose «Retrospective» («Retrospettiva») is there but empty, or holds only the template comment. A phase without the section is not reported, so phases closed earlier give no errors. F72.

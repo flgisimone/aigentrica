@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { cellsOf } from "./cases.ts";
-import { HEADINGS, isClosedFinding, linkTarget, phaseState, PRIORITY, readInside, section } from "./project.ts";
+import { HEADINGS, isClosedFinding, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readInside, section } from "./project.ts";
 import { T } from "./texts/index.ts";
 
 export interface Issue {
@@ -76,6 +76,8 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   }
   if (!/^# .+/m.test(text)) error(T.check.noTitle);
   if (!/^\*\*(?:Obiettivo|Goal)\*\*:\s*\S/m.test(text)) error(T.check.noGoal);
+  const issue = ISSUE_LINE.exec(text);
+  if (issue && !ISSUE_VALUE.test(issue[1]!.trim())) error(T.check.badIssue, text.slice(0, issue.index).split("\n").length);
   const backlog = tableAt(lines, HEADINGS.backlog);
   if (!backlog) return error(T.check.noBacklog);
   // The priority is found by header: some closed phases have «Repository» or «Ruoli» in its place (F28, F29), and

@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.11.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.12.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -117,6 +117,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F69 | AIgentrica come strato dell'harness: `init` scrive regole `permissions.ask` di Claude Code per push, merge, pubblicazioni e deploy (`--no-confirm`), unite a un `.claude/settings.json` esistente; `check` segnala una fase completata senza verifiche con esito; lezione di Impara sull'harness | completata (1.9.0) |
 | F72 | Retrospettiva di fase nel modello e in §13.7, segnalata da `check` se lasciata vuota; colonna «Stato» delle decisioni (`sostituita da «Tema»`, controllata da `check`); verifiche con l'evidenza per criterio; regole di lavoro dalla memoria dell'assistente al repository | completata (1.10.0) |
 | F73 | `check --hook`: hook `Stop` di Claude Code scritto da `init` (`--no-stop-check` per toglierlo), blocca la fine della risposta una volta sola e solo sulle contraddizioni di `plan/` e `audit/`; circa 0,6 s per risposta dalla cache di `npx` | completata (1.11.0) |
+| F74 | Issue facoltativa nel file di fase («**Issue**: #12» o l'indirizzo), mostrata come link nel pannello dal remote `origin` senza chiamare GitHub e controllata da `check`; lavori paralleli con `claude --worktree` in CONVENTIONS §2.6 del modello | completata (1.12.0) |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

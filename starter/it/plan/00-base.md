@@ -1,6 +1,7 @@
 # F0 — Base tecnica
 
 **Obiettivo**: un progetto che si avvia e ha già tutti i controlli di qualità, così le fasi successive aggiungono solo prodotto.
+<!-- Facoltativo, per chi usa GitHub: una riga «**Issue**: #12» (o l'indirizzo completo dell'issue) collega la fase alla sua issue, che il pannello mostra come link. -->
 
 > **Stato: da fare.** <!-- A fine fase: «completata (`hash`, in `develop`)», con data, conferme dell'utente e scostamenti dal piano. -->
 

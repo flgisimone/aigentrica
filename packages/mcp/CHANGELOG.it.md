@@ -2,6 +2,15 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.12.0 — 2026-12-03
+
+### Nuovo
+- Il file di fase può indicare la sua issue di GitHub con una riga facoltativa «**Issue**: #12» o con l'indirizzo completo dell'issue. Il pannello la mostra come link sotto l'obiettivo della fase in corso: per «#12» ricava l'indirizzo dal remote `origin` del repository del codice (quello di `aigentrica.json`, se c'è), senza rete e senza chiamare GitHub; senza un `origin` su GitHub mostra «#12» come testo. `check` segnala un valore in un'altra forma. F74.
+
+### Cambiato
+- Modello di `init`: CONVENTIONS §2.6 spiega il campo «Issue» e i lavori paralleli con `claude --worktree`, una sessione per worktree, con i limiti (pannello e indice per cartella); il `gitignore` ignora `.claude/worktrees/`; `plan/00-base.md` ha il campo in un commento. F74.
+- Impara: la lezione «Lavorare per fasi» aggiunge l'issue della fase e i lavori paralleli.
+
 ## 1.11.0 — 2026-12-03
 
 ### Nuovo

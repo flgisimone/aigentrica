@@ -28,10 +28,12 @@ Si rilegge il diff, si eseguono i controlli (§13), si verificano i criteri di a
 ### 2.6 Fasi e backlog
 Il lavoro si divide in fasi, una alla volta, elencate in `plan/README.md` (tabella «Fasi») con le decisioni prese.
 - **File di fase.** Ogni fase ha `plan/NN-nome.md` con obiettivo, stato, agenzie, situazione di partenza, decisioni dell'utente, `## Backlog`, `## Criteri di accettazione` e, alla chiusura, «Fatto», «Verifiche» e «Rilievi aperti» (modello: `plan/00-base.md`).
+- **Issue.** Facoltativa: chi usa GitHub scrive sotto l'obiettivo «**Issue**: #12» o l'indirizzo completo dell'issue. Il file di fase resta la fonte; il pannello mostra il link, ricavato dal remote `origin` senza chiamare GitHub, e `check` controlla il formato.
 - **Backlog.** Una tabella con id `FN-NN`, attività e priorità (`P0`–`P3`, come in `AGENTS.md`), confermata dall'utente all'apertura. Un'attività è fatta quando «Fatto» cita il suo id in grassetto (`**FN-NN**`) con l’evidenza: il pannello di `@aigentrica/mcp` (acceso di predefinito) legge questo formato.
 - **Pianificazione.** Le fasi si creano in una sessione a sé, che scrive solo `plan/` (in un progetto già avviato leggendo il codice esistente): fasi in «Fasi», file di fase con backlog e criteri, nessuna modifica al codice. Si fa confermare il piano all'utente e ci si ferma proponendo `/clear`.
 - **Apertura.** Ogni fase si apre in una sessione nuova, una sola fase per sessione. Le «proposte da confermare» del file si decidono con l'utente; si apre `fase/fN-nome` da `develop`.
 - **Durante.** Ciò che esce dal perimetro diventa una voce del backlog o un rilievo aperto, non una modifica di passaggio (§14). Le correzioni fuori fase vanno su `fix/nome`.
+- **Lavori paralleli.** Una fase per sessione vale anche qui: per due lavori insieme (una fase e un `fix/nome`, o due fasi indipendenti) ognuno ha la sua sessione in un worktree, con `claude --worktree <nome>` (cartella `.claude/worktrees/<nome>`, branch `worktree-<nome>`, ignorata da git). Limiti: pannello e indice di tokensave sono per cartella, quindi ogni worktree ha i suoi; `plan/` si aggiorna nel branch della fase e si unisce con il merge, mai modificato da due sessioni sulla stessa riga.
 - **Chiusura.** Procedura di §13.7; i «Rilievi aperti» restano visibili finché una fase successiva non li chiude con un'evidenza.
 
 ## 3. Scrittura del codice

@@ -1,6 +1,7 @@
 # F0 — Technical base
 
 **Goal**: a project that starts and already has all the quality checks, so that later phases only add product.
+<!-- Optional, for those who use GitHub: an «**Issue**: #12» line (or the full address of the issue) links the phase to its issue, which the panel shows as a link. -->
 
 > **Status: to do.** <!-- At the end of the phase: «completed (`hash`, in `develop`)», with date, the user's confirmations and deviations from the plan. -->
 

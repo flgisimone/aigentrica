@@ -25,10 +25,19 @@ export interface Task {
   done: boolean;
 }
 
+/** The GitHub issue of a phase (F74): optional, the panel shows it as a link and never calls GitHub. */
+export interface PhaseIssue {
+  /** «#12», or «owner/repo#12» when the file gives the full address. */
+  label: string;
+  /** null when the repository has no GitHub `origin`: the panel shows the label as text. */
+  url: string | null;
+}
+
 export interface OpenPhase {
   id: string;
   title: string;
   goal: string;
+  issue: PhaseIssue | null;
   status: string;
   tasks: Task[];
   criteria: string[];
@@ -133,6 +142,20 @@ export function bullets(lines: readonly string[]): string[] {
 }
 
 export const linkTarget = (cell: string) => /\]\(([^)]+)\)/.exec(cell)?.[1] ?? null;
+/** The «**Issue**: …» line of a phase file (F74): its value, checked by check.ts. */
+export const ISSUE_LINE = /^\*\*Issue\*\*:[ \t]*(.*)$/m;
+/** The accepted values: «#12» or the full address of a GitHub issue. */
+export const ISSUE_VALUE = /^(?:#(\d+)|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+))$/;
+// An `origin` on GitHub over HTTPS (credentials before «@» are dropped, the address is rebuilt) or SSH.
+const GITHUB_REMOTE = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+
+function readIssue(text: string): PhaseIssue | null {
+  const match = ISSUE_VALUE.exec(ISSUE_LINE.exec(text)?.[1]?.trim() ?? "");
+  if (!match) return null;
+  const [value, number, repo, repoNumber] = match;
+  return number ? { label: `#${number}`, url: null } : { label: `${repo}#${repoNumber}`, url: value };
+}
+
 const priorityOf = (text: string) => PRIORITY.exec(text)?.[0] ?? "";
 
 function readPhases(root: string, plan: string, notice: (text: string) => void): Phase[] {
@@ -174,7 +197,7 @@ function readOpenPhase(root: string, plan: string, phase: Phase): OpenPhase | nu
     priority,
     done: id !== "" && done.includes(`**${id}**`),
   }));
-  return { id: phase.id, title, goal, status: phase.status, tasks, criteria: bullets(section(text, HEADINGS.criteria) ?? []) };
+  return { id: phase.id, title, goal, issue: readIssue(text), status: phase.status, tasks, criteria: bullets(section(text, HEADINGS.criteria) ?? []) };
 }
 
 /** The «Rilievi aperti» (open findings) of the phase files, which are the curated list of findings still to close. */
@@ -258,6 +281,17 @@ export async function readGit(root: string): Promise<GitState | null> {
   }
 }
 
+/** The GitHub address of the `origin` remote («https://github.com/owner/repo»), read without network; null otherwise. */
+export async function readGitHubRepo(root: string): Promise<string | null> {
+  try {
+    const { stdout } = await run("git", ["remote", "get-url", "origin"], { cwd: root, timeout: 2000 });
+    const repo = GITHUB_REMOTE.exec(stdout.trim())?.[1];
+    return repo ? `https://github.com/${repo}` : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The file that links a support folder to its code (F65), at the root of the folder where the session opens. */
 export const LINK_FILE = "aigentrica.json";
 const MAX_LINK_BYTES = 4096;
@@ -311,5 +345,12 @@ export function readPlan(root: string): Omit<Project, "git" | "code" | "codeNoti
 export async function readProject(root: string): Promise<Project> {
   const link = readCodeLink(root);
   const code = link && "path" in link ? { path: link.path, git: await readGit(link.path) } : null;
-  return { ...readPlan(root), git: await readGit(root), code, codeNotice: link && "error" in link ? link.error : null };
+  const plan = readPlan(root);
+  // «#12» is an issue of the code repository: the linked one (F65) or this folder's.
+  const issue = plan.openPhase?.issue;
+  if (issue && !issue.url) {
+    const repo = await readGitHubRepo(code?.path ?? root);
+    if (repo) issue.url = `${repo}/issues/${issue.label.slice(1)}`;
+  }
+  return { ...plan, git: await readGit(root), code, codeNotice: link && "error" in link ? link.error : null };
 }

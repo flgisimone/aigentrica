@@ -34,3 +34,5 @@ coverage/
 # Claude Code: impostazioni personali e lock locali
 .claude/settings.local.json
 .claude/*.lock
+# worktree di `claude --worktree` per i lavori paralleli (CONVENTIONS §2.6)
+.claude/worktrees/

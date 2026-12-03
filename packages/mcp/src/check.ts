@@ -3,7 +3,7 @@
 // the panel reads (project.ts). Two kinds of report: format errors and contradictions between two places in the
 // files, for which both positions are reported without choosing which one holds. No model calls.
 // Used by the `check` command (CI of this repository), the `check` MCP tool and the panel.
-import { readdirSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -70,7 +70,10 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   }
   const lines = text.split("\n");
   const error = (message: string, line?: number) => issues.push({ file: path, line, message, kind: "error" });
-  if (COMPLETED.has(phaseState(phase.status))) checkChecks(lines, path, phase, issues);
+  if (COMPLETED.has(phaseState(phase.status))) {
+    checkChecks(lines, path, phase, issues);
+    checkRetrospective(text, lines, path, phase, issues);
+  }
   if (!/^# .+/m.test(text)) error(T.check.noTitle);
   if (!/^\*\*(?:Obiettivo|Goal)\*\*:\s*\S/m.test(text)) error(T.check.noGoal);
   const backlog = tableAt(lines, HEADINGS.backlog);
@@ -113,6 +116,34 @@ function checkChecks(lines: readonly string[], path: string, phase: { id: string
   issues.push({ file: path, line: starts[0] === undefined ? undefined : starts[0] + 1, message, kind: "contradiction" });
 }
 
+/**
+ * Contradiction (F72-02): the phase says it is completed and its retrospective is there but empty, only the template
+ * comment. A phase without the section is not reported: the phases closed before F72 do not have it.
+ */
+function checkRetrospective(text: string, lines: readonly string[], path: string, phase: { id: string; line: number }, issues: Issue[]) {
+  const body = section(text, HEADINGS.retrospective);
+  if (!body || body.join("\n").replace(/<!--[\s\S]*?-->/g, "").trim()) return;
+  const wanted = new Set(HEADINGS.retrospective.map((h) => `## ${h}`));
+  const line = lines.findIndex((l) => wanted.has(l.trim())) + 1;
+  issues.push({ file: path, line, message: T.check.emptyRetrospective(phase.id, phase.line), kind: "contradiction" });
+}
+
+// F72-03: the optional «Stato»/«Status» column of the decisions; «sostituita da «Tema»» must name a topic of the table.
+const SUPERSEDED = /^(?:sostituita da|superseded by)\s+(.+)$/i;
+
+function checkDecisions(lines: readonly string[], issues: Issue[]) {
+  const table = tableAt(lines, HEADINGS.decisions);
+  const status = table?.header.findIndex((h) => /^(stato|status)$/i.test(h)) ?? -1;
+  if (!table || status === -1) return;
+  const topics = new Set(table.rows.map(({ cells }) => cells[0] ?? ""));
+  for (const { line, cells } of table.rows) {
+    const target = SUPERSEDED.exec(cells[status] ?? "")?.[1]?.replace(/^[«"`]+|[»"`]+$/g, "").trim();
+    if (target !== undefined && !topics.has(target)) {
+      issues.push({ file: "plan/README.md", line, message: T.check.supersededUnknown(cells[0] ?? "", target), kind: "error" });
+    }
+  }
+}
+
 function checkPlan(root: string, issues: Issue[]) {
   let readme: string;
   try {
@@ -122,7 +153,9 @@ function checkPlan(root: string, issues: Issue[]) {
     if (!isAbsent(e)) issues.push({ file: "plan/README.md", message: T.check.unreadable(why(e)), kind: "error" });
     return;
   }
-  const rows = tableAt(readme.split("\n"), HEADINGS.phases)?.rows;
+  const lines = readme.split("\n");
+  checkDecisions(lines, issues);
+  const rows = tableAt(lines, HEADINGS.phases)?.rows;
   if (!rows) return issues.push({ file: "plan/README.md", message: T.check.noPhases, kind: "error" });
   const seen = new Map<string, number>();
   for (const { line, cells } of rows) {
@@ -358,13 +391,49 @@ export function missingHandoff(summary: string): ("outcome" | "findings" | "ques
   return HANDOFF_PARTS.filter(([, pattern]) => !pattern.test(summary)).map(([part]) => part);
 }
 
-/** The `aigentrica-mcp check [folder]` command: prints the reports; 1 if there are any, 0 if not. */
+// ponytail: at most 10 contradictions in the hook's reason, so a project with many does not flood the context; the
+// count says how many there are and `check` run by hand lists them all.
+const HOOK_MAX = 10;
+
+/**
+ * The Stop hook (F73-02): with contradictions in plan/ or audit/ it asks Claude Code not to close the answer, with the
+ * reason the model reads. Only once (`stopHookActive`: Claude Code is already going on because of a Stop hook), since a
+ * contradiction may not be solvable in that turn. Format errors do not block: `check` by hand and CI report them.
+ */
+export function stopDecision(issues: readonly Issue[], stopHookActive: boolean): string | null {
+  const contradictions = issues.filter((i) => i.kind === "contradiction");
+  if (stopHookActive || contradictions.length === 0) return null;
+  const lines = contradictions.slice(0, HOOK_MAX).map((i) => `- ${formatIssue(i)}`);
+  const more = contradictions.length > HOOK_MAX ? [T.check.hookMore(contradictions.length - HOOK_MAX)] : [];
+  return JSON.stringify({ decision: "block", reason: [T.check.hookReason(contradictions.length), ...lines, ...more].join("\n") });
+}
+
+/**
+ * `check --hook`: reads Claude Code's Stop input on stdin and prints the decision, if any. The folder is the one given,
+ * else the project's (CLAUDE_PROJECT_DIR, then the input's cwd): no shell variable in the command, which stays the same
+ * in sh, PowerShell and cmd. Always exit 0: a failure (unreadable input, missing folder) never blocks the answer.
+ */
+function runHook(dir: string | undefined): number {
+  try {
+    const input: unknown = process.stdin.isTTY ? {} : JSON.parse(readFileSync(0, "utf8") || "{}");
+    const { cwd, stop_hook_active } = (typeof input === "object" && input !== null ? input : {}) as { cwd?: unknown; stop_hook_active?: unknown };
+    const root = realpathSync(dir ?? process.env.CLAUDE_PROJECT_DIR ?? (typeof cwd === "string" ? cwd : "."));
+    const decision = stopDecision(checkProject(root), stop_hook_active === true);
+    if (decision) process.stdout.write(`${decision}\n`);
+  } catch {
+    // Nothing to print: the answer closes as it would without the hook.
+  }
+  return 0;
+}
+
+/** The `aigentrica-mcp check [folder] [--hook]` command: prints the reports; 1 if there are any, 0 if not. */
 export function runCheck(args: string[]): number {
   let dir: string;
   try {
     // The server already read --lang at startup; here it is just accepted.
-    const { positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
+    const { positionals, values } = parseArgs({ args, options: { lang: { type: "string" }, hook: { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error("troppe cartelle");
+    if (values.hook) return runHook(positionals[0]);
     dir = positionals[0] ?? ".";
   } catch {
     process.stderr.write(`${T.check.usage}\n`);

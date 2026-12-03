@@ -2,6 +2,26 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.11.0 — 2026-12-03
+
+### Nuovo
+- `check --hook`: legge l'input `Stop` di Claude Code e, con contraddizioni in `plan/` o `audit/`, stampa `{"decision":"block"}` con le contraddizioni e il loro `file:riga` (al massimo dieci), così la risposta non si chiude. Blocca una volta sola per risposta (`stop_hook_active`); errori di formato e guasti non bloccano mai, e il codice di uscita è sempre 0. La cartella è quella indicata, altrimenti `CLAUDE_PROJECT_DIR`, altrimenti il `cwd` dell'input. F73.
+- `init` scrive l'hook `Stop` in `.claude/settings.json`: `npx -y --prefer-offline @aigentrica/mcp@<versione> check --hook`, con un timeout di 30 secondi (circa 0,6 s per risposta dalla cache di npx). Con `--existing` o `--for` e un file di impostazioni già presente lo aggiunge a `hooks.Stop`, tenendo il resto; `--no-stop-check` lo lascia fuori. F73.
+
+### Cambiato
+- Impara: la lezione «Modello, harness e metodo» aggiunge il check alla fine della risposta.
+
+## 1.10.0 — 2026-12-03
+
+### Nuovo
+- Il modello di fase di `init` finisce con la sezione «Retrospettiva»: cosa cambiare nel modo di lavorare, ogni punto come «nessun cambiamento», una riga nuova in «Decisioni» o un'attività di una fase futura. CONVENTIONS §13.7 del modello la chiede alla chiusura di una fase. F72.
+- `check` segnala una sesta contraddizione: una fase `completata` con la «Retrospettiva» («Retrospective») presente ma vuota, o con il solo commento del modello. Una fase senza la sezione non è segnalata, così le fasi chiuse prima non danno errori. F72.
+- La tabella delle decisioni del modello ha la colonna «Stato»: «accettata», oppure «sostituita da «Tema»» per una decisione che una successiva sostituisce, e che tiene la sua riga. `check` segnala una decisione sostituita da un tema che non c'è nella tabella. F72.
+
+### Cambiato
+- «Verifiche» del modello chiede ogni criterio di accettazione con la sua evidenza, non solo i comandi eseguiti. AGENTS.md del modello dice che le regole del progetto stanno nel repository, non solo nella memoria dell'assistente. F72.
+- Impara: la lezione «Lavorare per fasi» aggiunge lo sguardo indietro a fine fase e le decisioni sostituite da successive.
+
 ## 1.9.0 — 2026-12-02
 
 ### Nuovo

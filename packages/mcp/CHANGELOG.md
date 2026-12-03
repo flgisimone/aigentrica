@@ -2,6 +2,26 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.11.0 — 2026-12-03
+
+### Added
+- `check --hook`: reads Claude Code's `Stop` input and, with contradictions in `plan/` or `audit/`, prints `{"decision":"block"}` with the contradictions and their `file:line` (at most ten), so the answer does not end. It blocks only once per answer (`stop_hook_active`); format errors and failures never block, and the exit code is always 0. The folder is the one given, else `CLAUDE_PROJECT_DIR`, else the input's `cwd`. F73.
+- `init` writes the `Stop` hook in `.claude/settings.json`: `npx -y --prefer-offline @aigentrica/mcp@<version> check --hook`, with a 30-second timeout (about 0.6 s per answer from the npx cache). With `--existing` or `--for` and a settings file already there it is added to `hooks.Stop`, keeping the rest; `--no-stop-check` leaves it out. F73.
+
+### Changed
+- Learn: the «Model, harness and method» lesson adds the check at the end of the answer.
+
+## 1.10.0 — 2026-12-03
+
+### Added
+- The phase template of `init` ends with a «Retrospective» section: what to change in the way of working, each point as «no change», a new row in «Decisions» or a task of a future phase. CONVENTIONS §13.7 of the template asks for it when a phase closes. F72.
+- `check` reports a sixth contradiction: a `completed` phase whose «Retrospective» («Retrospettiva») is there but empty, or holds only the template comment. A phase without the section is not reported, so phases closed earlier give no errors. F72.
+- The decisions table of the template has a «Status» column: «accepted», or «superseded by «Topic»» for a decision a later one replaces, which keeps its row. `check` reports a decision superseded by a topic that is not in the table. F72.
+
+### Changed
+- «Checks» of the template asks for each acceptance criterion with its evidence, not only the commands run. The template's AGENTS.md says that the project's rules go in the repository, not only in the assistant's memory. F72.
+- Learn: the «Working in phases» lesson adds the look back at the end of a phase and decisions superseded by later ones.
+
 ## 1.9.0 — 2026-12-02
 
 ### Added

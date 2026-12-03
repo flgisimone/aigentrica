@@ -136,7 +136,7 @@ Si riportano i comandi eseguiti e l'esito reale, e si dice esplicitamente cosa n
 ### 13.7 Chiusura di una fase
 Si lavora su `fase/fN-nome` (o `fix/nome` per una correzione fuori fase), partendo da `develop`. Quando i criteri di accettazione sono soddisfatti, la fase si chiude con questi passi, in quest'ordine:
 
-1. **Piano.** Il file della fase passa a «completata» con «Fatto», «Verifiche» e «Rilievi aperti»; si aggiornano la riga in «Fasi» e, se servono, «Decisioni» e «Glossario» di `plan/README.md`.
+1. **Piano.** Il file della fase passa a «completata» con «Fatto», «Verifiche» (ogni criterio di accettazione con la sua evidenza), «Rilievi aperti» e «Retrospettiva»: cosa cambiare nel modo di lavorare, ogni punto come «nessun cambiamento», una riga nuova in «Decisioni» o un'attività di una fase futura. Si aggiornano la riga in «Fasi» e, se servono, «Decisioni» e «Glossario» di `plan/README.md`; una decisione che ne sostituisce un'altra marca la riga vecchia «sostituita da «Tema»», senza cancellarla.
 2. **Controlli.** `npm run verify` e `npm run verify:e2e` (da quando esiste), con l'esito reale.
 3. **Proposta.** All'utente si presentano il riepilogo (§19) e la sequenza dei passi 4–7, con un'unica domanda di conferma. Senza l'ok non si va avanti; se l'utente chiede modifiche, si riparte dal passo 1.
 4. **Commit** sul branch della fase, con il messaggio che dice cosa cambia.

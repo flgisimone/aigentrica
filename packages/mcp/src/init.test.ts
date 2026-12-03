@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { AGENTS_DIR, subagentsDir } from "./catalog.ts";
-import { CONFIRM_RULES, existingFiles, projectFiles, reminderCommand, subagentProject } from "./init.ts";
+import { CONFIRM_RULES, existingFiles, projectFiles, reminderCommand, STOP_COMMAND, subagentProject } from "./init.ts";
 import { checkProject } from "./check.ts";
 import { readPlan } from "./project.ts";
 import { VERSION } from "./prompt.ts";
@@ -182,11 +182,11 @@ test("reminder (F39-01): UserPromptSubmit hook in .claude/settings.json, which p
     const out = spawnSync(command, { shell: true, encoding: "utf8" });
     assert.equal(out.stdout.trim(), TEXTS[lang].init.reminder, lang);
   }
-  assert.equal(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false).get(".claude/settings.json")!).hooks, undefined);
+  assert.equal(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false).get(".claude/settings.json")!).hooks.UserPromptSubmit, undefined);
   assert.throws(() => reminderCommand("l'agente"), /shell characters/);
   const result = init("senza-promemoria", "--no-reminder");
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(JSON.parse(readFileSync(join(tmp, "senza-promemoria", ".claude", "settings.json"), "utf8")).hooks, undefined);
+  assert.equal(JSON.parse(readFileSync(join(tmp, "senza-promemoria", ".claude", "settings.json"), "utf8")).hooks.UserPromptSubmit, undefined);
 });
 
 test("reminder (F44-08): creates settings.json or adds the hook keeping the rest, only once; an unreadable file stays as it is", () => {
@@ -240,7 +240,7 @@ test("init --existing with .claude/settings.json already there: it does not add 
   const result = init("con-impostazioni", "--existing");
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Il promemoria non è stato aggiunto.+npx @aigentrica\/mcp reminder/);
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8")), { permissions: { ask: CONFIRM_RULES } }, "only the confirmation rules (F69-01)");
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8")), { permissions: { ask: CONFIRM_RULES }, hooks: { Stop: [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }] } }, "only the confirmation rules (F69-01) and the Stop hook (F73-03)");
   const fresh = init("con-hook", "--existing");
   assert.doesNotMatch(fresh.stdout, /promemoria non è stato aggiunto/);
   assert.match(readFileSync(join(tmp, "con-hook", ".claude", "settings.json"), "utf8"), /UserPromptSubmit/);
@@ -254,8 +254,8 @@ test("confirmations (F69-01): permissions.ask with the irreversible actions in a
   for (const rule of ["git push", "git merge", "gh pr merge", "npm publish", "vercel"]) assert.ok(CONFIRM_RULES.includes(`Bash(${rule}:*)`), rule);
   const onlyReminder = JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, true, false).get(".claude/settings.json")!);
   assert.equal(onlyReminder.permissions, undefined);
-  assert.deepEqual(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, true).get(".claude/settings.json")!), { permissions: { ask: CONFIRM_RULES } });
-  assert.ok(!projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, false).has(".claude/settings.json"));
+  assert.deepEqual(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, true, false).get(".claude/settings.json")!), { permissions: { ask: CONFIRM_RULES } });
+  assert.ok(!projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, false, false).has(".claude/settings.json"));
   assert.equal(init("senza-conferme", "--no-confirm").status, 0);
   assert.equal(JSON.parse(readFileSync(join(tmp, "senza-conferme", ".claude", "settings.json"), "utf8")).permissions, undefined);
 });
@@ -271,7 +271,7 @@ test("confirmations (F69-01): init --existing merges the missing rules into sett
   let result = init("conf-pieno", "--existing");
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /aggiunte 4 regole di conferma/);
-  const expected = { ...before, permissions: { ...before.permissions, ask: ["Bash(git push:*)", "Bash(rm:*)", ...CONFIRM_RULES.slice(1)] } };
+  const expected = { ...before, permissions: { ...before.permissions, ask: ["Bash(git push:*)", "Bash(rm:*)", ...CONFIRM_RULES.slice(1)] }, hooks: { Stop: [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }] } };
   assert.equal(readFileSync(file("conf-pieno"), "utf8"), JSON.stringify(expected, null, "\t").replace(/\n/g, "\r\n"), "same indentation and line endings, no final newline added");
   // A second run finds them all and changes nothing.
   result = init("conf-pieno", "--existing");
@@ -279,15 +279,43 @@ test("confirmations (F69-01): init --existing merges the missing rules into sett
   // An unreadable or out-of-shape file stays as it is, and init still succeeds.
   for (const text of ["{ rotto", '{"permissions": []}', '{"permissions": {"ask": "Bash(x)"}}']) {
     prepare("conf-rotto", text);
-    result = init("conf-rotto", "--existing");
+    result = init("conf-rotto", "--existing", "--no-stop-check");
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /non l'ho toccato e le regole di conferma non sono state aggiunte/, text);
     assert.equal(readFileSync(file("conf-rotto"), "utf8"), text);
   }
   prepare("conf-no", "{}\n");
-  result = init("conf-no", "--existing", "--no-confirm");
+  result = init("conf-no", "--existing", "--no-confirm", "--no-stop-check");
   assert.doesNotMatch(result.stdout, /regole di conferma/);
   assert.equal(readFileSync(file("conf-no"), "utf8"), "{}\n");
+});
+
+test("Stop hook (F73-03): check --hook in a new project at the exact version; merged into settings.json once; --no-stop-check leaves it out", () => {
+  assert.equal(STOP_COMMAND, `npx -y --prefer-offline @aigentrica/mcp@${VERSION} check --hook`);
+  for (const lang of ["it", "en"] as const) {
+    const settings = JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", lang).get(".claude/settings.json")!);
+    assert.deepEqual(settings.hooks.Stop, [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }], lang);
+  }
+  assert.equal(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, true, true, false).get(".claude/settings.json")!).hooks.Stop, undefined);
+  assert.equal(init("senza-stop", "--no-stop-check").status, 0);
+  assert.equal(JSON.parse(readFileSync(join(tmp, "senza-stop", ".claude", "settings.json"), "utf8")).hooks.Stop, undefined);
+  // An existing Stop hook of the user stays; ours, even at an older version, is not repeated.
+  const file = join(tmp, "stop-esistente", ".claude", "settings.json");
+  mkdirSync(join(file, ".."), { recursive: true });
+  const user = { hooks: [{ type: "command", command: "echo fine" }] };
+  writeFileSync(file, `${JSON.stringify({ hooks: { Stop: [user] } }, null, 2)}\n`);
+  let result = init("stop-esistente", "--existing", "--no-confirm");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /aggiunto l'hook Stop/);
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).hooks.Stop, [user, { hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }]);
+  writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "npx -y @aigentrica/mcp@1.0.0 check --hook" }] }] } }));
+  result = init("stop-esistente", "--existing", "--no-confirm");
+  assert.match(result.stdout, /L'hook Stop di check è già/);
+  writeFileSync(file, '{"hooks": {"Stop": {}}}');
+  result = init("stop-esistente", "--existing", "--no-confirm");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /l'hook di check non è stato aggiunto/);
+  assert.equal(readFileSync(file, "utf8"), '{"hooks": {"Stop": {}}}');
 });
 
 /** Every file and folder under `dir`, .git included, with the contents: the code tree before and after init --for. */

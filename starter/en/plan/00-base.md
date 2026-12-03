@@ -40,8 +40,12 @@
 
 ## Checks
 
-<!-- At the end of the phase: commands run with the real outcome; what was not checked and why. -->
+<!-- At the end of the phase: each acceptance criterion with its evidence (the command and its real outcome, the file and line, the page checked); what was not checked and why. -->
 
 ## Open findings
 
 <!-- At the end of the phase: findings with reasoned priority (P0–P3) and where they will be addressed. -->
+
+## Retrospective
+
+<!-- At the end of the phase: what to change in the way of working. One line per point, each with one of three outcomes: «no change»; a new row in «Decisions» of `plan/README.md` (its topic); a task of a future phase (its id). `check` reports this section if the phase is completed and it is still empty. -->

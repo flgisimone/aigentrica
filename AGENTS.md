@@ -36,6 +36,7 @@ The cost of a session grows with the calls and with the size of the context: eve
 
 - **Agents**: they are the most expensive item. Start them only when a task requires it and only the relevant specialists, never all the agencies together («Agencies» section).
 - One session per phase: after closing (CONVENTIONS §13.7) open a new one (`/clear`). The state is in the plan, in git and in memory.
+- The rules of this project live in the repository (this file, `CONVENTIONS.md`, «Decisioni» in `plan/README.md`), not only in the assistant's memory: when the user gives a lasting rule, write it there too (since F72).
 - Within the phase, `/compact` when the context gets large.
 - During development, targeted tests (one test file, one e2e spec); the full check with `npm run verify`, in a single command.
 - Independent reads in the same call; targeted lines instead of whole files; do not reread a file already in context.

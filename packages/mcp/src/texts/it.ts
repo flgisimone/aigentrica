@@ -582,6 +582,9 @@ export const it = {
     duplicate: (id: string, first: number) => `l'id ${id} compare già alla riga ${first}.`,
     noChecks: (phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma non ha la sezione «Verifiche» con i comandi eseguiti e il loro esito.`,
     checksNoOutcome: (phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma «Verifiche» non riporta un comando fra backtick con il suo esito (es. \`npm run verify\`: 120/120).`,
+    emptyRetrospective: (phase: string, line: number) =>
+      `la fase ${phase} è completata (plan/README.md:${line}), ma «Retrospettiva» è vuota: scrivi cosa cambiare nel modo di lavorare («nessun cambiamento», una riga di «Decisioni» o un'attività di una fase futura).`,
+    supersededUnknown: (topic: string, target: string) => `la decisione «${topic}» è «sostituita da «${target}»», ma nella tabella non c'è un tema con quel nome.`,
     openP0: (id: string, phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma l'attività P0 ${id} non è in «Fatto».`,
     badJson: "non è un JSON leggibile.",
     badField: (id: string, field: string) => (id ? `il rilievo ${id}: campo ${field} mancante o non valido.` : `campo ${field} mancante o non valido.`),

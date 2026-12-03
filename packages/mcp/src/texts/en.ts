@@ -577,6 +577,9 @@ export const en: Texts = {
     duplicate: (id: string, first: number) => `id ${id} already appears on line ${first}.`,
     noChecks: (phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but it has no «Checks» section with the commands run and their outcome.`,
     checksNoOutcome: (phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but «Checks» has no command between backticks with its outcome (e.g. \`npm run verify\`: 120/120).`,
+    emptyRetrospective: (phase: string, line: number) =>
+      `phase ${phase} is completed (plan/README.md:${line}), but «Retrospective» is empty: write what to change in the way of working («no change», a row in «Decisions» or a task of a future phase).`,
+    supersededUnknown: (topic: string, target: string) => `decision «${topic}» is «superseded by «${target}»», but the table has no topic with that name.`,
     openP0: (id: string, phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but P0 task ${id} is not in «Done».`,
     badJson: "is not readable JSON.",
     badField: (id: string, field: string) => (id ? `finding ${id}: field ${field} missing or invalid.` : `field ${field} missing or invalid.`),

@@ -70,7 +70,10 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   }
   const lines = text.split("\n");
   const error = (message: string, line?: number) => issues.push({ file: path, line, message, kind: "error" });
-  if (COMPLETED.has(phaseState(phase.status))) checkChecks(lines, path, phase, issues);
+  if (COMPLETED.has(phaseState(phase.status))) {
+    checkChecks(lines, path, phase, issues);
+    checkRetrospective(text, lines, path, phase, issues);
+  }
   if (!/^# .+/m.test(text)) error(T.check.noTitle);
   if (!/^\*\*(?:Obiettivo|Goal)\*\*:\s*\S/m.test(text)) error(T.check.noGoal);
   const backlog = tableAt(lines, HEADINGS.backlog);
@@ -113,6 +116,34 @@ function checkChecks(lines: readonly string[], path: string, phase: { id: string
   issues.push({ file: path, line: starts[0] === undefined ? undefined : starts[0] + 1, message, kind: "contradiction" });
 }
 
+/**
+ * Contradiction (F72-02): the phase says it is completed and its retrospective is there but empty, only the template
+ * comment. A phase without the section is not reported: the phases closed before F72 do not have it.
+ */
+function checkRetrospective(text: string, lines: readonly string[], path: string, phase: { id: string; line: number }, issues: Issue[]) {
+  const body = section(text, HEADINGS.retrospective);
+  if (!body || body.join("\n").replace(/<!--[\s\S]*?-->/g, "").trim()) return;
+  const wanted = new Set(HEADINGS.retrospective.map((h) => `## ${h}`));
+  const line = lines.findIndex((l) => wanted.has(l.trim())) + 1;
+  issues.push({ file: path, line, message: T.check.emptyRetrospective(phase.id, phase.line), kind: "contradiction" });
+}
+
+// F72-03: the optional «Stato»/«Status» column of the decisions; «sostituita da «Tema»» must name a topic of the table.
+const SUPERSEDED = /^(?:sostituita da|superseded by)\s+(.+)$/i;
+
+function checkDecisions(lines: readonly string[], issues: Issue[]) {
+  const table = tableAt(lines, HEADINGS.decisions);
+  const status = table?.header.findIndex((h) => /^(stato|status)$/i.test(h)) ?? -1;
+  if (!table || status === -1) return;
+  const topics = new Set(table.rows.map(({ cells }) => cells[0] ?? ""));
+  for (const { line, cells } of table.rows) {
+    const target = SUPERSEDED.exec(cells[status] ?? "")?.[1]?.replace(/^[«"`]+|[»"`]+$/g, "").trim();
+    if (target !== undefined && !topics.has(target)) {
+      issues.push({ file: "plan/README.md", line, message: T.check.supersededUnknown(cells[0] ?? "", target), kind: "error" });
+    }
+  }
+}
+
 function checkPlan(root: string, issues: Issue[]) {
   let readme: string;
   try {
@@ -122,7 +153,9 @@ function checkPlan(root: string, issues: Issue[]) {
     if (!isAbsent(e)) issues.push({ file: "plan/README.md", message: T.check.unreadable(why(e)), kind: "error" });
     return;
   }
-  const rows = tableAt(readme.split("\n"), HEADINGS.phases)?.rows;
+  const lines = readme.split("\n");
+  checkDecisions(lines, issues);
+  const rows = tableAt(lines, HEADINGS.phases)?.rows;
   if (!rows) return issues.push({ file: "plan/README.md", message: T.check.noPhases, kind: "error" });
   const seen = new Map<string, number>();
   for (const { line, cells } of rows) {

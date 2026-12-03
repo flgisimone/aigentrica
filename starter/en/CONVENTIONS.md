@@ -136,7 +136,7 @@ Report the commands run and the real outcome, and say explicitly what was not ch
 ### 13.7 Closing a phase
 Work happens on `phase/fN-name` (or `fix/name` for a fix outside a phase), starting from `develop`. When the acceptance criteria are met, the phase is closed with these steps, in this order:
 
-1. **Plan.** The phase file moves to «completed» with «Done», «Checks» and «Open findings»; the row in «Phases» is updated and, if needed, «Decisions» and «Glossary» in `plan/README.md`.
+1. **Plan.** The phase file moves to «completed» with «Done», «Checks» (each acceptance criterion with its evidence), «Open findings» and «Retrospective»: what to change in the way of working, each point as «no change», a new row in «Decisions» or a task of a future phase. The row in «Phases» is updated and, if needed, «Decisions» and «Glossary» in `plan/README.md`; a decision that replaces another marks the old row «superseded by «Topic»», without deleting it.
 2. **Checks.** `npm run verify` and `npm run verify:e2e` (once it exists), with the real outcome.
 3. **Proposal.** Present the user with the summary (§19) and the sequence of steps 4–7, with a single confirmation question. Without the go-ahead, stop; if the user asks for changes, start again from step 1.
 4. **Commit** on the phase branch, with a message that says what changes.

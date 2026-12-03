@@ -37,6 +37,7 @@ The cost of a session grows with the number of calls and the size of the context
 - **Agents**: they are the most expensive item. They are started only when a task needs them and only the relevant specialists, never all the agencies together (section «Agencies»).
 - **Planning is a session of its own.** When the user asks for the phases (or the plan of a project already under way), only `plan/` is written: phases with backlog and criteria, no change to the code. Have the plan confirmed and stop by suggesting `/clear`, without starting development (CONVENTIONS §2.6).
 - One session per phase: each phase opens in a new session, only one per session, and at the closure (CONVENTIONS §13.7) suggest `/clear`. The state is in the plan, in git and in memory.
+- The rules of this project live in the repository (`AGENTS.md`, `CONVENTIONS.md`, «Decisions» in `plan/README.md`), not only in the assistant's memory: when the user gives a lasting rule, write it there too.
 - Within the phase, `/compact` when the context gets large.
 - During development, targeted tests (one test file, one e2e spec); the full check with `npm run verify`, in a single command.
 - Independent reads in the same call; targeted lines instead of whole files; do not reread a file already in the context.

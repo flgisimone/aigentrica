@@ -1,5 +1,6 @@
 // Activity (F76-06, F76-IA-02): the whole stream of the session, with the kind filter in the address and the pause.
 import { EventStream } from "@/components/activity";
+import { PastSessions } from "@/components/history";
 import { LoadingRows } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
@@ -37,6 +38,12 @@ export function Activity() {
           </ToggleGroup>
         </div>
         {!state ? <LoadingRows rows={6} /> : <EventStream state={state} kind={kind} />}
+      </section>
+      <section aria-labelledby="act-past" className="mt-10 flex flex-col gap-4">
+        <h2 id="act-past" className="text-headline-md font-semibold">
+          {t.pastSessions}
+        </h2>
+        {!state ? <LoadingRows rows={3} /> : <PastSessions history={state.history} />}
       </section>
     </>
   );

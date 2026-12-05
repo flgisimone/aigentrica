@@ -346,6 +346,21 @@ export const en = {
   eventReport: "sent the report",
   eventQuestion: "Question",
   noEvents: "No activity yet: when Claude loads an agent it shows up here.",
+  pastSessions: "Earlier sessions",
+  historyOn: (path: string, days: number, sessions: number) =>
+    `The session history is on: calls, reports, questions and answers stay on this computer in ${path} for ${days} days and ${sessions} sessions per project. Nothing is sent and the model does not read it.`,
+  historyHow: "To turn it off: --no-history in the server command or the configure command. To delete it: npx @aigentrica/mcp history --clear from the project folder.",
+  historyOff: "The session history is off: sessions do not stay after the client closes. Turn it on with the configure command or by removing --no-history.",
+  historyOffEmpty: "No earlier sessions: the history is off.",
+  noPastSessions: "No earlier sessions of this project: they appear here after the client closes.",
+  sessionCounts: (calls: number, questions: number) => `${calls} ${calls === 1 ? "call" : "calls"}, ${questions} ${questions === 1 ? "question" : "questions"}`,
+  sessionUnreadable: "Session not readable: it may have been deleted.",
+  historyAnswer: (answer: string) => `Answer: ${answer}`,
+  showAll: "Show all",
+  showLess: "Show less",
+  historyLabel: "Session history",
+  historyOnShort: (days: number, sessions: number) => `on, ${days} days and ${sessions} sessions per project`,
+  historyOffShort: "off",
   noEventsHere: "No events of this kind.",
 
   // Inspector (F76-03)

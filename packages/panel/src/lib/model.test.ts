@@ -64,6 +64,7 @@ const state = (extra: Partial<PanelState> = {}): PanelState => ({
   update: null,
   noAgent: false,
   version: "1.9.0",
+  history: { on: true, path: "~/.aigentrica/history/", days: 90, sessions: 50 },
   ...extra,
 });
 

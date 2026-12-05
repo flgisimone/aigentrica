@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.15.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.16.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -121,6 +121,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F76 | Centro operativo nel pannello: viste Operazioni, Attività e Sistema, barra laterale a gruppi comprimibile, barra in alto con ricerca (⌘K), inspector nell'indirizzo, lingua (italiano o inglese) e tema (scuro o chiaro) come preferenze del browser; 22 rilievi dell'audit di design | completata (1.13.0) |
 | F77 | Agenti nel pannello: catalogo di tutti gli agenti con ricerca e filtri da una rotta di sola lettura, inspector anche per gli agenti mai chiamati, grafo dei passaggi fra chiamate consecutive al posto della mappa a corsie | completata (1.14.0) |
 | F78 | Piano, rilievi, consumo e valutazioni collegati nel pannello: rilievo nell'inspector con evidenza e raccomandazione da una rotta di sola lettura, ricerca e filtro per stato, rilievi e agenti nel piano, consumo a 7 giorni contro i 7 precedenti senza dollari, storico delle misure | completata (1.15.0) |
+| F82 | Storico locale delle sessioni: chiamate, resoconti, domande e risposte restano in `~/.aigentrica/history/` per 90 giorni e 50 sessioni per progetto, «Sessioni precedenti» nel pannello, comando `history --clear`, `--no-history`; revisione privacy prima e dopo, nulla esce dal computer e nulla torna al modello | completata (1.16.0) |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

@@ -332,6 +332,10 @@ test("init --for (F65-01/02): support folder with git, link, import and access; 
     for (const file of rules) writeFileSync(join(dir, file), `# ${file}\n`);
     writeFileSync(join(dir, "index.js"), "console.log(1);\n");
     spawnSync("git", ["init", "-q"], { cwd: dir });
+    // No automatic maintenance: on macOS runners git starts it in the background after the commit, and its
+    // .git/objects/maintenance.lock appears and disappears while tree() reads the folder (ENOENT).
+    spawnSync("git", ["config", "maintenance.auto", "false"], { cwd: dir });
+    spawnSync("git", ["config", "gc.auto", "0"], { cwd: dir });
     spawnSync("git", ["add", "-A"], { cwd: dir });
     spawnSync("git", ["commit", "-q", "-m", "first"], { cwd: dir, env: { ...process.env, ...identity } });
     return dir;

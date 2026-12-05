@@ -44,8 +44,11 @@ test("append: one JSON Lines file per session in ~/.aigentrica/history/<key>/, f
   await history.flush();
   const [name] = readdirSync(dir);
   assert.match(name!, /^\d{8}T\d{6}Z-[0-9a-f]{8}\.jsonl$/);
-  assert.equal(statSync(dir).mode & 0o777, 0o700);
-  assert.equal(statSync(join(dir, name!)).mode & 0o777, 0o600);
+  // Windows has no POSIX permission bits, as in config.test.ts.
+  if (process.platform !== "win32") {
+    assert.equal(statSync(dir).mode & 0o777, 0o700);
+    assert.equal(statSync(join(dir, name!)).mode & 0o777, 0o600);
+  }
   const raw = readFileSync(join(dir, name!), "utf8");
   assert.equal(raw.trim().split("\n").length, 4);
   assert.ok(!raw.includes(root) && !raw.includes(home), "no path in the content");
@@ -112,7 +115,8 @@ test("pruneHistory: 90 days, 50 sessions, emptied folders removed, other files u
   mkdirSync(outside);
   writeFileSync(join(outside, "20260101T100000Z-22222222.jsonl"), "");
   utimesSync(join(outside, "20260101T100000Z-22222222.jsonl"), new Date(0), new Date(0));
-  symlinkSync(outside, join(historyDir(home), projectKey("/link")));
+  // "junction": on Windows a link to a folder without administrator rights; ignored elsewhere.
+  symlinkSync(outside, join(historyDir(home), projectKey("/link")), "junction");
   pruneHistory(home, now);
   assert.ok(existsSync(join(outside, "20260101T100000Z-22222222.jsonl")), "a linked folder is not followed");
   const left = readdirSync(dir).filter((f) => f.endsWith(".jsonl"));

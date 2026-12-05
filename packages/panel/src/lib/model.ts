@@ -1,12 +1,14 @@
 // Pure logic of the panel page (F66): no React and no browser, so `node --test` checks it like the server. The types are
 // the server's own (type-only imports), so the page reads exactly the format panel.ts writes.
 import type { EvalResult } from "../../../mcp/src/eval.ts";
+import type { PastQuestion, PastSession, SessionSummary } from "../../../mcp/src/history.ts";
 import type { Activity, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
 import type { Challenge, Finding, FindingDetail, Phase, Project } from "../../../mcp/src/project.ts";
 import type { SendResult } from "../../../mcp/src/ratings.ts";
 import type { ShareResult } from "../../../mcp/src/share.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
+export type { PastQuestion, PastSession, SessionSummary };
 export type { Activity, CatalogEntry, Challenge, EvalResult, Finding, FindingDetail, Phase, Question, SendResult, ShareResult, SubagentRun, Totals, UsageReport };
 
 /** GET /api/state, as panel.ts writes it. */
@@ -21,6 +23,15 @@ export interface PanelState {
   update: string | null;
   noAgent: boolean;
   version: string;
+  /** F82: whether the local session history is on, where and for how long (PRIV-HIST-06). */
+  history: HistoryState;
+}
+
+export interface HistoryState {
+  on: boolean;
+  path: string;
+  days: number;
+  sessions: number;
 }
 
 export const DEPARTMENTS = ["AIBPD", "AICA", "AIPCA", "AISA", "AIWDA"] as const;

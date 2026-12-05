@@ -131,14 +131,14 @@ export const it = {
 
     configure: {
       title: "Configura AIgentrica",
-      description: (path: string) => `Sceglie lingua, squadra, pannello, valutazioni e avviso di versione; le scelte si salvano in ${path}.`,
-      flagsNote: "Le opzioni del comando del server (--lang, --agents, --panel, --no-panel, --no-ratings, --no-update-check) hanno la precedenza sul file.",
+      description: (path: string) => `Sceglie lingua, squadra, pannello, valutazioni, avviso di versione e storico delle sessioni; le scelte si salvano in ${path}.`,
+      flagsNote: "Le opzioni del comando del server (--lang, --agents, --panel, --no-panel, --no-ratings, --no-update-check, --no-history) hanno la precedenza sul file.",
       noPermission: (path: string) =>
-        `Il server gira con il permission model di Node senza accesso a ${path}: la configurazione non si salva. Dillo all'utente: può usare le opzioni del comando del server (--lang, --agents, --no-panel, --no-ratings, --no-update-check).`,
+        `Il server gira con il permission model di Node senza accesso a ${path}: la configurazione non si salva. Dillo all'utente: può usare le opzioni del comando del server (--lang, --agents, --no-panel, --no-ratings, --no-update-check, --no-history).`,
       allFixed: (path: string) => `Tutte le scelte sono fissate dalle opzioni del comando del server: il file ${path} non conta. Dillo all'utente.`,
       noForms: (config: string, path: string, flagsNote: string) =>
         `L'utente vuole configurare AIgentrica, ma questo client non mostra i moduli. Configurazione attuale: ${config}. ` +
-        `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, ratings, updateCheck: true o false) e scrivi il JSON in ${path}, ` +
+        `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, ratings, updateCheck, history: true o false) e scrivi il JSON in ${path}, ` +
         `con le stesse chiavi e version 1. Vale dalla prossima sessione. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `Il modulo non è comparso. L'utente può scrivere a mano ${path} o usare le opzioni del comando del server. ${flagsNote}`,
     },
@@ -448,6 +448,8 @@ export const it = {
       ratingsHelp: "Il server ti chiede ogni tanto un voto sugli agenti. Non parte nulla senza la tua conferma.",
       updateCheck: "Avviso di versione nuova",
       updateCheckHelp: "All'avvio il server controlla sul registro npm se c'è una versione più recente.",
+      history: "Storico delle sessioni",
+      historyHelp: "Chiamate agli agenti, resoconti, domande e risposte restano su questo computer in ~/.aigentrica/history/ per 90 giorni e 50 sessioni per progetto, letti solo dal pannello. Nulla viene inviato.",
     },
     message: (path: string, fixed: boolean) =>
       [
@@ -696,6 +698,21 @@ export const it = {
         `Salvato in ${path}; il pannello lo mostra.`,
       ].join("\n"),
   },
+  history: {
+    usage: "Uso: aigentrica-mcp history [--clear [--all] [--yes]], dalla cartella del progetto.",
+    status: (on: boolean, path: string, days: number, sessions: number, mine: number, all: number) =>
+      [
+        on ? `Storico delle sessioni acceso: ${path}, ${days} giorni e ${sessions} sessioni per progetto, letto solo dal pannello; nulla viene inviato.` : "Storico delle sessioni spento nella configurazione.",
+        `Sessioni salvate: ${mine} di questo progetto, ${all} in tutto.`,
+        "Per spegnerlo: --no-history nel comando del server o il comando configure; per cancellarlo: aigentrica-mcp history --clear.",
+      ].join("\n"),
+    nothing: "Nessuna sessione da cancellare.",
+    preview: (sessions: number, size: string, projects: number) =>
+      `Da cancellare: ${sessions} sessioni, ${size}${projects ? `, ${projects} progetti` : " di questo progetto"}.`,
+    confirm: (all: boolean) => `Per cancellare davvero: aigentrica-mcp history --clear${all ? " --all" : ""} --yes`,
+    cleared: (sessions: number, size: string) => `Cancellate ${sessions} sessioni (${size}).`,
+  },
+
   cli: {
     usage:
       "Uso: aigentrica-mcp list [REPARTO] | agent ID [--task \"compito\"] | library ID SCHEDA… (es. agent aisa-12, library aica-02 owasp-top-10-2025).",

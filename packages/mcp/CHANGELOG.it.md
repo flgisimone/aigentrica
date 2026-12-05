@@ -2,6 +2,14 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.16.0 — 2026-12-05
+
+### Nuovo
+- Storico delle sessioni: chiamate agli agenti, resoconti, domande e risposte di `ask_user` restano sul tuo computer dopo la chiusura del client, in `~/.aigentrica/history/<impronta del progetto>/`, un file JSON Lines per sessione (cartelle 0700, file 0600, nessun percorso scritto, nulla nel progetto). Acceso di predefinito; 90 giorni e 50 sessioni per progetto più un tetto di dimensione, con potatura all'avvio. Lo legge solo il pannello: nessun tool, nulla torna al modello o esce dal computer. F82.
+- Pannello: **Sessioni precedenti** in Attività, ognuna si apre con chiamate, resoconti, domande e risposte, e una nota che dice sempre se lo storico è acceso, dove, per quanto e come spegnerlo; lo stato dello storico in Sistema. Due rotte di sola lettura, `/api/history` e `/api/history/session`, la seconda accetta solo gli id delle sessioni elencate. F82.
+- Comando `history`: lo stato dello storico, `--clear` per elencare cosa si cancellerebbe e `--clear --yes` per cancellarlo, del progetto o con `--all`. F82.
+- Configurazione: chiave `history` («Storico delle sessioni» nel modulo) e opzione `--no-history`. F82.
+
 ## 1.15.0 — 2026-12-05
 
 ### Nuovo

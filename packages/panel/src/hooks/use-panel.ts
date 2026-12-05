@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/toaster";
 import { getJson } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { callKey, toRate, type CatalogEntry, type PanelState } from "@/lib/model";
+import { callKey, toRate, type CatalogEntry, type FindingDetail, type PanelState } from "@/lib/model";
 
 const REFRESH_MS = 10_000;
 
@@ -126,4 +126,30 @@ export function useCatalog() {
     setAttempt((n) => n + 1);
   };
   return { catalog: data, failed, reload };
+}
+
+/**
+ * The detail of an audit finding (F78-01), read when the inspector opens it: «gone» when the server answers 404 (the
+ * finding is no longer in its file), «failed» with «Retry» when the session does not answer.
+ */
+export function useFindingDetail(source: string, id: string) {
+  const [result, setResult] = useState<{ key: string; detail: FindingDetail | null; failed: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const key = `${source}~${id}`;
+  useEffect(() => {
+    let live = true;
+    void fetch(`/api/finding?${new URLSearchParams({ source, id })}`)
+      .then(async (r) => (r.ok ? { detail: (await r.json()) as FindingDetail, failed: false } : { detail: null, failed: r.status !== 404 }))
+      .catch(() => ({ detail: null, failed: true }))
+      .then((value) => live && setResult({ key: `${source}~${id}`, ...value }));
+    return () => {
+      live = false;
+    };
+  }, [source, id, attempt]);
+  const current = result?.key === key ? result : null;
+  const reload = () => {
+    setResult(null);
+    setAttempt((n) => n + 1);
+  };
+  return { loading: !current, detail: current?.detail ?? null, failed: current?.failed ?? false, reload };
 }

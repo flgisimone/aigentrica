@@ -212,13 +212,17 @@ export function Metric({ label, value, note, to, tone }: { label: string; value:
   );
 }
 
-/** One filter as a row of toggles with a visible label (F66-09); "" is «All». `labels` names the values (F77-02). */
+/**
+ * One filter as a row of toggles with a visible label (F66-09); "" is «All». `labels` names the values (F77-02),
+ * `counts` shows how many items each value would show (F78, D1).
+ */
 export function Filter({
   label,
   value,
   options,
   onChange,
   labels,
+  counts,
   all = true,
 }: {
   label: string;
@@ -226,6 +230,7 @@ export function Filter({
   options: readonly string[];
   onChange: (v: string) => void;
   labels?: Record<string, string>;
+  counts?: Record<string, number>;
   all?: boolean;
 }) {
   return (
@@ -237,6 +242,7 @@ export function Filter({
         {(all ? ["", ...options] : options).map((o) => (
           <ToggleGroupItem key={o || "all"} value={o} className={labels ? "" : "font-mono"}>
             {labels?.[o] ?? (o || t.all)}
+            {counts && <span className="font-mono text-xs tabular-nums text-muted-foreground">{counts[o] ?? 0}</span>}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

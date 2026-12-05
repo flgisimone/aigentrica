@@ -456,3 +456,62 @@ test("keepActivity: the last calls plus the last of every agent that dropped out
   const many = calls(Array.from({ length: 140 }, () => "AISA-02"));
   assert.equal(keepActivity(many).length, 100);
 });
+
+test("finding detail (F78-01): only listed audit files and ids, read-only, no path from the URL", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-finding-")));
+  mkdirSync(join(dir, "audit", "2026-12-01-x"), { recursive: true });
+  const finding = {
+    id: "SEC-01",
+    titolo: "Origin non controllata",
+    priorita: "P1",
+    stato: "aperto",
+    evidenza: ["panel.ts:10", "panel.ts:20"],
+    motivazione: "Una pagina esterna potrebbe inviare.",
+    raccomandazione: "Controllare l'Origin.",
+    dove: "packages/mcp/src/panel.ts",
+    issue: "owner/repo#7",
+    contestazioni: [{ da: "AISA-09", evidenza: "b.ts:8", stato: "respinta", deciso_da: "AISA-01", motivo: "non usato" }],
+  };
+  writeFileSync(join(dir, "audit", "2026-12-01-x", "sec.json"), JSON.stringify({ agente: "AICA-02", rilievi: [finding] }));
+  writeFileSync(join(dir, "segreto.json"), JSON.stringify({ rilievi: [{ ...finding, id: "X-1" }] }));
+  const panel = await startPanel(dir);
+  try {
+    const base = new URL(panel.url).origin;
+    const url = (source: string, id: string) => `${base}/api/finding?${new URLSearchParams({ source, id })}`;
+    assert.equal((await call(url("2026-12-01-x/sec.json", "SEC-01"))).status, 403, "without the cookie");
+    const cookie = await login(panel.url);
+    const get = (source: string, id: string) => call(url(source, id), { headers: { Cookie: cookie } });
+    const reply = await get("2026-12-01-x/sec.json", "SEC-01");
+    assert.equal(reply.status, 200);
+    assert.deepEqual(JSON.parse(reply.body), {
+      id: "SEC-01",
+      title: "Origin non controllata",
+      priority: "P1",
+      department: "AICA",
+      source: "2026-12-01-x/sec.json",
+      status: "aperto",
+      description: "",
+      evidence: ["panel.ts:10", "panel.ts:20"],
+      rationale: "Una pagina esterna potrebbe inviare.",
+      recommendation: "Controllare l'Origin.",
+      where: "packages/mcp/src/panel.ts",
+      issue: { label: "owner/repo#7", url: "https://github.com/owner/repo/issues/7" },
+      challenges: [{ by: "AISA-09", evidence: "b.ts:8", status: "respinta", decidedBy: "AISA-01", reason: "non usato" }],
+    });
+    for (const [source, id] of [
+      ["2026-12-01-x/sec.json", "SEC-99"],
+      ["2026-12-01-x/sec.json", ""],
+      ["../segreto.json", "X-1"],
+      ["2026-12-01-x/../../segreto.json", "X-1"],
+      ["/etc/passwd", "SEC-01"],
+      ["", "SEC-01"],
+    ] as const) {
+      assert.equal((await get(source, id)).status, 404, `${source} ${id}`);
+    }
+    const post = await call(url("2026-12-01-x/sec.json", "SEC-01"), { method: "POST", headers: { Cookie: cookie, Origin: base, "Content-Type": "application/json" }, body: "{}" });
+    assert.equal(post.status, 404, "GET only");
+  } finally {
+    await panel.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

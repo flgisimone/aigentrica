@@ -1,17 +1,17 @@
-// Plan (F66-08): the phase in progress with goal, its GitHub issue (F74), progress, backlog, criteria and the link to its open findings
-// (F66-IA-06); all phases with the current one marked.
+// Plan (F66-08, F78-04): the phase in progress with goal, its GitHub issue (F74), progress, its open findings opening in the
+// inspector, backlog, criteria and the agents of the session (D4); all phases with the current one marked.
 import { CheckIcon } from "lucide-react";
-import { Empty, Inline, LoadingRows, PriorityBadge } from "@/components/common";
+import { DeptTag, Empty, Inline, LoadingRows, PriorityBadge, StatusBadge } from "@/components/common";
+import { PhaseFindings } from "@/components/inspector";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { t } from "@/lib/i18n";
-import { isCompleted, splitPriority, type PanelState } from "@/lib/model";
-import { href } from "@/lib/route";
+import { chain, dept, isCompleted, latestByAgent, splitPriority, type PanelState } from "@/lib/model";
 import { cn } from "@/lib/utils";
 
 function OpenPhase({ state }: { state: PanelState }) {
@@ -30,7 +30,6 @@ function OpenPhase({ state }: { state: PanelState }) {
     );
   }
   const done = open.tasks.filter((x) => x.done).length;
-  const findings = state.project.findings.filter((f) => f.source === open.id).length;
   return (
     <Card>
       <CardHeader>
@@ -64,13 +63,7 @@ function OpenPhase({ state }: { state: PanelState }) {
             </p>
           </section>
         )}
-        <p className="text-sm">
-          {findings > 0 ? (
-            <Button variant="link" className="px-0" nativeButton={false} render={<a href={href("findings", "", { source: open.id })} />}>
-              {t.phaseFindings(findings)}
-            </Button>
-          ) : <span className="text-muted-foreground">{t.phaseFindings(0)}</span>}
-        </p>
+        <PhaseFindings state={state} phase={open.id} />
         <section className="flex flex-col gap-3">
           <h3 className="font-medium">{t.backlog}</h3>
           {open.tasks.length === 0 ? (
@@ -142,6 +135,44 @@ function OpenPhase({ state }: { state: PanelState }) {
   );
 }
 
+/** The agents called in the session, by department (D4): the server does not know which agents belong to a phase. */
+function SessionAgents({ state }: { state: PanelState }) {
+  const { inspectHref } = usePanelContext();
+  const agents = latestByAgent(chain(state.activity, state.questions));
+  const departments = [...new Set(agents.map(dept))].sort();
+  return (
+    <section aria-labelledby="session-agents" className="mt-8 flex flex-col gap-3">
+      <h2 id="session-agents" className="text-lg font-semibold">
+        {t.sessionAgents}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t.sessionAgentsHint}</p>
+      {agents.length === 0 ? (
+        <Empty>{t.noSessionAgents}</Empty>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {departments.map((d) => (
+            <section key={d} aria-labelledby={`plan-dept-${d}`} className="flex flex-col gap-2 rounded-lg border bg-card p-3">
+              <h3 id={`plan-dept-${d}`}>
+                <DeptTag code={d} />
+              </h3>
+              <ul className="flex flex-col gap-2">
+                {agents
+                  .filter((a) => dept(a) === d)
+                  .map((a) => (
+                    <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
+                      <a href={inspectHref({ kind: "agent", id: a.id })}>{a.codeName}</a>
+                      <StatusBadge status={a.status} />
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function AllPhases({ state }: { state: PanelState }) {
   const { inspectHref } = usePanelContext();
   const { phases, openPhase } = state.project;
@@ -206,6 +237,7 @@ export function Plan() {
       ) : (
         <>
           <OpenPhase state={state} />
+          <SessionAgents state={state} />
           <AllPhases state={state} />
         </>
       )}

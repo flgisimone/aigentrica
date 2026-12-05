@@ -225,43 +225,115 @@ function readPhaseFindings(root: string, plan: string, phases: readonly Phase[])
 
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
-function readAuditFindings(root: string): Finding[] {
+/** The audit files as «folder/file.json», sorted: the only ones the panel reads (findings and their detail, F78-01). */
+function auditFiles(root: string): string[] {
   const audit = join(root, "audit");
-  let folders: string[];
+  const list = (dir: string, folders: boolean) => {
+    try {
+      return readdirSync(dir, { withFileTypes: true })
+        .filter((d) => (folders ? d.isDirectory() : !d.isDirectory() && d.name.endsWith(".json")))
+        .map((d) => d.name)
+        .sort();
+    } catch {
+      return [];
+    }
+  };
+  // An unreadable folder is skipped, never the whole of audit/.
+  return list(audit, true).flatMap((folder) => list(join(audit, folder), false).map((file) => `${folder}/${file}`));
+}
+
+/** The findings of one audit file with its department; null if the file cannot be read or has no list. */
+function readAuditFile(root: string, source: string): { department: string | null; items: Record<string, unknown>[] } | null {
+  let data: unknown;
   try {
-    folders = readdirSync(audit, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
+    data = JSON.parse(readInside(root, join(root, "audit", source)));
   } catch {
-    return [];
+    return null;
   }
-  return folders.flatMap((folder) => {
-    const files = readdirSync(join(audit, folder)).filter((name) => name.endsWith(".json")).sort();
-    return files.flatMap((file) => {
-      const source = `${folder}/${file}`;
-      let data: unknown;
-      try {
-        data = JSON.parse(readInside(root, join(audit, folder, file)));
-      } catch {
-        return [];
-      }
-      // Italian keys (rilievi, agente, titolo, priorita, stato), English (findings, agent, title, priority, status) or
-      // the design department's format (observations, F42).
-      const record = data as Record<string, unknown>;
-      const list = record.rilievi ?? record.findings ?? record.observations;
-      if (!Array.isArray(list)) return [];
-      const department = DEPARTMENT.exec(asText(record.agente ?? record.agent))?.[1] ?? null;
-      const items = list
-        .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
-        .filter((item) => !isClosedFinding(asText(item.stato ?? item.status)));
-      return items.map((item) => ({
-        id: asText(item.id),
-        title: asText(item.titolo ?? item.title),
-        priority: priorityOf(asText(item.priorita ?? item.priority)),
-        department,
-        source,
-        status: asText(item.stato ?? item.status) || null,
-      }));
-    });
+  // Italian keys (rilievi, agente, titolo, priorita, stato), English (findings, agent, title, priority, status) or
+  // the design department's format (observations, F42).
+  const record = data as Record<string, unknown>;
+  const list = record?.rilievi ?? record?.findings ?? record?.observations;
+  if (!Array.isArray(list)) return null;
+  const department = DEPARTMENT.exec(asText(record.agente ?? record.agent))?.[1] ?? null;
+  return { department, items: list.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null) };
+}
+
+const toFinding = (item: Record<string, unknown>, department: string | null, source: string): Finding => ({
+  id: asText(item.id),
+  title: asText(item.titolo ?? item.title),
+  priority: priorityOf(asText(item.priorita ?? item.priority)),
+  department,
+  source,
+  status: asText(item.stato ?? item.status) || null,
+});
+
+function readAuditFindings(root: string): Finding[] {
+  return auditFiles(root).flatMap((source) => {
+    const file = readAuditFile(root, source);
+    if (!file) return [];
+    return file.items.filter((item) => !isClosedFinding(asText(item.stato ?? item.status))).map((item) => toFinding(item, file.department, source));
   });
+}
+
+/** A challenge to a finding (F45, `check.ts`): who raised it, with what evidence, and how it was decided. */
+export interface Challenge {
+  by: string;
+  evidence: string;
+  status: string;
+  decidedBy: string;
+  reason: string;
+}
+
+/** The whole of an audit finding for the panel's inspector (F78-01): only text fields, in either language. */
+export interface FindingDetail extends Finding {
+  description: string;
+  /** One or more pieces of evidence: the format allows a text or a list. */
+  evidence: string[];
+  rationale: string;
+  recommendation: string;
+  where: string;
+  issue: PhaseIssue | null;
+  challenges: Challenge[];
+}
+
+// The first text among the keys, in the order given: Italian first, then English.
+const first = (item: Record<string, unknown>, ...keys: string[]) => keys.map((k) => asText(item[k]).trim()).find(Boolean) ?? "";
+const texts = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).map((v) => (typeof v === "string" ? v : v && typeof v === "object" ? JSON.stringify(v) : "")).filter((v) => v.trim() !== "");
+// «owner/repo#12» as the audits write it, or the values of a phase file («#12», the full address).
+const AUDIT_ISSUE = /^([\w.-]+\/[\w.-]+)#(\d+)$/;
+
+/**
+ * The detail of the finding `id` of the audit file `source` («folder/file.json»), or null. `source` is compared with the
+ * list the server builds itself (`auditFiles`): nothing from the request becomes a path. A «#12» issue takes the
+ * repository from `origin`, as the phase issue does.
+ */
+export async function readAuditFinding(root: string, source: string, id: string): Promise<FindingDetail | null> {
+  const known = auditFiles(root).find((s) => s === source);
+  const file = known && id ? readAuditFile(root, known) : null;
+  const item = file?.items.find((i) => asText(i.id) === id);
+  if (!file || !item) return null;
+  const rawIssue = first(item, "issue");
+  const short = AUDIT_ISSUE.exec(rawIssue);
+  let issue: PhaseIssue | null = short ? { label: rawIssue, url: `https://github.com/${short[1]}/issues/${short[2]}` } : readIssue(`**Issue**: ${rawIssue}`);
+  if (issue && !issue.url) {
+    const repo = await readGitHubRepo(root);
+    issue = repo ? { ...issue, url: `${repo}/issues/${issue.label.slice(1)}` } : issue;
+  }
+  const challenges = item.contestazioni ?? item.challenges;
+  return {
+    ...toFinding(item, file.department, known!),
+    description: first(item, "descrizione", "description"),
+    evidence: texts(item.evidenza ?? item.evidenze ?? item.evidence),
+    rationale: first(item, "motivazione", "rationale", "impatto", "impact"),
+    recommendation: first(item, "raccomandazione", "recommendation"),
+    where: first(item, "dove", "where", "file", "luogo", "location"),
+    issue,
+    challenges: (Array.isArray(challenges) ? challenges : [])
+      .filter((c): c is Record<string, unknown> => typeof c === "object" && c !== null)
+      .map((c) => ({ by: first(c, "da", "by"), evidence: first(c, "evidenza", "evidence"), status: first(c, "stato", "status"), decidedBy: first(c, "deciso_da", "decided_by"), reason: first(c, "motivo", "reason") })),
+  };
 }
 
 const run = promisify(execFile);

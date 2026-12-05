@@ -1,6 +1,6 @@
-// Usage (F66-11): tiles, breakdown by day, agent, model and session with a chart in SVG and the table with the same values
-// (F66-UI-07: value in its own column, bar beside it), and the sharing of the totals. Tokens are measured; dollars are
-// equivalent to the API list prices; the model saving is an estimate.
+// Usage (F66-11, F78-05): the last 7 days against the 7 before (D5), a chart of the 14 days in SVG, the breakdown by day,
+// agent, model and session in tables (F66-UI-07: value in its own column, bar beside it), and the sharing of the totals.
+// Only measured tokens: no money, since Claude Code's files carry no reliable prices (decision of the F78 opening).
 import { RefreshCwIcon } from "lucide-react";
 import { brandify, Empty, Failed } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
@@ -13,8 +13,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useResource } from "@/hooks/use-panel";
-import { num, pct, t, tokens, usd } from "@/lib/i18n";
-import { shortSession, spent, type Totals, type UsageReport } from "@/lib/model";
+import { num, pct, signedPct, t, tokens } from "@/lib/i18n";
+import { change, shortSession, spent, weeks, type Totals, type UsageReport } from "@/lib/model";
 import { href, navigate, pick, USAGE_GROUPS, type UsageGroup } from "@/lib/route";
 
 type Row = { key: string; totals: Totals };
@@ -22,43 +22,68 @@ type Row = { key: string; totals: Totals };
 const label = (group: UsageGroup, key: string) =>
   group === "bySession" ? shortSession(key) : group === "byAgent" && key === "sessione" ? t.mainConversation : group === "byDay" ? key.slice(5) : key;
 
-function Tile({ title, value, note }: { title: string; value: string; note: string }) {
+/** A number of the last 7 days with its change on the 7 before, as text with sign and period (D5, D8). */
+function Tile({ title, now, before }: { title: string; now: number; before: number }) {
+  const delta = change(now, before);
   return (
     <Card size="sm">
       <CardHeader>
         <CardDescription>{title}</CardDescription>
-        <p className="text-2xl font-semibold tabular-nums">{value}</p>
+        <p className="text-2xl font-semibold tabular-nums">{tokens(now)}</p>
       </CardHeader>
-      <CardContent className="text-xs text-muted-foreground">{note}</CardContent>
+      <CardContent className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+        {delta === null ? <span>{t.noPrevious}</span> : <span className="font-medium text-foreground">{t.vsPrevious(signedPct(delta))}</span>}
+        {delta !== null && <span>{t.previousValue(tokens(before))}</span>}
+      </CardContent>
     </Card>
   );
 }
 
-/** Vertical bars, one per row, hidden from screen readers: the table under it has the same values. SVG attributes, not inline styles (CSP). */
-function Histogram({ rows, group }: { rows: Row[]; group: UsageGroup }) {
-  const max = Math.max(...rows.map((r) => spent(r.totals)), 1);
+/**
+ * The 14 days as bars, the 7 before faded: hidden from screen readers, which read the same values in the list under it.
+ * SVG attributes, not inline styles (CSP).
+ */
+function WeeksChart({ days }: { days: ReturnType<typeof weeks>["days"] }) {
+  const max = Math.max(...days.map((d) => d.total), 1);
   const H = 120;
-  const W = 28;
+  const W = 24;
   const GAP = 8;
-  const width = rows.length * (W + GAP);
+  const width = days.length * (W + GAP);
+  // The SVG scales with its box: 14 bars fit from 360 px without a scrolling region.
   return (
     <figure className="flex flex-col gap-2">
-      <div className="overflow-x-auto" role="img" aria-label={t.chartLabel(t.groups[group])}>
-        <svg width={width} height={H + 20} viewBox={`0 0 ${width} ${H + 20}`} aria-hidden focusable="false" className="block">
-          {rows.map((r, i) => {
-            const h = Math.max(2, (spent(r.totals) / max) * H);
+      <figcaption className="text-sm font-medium">{t.weeksTitle}</figcaption>
+      <div className="max-w-xl">
+        <svg viewBox={`0 0 ${width} ${H + 20}`} aria-hidden focusable="false" className="block h-auto w-full">
+          {days.map((d, i) => {
+            const h = d.total > 0 ? Math.max(2, (d.total / max) * H) : 1;
             return (
-              <g key={r.key}>
-                <title>{`${label(group, r.key)}: ${tokens(spent(r.totals))}`}</title>
-                <rect x={i * (W + GAP)} y={H - h} width={W} height={h} rx={3} className="fill-primary/80" />
+              <g key={d.key}>
+                <title>{`${d.key}: ${tokens(d.total)}`}</title>
+                <rect x={i * (W + GAP)} y={H - h} width={W} height={h} rx={3} className={d.current ? "fill-primary/80" : "fill-muted-foreground/35"} />
                 <text x={i * (W + GAP) + W / 2} y={H + 14} textAnchor="middle" className="fill-muted-foreground font-mono text-[9px]">
-                  {label(group, r.key).slice(0, 6)}
+                  {d.key.slice(8)}
                 </text>
               </g>
             );
           })}
         </svg>
       </div>
+      <p className="flex flex-wrap gap-4 text-xs text-muted-foreground" aria-hidden>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-sm bg-primary/80" />
+          {t.weeksLegend.current}
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-sm bg-muted-foreground/35" />
+          {t.weeksLegend.previous}
+        </span>
+      </p>
+      <ul className="sr-only">
+        {days.map((d) => (
+          <li key={d.key}>{`${d.key} (${d.current ? t.weeksLegend.current : t.weeksLegend.previous}): ${tokens(d.total)}`}</li>
+        ))}
+      </ul>
     </figure>
   );
 }
@@ -77,10 +102,8 @@ function Breakdown({ report, group }: { report: UsageReport; group: UsageGroup }
   const rows: Row[] = group === "bySession" ? report.bySession.slice(0, 15) : report[group];
   if (rows.length === 0) return <Empty>{t.noData}</Empty>;
   const max = Math.max(...rows.map((r) => spent(r.totals)), 1);
-  const model = rows.some((r) => r.totals.modelSavingUsd > 0);
   return (
     <div className="flex flex-col gap-4">
-      {group === "byDay" && <Histogram rows={rows} group={group} />}
       <Table>
         <TableHeader>
           <TableRow>
@@ -89,10 +112,9 @@ function Breakdown({ report, group }: { report: UsageReport; group: UsageGroup }
             <TableHead className="w-1/3">
               <span className="sr-only">{t.usageHead[0]}</span>
             </TableHead>
-            <TableHead className="text-right">{t.usageHead[1]}</TableHead>
-            <TableHead className="text-right">{t.usageHead[2]}</TableHead>
-            <TableHead className="hidden text-right md:table-cell">{t.usageHead[3]}</TableHead>
-            {model && <TableHead className="hidden text-right md:table-cell">{t.usageHead[4]}</TableHead>}
+            <TableHead className="hidden text-right sm:table-cell">{t.usageHead[1]}</TableHead>
+            <TableHead className="hidden text-right sm:table-cell">{t.usageHead[2]}</TableHead>
+            <TableHead className="text-right">{t.usageHead[3]}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -105,10 +127,9 @@ function Breakdown({ report, group }: { report: UsageReport; group: UsageGroup }
               <TableCell>
                 <Bar share={spent(r.totals) / max} />
               </TableCell>
+              <TableCell className="hidden text-right tabular-nums sm:table-cell">{tokens(r.totals.totalInput)}</TableCell>
+              <TableCell className="hidden text-right tabular-nums sm:table-cell">{tokens(r.totals.output)}</TableCell>
               <TableCell className="text-right tabular-nums">{pct(r.totals.cacheShare)}</TableCell>
-              <TableCell className="text-right tabular-nums">{usd(r.totals.costUsd)}</TableCell>
-              <TableCell className="hidden text-right tabular-nums md:table-cell">{usd(r.totals.cacheSavingUsd)}</TableCell>
-              {model && <TableCell className="hidden text-right tabular-nums md:table-cell">{r.totals.modelSavingUsd > 0 ? usd(r.totals.modelSavingUsd) : "—"}</TableCell>}
             </TableRow>
           ))}
         </TableBody>
@@ -123,6 +144,7 @@ export function Usage() {
   const group = pick(route.params.get("group"), USAGE_GROUPS);
   const report = usage.data;
   const total = report?.total;
+  const period = report ? weeks(report.byDay) : null;
 
   return (
     <>
@@ -145,19 +167,24 @@ export function Usage() {
           ))}
           <Skeleton className="h-64 sm:col-span-2 lg:col-span-4" />
         </div>
-      ) : usage.failed || !report || !total ? (
+      ) : usage.failed || !report || !total || !period ? (
         <Failed text={t.usageUnreadable} onRetry={usage.reload} />
       ) : total.requests === 0 ? (
         <Empty>{t.noClaudeFiles}</Empty>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Tile title={t.tileSpent} value={tokens(spent(total))} note={t.tileSpentNote(num(total.requests))} />
-            <Tile title={t.tileCache} value={pct(total.cacheShare)} note={t.tileCacheNote} />
-            <Tile title={t.tileCacheSaving} value={usd(total.cacheSavingUsd)} note={t.tileCacheSavingNote} />
-            {total.modelSavingUsd > 0 && <Tile title={t.tileModelSaving} value={usd(total.modelSavingUsd)} note={t.tileModelSavingNote} />}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Tile title={t.tileTotal} now={period.current.total} before={period.previous.total} />
+            <Tile title={t.tileInput} now={period.current.input} before={period.previous.input} />
+            <Tile title={t.tileOutput} now={period.current.output} before={period.previous.output} />
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">{t.pricesHint(report.prices.date)}</p>
+          <p className="mt-3 text-xs text-muted-foreground">{t.allTime(tokens(spent(total)), num(total.requests))}</p>
+          <p className="text-xs text-muted-foreground">{t.noMoney}</p>
+          <Card className="mt-6">
+            <CardContent>
+              <WeeksChart days={period.days} />
+            </CardContent>
+          </Card>
           {report.skipped > 0 && <p className="text-xs text-muted-foreground">{t.skipped(report.skipped)}</p>}
           <Card className="mt-6">
             <CardHeader>

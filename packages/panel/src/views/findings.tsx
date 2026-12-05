@@ -1,29 +1,70 @@
-// Findings (F66-09): filters for department, priority and source in the address; one table per priority with the source
-// copyable, or a link to the phase (F66-IA-06, F66-UX-09).
+// Findings (F66-09, F78-03): search and filters for department, priority, status and source in the address, each option
+// with its count (D1); one table per priority, P0 first (D2). The title opens the finding in the inspector, the source
+// opens its phase or copies the audit file (F66-IA-06, F66-UX-09).
+import { useState } from "react";
 import { XIcon } from "lucide-react";
 import { CopyButton, DeptTag, Empty, Filter, Inline, LoadingRows, PriorityBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { t } from "@/lib/i18n";
-import { DEPARTMENTS, filterFindings, groupFindings, isPhaseSource, PRIORITIES, type FindingFilter } from "@/lib/model";
+import { DEPARTMENTS, filterFindings, findingKey, findingStatuses, groupFindings, isPhaseSource, NO_STATUS, optionCounts, PRIORITIES, type FindingFilter } from "@/lib/model";
 import { href, navigate } from "@/lib/route";
+import { cn } from "@/lib/utils";
 
 export function Findings() {
   const { state, route, inspectHref } = usePanelContext();
-  const filter: FindingFilter = { dept: route.params.get("dept") ?? "", prio: route.params.get("prio") ?? "", source: route.params.get("source") ?? "" };
-  const go = (patch: Partial<FindingFilter>) => navigate(href("findings", "", { ...filter, ...patch }));
+  const param = (name: string) => route.params.get(name) ?? "";
+  const filter: FindingFilter = { q: param("q"), dept: param("dept"), prio: param("prio"), status: param("status"), source: param("source") };
+  const address = (patch: Partial<FindingFilter>) => href("findings", "", { ...filter, ...patch });
+  const go = (patch: Partial<FindingFilter>) => navigate(address(patch));
+  // The search box keeps its own text and replaces the address (no history entry per letter), as in the agent directory.
+  const [query, setQuery] = useState(filter.q);
+  const [fromAddress, setFromAddress] = useState(filter.q);
+  if (fromAddress !== filter.q) {
+    setFromAddress(filter.q);
+    setQuery(filter.q);
+  }
   const all = state?.project.findings ?? [];
   const shown = filterFindings(all, filter);
-  const filtered = Boolean(filter.dept || filter.prio || filter.source);
+  const statuses = findingStatuses(all);
+  const filtered = Boolean(filter.q || filter.dept || filter.prio || filter.status || filter.source);
 
   return (
     <>
       <ViewHeader view="findings" />
-      <div className="mb-6 flex flex-col gap-3">
-        <Filter label={t.byDepartment} value={filter.dept} options={DEPARTMENTS} onChange={(v) => go({ dept: v })} />
-        <Filter label={t.byPriority} value={filter.prio} options={PRIORITIES} onChange={(v) => go({ prio: v })} />
+      <div className="mb-4 flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="finding-search" className="w-20 text-sm font-normal text-muted-foreground">
+            {t.searchFindings}
+          </Label>
+          <Input
+            id="finding-search"
+            type="search"
+            value={query}
+            placeholder={t.searchFindingsPlaceholder}
+            className="max-w-xs"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              window.location.replace(address({ q: e.target.value }));
+            }}
+          />
+        </div>
+        <Filter label={t.byDepartment} value={filter.dept} options={DEPARTMENTS} counts={optionCounts(all, filter, "dept", DEPARTMENTS)} onChange={(v) => go({ dept: v })} />
+        <Filter label={t.byPriority} value={filter.prio} options={PRIORITIES} counts={optionCounts(all, filter, "prio", PRIORITIES)} onChange={(v) => go({ prio: v })} />
+        {statuses.length > 0 && (
+          <Filter
+            label={t.statusLabel}
+            value={filter.status}
+            options={statuses}
+            labels={{ "": t.all, [NO_STATUS]: t.noStatus, ...Object.fromEntries(statuses.filter((s) => s !== NO_STATUS).map((s) => [s, s])) }}
+            counts={optionCounts(all, filter, "status", statuses)}
+            onChange={(v) => go({ status: v })}
+          />
+        )}
         {filter.source && (
           <Button variant="outline" size="sm" className="self-start" onClick={() => go({ source: "" })}>
             <XIcon aria-hidden />
@@ -31,6 +72,18 @@ export function Findings() {
           </Button>
         )}
       </div>
+      {state && (
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <p role="status" className="font-mono text-sm text-muted-foreground">
+            {t.findingsShownOf(shown.length, all.length)}
+          </p>
+          {filtered && (
+            <Button variant="outline" size="sm" onClick={() => go({ q: "", dept: "", prio: "", status: "", source: "" })}>
+              {t.resetFilters}
+            </Button>
+          )}
+        </div>
+      )}
       {!state ? (
         <LoadingRows rows={5} />
       ) : shown.length === 0 ? (
@@ -54,32 +107,36 @@ export function Findings() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {g.items.map((f, i) => (
-                    <TableRow key={`${f.source} ${f.id} ${i}`}>
-                      <TableHead scope="row" className="font-mono text-xs font-normal">
-                        {f.id ? <a href={inspectHref({ kind: "finding", id: f.id })}>{f.id}</a> : "—"}
-                      </TableHead>
-                      <TableCell className="min-w-48 whitespace-normal">
-                        <Inline text={f.title} />
-                      </TableCell>
-                      <TableCell>{f.department ? <DeptTag code={f.department} /> : "—"}</TableCell>
-                      <TableCell className="text-muted-foreground">{f.status ?? "—"}</TableCell>
-                      <TableCell>
-                        {isPhaseSource(f.source) ? (
-                          <Button variant="link" size="xs" nativeButton={false} render={<a href={href("plan")} />} className="px-0 font-mono">
-                            {f.source}
-                          </Button>
-                        ) : (
-                          <span className="flex items-center gap-2">
-                            <span className="max-w-56 truncate font-mono text-xs" title={f.source}>
+                  {g.items.map((f) => {
+                    const key = findingKey(f, all);
+                    return (
+                      <TableRow key={key}>
+                        <TableCell className="font-mono text-xs">{f.id || "—"}</TableCell>
+                        <TableHead scope="row" className="min-w-48 font-normal whitespace-normal">
+                          <a href={inspectHref({ kind: "finding", id: key })}>
+                            <Inline text={f.title} />
+                          </a>
+                        </TableHead>
+                        <TableCell>{f.department ? <DeptTag code={f.department} /> : "—"}</TableCell>
+                        <TableCell className="text-muted-foreground">{f.status ?? "—"}</TableCell>
+                        <TableCell>
+                          {isPhaseSource(f.source) ? (
+                            // A plain <a> with the link style: Button with render would give it role="button" (#109).
+                            <a href={inspectHref({ kind: "phase", id: f.source })} className={cn(buttonVariants({ variant: "link", size: "xs" }), "px-0 font-mono")}>
                               {f.source}
+                            </a>
+                          ) : (
+                            <span className="flex items-center gap-2">
+                              <span className="max-w-56 truncate font-mono text-xs" title={f.source}>
+                                {f.source}
+                              </span>
+                              <CopyButton text={`audit/${f.source}`} />
                             </span>
-                            <CopyButton text={`audit/${f.source}`} />
-                          </span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </section>

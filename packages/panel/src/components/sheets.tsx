@@ -6,7 +6,8 @@ import { AgentName, ClosedQuestions, QuestionForm, RateForm } from "@/components
 import { usePanelContext } from "@/components/panel-context";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { t } from "@/lib/i18n";
@@ -117,9 +118,10 @@ export function AttentionSheet() {
                   {t.ratingsHead(rate.length)}
                 </h3>
                 <RateList calls={rate} />
-                <Button variant="link" className="self-start px-0" nativeButton={false} render={<a href={href("quality")} onClick={() => ctx.setAttentionOpen(false)} />}>
+                {/* A plain <a> with the link style: Button with render would give it role="button" (#109). */}
+                <a href={href("quality")} onClick={() => ctx.setAttentionOpen(false)} className={cn(buttonVariants({ variant: "link" }), "self-start px-0")}>
                   {t.openRatings}
-                </Button>
+                </a>
               </section>
             )}
             {notices.length > 0 && (

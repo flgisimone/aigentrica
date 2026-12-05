@@ -41,5 +41,6 @@ export const time = (iso: string | Date) => new Date(iso).toLocaleTimeString(t.l
 export const date = (iso: string) => new Date(iso).toLocaleDateString(t.locale);
 export const tokens = (n: number) =>
   n >= 1e6 ? `${(n / 1e6).toLocaleString(t.locale, { maximumFractionDigits: 1 })} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : num(n);
-export const usd = (n: number) => n.toLocaleString(t.locale, { style: "currency", currency: "USD", maximumFractionDigits: n < 1 ? 3 : 2 });
 export const pct = (n: number) => `${Math.round(n * 100)}%`;
+/** A change with its sign, «+12%» or «−5%» (F78, D5, D8). */
+export const signedPct = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(Math.round(n * 100))}%`;

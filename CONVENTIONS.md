@@ -111,7 +111,8 @@ Since F17 the website is in the private repository `flgisimone/aigentrica-site` 
 - Keyboard: every action is reachable, focus is visible.
 - WCAG 2.2 AA contrast: at least 4.5:1 for text, 3:1 for graphical elements; this applies to every accent on the dark background.
 - Responsive from 360 px with no horizontal page scroll.
-- `prefers-reduced-motion` respected: animations are decorative only and off when requested.
+- Motion (decision «Movimento (F85)», since 2026-12-05): no static pages or components. Changing view or page has a short transition; components enter, leave and change state with brief motion; every interactive element gives visible feedback on hover, press, focus, selection and opening. Every new phase applies this to what it builds. Only `transform` and `opacity`, with the motion tokens shared by panel and website, no continuous or flashing motion, no layout shift, no new dependency.
+- `prefers-reduced-motion` respected, and in the panel also its «reduced motion» preference: motion is never the only carrier of information and is off when requested.
 - Website texts short, in both languages, with the glossary of `plan/README.md` for Italian.
 
 ## 12. Performance and reliability

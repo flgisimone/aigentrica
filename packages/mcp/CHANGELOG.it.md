@@ -2,6 +2,15 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.17.0 — 2026-12-05
+
+### Cambiato
+- Pannello: la palette dei suoi mockup di design, nel tema scuro e in quello chiaro: primario blu per pulsanti e controlli selezionati, superfici Material, colori di successo, avviso ed errore; colori dei reparti conservati, con AISA e AIWDA (e il colore di successo) un po' più scuri nel tema chiaro perché ogni testo resti AA WCAG su ogni superficie. Icone e font invariati, nulla caricato dall'esterno. F85.
+- Pannello: movimento. Al cambio di vista la vecchia svanisce e la nuova sale (View Transitions, barra laterale e barra in alto ferme); card, metriche, righe e nodi del Grafo entrano brevemente all'apertura di una vista, mai quando i dati si aggiornano; le nuove righe dei flussi entrano; lo sfondo della scheda attiva scorre; le card collegate salgono su hover, pulsanti e toggle rispondono alla pressione; i numeri che cambiano e i badge nuovi danno un solo impulso breve. Solo transform e opacity, al massimo 8 px, nulla di continuo; tutto spento con il movimento ridotto del sistema o con il «Movimento ridotto» del pannello. F85.
+
+### Corretto
+- Pannello: con il tema chiaro su un computer impostato in scuro, campi e pulsanti con il bordo erano grigio scuro: gli stili scuri dei componenti seguono ora il tema del pannello, non quello del sistema. F85.
+
 ## 1.16.0 — 2026-12-05
 
 ### Nuovo

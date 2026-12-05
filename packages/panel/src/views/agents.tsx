@@ -1,5 +1,5 @@
 // Agents (F66-07): who worked, on what, with which outcome. Timeline (default), by department, map with the equivalent
-// list, Claude Code subagents apart; a row opens the detail Sheet. The sub-view is in the address (F66-IA-09).
+// list, Claude Code subagents apart; a row opens the inspector. The sub-view is in the address (F66-IA-09).
 import { useLayoutEffect, useRef } from "react";
 import { brandify, DeptTag, Empty, LoadingRows, NewMark, StatusBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
@@ -19,11 +19,11 @@ const firstLine = (text: string) => {
 
 /** One row per call: department, name, status, time, first line of the report (F66-UX-02, F66-UI-08). A shadcn Item. */
 function CallRow({ call, isNew, count }: { call: Call; isNew: boolean; count?: number }) {
-  const { setAgentOpen } = usePanelContext();
+  const { inspectHref } = usePanelContext();
   return (
     <div role="listitem">
       <Item
-        render={<button type="button" onClick={() => setAgentOpen(call.id)} />}
+        render={<a href={inspectHref({ kind: "call", id: `${call.id}@${call.time}` })} />}
         className="grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1 text-left hover:bg-muted sm:grid-cols-[3rem_minmax(10rem,14rem)_1fr_auto]"
       >
         <span className="font-mono text-xs text-muted-foreground tabular-nums sm:pt-0.5">#{call.n}</span>
@@ -215,7 +215,8 @@ function Subagents({ state }: { state: PanelState }) {
   );
 }
 
-const HINTS: Record<AgentTab, string> = { timeline: t.timelineHint, departments: t.departmentsHint, map: t.mapHint, subagents: "" };
+// A function, not a constant: the texts change with the language (F76-13).
+const hint = (tab: AgentTab) => ({ timeline: t.timelineHint, departments: t.departmentsHint, map: t.mapHint, subagents: "" })[tab];
 
 export function Agents() {
   const { state, route } = usePanelContext();
@@ -235,7 +236,7 @@ export function Agents() {
         </TabsList>
         {AGENT_TABS.map((k) => (
           <TabsContent key={k} value={k} className="flex flex-col gap-4">
-            {HINTS[k] && <p className="text-sm text-muted-foreground">{HINTS[k]}</p>}
+            {hint(k) && <p className="text-sm text-muted-foreground">{hint(k)}</p>}
             {!state ? (
               <LoadingRows rows={5} />
             ) : k === "subagents" ? (

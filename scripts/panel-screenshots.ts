@@ -3,7 +3,8 @@
 // Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site] [--serve it|en]
 // With --serve (F66) it takes no screenshots: it prints the URL of the test project's panel and keeps it on until Ctrl-C,
 // for trying the page by hand or with `PANEL_URL=<url> npm run dev -w @aigentrica/panel`.
-// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, nine images per language. Playwright and the installed
+// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, fourteen images per language (since F76 also Activity,
+// System, the light theme, the palette and the inspector). Playwright and the installed
 // Chrome come from the site repository, as for its e2e: no extra dependency here.
 // Everything happens in temporary folders: HOME (AIgentrica configuration) and CLAUDE_CONFIG_DIR (fake session files)
 // are not the user's, and a fake `open` in the PATH stops the server from opening the browser.
@@ -28,6 +29,8 @@ type Lang = "it" | "en";
 // Only locators: the panel's CSP does not allow `unsafe-eval`, and a wait written as a string would not run.
 interface Locator {
   filter(options: { hasText: RegExp }): Locator;
+  first(): Locator;
+  locator(selector: string): Locator;
   waitFor(options: { state: "visible"; timeout: number }): Promise<void>;
   boundingBox(): Promise<{ height: number } | null>;
   click(): Promise<void>;
@@ -35,6 +38,7 @@ interface Locator {
 }
 interface Page {
   goto(url: string): Promise<unknown>;
+  keyboard: { press(key: string): Promise<void> };
   locator(selector: string): Locator;
   waitForTimeout(ms: number): Promise<void>;
   screenshot(options: { path: string; clip?: { x: number; y: number; width: number; height: number } }): Promise<unknown>;
@@ -260,8 +264,10 @@ async function shoot(lang: Lang, browser: Browser | null) {
       // The question stays open: the client waits for it until it closes, and the page shows it in Session.
       void client.callTool({ name: "ask_user", arguments: f.question }, undefined, { timeout: 600_000 }).catch(() => {});
 
-      // The attention button counts the open question and the three agents to rate: then the data has arrived.
-      const ready = page.locator("button").filter({ hasText: lang === "it" ? /4 cose aspettano te/ : /4 things need you/ });
+      // The attention button counts the open question, the agents to rate and the notices: when it counts something, the
+      // data has arrived. Since F76 the button of the top bar shows only the number: its name says the rest.
+      const attention = page.locator(`button[aria-label$="${lang === "it" ? "aspettano te" : "need you"}"]`);
+      const ready = attention;
       const view = async (hash: string) => {
         await page.goto(`${base}/#/${hash}`);
         await ready.waitFor({ state: "visible", timeout: 20_000 });
@@ -271,10 +277,24 @@ async function shoot(lang: Lang, browser: Browser | null) {
         const height = Math.min(maxHeight, Math.ceil((await page.locator("body").boundingBox())?.height ?? maxHeight));
         await page.screenshot({ path: join(out, `pannello-${name}-${lang}.png`), clip: { x: 0, y: 0, width: 1280, height } });
       };
-      for (const name of ["overview", "agents", "plan", "findings", "quality", "usage"] as const) {
+      for (const name of ["overview", "activity", "agents", "plan", "findings", "quality", "usage", "system"] as const) {
         await view(name === "overview" ? "" : name);
         await save(name);
       }
+      // Light theme (F76-13): the button of the top bar, then back to dark for the other images.
+      await view("");
+      const theme = page.locator(`button[aria-label^="${lang === "it" ? "Tema" : "Theme"}"]`);
+      await theme.click();
+      await page.waitForTimeout(500);
+      await save("overview-light");
+      await theme.click();
+      // The palette (F76-04), opened with its button, and the inspector of an agent (F76-03), opened from the address.
+      await page.locator("button").filter({ hasText: lang === "it" ? /^Cerca/ : /^Search/ }).click();
+      await page.waitForTimeout(500);
+      await save("palette");
+      await page.keyboard.press("Escape");
+      await view("agents?inspect=agent:AISA-02");
+      await save("inspector");
       // Agent measurements, in Ratings (F60-07, F61-04, F66-10).
       await view("quality");
       const measures = page.locator('[data-slot="card"]').filter({ hasText: /aiwda-turnio-dashboard/ });
@@ -287,10 +307,11 @@ async function shoot(lang: Lang, browser: Browser | null) {
       const phaseFile = join(project, "plan", f.phaseFile);
       writeFileSync(phaseFile, readFileSync(phaseFile, "utf8").replace(f.tasks[3]!, `${f.tasks[3]!}\n${f.tasks[3]!}`));
       await page.goto(`${base}/#/plan`);
-      const notice = page.locator("button").filter({ hasText: lang === "it" ? /5 cose aspettano te/ : /5 things need you/ });
-      await notice.waitFor({ state: "visible", timeout: 20_000 });
-      await notice.click();
-      const where = page.locator('[role="dialog"] button').filter({ hasText: lang === "it" ? /^Dove/ : /^Where/ });
+      await attention.waitFor({ state: "visible", timeout: 20_000 });
+      await attention.click();
+      const error = page.locator('[role="dialog"] [role="listitem"]').filter({ hasText: lang === "it" ? /errore di formato/ : /format error/ });
+      await error.waitFor({ state: "visible", timeout: 20_000 });
+      const where = error.locator("button").filter({ hasText: lang === "it" ? /^Dove/ : /^Where/ });
       await where.waitFor({ state: "visible", timeout: 20_000 });
       await where.click();
       await page.waitForTimeout(800);

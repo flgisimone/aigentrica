@@ -1,14 +1,45 @@
-// The language is the one the server writes in <html lang> (F32): one process, one language.
+// The language of the panel's texts (F76-13): the browser's choice if there is one, otherwise the server's, which it
+// writes in <html lang> (F32). Changing it changes only the panel's texts: the server stays in its language, and roles,
+// tasks, reports, plan and findings stay in the language they are written in.
 import { en } from "@/texts/en";
 import { it } from "@/texts/it";
 
-export const t = document.documentElement.lang === "it" ? it : en;
+export type Lang = "it" | "en";
+export const LANGS: readonly Lang[] = ["it", "en"];
 
-const nf = new Intl.NumberFormat(t.locale);
-export const num = (n: number) => nf.format(n);
+/** The language of the server, read once before the browser's choice changes <html lang>. */
+export const serverLang: Lang = document.documentElement.lang === "it" ? "it" : "en";
+
+const LANG_KEY = "aigentrica.panel.lang";
+const stored = (() => {
+  try {
+    return localStorage.getItem(LANG_KEY);
+  } catch {
+    return null;
+  }
+})();
+
+/** A live ES binding: modules that import `t` read the new texts after setLang, at their next render. */
+export let t = stored === "it" ? it : stored === "en" ? en : serverLang === "it" ? it : en;
+document.documentElement.lang = t === it ? "it" : "en";
+
+export const currentLang = (): Lang => (t === it ? "it" : "en");
+
+/** Sets the language of the texts and remembers it in this browser; the caller re-renders the page. */
+export function setLang(lang: Lang): void {
+  t = lang === "it" ? it : en;
+  document.documentElement.lang = lang;
+  try {
+    localStorage.setItem(LANG_KEY, lang);
+  } catch {
+    // ponytail: without storage (private mode) the choice lasts until the page is reloaded.
+  }
+}
+
+export const num = (n: number) => n.toLocaleString(t.locale);
 export const time = (iso: string | Date) => new Date(iso).toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" });
 export const date = (iso: string) => new Date(iso).toLocaleDateString(t.locale);
 export const tokens = (n: number) =>
-  n >= 1e6 ? `${(n / 1e6).toLocaleString(t.locale, { maximumFractionDigits: 1 })} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : nf.format(n);
+  n >= 1e6 ? `${(n / 1e6).toLocaleString(t.locale, { maximumFractionDigits: 1 })} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : num(n);
 export const usd = (n: number) => n.toLocaleString(t.locale, { style: "currency", currency: "USD", maximumFractionDigits: n < 1 ? 3 : 2 });
 export const pct = (n: number) => `${Math.round(n * 100)}%`;

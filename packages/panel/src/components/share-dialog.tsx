@@ -32,9 +32,13 @@ const cells = (what: What, r: Record<string, unknown>): string[] => {
   return [r.day, `${String(r.case)} · ${String(r.agent)}`, r.model, r.effort, r.client, r.version, `${found} / ${String(r.defects)}`, r.false, r.extra, r.acceptable].map(s);
 };
 
-export function ShareDialog({ what }: { what: What }) {
+/** With `open` and `onOpenChange` the Dialog is controlled from outside (top bar and palette, F76-02); `compact` shows
+ *  the short label of the top bar. */
+export function ShareDialog({ what, open: openProp, onOpenChange: setOpenProp, compact = false }: { what: What; open?: boolean; onOpenChange?: (open: boolean) => void; compact?: boolean }) {
   const { offline } = usePanelContext();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = setOpenProp ?? setOpenState;
   const [step, setStep] = useState<Step>({ kind: "loading" });
   const totals = what === "totals";
 
@@ -54,21 +58,23 @@ export function ShareDialog({ what }: { what: What }) {
     else setStep({ kind: "error", text: result?.message ?? (reply.text || t.noResponse), preview: p });
   };
 
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (next) void preview();
-  };
+  const onOpenChange = (next: boolean) => setOpen(next);
+
+  // The preview is prepared at every opening, whoever opened the Dialog (button, top bar or palette); after closing
+  // the window goes back to «preparing».
+  const onOpenChangeComplete = (opened: boolean) => (opened ? void preview() : setStep({ kind: "loading" }));
 
   const shown = step.kind === "preview" || step.kind === "sending" ? step.preview : step.kind === "error" ? step.preview : null;
   const columns = totals ? t.share.totalsColumns : t.share.measuresColumns;
 
   return (
     <>
-      <Button variant="outline" onClick={() => onOpenChange(true)} disabled={offline}>
+      <Button variant="outline" size={compact ? "sm" : "default"} onClick={() => onOpenChange(true)} disabled={offline}>
         <SendIcon aria-hidden />
-        {totals ? t.shareTotals : t.sendMeasures}
+        {compact ? <span className="hidden lg:inline">{t.shareTotals}</span> : totals ? t.shareTotals : t.sendMeasures}
+        {compact && <span className="sr-only lg:hidden">{t.shareTotals}</span>}
       </Button>
-      <Dialog open={open} onOpenChange={onOpenChange}>
+      <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete}>
         <DialogContent className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{totals ? t.share.totalsTitle : t.share.measuresTitle}</DialogTitle>

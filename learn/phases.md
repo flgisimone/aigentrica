@@ -78,3 +78,4 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F73 | harness |
 | F74 | phases |
 | F75 | no new concept |
+| F76 | no new concept |

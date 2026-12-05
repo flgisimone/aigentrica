@@ -187,3 +187,25 @@ export function NewMark() {
     <Badge variant="default">{t.newMark}</Badge>
   );
 }
+
+/**
+ * A number of Operations (F76-05, F76-DS-02): label in label-sm, value in mono, a line of context; a link when the number
+ * has a view behind it. Not a live region: an update changes it silently (F76-A11Y-01).
+ */
+export function Metric({ label, value, note, to, tone }: { label: string; value: ReactNode; note?: ReactNode; to?: string | undefined; tone?: "warn" | "ok" | undefined }) {
+  const body = (
+    <>
+      <span className="eyebrow">{label}</span>
+      <span className={cn("font-mono text-mono-lg font-semibold tabular-nums", tone === "warn" && "text-warn", tone === "ok" && "text-ok")}>{value}</span>
+      {note && <span className="text-body-sm text-muted-foreground">{note}</span>}
+    </>
+  );
+  const box = "flex min-h-24 flex-col gap-1 rounded-lg border bg-card p-3";
+  return to ? (
+    <a href={to} data-slot="metric" className={cn(box, "no-underline transition-colors duration-(--duration-state) hover:bg-secondary")}>
+      {body}
+    </a>
+  ) : (
+    <div className={box}>{body}</div>
+  );
+}

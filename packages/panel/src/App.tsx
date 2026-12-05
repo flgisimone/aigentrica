@@ -1,22 +1,37 @@
-// The panel page (F66): shell, one view at a time from the address, the two Sheets and the short notices.
+// The panel page (F66, F76): shell, one view at a time from the address, the inspector, the attention Sheet, the palette
+// and the short notices. Language and theme are preferences of this browser (F76-13).
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { useEffect, useRef } from "react";
+import { InspectorSheet } from "@/components/inspector";
+import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
-import { AgentSheet, AttentionSheet } from "@/components/sheets";
-import { AppSidebar, MobileHeader, SessionBanner } from "@/components/shell";
+import { AttentionSheet } from "@/components/sheets";
+import { AppSidebar, SessionBanner, TopBar } from "@/components/shell";
 import { Toaster } from "@/components/toaster";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { t } from "@/lib/i18n";
+import { setPrefs, usePrefs } from "@/lib/prefs";
 import type { View } from "@/lib/route";
+import { Activity } from "@/views/activity";
 import { Agents } from "@/views/agents";
 import { Findings } from "@/views/findings";
 import { Overview } from "@/views/overview";
 import { Plan } from "@/views/plan";
 import { Quality } from "@/views/quality";
+import { System } from "@/views/system";
 import { Usage } from "@/views/usage";
 
-const VIEW: Record<View, () => React.JSX.Element> = { overview: Overview, agents: Agents, plan: Plan, findings: Findings, quality: Quality, usage: Usage };
+const VIEW: Record<View, () => React.JSX.Element> = {
+  overview: Overview,
+  activity: Activity,
+  agents: Agents,
+  plan: Plan,
+  findings: Findings,
+  usage: Usage,
+  quality: Quality,
+  system: System,
+};
 
 function Main() {
   const { route, state } = usePanelContext();
@@ -39,9 +54,10 @@ function Main() {
   }, [waiting, route.view]);
 
   return (
-    <SidebarInset>
-      <MobileHeader />
-      <main id="content" className="mx-auto w-full max-w-6xl px-4 py-6 md:px-8 md:py-8">
+    // min-w-0: a wide table scrolls inside its own box instead of widening the page (F66-UI-06).
+    <SidebarInset className="min-w-0">
+      <TopBar />
+      <main id="content" className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">
         <SessionBanner />
         <Current />
       </main>
@@ -50,19 +66,22 @@ function Main() {
 }
 
 export function App() {
+  const prefs = usePrefs();
   return (
     // The CSP 'self' blocks the <style> that ScrollArea injects: its two rules are in index.css.
     <CSPProvider disableStyleElements>
       <PanelProvider>
         <TooltipProvider>
-          <SidebarProvider>
+          {/* The key re-renders the page in the new language; the drafts of the forms live in PanelProvider and stay. */}
+          <SidebarProvider key={prefs.lang} open={!prefs.collapsed} onOpenChange={(open) => setPrefs({ collapsed: !open })}>
             <a href="#content" data-slot="skip" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:p-2">
               {t.skip}
             </a>
             <AppSidebar />
             <Main />
             <AttentionSheet />
-            <AgentSheet />
+            <InspectorSheet />
+            <PaletteHost />
             <Toaster />
           </SidebarProvider>
         </TooltipProvider>

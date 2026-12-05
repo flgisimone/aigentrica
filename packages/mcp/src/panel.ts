@@ -11,7 +11,7 @@ import type { AddressInfo } from "node:net";
 import { extname, join, relative, sep } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
 import { readResults } from "./eval.ts";
-import { readProject } from "./project.ts";
+import { readAuditFinding, readProject } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import { MAX_COMMENT, notice, type SendResult } from "./ratings.ts";
 import { evalShareNotice, shareNotice, type EvalSharePayload, type SharePayload, type ShareResult } from "./share.ts";
@@ -318,6 +318,13 @@ export async function startPanel(
     // F77-01: the catalogue for the directory, fixed while the server runs.
     if (req.method === "GET" && url.pathname === "/api/catalog") {
       return send(res, 200, JSON.stringify(catalog), "application/json; charset=utf-8");
+    }
+    // F78-01: the detail of one audit finding, read when the inspector opens it; source and id are only compared with
+    // the files and findings the server lists, never used as a path.
+    if (req.method === "GET" && url.pathname === "/api/finding") {
+      const detail = await readAuditFinding(root, url.searchParams.get("source") ?? "", url.searchParams.get("id") ?? "");
+      if (!detail) return send(res, 404, T.panel.notFound);
+      return send(res, 200, JSON.stringify(detail), "application/json; charset=utf-8");
     }
     // Token usage from the project's Claude Code files (F24): read only when the page opens the view.
     if (req.method === "GET" && url.pathname === "/api/usage") {

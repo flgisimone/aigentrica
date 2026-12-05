@@ -68,8 +68,11 @@ export function navigate(hash: string): void {
   window.location.hash = hash;
 }
 
-/** What the inspector shows (F76-03): an agent, one call («AISA-02@<time>»), a phase, a backlog task, a finding. */
-export const INSPECT_KINDS = ["agent", "call", "phase", "task", "finding"] as const;
+/**
+ * What the inspector shows (F76-03): an agent, one call («AISA-02@<time>»), a phase, a backlog task, a finding
+ * («source~id», F78) or a measurement of eval («date~case~agent», F78-06).
+ */
+export const INSPECT_KINDS = ["agent", "call", "phase", "task", "finding", "eval"] as const;
 export type InspectKind = (typeof INSPECT_KINDS)[number];
 export interface Inspect {
   kind: InspectKind;

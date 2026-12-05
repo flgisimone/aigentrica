@@ -2,6 +2,18 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.15.0 — 2026-12-05
+
+### Added
+- Panel: a finding opens in the inspector with what its audit file says: description, evidence, rationale, recommendation, where, the GitHub issue as a link and the challenges. A new read-only route, `/api/finding`, reads it when the inspector opens and accepts only the audit files and ids the server lists itself: nothing from the request becomes a path. Phase findings open too. F78.
+- Panel: in Findings a search on title, id and source and a filter by status, each filter option with its count, «N of M findings» and «Reset filters». F78.
+- Panel: the Plan lists the open findings of the phase in progress, each opening in the inspector, and the agents of the session by department; phase and task inspectors lead to the phase's findings. F78.
+- Panel: in Ratings a summary (saved measurements, the last one, agents rated in the session), the history by case and agent with the last measurement against the one before, and the inspector of a measurement (found, missed, false, declared configuration, reference). F78.
+
+### Changed
+- Panel: Usage shows total, input and output of the last 7 days against the 7 before and a chart of the 14 days; the tables have input and output apart. F78.
+- Panel: Usage no longer shows dollar figures (equivalent cost, cache saving, model saving): Claude Code's files carry no reliable prices, and the page says so. The token totals you share do not change. F78.
+
 ## 1.14.0 — 2026-12-05
 
 ### Added

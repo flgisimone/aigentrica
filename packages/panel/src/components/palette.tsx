@@ -9,7 +9,7 @@ import { usePanelContext } from "@/components/panel-context";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { t } from "@/lib/i18n";
-import { chain, latestByAgent, toRate, type PanelState } from "@/lib/model";
+import { chain, findingKey, latestByAgent, toRate, type PanelState } from "@/lib/model";
 import { href, navigate, VIEWS, type Inspect } from "@/lib/route";
 
 interface Entry {
@@ -35,8 +35,12 @@ function groups(state: PanelState | null, ctx: ReturnType<typeof usePanelContext
     run: inspect({ kind: "agent", id: a.id }),
   }));
   const phases = state.project.phases.map((p) => ({ value: `phase:${p.id}`, label: p.id, hint: p.summary.replace(/[`*]/g, ""), run: inspect({ kind: "phase", id: p.id }) }));
-  // The same id can appear in two sources: the value keeps them apart, the inspector opens the first (F78 adds the source).
-  const findings = state.project.findings.map((f) => ({ value: `finding:${f.source}:${f.id}`, label: `${f.id} ${f.title}`, hint: f.priority, run: inspect({ kind: "finding", id: f.id }) }));
+  // F78: the key carries the source, so the same id in two audits opens the right one, and phase findings open too.
+  const all = state.project.findings;
+  const findings = all.map((f) => {
+    const key = findingKey(f, all);
+    return { value: `finding:${key}`, label: `${f.id} ${f.title}`.trim(), hint: f.priority, run: inspect({ kind: "finding", id: key }) };
+  });
   const actions: Entry[] = [{ value: "action:attention", label: t.actions.attention, hint: "", run: () => ctx.setAttentionOpen(true) }];
   if (toRate(state).length > 0) actions.push({ value: "action:rate", label: t.actions.rate, hint: t.views.quality, run: go(href("quality")) });
   if (state.rating && !ctx.offline) actions.push({ value: "action:share", label: t.actions.share, hint: "", run: () => ctx.setShareOpen(true) });

@@ -2,6 +2,19 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.13.0 — 2026-12-05
+
+### Nuovo
+- Pannello: la vista **Operazioni** prende il posto di Panoramica, con lo stato della sessione in sei numeri (al lavoro, aspettano te, senza resoconto, domande aperte, rilievi P0 e P1 aperti, token di oggi), ciò che serve da te con la sua azione, gli agenti della sessione e l'attività recente. F76.
+- Pannello: vista **Attività** con tutte le chiamate, i resoconti e le domande della sessione, dal più recente, un filtro nell'indirizzo e «Metti in pausa» (WCAG 2.2.2). Le voci di `report` portano la loro ora (`reportedAt`, in aggiunta). F76.
+- Pannello: **Cerca** (⌘K o Ctrl K) trova viste, agenti, fasi e rilievi e propone le azioni che funzionano nella sessione. F76.
+- Pannello: un **inspector** per un agente, una chiamata, una fase, un'attività del backlog o un rilievo, tenuto nell'indirizzo e chiuso con Esc o Indietro. F76.
+- Pannello: lingua (italiano o inglese) e tema (scuro, chiaro o come il sistema) si scelgono dalla barra in alto e dalla nuova vista **Sistema**, con sidebar compressa e movimento ridotto; sono preferenze del browser, mai mandate al server. Il tema chiaro supera WCAG AA. F76.
+
+### Cambiato
+- Pannello: la barra laterale raggruppa le viste in Sessione, Progetto, Andamento e Sistema e si comprime alle icone; una barra in alto in ogni vista con posizione, stato del collegamento (icona e testo), ricerca, lingua, tema, «Condividi i totali» e attenzione. Gli indirizzi della 1.12 continuano a funzionare. F76.
+- Pannello: scala tipografica, raggi e durate dei movimenti come token di design; lo stato premuto dei toggle usa il colore primario. F76.
+
 ## 1.12.0 — 2026-12-03
 
 ### Nuovo

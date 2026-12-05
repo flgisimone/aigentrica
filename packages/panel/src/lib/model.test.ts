@@ -8,13 +8,16 @@ import {
   callsOf,
   chain,
   countByPriority,
+  events,
   filterFindings,
   groupFindings,
   inlineParts,
   isCompleted,
   lanes,
+  latestByAgent,
   optionLabel,
   recentTokens,
+  sessionMetrics,
   shortSession,
   splitPriority,
   toRate,
@@ -23,7 +26,7 @@ import {
   type PanelState,
   type Question,
 } from "./model.ts";
-import { href, parseHash, pick, AGENT_TABS } from "./route.ts";
+import { groupOf, href, parseHash, parseInspect, pick, withInspect, AGENT_TABS, GROUPS, VIEWS } from "./route.ts";
 
 const call = (id: string, minute: number, extra: Partial<Activity> = {}): Activity => ({
   time: `2026-12-01T10:${String(minute).padStart(2, "0")}:00.000Z`,
@@ -139,4 +142,56 @@ test("route: view, sub-view and filters in the hash (F66-IA-09)", () => {
   assert.equal(href("overview"), "#/");
   assert.equal(pick("map", AGENT_TABS), "map");
   assert.equal(pick("nope", AGENT_TABS), "timeline");
+});
+
+test("route since F76: new views, the addresses of 1.12, groups and the inspector in the address (F76-IA-01, F76-IA-03)", () => {
+  assert.equal(parseHash("#/activity?kind=report").view, "activity");
+  assert.equal(parseHash("#/system").view, "system");
+  for (const old of ["", "#/", "#/agents/map", "#/plan", "#/findings", "#/quality", "#/usage"]) assert.notEqual(parseHash(old).view, undefined);
+  assert.equal(parseHash("#/agents/map").sub, "map", "1.12 addresses keep their sub-view");
+  assert.deepEqual(GROUPS.flatMap((g) => g.views).sort(), [...VIEWS].sort(), "every view in exactly one group");
+  assert.equal(groupOf("overview"), "session");
+  assert.equal(groupOf("findings"), "project");
+  assert.deepEqual(parseInspect("agent:AISA-02"), { kind: "agent", id: "AISA-02" });
+  assert.deepEqual(parseInspect("call:AISA-02@2026-12-01T10:02:00.000Z"), { kind: "call", id: "AISA-02@2026-12-01T10:02:00.000Z" });
+  assert.equal(parseInspect("nope:x"), null);
+  assert.equal(parseInspect(null), null);
+  const r = parseHash("#/findings?prio=P1");
+  const open = withInspect(r, { kind: "finding", id: "F66-IA-01" });
+  assert.equal(open, "#/findings?prio=P1&inspect=finding%3AF66-IA-01");
+  assert.deepEqual(parseInspect(parseHash(open).params.get("inspect")), { kind: "finding", id: "F66-IA-01" });
+  assert.equal(withInspect(parseHash(open), null), "#/findings?prio=P1", "closing keeps view and filters");
+});
+
+test("latestByAgent and sessionMetrics: one count per agent, from the state (F76-05)", () => {
+  const twice = [call("AISA-02", 5), ...activity];
+  assert.deepEqual(
+    latestByAgent(chain(twice)).map((c) => [c.id, c.n]),
+    [["AISA-02", 5], ["AISA-05", 4], ["AIWDA-03", 3], ["AISA-01", 1]],
+  );
+  const findings = (["P0", "P1", "P2", ""] as const).map((priority, i) => ({ id: `R-${i}`, title: "t", priority, department: null, source: "F1", status: null }));
+  const m = sessionMetrics(state({ questions: [question], project: { ...state().project, findings } }));
+  assert.deepEqual(m, { used: 4, working: 1, waiting: 1, silent: 0, questions: 1, critical: 2 }, "the director coordinating counts as working");
+  assert.deepEqual(sessionMetrics(state()), { used: 4, working: 2, waiting: 0, silent: 0, questions: 0, critical: 0 });
+});
+
+test("events: calls, reports by reportedAt (or the call time), questions with the agent before them, latest first (F76-06)", () => {
+  const list = events({
+    activity: [call("AISA-05", 4), call("AISA-02", 2, { report: "done", reportedAt: "2026-12-01T10:03:00.000Z" }), call("AISA-01", 1, { report: "old server" })],
+    questions: [{ ...question, askedAt: "2026-12-01T10:04:30.000Z" }],
+  });
+  assert.deepEqual(
+    list.map((e) => [e.kind, e.call?.id ?? null, e.time.slice(11, 19)]),
+    [
+      ["question", "AISA-05", "10:04:30"],
+      ["call", "AISA-05", "10:04:00"],
+      ["report", "AISA-02", "10:03:00"],
+      ["call", "AISA-02", "10:02:00"],
+      ["report", "AISA-01", "10:01:00"],
+      ["call", "AISA-01", "10:01:00"],
+    ],
+  );
+  assert.equal(new Set(list.map((e) => e.key)).size, list.length, "stable unique keys");
+  const early = events({ activity: [call("AISA-01", 5)], questions: [{ ...question, askedAt: "2026-12-01T09:00:00.000Z" }] });
+  assert.equal(early.find((e) => e.kind === "question")!.call, undefined, "a question before any call has no agent");
 });

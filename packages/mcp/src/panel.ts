@@ -51,6 +51,8 @@ export interface Activity {
   task: string;
   /** The report of the work done, from the report tool (F34): absent until the model sends it. */
   report?: string;
+  /** When the report arrived (F76-06): the panel's activity stream orders reports by it. */
+  reportedAt?: string;
 }
 
 /** Ratings as the panel sees them (F20): the MCP server passes them, the panel opens no connections by itself. */
@@ -76,7 +78,7 @@ export interface Panel {
   url: string;
   /** Shows the question in the page and waits for the answer; with `signal` aborted the question disappears. */
   ask(question: QuestionInput, signal: AbortSignal): Promise<Answer>;
-  record(activity: Omit<Activity, "time" | "report">): void;
+  record(activity: Omit<Activity, "time" | "report" | "reportedAt">): void;
   /** The report of the last call to agent `id`; false if the agent was not loaded in this session. */
   report(id: string, summary: string): boolean;
   hasViewers(): boolean;
@@ -433,6 +435,7 @@ export async function startPanel(
       const entry = activity.find((a) => a.id === id);
       if (!entry) return false;
       entry.report = summary;
+      entry.reportedAt = new Date().toISOString();
       changed();
       return true;
     },

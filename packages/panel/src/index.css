@@ -41,7 +41,8 @@
   --accent-foreground: #e8ebf4;
   --destructive: #ff7a6b;
   --border: #222d48;
-  --input: #222d48;
+  /* Edge of controls (F76-A11Y-05): 3:1 on every surface, unlike the decorative --border. */
+  --input: #5d6a88;
   --ring: #ffffff;
   --radius: 0.625rem;
 
@@ -65,6 +66,41 @@
   --aisa: #38d6f0;
   --aiwda: #4fe0a8;
   --dept: var(--primary);
+}
+
+/* Light theme (F76-13, F76-DS-03): same names, values measured for AA on the light surfaces (evidence in
+   aigentrica-site, audit/2026-12-05-control-center/evidenze/contrasto-chiaro.txt). The website stays dark only. */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --background: #f5f7fb;
+  --foreground: #0b1020;
+  --card: #ffffff;
+  --card-foreground: #0b1020;
+  --popover: #ffffff;
+  --popover-foreground: #0b1020;
+  --primary: #0b1020;
+  --primary-foreground: #ffffff;
+  --secondary: #eaeef6;
+  --secondary-foreground: #0b1020;
+  --muted: #eaeef6;
+  --muted-foreground: #4a556e;
+  --accent: #eaeef6;
+  --accent-foreground: #0b1020;
+  --destructive: #c0341f;
+  --border: #d3d9e6;
+  --input: #7c87a0;
+  --ring: #0b1020;
+  --sidebar: #eef1f7;
+
+  --ok: #137a3a;
+  --warn: #985400;
+
+  --aibpd: #985400;
+  --aica: #c0341f;
+  --aipca: #6a48d4;
+  --aisa: #0a7489;
+  --aiwda: #0c7a52;
 }
 
 [data-dept="AIBPD"] { --dept: var(--aibpd); }
@@ -108,10 +144,37 @@
   --color-aipca: var(--aipca);
   --color-aisa: var(--aisa);
   --color-aiwda: var(--aiwda);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
+  /* Scale of the Stitch mockups (F76-12, F76-DS-01): radii 4/6/8/12 px, type 24/18/15/14/13/12/11 px, mono 20/13/11. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --text-headline-lg: 1.5rem;
+  --text-headline-lg--line-height: 2rem;
+  --text-headline-lg--letter-spacing: -0.025rem;
+  --text-headline-md: 1.125rem;
+  --text-headline-md--line-height: 1.5rem;
+  --text-headline-md--letter-spacing: -0.0125rem;
+  --text-headline-sm: 0.9375rem;
+  --text-headline-sm--line-height: 1.25rem;
+  --text-title-md: 0.875rem;
+  --text-title-md--line-height: 1.25rem;
+  --text-body-md: 0.8125rem;
+  --text-body-md--line-height: 1.25rem;
+  --text-body-sm: 0.75rem;
+  --text-body-sm--line-height: 1rem;
+  --text-label-sm: 0.6875rem;
+  --text-label-sm--line-height: 1rem;
+  --text-label-sm--letter-spacing: 0.025rem;
+  --text-mono-lg: 1.25rem;
+  --text-mono-lg--line-height: 1.75rem;
+  --text-mono-md: 0.8125rem;
+  --text-mono-md--line-height: 1.125rem;
+  --text-mono-sm: 0.6875rem;
+  --text-mono-sm--line-height: 1rem;
+  --duration-state: 100ms;
+  --duration-enter: 200ms;
+  --duration-exit: 150ms;
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
   --font-heading: var(--font-sans);
@@ -147,12 +210,30 @@
   }
 }
 
+/* Uppercase labels of metrics and groups (label-sm of Stitch), never a section heading (F76-A11Y-04). */
 @utility eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
+  font-size: var(--text-label-sm);
+  line-height: var(--text-label-sm--line-height);
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted-foreground);
+}
+
+/* Reduced motion (F76-A11Y-07): the system's choice or the panel's preference turns transitions and animations off. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
 }
 
 /* Touch targets of 44 px on touch screens (F46), without enlarging the compact layout on the computer. */

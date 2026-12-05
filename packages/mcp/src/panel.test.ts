@@ -230,6 +230,8 @@ test("report (report tool): on the agent's last call, only for loaded agents; wh
     const { activity } = await state();
     assert.deepEqual(activity.map((a: { id: string; report?: string }) => [a.id, a.report ?? null]), [["AISA-02", "Confini rivisti.\nNessun rilievo."], ["AISA-08", null], ["AISA-02", null]]);
     assert.equal(activity[2].task, task, "compito intero");
+    assert.ok(activity[0].reportedAt >= activity[0].time, "ora del resoconto (F76-06)");
+    assert.equal(activity[1].reportedAt, undefined);
   } finally {
     await panel.close();
   }

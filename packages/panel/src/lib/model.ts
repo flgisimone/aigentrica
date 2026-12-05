@@ -217,3 +217,59 @@ export function optionLabel(label: string): { text: string; recommended: boolean
 
 /** The orchestration case counts criteria C1–C7, not defects (F62-01). */
 export const isOrchestration = (r: Pick<EvalResult, "case">) => r.case === "orchestration-newsletter";
+
+/** The last call of each agent used in the session, the most recent first (F76-05: «Agents of the session»). */
+export function latestByAgent(calls: readonly Call[]): Call[] {
+  const latest = new Map<string, Call>();
+  for (const c of calls) latest.set(c.id, c);
+  return [...latest.values()].sort((a, b) => b.n - a.n);
+}
+
+/**
+ * F76-05: the numbers of Operations, all from the state. Agents are counted once, by their last call: «working» includes
+ * the directors who coordinate; «failed» or «blocked» do not exist (decision «Execution controls (F76)»).
+ */
+export function sessionMetrics(state: Pick<PanelState, "activity" | "questions" | "project">) {
+  const agents = latestByAgent(chain(state.activity, state.questions));
+  const count = (...statuses: AgentStatus[]) => agents.filter((a) => statuses.includes(a.status)).length;
+  const prio = countByPriority(state.project.findings);
+  return {
+    used: agents.length,
+    working: count("working", "coordinating"),
+    waiting: count("waiting"),
+    silent: count("silent"),
+    questions: state.questions.length,
+    critical: prio.P0! + prio.P1!,
+  };
+}
+
+/** One row of the activity stream (F76-06): a call, the report of a call, or an open question. */
+export type EventKind = "call" | "report" | "question";
+export interface PanelEvent {
+  kind: EventKind;
+  time: string;
+  key: string;
+  /** The call (for a question: the agent that was active when it was asked, if any). */
+  call?: Call | undefined;
+  question?: Question;
+}
+
+/**
+ * The session's events, the most recent first. A report without `reportedAt` (servers before F76) takes the time of its
+ * call. A question is shown with the agent whose call came last before it: the server does not record who asked.
+ */
+export function events(state: Pick<PanelState, "activity" | "questions">): PanelEvent[] {
+  const calls = chain(state.activity, state.questions);
+  const list: PanelEvent[] = [];
+  for (const c of calls) {
+    list.push({ kind: "call", time: c.time, key: `call ${callKey(c)}`, call: c });
+    if (c.report) list.push({ kind: "report", time: c.reportedAt ?? c.time, key: `report ${callKey(c)}`, call: c });
+  }
+  for (const q of state.questions) {
+    const before = calls.filter((c) => c.time <= q.askedAt).pop();
+    list.push({ kind: "question", time: q.askedAt, key: `question ${q.id}`, question: q, call: before });
+  }
+  // Same time: report after its call, question after both; then the reverse for «most recent first».
+  const rank: Record<EventKind, number> = { call: 0, report: 1, question: 2 };
+  return list.sort((a, b) => (a.time === b.time ? rank[b.kind] - rank[a.kind] : a.time < b.time ? 1 : -1));
+}

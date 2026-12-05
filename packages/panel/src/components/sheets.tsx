@@ -1,19 +1,16 @@
-// The two Sheets of the page: attention (F66-05), reachable from every view, and the agent detail (F66-07). They stay
-// open across updates: their content reads the shared state, the open flag lives in the page context.
+// The attention Sheet (F66-05), reachable from every view with the button and its count. It stays open across updates:
+// its content reads the shared state, the open flag lives in the page context. The agent detail is the inspector (F76-03).
 import { BellIcon } from "lucide-react";
-import { useRef } from "react";
-import { brandify, CopyButton, StatusBadge } from "@/components/common";
+import { brandify, CopyButton } from "@/components/common";
 import { AgentName, ClosedQuestions, QuestionForm, RateForm } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Badge } from "@/components/ui/badge";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { t, time } from "@/lib/i18n";
-import { alerts, attention, callsOf, chain, toRate, type Alert, type Call } from "@/lib/model";
+import { t } from "@/lib/i18n";
+import { alerts, attention, toRate, type Alert, type Call } from "@/lib/model";
 import { href } from "@/lib/route";
 
 /** The button that opens the attention Sheet, with the count (F66-IA-02, F66-IA-08). */
@@ -161,91 +158,3 @@ export function RateList({ calls }: { calls: Call[] }) {
     </Accordion>
   );
 }
-
-function Text({ text }: { text: string }) {
-  return <p className="text-sm whitespace-pre-wrap break-words">{text}</p>;
-}
-
-/** What a call delivered, or why there is nothing yet. */
-function ReportOf({ call }: { call: Call }) {
-  if (call.report) return <Text text={call.report} />;
-  const reason = call.status === "coordinating" ? t.coordinatingText : call.status === "working" || call.status === "waiting" ? t.workingText : t.noReport;
-  return <p className="text-sm text-muted-foreground">{reason}</p>;
-}
-
-/** Detail of an agent (F66-UX-02): the last call whole, the earlier ones, «Rate». */
-export function AgentSheet() {
-  const ctx = usePanelContext();
-  // The title takes the focus when the Sheet opens: the first control is the rating, at the bottom (F66-15).
-  const title = useRef<HTMLHeadingElement>(null);
-  const calls = ctx.state ? chain(ctx.state.activity, ctx.state.questions) : [];
-  const mine = ctx.agentOpen ? callsOf(calls, ctx.agentOpen) : [];
-  const last = mine[0];
-  return (
-    <Sheet open={ctx.agentOpen !== null && last !== undefined} onOpenChange={(open) => !open && ctx.setAgentOpen(null)}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-xl" initialFocus={title}>
-        {last && (
-          <>
-            <SheetHeader className="border-b" data-dept={last.id.split("-")[0]}>
-              <SheetTitle ref={title} tabIndex={-1} className="flex flex-wrap items-center gap-2 outline-none">
-                {last.codeName}
-                {last.director && <Badge variant="outline">{t.director}</Badge>}
-              </SheetTitle>
-              <SheetDescription>
-                {last.role} · {t.department(last.department)}
-              </SheetDescription>
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <StatusBadge status={last.status} />
-                <span>
-                  {t.callN(last.n)} · <time dateTime={last.time}>{time(last.time)}</time>
-                </span>
-              </div>
-            </SheetHeader>
-            <ScrollArea className="min-h-0 flex-1">
-              <div className="flex flex-col gap-5 p-4">
-                <section className="flex flex-col gap-1.5">
-                  <h3 className="eyebrow">{t.task}</h3>
-                  {last.task ? <Text text={last.task} /> : <p className="text-sm text-muted-foreground">—</p>}
-                </section>
-                <section className="flex flex-col gap-1.5">
-                  <h3 className="eyebrow">{t.report}</h3>
-                  <ReportOf call={last} />
-                </section>
-                {mine.length > 1 && (
-                  <Accordion>
-                    <AccordionItem value="earlier">
-                      <AccordionTrigger>{t.earlier(mine.length - 1)}</AccordionTrigger>
-                      <AccordionContent>
-                        <ol className="flex flex-col gap-4">
-                          {mine.slice(1).map((c) => (
-                            <li key={c.time} className="flex flex-col gap-1.5 border-l pl-3">
-                              <p className="text-xs text-muted-foreground">
-                                {t.callN(c.n)} · <time dateTime={c.time}>{time(c.time)}</time>
-                              </p>
-                              {c.task && <Text text={c.task} />}
-                              <ReportOf call={c} />
-                            </li>
-                          ))}
-                        </ol>
-                      </AccordionContent>
-                    </AccordionItem>
-                  </Accordion>
-                )}
-                {ctx.state?.rating && (
-                  <>
-                    <Separator />
-                    <section className="flex flex-col gap-3">
-                      <h3 className="font-medium">{t.rate}</h3>
-                      <RateForm agent={last} />
-                    </section>
-                  </>
-                )}
-              </div>
-            </ScrollArea>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
-  );
-}
-

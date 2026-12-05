@@ -318,3 +318,20 @@ test("list_agents: the whole catalogue within 12 KB, in both languages", () => {
     setLang("it");
   }
 });
+
+// F75, the user's decision of 2026-12-04: up to 3 KB of index per department the index costs less than searching
+// the library. Beyond it, the plan's «Biblioteca centrale (F75)» decision reopens search, local in the library tool.
+test("libraryIndex: each department's index within 3 KB, in both languages", () => {
+  try {
+    for (const lang of ["it", "en"] as const) {
+      setLang(lang);
+      for (const department of loadCatalog(lang)) {
+        // Every role, since any can be the first of the department; a late date marks every card as expired.
+        const bytes = Math.max(...department.agents.map((agent) => Buffer.byteLength(libraryIndex({ department, agent }, "2100-01-01").join("\n\n"))));
+        assert.ok(bytes <= 3_072, `${department.code} (${lang}): library index of ${bytes} B over 3 KB; see the «Biblioteca centrale (F75)» decision in plan/README.md`);
+      }
+    }
+  } finally {
+    setLang("it");
+  }
+});

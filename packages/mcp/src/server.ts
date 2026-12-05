@@ -220,7 +220,19 @@ if (withPanel && (panelAllowed || flags.panel)) {
     };
     const root = realpathSync(process.cwd());
     const started = Date.now();
-    panel = await startPanel(root, panelRatings, () => update, () => subagentRuns(claudeProjectDir(root), started));
+    const team = new Set(all.map(({ agent }) => agent.id));
+    const directory = full.flatMap((department) =>
+      department.agents.map((agent) => ({
+        id: agent.id,
+        codeName: codeName(agent),
+        role: agent.role,
+        department: `${department.code} · ${department.short}`,
+        director: agent.number === 1,
+        model: agent.model,
+        team: team.has(agent.id),
+      })),
+    );
+    panel = await startPanel(root, panelRatings, () => update, () => subagentRuns(claudeProjectDir(root), started), directory);
   } catch (error) {
     if (flags.panel) fail(T.server.panelFailed(reason(error)));
     process.stderr.write(`aigentrica: ${T.server.panelSkipped(reason(error).replace(/\p{Cc}/gu, " "))}\n`);

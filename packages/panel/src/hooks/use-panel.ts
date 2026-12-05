@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/toaster";
 import { getJson } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { callKey, toRate, type PanelState } from "@/lib/model";
+import { callKey, toRate, type CatalogEntry, type PanelState } from "@/lib/model";
 
 const REFRESH_MS = 10_000;
 
@@ -92,4 +92,38 @@ export function useResource<T>(path: string, enabled: boolean) {
     void load();
   };
   return { data, failed, loading: busy || (data === null && !failed), reload };
+}
+
+// F77-01: the catalogue does not change while the server runs, so the page reads it once and every view shares it.
+let catalog: CatalogEntry[] | null = null;
+let loading: Promise<CatalogEntry[] | null> | null = null;
+const loadCatalog = () =>
+  (loading ??= getJson<CatalogEntry[]>("/api/catalog").then((result) => {
+    if (result) catalog = result;
+    else loading = null;
+    return result;
+  }));
+
+/** The whole catalogue (directory, inspector): null while loading; `failed` with «Retry» if the server did not answer. */
+export function useCatalog() {
+  const [data, setData] = useState(catalog);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (data) return;
+    let live = true;
+    void loadCatalog().then((result) => {
+      if (!live) return;
+      if (result) setData(result);
+      else setFailed(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [data, attempt]);
+  const reload = () => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  };
+  return { catalog: data, failed, reload };
 }

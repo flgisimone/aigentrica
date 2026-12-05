@@ -2,6 +2,16 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.14.0 — 2026-12-05
+
+### Added
+- Panel: in Agents the **Catalog** sub-view, the default, with all 56 agents as cards: code name, role, department, state from the session's calls or «never called», task and time of the last call; search, filters by department and state and sort (catalog, name, last call) in the address. With `--agents` it marks who is outside the team. A new read-only route, `/api/catalog`, gives only these fields, never the role text. F77.
+- Panel: the inspector also opens an agent never called, with its recommended model and team; for the agent that waits it shows the open question, which can be answered there. F77.
+
+### Changed
+- Panel: the **Graph** replaces the lane map: one column per department, one node per agent with its state as shape and text, an arrow between two consecutive calls («×N» when repeated), the legend, «Hide the finished» and the «Handoffs» list. Nodes are reached with Tab. F77.
+- Panel: «By department» merges into the Catalog with the «Used in session» filter; the old address leads there. F77.
+
 ## 1.13.0 — 2026-12-05
 
 ### Added

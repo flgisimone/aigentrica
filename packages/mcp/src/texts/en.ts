@@ -128,14 +128,14 @@ export const en: Texts = {
 
     configure: {
       title: "Configure AIgentrica",
-      description: (path: string) => `Chooses language, squad, panel, ratings and new version notice; the choices are saved in ${path}.`,
-      flagsNote: "The server command options (--lang, --agents, --panel, --no-panel, --no-ratings, --no-update-check) take precedence over the file.",
+      description: (path: string) => `Chooses language, squad, panel, ratings, new version notice and session history; the choices are saved in ${path}.`,
+      flagsNote: "The server command options (--lang, --agents, --panel, --no-panel, --no-ratings, --no-update-check, --no-history) take precedence over the file.",
       noPermission: (path: string) =>
-        `The server runs with the Node permission model without access to ${path}: the configuration cannot be saved. Tell the user: they can use the server command options (--lang, --agents, --no-panel, --no-ratings, --no-update-check).`,
+        `The server runs with the Node permission model without access to ${path}: the configuration cannot be saved. Tell the user: they can use the server command options (--lang, --agents, --no-panel, --no-ratings, --no-update-check, --no-history).`,
       allFixed: (path: string) => `All choices are set by the server command options: the file ${path} does not count. Tell the user.`,
       noForms: (config: string, path: string, flagsNote: string) =>
         `The user wants to configure AIgentrica, but this client does not show forms. Current configuration: ${config}. ` +
-        `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, ratings, updateCheck: true or false) and write the JSON in ${path}, ` +
+        `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, ratings, updateCheck, history: true or false) and write the JSON in ${path}, ` +
         `with the same keys and version 1. It applies from the next session. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `The form did not appear. The user can write ${path} by hand or use the server command options. ${flagsNote}`,
     },
@@ -445,6 +445,8 @@ export const en: Texts = {
       ratingsHelp: "The server asks you now and then for a score on the agents. Nothing is sent without your confirmation.",
       updateCheck: "New version notice",
       updateCheckHelp: "At startup the server checks the npm registry for a newer version.",
+      history: "Session history",
+      historyHelp: "Agent calls, reports, questions and answers stay on this computer in ~/.aigentrica/history/ for 90 days and 50 sessions per project, read only by the panel. Nothing is sent.",
     },
     message: (path: string, fixed: boolean) =>
       [
@@ -691,6 +693,21 @@ export const en: Texts = {
         `Saved in ${path}; the panel shows it.`,
       ].join("\n"),
   },
+  history: {
+    usage: "Usage: aigentrica-mcp history [--clear [--all] [--yes]], from the project folder.",
+    status: (on: boolean, path: string, days: number, sessions: number, mine: number, all: number) =>
+      [
+        on ? `Session history on: ${path}, ${days} days and ${sessions} sessions per project, read only by the panel; nothing is sent.` : "Session history turned off in the configuration.",
+        `Saved sessions: ${mine} of this project, ${all} in all.`,
+        "To turn it off: --no-history in the server command or the configure command; to delete it: aigentrica-mcp history --clear.",
+      ].join("\n"),
+    nothing: "No sessions to delete.",
+    preview: (sessions: number, size: string, projects: number) =>
+      `To delete: ${sessions} sessions, ${size}${projects ? `, ${projects} projects` : " of this project"}.`,
+    confirm: (all: boolean) => `To really delete: aigentrica-mcp history --clear${all ? " --all" : ""} --yes`,
+    cleared: (sessions: number, size: string) => `Deleted ${sessions} sessions (${size}).`,
+  },
+
   cli: {
     usage:
       "Usage: aigentrica-mcp list [DEPARTMENT] | agent ID [--task \"task\"] | library ID CARD… (e.g. agent aisa-12, library aica-02 owasp-top-10-2025).",

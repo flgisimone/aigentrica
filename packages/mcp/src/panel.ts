@@ -11,6 +11,7 @@ import type { AddressInfo } from "node:net";
 import { extname, join, relative, sep } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
 import { readResults } from "./eval.ts";
+import { MAX_DAYS, MAX_SESSIONS, shownHistoryPath, type History } from "./history.ts";
 import { readAuditFinding, readProject } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import { MAX_COMMENT, notice, type SendResult } from "./ratings.ts";
@@ -254,6 +255,7 @@ export async function startPanel(
   update: () => string | undefined = () => undefined,
   subagents: () => Promise<SubagentRun[]> = async () => [],
   catalog: readonly CatalogEntry[] = [],
+  history?: History,
 ): Promise<Panel> {
   const token = randomBytes(32).toString("hex");
   const pages = pageFiles(join(import.meta.dirname, "page"));
@@ -261,6 +263,8 @@ export async function startPanel(
   const activity: Activity[] = [];
   const startedAt = Date.now();
   const viewers = new Set<ServerResponse>();
+  // F82, PRIV-HIST-06: the page always says whether the history is on, where and for how long.
+  const historyState = { on: history !== undefined, path: shownHistoryPath, days: MAX_DAYS, sessions: MAX_SESSIONS };
 
   const changed = () => {
     for (const viewer of viewers) viewer.write("event: change\ndata: {}\n\n");
@@ -313,7 +317,7 @@ export async function startPanel(
       // activity keeps the last calls to agent, never emptied: empty means no agent since the server started.
       const noAgent = activity.length === 0 && planTouchedAfter(root, startedAt);
       // F46-04: the server version, for the page header.
-      return send(res, 200, JSON.stringify({ project, questions, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION }), "application/json; charset=utf-8");
+      return send(res, 200, JSON.stringify({ project, questions, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION, history: historyState }), "application/json; charset=utf-8");
     }
     // F77-01: the catalogue for the directory, fixed while the server runs.
     if (req.method === "GET" && url.pathname === "/api/catalog") {
@@ -325,6 +329,16 @@ export async function startPanel(
       const detail = await readAuditFinding(root, url.searchParams.get("source") ?? "", url.searchParams.get("id") ?? "");
       if (!detail) return send(res, 404, T.panel.notFound);
       return send(res, 200, JSON.stringify(detail), "application/json; charset=utf-8");
+    }
+    // F82-04: the earlier sessions of this project, from the local history; one of them by id, compared with the listed
+    // files and never used as a path (PRIV-HIST-09). Without history: no sessions.
+    if (req.method === "GET" && url.pathname === "/api/history") {
+      return send(res, 200, JSON.stringify(history?.sessions() ?? []), "application/json; charset=utf-8");
+    }
+    if (req.method === "GET" && url.pathname === "/api/history/session") {
+      const session = history?.session(url.searchParams.get("id") ?? "");
+      if (!session) return send(res, 404, T.panel.notFound);
+      return send(res, 200, JSON.stringify(session), "application/json; charset=utf-8");
     }
     // Token usage from the project's Claude Code files (F24): read only when the page opens the view.
     if (req.method === "GET" && url.pathname === "/api/usage") {
@@ -442,9 +456,12 @@ export async function startPanel(
         };
         if (signal.aborted) return reject(signal.reason);
         signal.addEventListener("abort", abort);
+        const question = { ...input, id, askedAt: new Date().toISOString() };
+        history?.append({ type: "question", qid: id, header: input.header, question: input.question, options: input.options.map(({ label, description }) => ({ label, description })), multiple: input.multiple });
         pending.set(id, {
-          question: { ...input, id, askedAt: new Date().toISOString() },
+          question,
           resolve: (answer) => {
+            history?.append({ type: "answer", qid: id, choices: answer.choices, note: answer.note });
             done();
             resolve(answer);
           },
@@ -454,6 +471,8 @@ export async function startPanel(
     },
     record(entry) {
       activity.unshift({ ...entry, time: new Date().toISOString() });
+      const { id, codeName, role, department, director, task } = entry;
+      history?.append({ type: "call", agent: { id, codeName, role, department, director }, task });
       activity.splice(0, activity.length, ...keepActivity(activity));
       changed();
     },
@@ -462,6 +481,7 @@ export async function startPanel(
       if (!entry) return false;
       entry.report = summary;
       entry.reportedAt = new Date().toISOString();
+      history?.append({ type: "report", id, report: summary });
       changed();
       return true;
     },

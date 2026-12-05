@@ -89,6 +89,10 @@ export function System() {
                 {state?.update && <span className="block text-warn">{state.update}</span>}
               </Row>
               <Row label={t.serverLang}>{t.langNames[serverLang]}</Row>
+              <Row label={t.historyLabel}>
+                {state ? (state.history.on ? `${t.historyOnShort(state.history.days, state.history.sessions)} · ` : t.historyOffShort) : "—"}
+                {state?.history.on && <span className="font-mono">{state.history.path}</span>}
+              </Row>
               <Row label={t.ratingsLabel}>{state ? (state.rating ? t.ratingsOn : t.ratingsOffShort) : "—"}</Row>
               {state && (
                 <Row label={state.project.code ? t.planFolder : t.thisFolder}>

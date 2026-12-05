@@ -11,7 +11,9 @@
 // Since F23 the server asks for the rating with the MCP elicitation form, if the client supports it: when another agent
 // is loaded (for the previous one) and after 30 minutes of use, once per agent.
 // Since F29 it opens by default (before only with --panel, F14; --no-panel turns it off) the local panel on 127.0.0.1 (panel.ts), which reads plan/, audit/ and the git status
-// of the current folder and adds the open_panel and ask_user tools; the agent calls stay only in memory.
+// of the current folder and adds the open_panel and ask_user tools. Since F82 the panel's events (calls, reports,
+// questions and answers) also go to the local session history (history.ts), on by default, off with --no-history; only
+// the panel reads it, never a tool, and `history --clear` deletes it.
 // Since F32 the names and parameters of tools and prompts are in English (0.9.0, without aliases) and the texts are in the
 // language chosen with --lang, with «lang» of the configuration file or with the system's (texts/): instructions, answers, agents, panel.
 // Since F60 the eval tool (eval.ts) measures an agent on a test case of examples/: it writes only a temporary copy of the
@@ -25,6 +27,7 @@ import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, mi
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { canUseHistory, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, cardText, codeName, findAgent, introLine, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
@@ -82,6 +85,11 @@ if (process.argv[2] === "list" || process.argv[2] === "agent" || process.argv[2]
   const { runCli } = await import("./cli.ts");
   process.exit(runCli(process.argv[2], process.argv.slice(3)));
 }
+// `history` (F82-05) shows the local session history of the current folder or, with --clear, deletes it, and exits.
+if (process.argv[2] === "history") {
+  const { runHistory } = await import("./history.ts");
+  process.exit(runHistory(process.argv.slice(3)));
+}
 if (process.argv[2] === "add" || process.argv[2] === "install") {
   const { runSetup } = await import("./setup.ts");
   process.exit(runSetup(process.argv[2], process.argv.slice(3)));
@@ -97,6 +105,7 @@ try {
       "no-panel": { type: "boolean" },
       "no-ratings": { type: "boolean" },
       "no-update-check": { type: "boolean" },
+      "no-history": { type: "boolean" },
     },
   });
   if (values.panel && values["no-panel"]) throw new Error(T.server.panelBoth);
@@ -109,6 +118,7 @@ try {
   if (values["no-panel"]) flags.panel = false;
   if (values["no-ratings"]) flags.ratings = false;
   if (values["no-update-check"]) flags.updateCheck = false;
+  if (values["no-history"]) flags.history = false;
 } catch (error) {
   fail(reason(error));
 }
@@ -232,7 +242,14 @@ if (withPanel && (panelAllowed || flags.panel)) {
         team: team.has(agent.id),
       })),
     );
-    panel = await startPanel(root, panelRatings, () => update, () => subagentRuns(claudeProjectDir(root), started), directory);
+    // F82: the history only with the panel, which records the events; without write permission it stays off (PRIV-HIST-08).
+    let history: History | undefined;
+    try {
+      if (settings.history && canUseHistory()) history = openHistory(root);
+    } catch {
+      // Pruning failed (disk, permissions): the session goes on without history.
+    }
+    panel = await startPanel(root, panelRatings, () => update, () => subagentRuns(claudeProjectDir(root), started), directory, history);
   } catch (error) {
     if (flags.panel) fail(T.server.panelFailed(reason(error)));
     process.stderr.write(`aigentrica: ${T.server.panelSkipped(reason(error).replace(/\p{Cc}/gu, " "))}\n`);

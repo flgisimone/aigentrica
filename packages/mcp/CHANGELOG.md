@@ -2,6 +2,14 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.16.0 — 2026-12-05
+
+### Added
+- Session history: calls to agents, reports, `ask_user` questions and answers stay on your computer after the client closes, in `~/.aigentrica/history/<project hash>/`, one JSON Lines file per session (folders 0700, files 0600, no path written, nothing in the project). On by default; 90 days and 50 sessions per project plus a size limit, pruned at startup. Only the panel reads it: no tool, nothing goes back to the model or leaves the computer. F82.
+- Panel: **Earlier sessions** under Activity, each opening with its calls, reports, questions and answers, and a note that always says whether the history is on, where, for how long and how to turn it off; the history state in System. Two read-only routes, `/api/history` and `/api/history/session`, the second accepting only the ids of the listed sessions. F82.
+- `history` command: the state of the history, `--clear` to list what would be deleted and `--clear --yes` to delete it, for the project or `--all`. F82.
+- Configuration: `history` key («Session history» in the form) and `--no-history` option. F82.
+
 ## 1.15.0 — 2026-12-05
 
 ### Added

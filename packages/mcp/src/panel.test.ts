@@ -9,6 +9,7 @@ import { basename, join, relative } from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { openHistory } from "./history.ts";
 import { VERSION } from "./prompt.ts";
 import { keepActivity, pageFiles, parseAnswer, parseRate, planTouchedAfter, startPanel, type RateInput } from "./panel.ts";
 
@@ -234,6 +235,58 @@ test("report (report tool): on the agent's last call, only for loaded agents; wh
     assert.equal(activity[1].reportedAt, undefined);
   } finally {
     await panel.close();
+  }
+});
+
+test("session history (F82): events written, earlier sessions read with the cookie only, id never a path, state says on/off", async () => {
+  const home = mkdtempSync(join(tmpdir(), "aigentrica-panel-home-"));
+  const agent = { id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false };
+  try {
+    // A first session: a call, its report, a question and its answer.
+    const first = openHistory(root, home, new Date("2026-12-04T10:00:00Z"));
+    const before = await startPanel(root, undefined, undefined, undefined, [], first);
+    before.record({ ...agent, task: "Disegna" });
+    before.report("AISA-02", "Fatto.");
+    const asked = before.ask(question, new AbortController().signal);
+    const cookie1 = await login(before.url);
+    const origin1 = new URL(before.url).origin;
+    const [q] = JSON.parse((await call(`${origin1}/api/state`, { headers: { Cookie: cookie1 } })).body).questions;
+    await call(`${origin1}/api/answer`, { method: "POST", headers: { Cookie: cookie1, Origin: origin1, "Content-Type": "application/json" }, body: JSON.stringify({ id: q.id, choices: ["B"], note: "" }) });
+    await asked;
+    await first.flush();
+    await before.close();
+
+    // The next session lists the first one and reads it back.
+    const panel = await startPanel(root, undefined, undefined, undefined, [], openHistory(root, home));
+    try {
+      const origin = new URL(panel.url).origin;
+      assert.equal((await call(`${origin}/api/history`)).status, 403, "no cookie");
+      const cookie = await login(panel.url);
+      const get = (path: string) => call(`${origin}${path}`, { headers: { Cookie: cookie } });
+      const state = JSON.parse((await get("/api/state")).body);
+      assert.deepEqual(state.history, { on: true, path: "~/.aigentrica/history/", days: 90, sessions: 50 });
+      const sessions = JSON.parse((await get("/api/history")).body);
+      assert.equal(sessions.length, 1);
+      assert.equal(sessions[0].calls, 1);
+      const session = JSON.parse((await get(`/api/history/session?id=${sessions[0].id}`)).body);
+      assert.deepEqual(session.activity.map((a: { task: string; report?: string }) => [a.task, a.report]), [["Disegna", "Fatto."]]);
+      assert.deepEqual(session.questions[0].answer, { choices: ["B"], note: "" });
+      assert.equal((await get(`/api/history/session?id=../${sessions[0].id}`)).status, 404);
+      assert.equal((await call(`${origin}/api/history/session?id=${sessions[0].id}`)).status, 403);
+    } finally {
+      await panel.close();
+    }
+    const off = await startPanel(root);
+    try {
+      const cookie = await login(off.url);
+      const origin = new URL(off.url).origin;
+      assert.equal(JSON.parse((await call(`${origin}/api/state`, { headers: { Cookie: cookie } })).body).history.on, false);
+      assert.equal((await call(`${origin}/api/history`, { headers: { Cookie: cookie } })).body, "[]");
+    } finally {
+      await off.close();
+    }
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });
 

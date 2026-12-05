@@ -1,7 +1,7 @@
 // F29: saved configuration (config.ts) and the rate and configure commands, with a real MCP client. Every server runs
 // with a fake home folder (HOME, USERPROFILE): the user's real configuration is neither read nor touched.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -81,8 +81,8 @@ test("writeConfig: folder and file for the user only, no temporary file left beh
 });
 
 test("configForm toglie i campi fissati dai flag; parseConfigForm rifiuta i tipi sbagliati", () => {
-  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set()).properties), ["lang", "agents", "panel", "ratings", "updateCheck"]);
-  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set(["lang", "agents", "panel"])).properties), ["ratings", "updateCheck"]);
+  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set()).properties), ["lang", "agents", "panel", "ratings", "updateCheck", "history"]);
+  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set(["lang", "agents", "panel"])).properties), ["ratings", "updateCheck", "history"]);
   assert.deepEqual(parseConfigForm(DEFAULTS, { agents: " aisa ", ratings: false }), { ...DEFAULTS, agents: "aisa", ratings: false });
   assert.equal(parseConfigForm(DEFAULTS, { panel: "true" }), undefined);
 });
@@ -101,7 +101,7 @@ test("first form: it appears once, saves the choices, the next session uses them
   await first.client.callTool({ name: "agent", arguments: { id: "AISA-02" } });
   assert.equal(shown.length, 1, "una volta per sessione");
   assert.equal(await agentPrompts(first.client), 56, "nothing changes in the same session");
-  assert.deepEqual(JSON.parse(readFileSync(configPath(home), "utf8")), { version: 1, lang: "", agents: "aisa", panel: false, ratings: true, updateCheck: false });
+  assert.deepEqual(JSON.parse(readFileSync(configPath(home), "utf8")), { version: 1, lang: "", agents: "aisa", panel: false, ratings: true, updateCheck: false, history: true });
 
   const second = await start(home, [], (form) => {
     shown.push(form);
@@ -134,7 +134,8 @@ test("forms closed by the client without showing them (VS Code): no file, then t
   const { client } = await start(home, [], () => (shown++, { action: "cancel" }), true);
   const first = await client.callTool({ name: "agent", arguments: { id: "AISA-02" } });
   assert.equal(shown, 1);
-  assert.deepEqual(readdirSync(home), [], "no defaults saved without the user seeing the form");
+  // The session history (F82) may write in ~/.aigentrica/history/: the configuration file must not exist.
+  assert.equal(existsSync(configPath(home)), false, "no defaults saved without the user seeing the form");
   assert.match(texts(first)[0]!, /rate_agent, id AISA-02/, "the agent text goes back to offering rate_agent");
   assert.match(promptText(await client.getPrompt({ name: "rate" })), /Chiedigli il voto.*rate_agent con id AISA-02/);
   assert.match(promptText(await client.getPrompt({ name: "configure" })), /non mostra i moduli/);
@@ -159,7 +160,7 @@ test("invalid team in the form: no file; invalid file: ignored with one line on 
   await again.client.callTool({ name: "list_agents", arguments: {} });
   assert.match(again.stderr(), /^aigentrica: ~\/\.aigentrica\/config\.json ignorato \(squadra non valida\)\n/);
   assert.ok(!again.stderr().includes("xyz"), "without the file content");
-  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "ratings"], "--panel and --no-update-check do not appear in the form");
+  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "ratings", "history"], "--panel and --no-update-check do not appear in the form");
   assert.deepEqual(readConfig(configPath(home)), { config: DEFAULTS });
 });
 
@@ -185,7 +186,7 @@ test("configure: the form with the saved values; closed it changes nothing; with
   assert.equal(shown.length, 2, "after configure the first form does not appear");
 
   const plain = await start(newHome());
-  assert.match(promptText(await plain.client.getPrompt({ name: "configure" })), /non mostra i moduli\. Configurazione attuale: \{"version":1,"lang":"","agents":"","panel":true,"ratings":true,"updateCheck":true\}/);
+  assert.match(promptText(await plain.client.getPrompt({ name: "configure" })), /non mostra i moduli\. Configurazione attuale: \{"version":1,"lang":"","agents":"","panel":true,"ratings":true,"updateCheck":true,"history":true\}/);
 });
 
 test("rate: the form for the last agent or the given one; without forms rate_agent; clear errors", async () => {

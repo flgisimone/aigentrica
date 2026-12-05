@@ -1,6 +1,7 @@
 // Saved configuration (F29): the form's choices in ~/.aigentrica/config.json, one per user, valid from the next
-// session. The flags of the server command take precedence, key by key. It is the only file the server writes, and
-// only after the form; the content has a fixed schema, without paths, projects or dates (PRIV-CFG-01).
+// session. The flags of the server command take precedence, key by key. The server writes it only after the form; the
+// content has a fixed schema, without paths, projects or dates (PRIV-CFG-01). The eval results and, since F82, the session
+// history (history.ts) are other files.
 // The path comes only from os.homedir(): no AIgentrica environment variable moves it (SEC-CFG-01).
 import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -15,14 +16,16 @@ export interface Config {
   panel: boolean;
   ratings: boolean;
   updateCheck: boolean;
+  /** The local session history (F82), on by default: the panel says where it is and how to turn it off. */
+  history: boolean;
 }
 export type ConfigKey = keyof Config;
 
 // Since F29 everything on at the first installation (the user's choice, 2026-11-21): panel, ratings, notice.
-export const DEFAULTS: Config = { lang: "", agents: "", panel: true, ratings: true, updateCheck: true };
+export const DEFAULTS: Config = { lang: "", agents: "", panel: true, ratings: true, updateCheck: true, history: true };
 export const MAX_CONFIG_BYTES = 4096;
 export const MAX_AGENTS = 500;
-export const KEYS = ["lang", "agents", "panel", "ratings", "updateCheck"] as const satisfies readonly ConfigKey[];
+export const KEYS = ["lang", "agents", "panel", "ratings", "updateCheck", "history"] as const satisfies readonly ConfigKey[];
 
 export const configPath = (home = homedir()) => join(home, ".aigentrica", "config.json");
 /** The path to show the user, with ~ in place of the home folder. */
@@ -117,6 +120,7 @@ export function configForm(base: Config, fixed: ReadonlySet<ConfigKey>) {
     panel: { type: "boolean" as const, title: f.panel, description: f.panelHelp, default: base.panel },
     ratings: { type: "boolean" as const, title: f.ratings, description: f.ratingsHelp, default: base.ratings },
     updateCheck: { type: "boolean" as const, title: f.updateCheck, description: f.updateCheckHelp, default: base.updateCheck },
+    history: { type: "boolean" as const, title: f.history, description: f.historyHelp, default: base.history },
   };
   return { type: "object" as const, properties: Object.fromEntries(KEYS.filter((key) => !fixed.has(key)).map((key) => [key, fields[key]])) };
 }

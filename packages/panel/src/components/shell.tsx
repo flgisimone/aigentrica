@@ -157,6 +157,7 @@ function Nav() {
                   <SidebarMenuItem key={view}>
                     <SidebarMenuButton
                       isActive={route.view === view}
+                      className="data-active:text-brand"
                       tooltip={name}
                       render={<a href={href(view)} aria-current={route.view === view ? "page" : undefined} aria-label={n > 0 ? name : undefined} />}
                       onClick={() => setOpenMobile(false)}

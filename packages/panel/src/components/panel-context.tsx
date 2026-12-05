@@ -2,11 +2,13 @@
 // not in the forms, so the same question in the Overview and in the attention Sheet shows the same choice, and an update
 // of the data never erases it.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { toast } from "@/components/toaster";
 import { usePanel, type PanelData } from "@/hooks/use-panel";
 import { post } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { type Question, type SendResult } from "@/lib/model";
+import { motionReduced } from "@/lib/prefs";
 import { parseHash, parseInspect, withInspect, type Inspect, type Route } from "@/lib/route";
 
 export interface AnswerDraft {
@@ -83,13 +85,21 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const [known, setKnown] = useState<Question[] | null>(null);
 
   useEffect(() => {
-    const onHash = () =>
-      setRoute((before) => {
-        const next = parseHash(location.hash);
-        // Leaving the timeline: what was there has been seen.
-        if (before.view === "agents" && (before.sub === "" || before.sub === "timeline") && next.view !== before.view) setSeenUntil(new Date().toISOString());
-        return next;
-      });
+    let view = parseHash(location.hash).view;
+    const onHash = () => {
+      const next = parseHash(location.hash);
+      const update = () =>
+        setRoute((before) => {
+          // Leaving the timeline: what was there has been seen.
+          if (before.view === "agents" && (before.sub === "" || before.sub === "timeline") && next.view !== before.view) setSeenUntil(new Date().toISOString());
+          return next;
+        });
+      // F85-03: a new view enters with the view transition of index.css; a sub-view, a filter or the inspector does not.
+      const changed = next.view !== view;
+      view = next.view;
+      if (changed && document.startViewTransition && !motionReduced()) document.startViewTransition(() => flushSync(update));
+      else update();
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);

@@ -2,6 +2,15 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.17.0 — 2026-12-05
+
+### Changed
+- Panel: the palette of its design mockups, in the dark and the light theme: a blue primary for buttons and selected controls, Material surfaces, success, warning and error colours; department colours kept, with AISA and AIWDA (and the success colour) a little darker in the light theme so every text stays at WCAG AA on every surface. Icons and fonts unchanged, nothing loaded from outside. F85.
+- Panel: motion. Changing view fades the old view out and lets the new one rise in (View Transitions, sidebar and top bar still); cards, metrics, rows and graph nodes enter briefly when a view opens, never when the data refreshes; new rows of the flows enter; the active tab's background slides; linked cards rise on hover, buttons and toggles respond to press; numbers that change and new badges give one short pulse. Only transform and opacity, at most 8 px, nothing continuous; all off with the system's reduced motion or the panel's «Reduced motion». F85.
+
+### Fixed
+- Panel: with the light theme on a computer set to dark, fields and outline buttons were dark grey: the components' dark styles now follow the panel's theme, not the system's. F85.
+
 ## 1.16.0 — 2026-12-05
 
 ### Added

@@ -2,7 +2,7 @@
 // (F77-05, in place of the F52 map) and Claude Code's subagents apart. A card, a row or a node opens the inspector; the
 // sub-view and the filters are in the address (F66-IA-09). Statuses come only from the calls (decision «Execution
 // controls (F76)»): no control here starts, stops or retries an agent.
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { brandify, DeptTag, Empty, Failed, Filter, LoadingRows, NewMark, StatusBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
@@ -289,7 +289,7 @@ function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
               {g.edges.map((e) => {
                 const { d, mid } = edgePath(byId.get(e.from)!, byId.get(e.to)!);
                 return (
-                  <g key={`${e.from}>${e.to}`}>
+                  <g key={`${e.from}>${e.to}`} data-slot="graph-edge" style={{ "--i": Math.min(byId.get(e.to)!.col, 8) } as CSSProperties}>
                     <path d={d} className="fill-none stroke-muted-foreground" strokeWidth={1.5} markerEnd="url(#graph-arrow)" />
                     {e.count > 1 && (
                       <text x={mid[0]} y={mid[1] + (byId.get(e.to)!.col < byId.get(e.from)!.col ? 14 : -6)} textAnchor="middle" className="fill-foreground font-mono text-[11px]">
@@ -302,7 +302,7 @@ function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
             </svg>
             <ul>
               {g.nodes.map((n) => (
-                <li key={n.id} data-dept={dept(n.last)} className="absolute" style={{ left: PAD + n.col * COL_W, top: PAD + n.row * ROW_H, width: NODE_W, height: NODE_H }}>
+                <li key={n.id} data-dept={dept(n.last)} data-slot="graph-node" className="absolute" style={{ left: PAD + n.col * COL_W, top: PAD + n.row * ROW_H, width: NODE_W, height: NODE_H, "--i": Math.min(n.col, 8) } as CSSProperties}>
                   <a
                     href={inspectHref({ kind: "agent", id: n.id })}
                     aria-label={`${n.last.codeName}, ${n.last.role}, ${t.status[n.last.status]}`}

@@ -41,6 +41,8 @@ interface Page {
   keyboard: { press(key: string): Promise<void> };
   locator(selector: string): Locator;
   waitForTimeout(ms: number): Promise<void>;
+  evaluate<T>(fn: () => T | Promise<T>): Promise<T>;
+  emulateMedia(options: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
   screenshot(options: { path: string; clip?: { x: number; y: number; width: number; height: number } }): Promise<unknown>;
 }
 interface Browser {
@@ -337,6 +339,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
       await where.click();
       await page.waitForTimeout(800);
       await save("avvisi", 800);
+      if (lang === "it") await checkMotion(page, base);
     } finally {
       await client.close();
     }
@@ -344,6 +347,61 @@ async function shoot(lang: Lang, browser: Browser | null) {
     site.close();
     rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+/**
+ * F85-06: the motion of the panel on the real page. With motion a new view goes through a view transition, a filter of the
+ * same view does not; with reduced motion nothing does and no animation lasts; entering a view shifts no layout.
+ * Throws on the first failure, so the screenshots of a panel that breaks the rule are not taken as good.
+ */
+async function checkMotion(page: Page, base: string) {
+  const fail = (what: string) => {
+    throw new Error(`Movimento del pannello (F85-06): ${what}`);
+  };
+  const count = () => page.evaluate(() => (window as unknown as { vt: number }).vt);
+  const go = async (hash: string) => {
+    await page.locator(`[data-sidebar="sidebar"] a[href="${hash}"]`).first().click();
+    await page.waitForTimeout(800);
+  };
+  await page.keyboard.press("Escape");
+  await page.goto(`${base}/#/`);
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    const w = window as unknown as { vt: number };
+    w.vt = 0;
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((update: () => void) => {
+      w.vt++;
+      return start(update);
+    }) as typeof document.startViewTransition;
+  });
+  await go("#/plan");
+  if ((await count()) !== 1) fail("il cambio di vista non passa dalla View Transition");
+  await page.evaluate(() => {
+    location.hash = "#/plan?inspect=phase:F1";
+  });
+  await page.waitForTimeout(500);
+  if ((await count()) !== 1) fail("l'inspector o un filtro rifanno la transizione della vista");
+  const shift = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        let total = 0;
+        new PerformanceObserver((list) => {
+          for (const e of list.getEntries() as unknown as { value: number; hadRecentInput: boolean }[]) if (!e.hadRecentInput) total += e.value;
+        }).observe({ type: "layout-shift", buffered: true });
+        setTimeout(() => done(total), 300);
+      }),
+  );
+  if (shift > 0.1) fail(`spostamento del layout ${shift.toFixed(3)} (CLS > 0,1)`);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await go("#/findings");
+  if ((await count()) !== 1) fail("con il movimento ridotto il cambio di vista si anima");
+  const long = await page.evaluate(() => document.getAnimations().filter((a) => Number(a.effect?.getComputedTiming().duration) > 1).length);
+  if (long > 0) fail(`con il movimento ridotto restano ${long} animazioni`);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  console.log("Movimento del pannello: transizione delle viste, movimento ridotto e CLS verificati");
 }
 
 if (values.serve === "it" || values.serve === "en") {

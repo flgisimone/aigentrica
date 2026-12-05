@@ -198,7 +198,14 @@ export function Metric({ label, value, note, to, tone }: { label: string; value:
   const body = (
     <>
       <span className="eyebrow">{label}</span>
-      <span className={cn("font-mono text-mono-lg font-semibold tabular-nums", tone === "warn" && "text-warn", tone === "ok" && "text-ok")}>{value}</span>
+      {/* The key restarts the motion-value animation of index.css when the number changes (F85-04). */}
+      <span
+        key={typeof value === "string" || typeof value === "number" ? value : undefined}
+        data-slot="metric-value"
+        className={cn("font-mono text-mono-lg font-semibold tabular-nums", tone === "warn" && "text-warn", tone === "ok" && "text-ok")}
+      >
+        {value}
+      </span>
       {note && <span className="text-body-sm text-muted-foreground">{note}</span>}
     </>
   );

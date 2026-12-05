@@ -396,6 +396,16 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
     const url = /(http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]{64})/.exec((opened.content as { text: string }[])[0]!.text)![1]!;
     const base = new URL(url).origin;
     const cookie = await login(url);
+    // F77-01: the whole catalogue for the directory, with the team of --agents; same cookie; no role text.
+    assert.equal((await call(`${base}/api/catalog`, { headers: { Cookie: "aigentrica_panel_1=x" } })).status, 403);
+    const catalog = JSON.parse((await call(`${base}/api/catalog`, { headers: { Cookie: cookie } })).body);
+    assert.equal(catalog.length, 56);
+    const { role, model, ...altair } = catalog.find((a: { id: string }) => a.id === "AISA-02");
+    assert.deepEqual(altair, { id: "AISA-02", codeName: "AISA-02 · ALTAIR", department: "AISA · Software", director: false, team: true });
+    assert.ok(role.length > 0 && ["inherit", "opus", "sonnet", "haiku"].includes(model));
+    assert.ok(catalog.every((a: Record<string, unknown>) => Object.keys(a).join() === "id,codeName,role,department,director,model,team"));
+    assert.deepEqual([...new Set(catalog.filter((a: { team: boolean }) => a.team).map((a: { id: string }) => a.id.split("-")[0]))], ["AISA"]);
+    assert.equal(catalog.filter((a: { director: boolean }) => a.director).length, 5);
     await client.getPrompt({ name: "aisa-02-software", arguments: { task: "Rivedi   i confini\ndel modulo." } });
     // F42: the check tool on this repository's plan; report always saves and warns about the missing parts.
     const texts = (result: Record<string, unknown>) => (result.content as { text: string }[]).map((c) => c.text);

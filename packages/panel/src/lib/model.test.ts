@@ -4,7 +4,6 @@ import { test } from "node:test";
 import {
   alerts,
   attention,
-  byDepartment,
   callsOf,
   chain,
   countByPriority,
@@ -13,7 +12,9 @@ import {
   groupFindings,
   inlineParts,
   isCompleted,
-  lanes,
+  directory,
+  filterDirectory,
+  graph,
   latestByAgent,
   optionLabel,
   recentTokens,
@@ -22,6 +23,7 @@ import {
   splitPriority,
   toRate,
   type Activity,
+  type CatalogEntry,
   type Finding,
   type PanelState,
   type Question,
@@ -71,15 +73,79 @@ test("chain: session order and one explicit status per call (F66-UX-01)", () => 
   assert.deepEqual(chain([]), []);
 });
 
-test("byDepartment, callsOf and lanes: groups in order of entry, returns of a department", () => {
+test("callsOf: the calls of one agent, the most recent first", () => {
   const calls = chain([call("AISA-02", 4), call("AIWDA-03", 3), call("AISA-02", 2), call("AISA-01", 1)]);
-  const groups = byDepartment(calls);
-  assert.deepEqual(groups.map((g) => [g.dept, g.agents.map((a) => [a.id, a.calls.length, a.last.n])]), [
-    ["AISA", [["AISA-01", 1, 1], ["AISA-02", 2, 4]]],
-    ["AIWDA", [["AIWDA-03", 1, 3]]],
-  ]);
   assert.deepEqual(callsOf(calls, "AISA-02").map((c) => c.n), [4, 2]);
-  assert.deepEqual(lanes(calls), { lanes: ["AISA", "AIWDA"], back: [false, false, false, true] });
+});
+
+const entry = (id: string, codeName: string, role = "role"): CatalogEntry => ({
+  id,
+  codeName: `${id} · ${codeName}`,
+  role,
+  department: id.split("-")[0]!,
+  director: id.endsWith("-01"),
+  model: "inherit",
+  team: true,
+});
+const catalog = [entry("AISA-01", "SIRIUS", "CTO"), entry("AISA-02", "ALTAIR", "Architect"), entry("AISA-05", "VEGA"), entry("AIWDA-01", "DENEB"), entry("AIWDA-03", "ANTARES", "UX Designer")];
+
+test("directory: every catalogue agent with the status of its last call, filters and sorts (F77-02)", () => {
+  const rows = directory(catalog, chain([call("AISA-02", 5), ...activity]));
+  assert.deepEqual(
+    rows.map((r) => [r.agent.id, r.count, r.status]),
+    [
+      ["AISA-01", 1, "coordinating"],
+      ["AISA-02", 2, "working"],
+      ["AISA-05", 1, "silent"],
+      ["AIWDA-01", 0, "never"],
+      ["AIWDA-03", 1, "reported"],
+    ],
+  );
+  const ids = (f: Partial<{ q: string; dept: string; status: string; sort: string }>) =>
+    filterDirectory(rows, { q: "", dept: "", status: "", sort: "catalog", ...f }).map((r) => r.agent.id);
+  assert.deepEqual(ids({ dept: "AIWDA" }), ["AIWDA-01", "AIWDA-03"]);
+  assert.deepEqual(ids({ status: "used" }), ["AISA-01", "AISA-02", "AISA-05", "AIWDA-03"]);
+  assert.deepEqual(ids({ status: "active" }), ["AISA-01", "AISA-02"], "the director who coordinates too");
+  assert.deepEqual(ids({ status: "never" }), ["AIWDA-01"]);
+  assert.deepEqual(ids({ q: "altair" }), ["AISA-02"], "the code name");
+  assert.deepEqual(ids({ q: "ux " }), ["AIWDA-03"], "the role");
+  assert.deepEqual(ids({ q: "aisa-0" }), ["AISA-01", "AISA-02", "AISA-05"], "the id");
+  assert.deepEqual(ids({ sort: "name" }), ["AISA-02", "AIWDA-03", "AIWDA-01", "AISA-01", "AISA-05"]);
+  assert.deepEqual(ids({ sort: "recent" }), ["AISA-02", "AISA-05", "AIWDA-03", "AISA-01", "AIWDA-01"], "never-called last");
+  assert.deepEqual(ids({ dept: "AIBPD" }), []);
+});
+
+test("graph: departments in order of entry, one node per agent, edges only between consecutive calls (F77-05)", () => {
+  // AISA-01 → AISA-02 → AIWDA-03 → AISA-02 → AISA-02 → AISA-05
+  const calls = chain([call("AISA-05", 6), call("AISA-02", 5), call("AISA-02", 4, { report: "done" }), call("AIWDA-03", 3, { report: "done" }), call("AISA-02", 2), call("AISA-01", 1)]);
+  const g = graph(calls);
+  assert.deepEqual(g.columns, ["AISA", "AIWDA"]);
+  assert.deepEqual(g.nodes.map((n) => [n.id, n.col, n.row, n.count]), [
+    ["AISA-01", 0, 0, 1],
+    ["AISA-02", 0, 1, 3],
+    ["AIWDA-03", 1, 0, 1],
+    ["AISA-05", 0, 2, 1],
+  ]);
+  assert.deepEqual(g.edges, [
+    { from: "AISA-01", to: "AISA-02", count: 1 },
+    { from: "AISA-02", to: "AIWDA-03", count: 1 },
+    { from: "AIWDA-03", to: "AISA-02", count: 1 },
+    { from: "AISA-02", to: "AISA-05", count: 1 },
+  ]);
+  // The same agent twice in a row is not a handoff.
+  assert.deepEqual(g.handoffs.map((h) => `${h.from.n}>${h.to.n}`), ["1>2", "2>3", "3>4", "5>6"]);
+  // Repeated pairs make one edge with its count.
+  const back = graph(chain([call("AIWDA-03", 4), call("AISA-02", 3), call("AIWDA-03", 2), call("AISA-02", 1)]));
+  assert.deepEqual(back.edges, [
+    { from: "AISA-02", to: "AIWDA-03", count: 2 },
+    { from: "AIWDA-03", to: "AISA-02", count: 1 },
+  ]);
+  // «Hide the finished»: the reported agent goes with its edges, the rest is packed.
+  const hidden = graph(calls, true);
+  assert.deepEqual(hidden.columns, ["AISA"]);
+  assert.deepEqual(hidden.nodes.map((n) => [n.id, n.row]), [["AISA-01", 0], ["AISA-02", 1], ["AISA-05", 2]]);
+  assert.deepEqual(hidden.handoffs.map((h) => `${h.from.n}>${h.to.n}`), ["1>2", "5>6"]);
+  assert.deepEqual(graph([]), { columns: [], nodes: [], edges: [], handoffs: [] });
 });
 
 test("toRate: not rated, with a report or no longer active; nothing with ratings off (F66-UX-03)", () => {
@@ -141,7 +207,8 @@ test("route: view, sub-view and filters in the hash (F66-IA-09)", () => {
   assert.equal(href("findings", "", { prio: "P1", dept: "" }), "#/findings?prio=P1");
   assert.equal(href("overview"), "#/");
   assert.equal(pick("map", AGENT_TABS), "map");
-  assert.equal(pick("nope", AGENT_TABS), "timeline");
+  assert.equal(pick("nope", AGENT_TABS), "directory");
+  assert.equal(pick("departments", AGENT_TABS), "directory", "the F66 tab leads to the catalog (F77, D1)");
 });
 
 test("route since F76: new views, the addresses of 1.12, groups and the inspector in the address (F76-IA-01, F76-IA-03)", () => {

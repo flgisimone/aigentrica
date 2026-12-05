@@ -1,24 +1,49 @@
-// Agents (F66-07): who worked, on what, with which outcome. Timeline (default), by department, map with the equivalent
-// list, Claude Code subagents apart; a row opens the inspector. The sub-view is in the address (F66-IA-09).
-import { useLayoutEffect, useRef } from "react";
-import { brandify, DeptTag, Empty, LoadingRows, NewMark, StatusBadge } from "@/components/common";
+// Agents (F66-07, F77): the catalog of every agent (default, F77-02), the timeline of the calls, the graph of the handoffs
+// (F77-05, in place of the F52 map) and Claude Code's subagents apart. A card, a row or a node opens the inspector; the
+// sub-view and the filters are in the address (F66-IA-09). Statuses come only from the calls (decision «Execution
+// controls (F76)»): no control here starts, stops or retries an agent.
+import { useState } from "react";
+import { brandify, DeptTag, Empty, Failed, Filter, LoadingRows, NewMark, StatusBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCatalog } from "@/hooks/use-panel";
 import { t, time } from "@/lib/i18n";
-import { byDepartment, chain, dept, lanes, MAX_CALLS, type Call, type PanelState } from "@/lib/model";
-import { AGENT_TABS, href, navigate, pick, type AgentTab } from "@/lib/route";
+import {
+  chain,
+  dept,
+  directory,
+  DEPARTMENTS,
+  DIRECTORY_SORTS,
+  DIRECTORY_STATUSES,
+  filterDirectory,
+  graph,
+  MAX_CALLS,
+  star,
+  type Call,
+  type DirectoryFilter,
+  type DirectoryRow,
+  type GraphNode,
+  type PanelState,
+} from "@/lib/model";
+import { AGENT_TABS, href, navigate, pick, type AgentTab, type Route } from "@/lib/route";
+import { cn } from "@/lib/utils";
 
 const firstLine = (text: string) => {
   const line = text.split("\n")[0]!;
   return line.length > 140 ? `${line.slice(0, 139)}…` : line;
 };
 
+const card = "rounded-lg border bg-card text-left no-underline outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
 /** One row per call: department, name, status, time, first line of the report (F66-UX-02, F66-UI-08). A shadcn Item. */
-function CallRow({ call, isNew, count }: { call: Call; isNew: boolean; count?: number }) {
+function CallRow({ call, isNew }: { call: Call; isNew: boolean }) {
   const { inspectHref } = usePanelContext();
   return (
     <div role="listitem">
@@ -31,7 +56,6 @@ function CallRow({ call, isNew, count }: { call: Call; isNew: boolean; count?: n
           <ItemTitle className="flex-wrap">
             {call.codeName}
             {call.director && <Badge variant="outline">{t.director}</Badge>}
-            {count !== undefined && count > 1 && <span className="font-mono text-xs font-normal text-muted-foreground">{t.calls(count)}</span>}
             {isNew && <NewMark />}
           </ItemTitle>
           <ItemDescription className="flex flex-wrap items-center gap-2 text-xs">
@@ -60,123 +84,273 @@ function Timeline({ calls }: { calls: Call[] }) {
   );
 }
 
-function Departments({ calls }: { calls: Call[] }) {
+/** One agent of the catalog (F77-03, D3): a link to the inspector, the status always as text. */
+function AgentCard({ row, showTeam }: { row: DirectoryRow; showTeam: boolean }) {
+  const { inspectHref } = usePanelContext();
+  const { agent, last, count, status } = row;
   return (
-    <div className="flex flex-col gap-6">
-      {byDepartment(calls).map((g) => (
-        <section key={g.dept} data-dept={g.dept} aria-labelledby={`dept-${g.dept}`} className="flex flex-col gap-1 border-l-2 border-dept pl-3">
-          <h3 id={`dept-${g.dept}`} className="flex items-center gap-2 font-medium">
-            <DeptTag code={g.dept} />
-            {g.name}
-          </h3>
-          <ItemGroup className="gap-1">
-            {g.agents.map((a) => (
-              <CallRow key={a.id} call={a.last} isNew={false} count={a.calls.length} />
-            ))}
-          </ItemGroup>
-        </section>
+    <li data-dept={dept(agent)}>
+      <a href={inspectHref({ kind: "agent", id: agent.id })} className={cn(card, "flex h-full flex-col gap-2 border-l-2 border-l-dept p-3")}>
+        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="font-medium">{star(agent.codeName)}</span>
+          <span className="font-mono text-xs text-muted-foreground">{agent.id}</span>
+        </span>
+        <span className="text-body-sm text-muted-foreground">{agent.role}</span>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge status={status} />
+          {agent.director && <Badge variant="outline">{t.director}</Badge>}
+          {status === "waiting" && <Badge variant="outline" className="border-warn/40 text-warn">{t.openQuestion}</Badge>}
+          {showTeam && !agent.team && <Badge variant="outline">{t.outsideTeam}</Badge>}
+        </span>
+        {last && (
+          <>
+            <span className="text-body-sm">{firstLine(last.task) || "—"}</span>
+            <span className="mt-auto font-mono text-xs text-muted-foreground">
+              <time dateTime={last.time}>{time(last.time)}</time> · {t.calls(count)}
+            </span>
+          </>
+        )}
+      </a>
+    </li>
+  );
+}
+
+function Cards({ rows, showTeam }: { rows: DirectoryRow[]; showTeam: boolean }) {
+  return (
+    <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+      {rows.map((r) => (
+        <AgentCard key={r.agent.id} row={r} showTeam={showTeam} />
       ))}
+    </ul>
+  );
+}
+
+/** F77-02 (D2): every catalogue agent, with search, department, status and sort in the address. */
+function Directory({ calls, route }: { calls: Call[]; route: Route }) {
+  const { catalog, failed, reload } = useCatalog();
+  // «#/agents/departments» (the F66 tab) is the directory of the agents used in the session.
+  const filter: DirectoryFilter = {
+    q: route.params.get("q") ?? "",
+    dept: route.params.get("dept") ?? "",
+    status: route.params.get("status") ?? (route.sub === "departments" ? "used" : ""),
+    sort: pick(route.params.get("sort"), DIRECTORY_SORTS),
+  };
+  const address = (patch: Partial<DirectoryFilter>) => {
+    const next = { ...filter, ...patch };
+    return href("agents", "directory", { ...next, sort: next.sort === "catalog" ? "" : next.sort });
+  };
+  // The search box keeps its own text and replaces the address, so typing leaves no history entry per letter.
+  // When the address changes from outside («Reset filters», Back) the box follows it, during the render (no effect).
+  const [query, setQuery] = useState(filter.q);
+  const [fromAddress, setFromAddress] = useState(filter.q);
+  if (fromAddress !== filter.q) {
+    setFromAddress(filter.q);
+    setQuery(filter.q);
+  }
+
+  if (failed) return <Failed text={t.catalogFailed} onRetry={reload} />;
+  if (!catalog) return <LoadingRows rows={6} />;
+  const shown = filterDirectory(directory(catalog, calls), filter);
+  const showTeam = catalog.some((a) => !a.team);
+  const filtered = Boolean(filter.q || filter.dept || filter.status);
+  const groups = filter.sort === "catalog" ? [...new Set(shown.map((r) => dept(r.agent)))] : [];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="agent-search" className="w-20 text-sm font-normal text-muted-foreground">
+            {t.searchAgents}
+          </Label>
+          <Input
+            id="agent-search"
+            type="search"
+            value={query}
+            placeholder={t.searchAgentsPlaceholder}
+            className="max-w-xs"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              window.location.replace(address({ q: e.target.value }));
+            }}
+          />
+        </div>
+        <Filter label={t.departmentLabel} value={filter.dept} options={DEPARTMENTS} onChange={(v) => navigate(address({ dept: v }))} />
+        <Filter label={t.statusLabel} value={filter.status} options={DIRECTORY_STATUSES.slice(1)} labels={t.dirStatus} onChange={(v) => navigate(address({ status: v }))} />
+        <Filter label={t.sortLabel} value={filter.sort} options={DIRECTORY_SORTS} labels={t.sorts} all={false} onChange={(v) => navigate(address({ sort: v || "catalog" }))} />
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <p role="status" className="font-mono text-sm text-muted-foreground">
+          {t.shownOf(shown.length, catalog.length)}
+        </p>
+        {filtered && (
+          <Button variant="outline" size="sm" onClick={() => navigate(address({ q: "", dept: "", status: "" }))}>
+            {t.resetFilters}
+          </Button>
+        )}
+      </div>
+      {shown.length === 0 ? (
+        <Empty>{t.noAgentsHere}</Empty>
+      ) : groups.length > 0 ? (
+        groups.map((d) => {
+          const rows = shown.filter((r) => dept(r.agent) === d);
+          return (
+            <section key={d} aria-labelledby={`dir-${d}`} className="flex flex-col gap-2">
+              <h3 id={`dir-${d}`} className="flex items-center gap-2 font-medium">
+                <DeptTag code={d} />
+                {rows[0]!.agent.department.split(" · ").pop()}
+              </h3>
+              <Cards rows={rows} showTeam={showTeam} />
+            </section>
+          );
+        })
+      ) : (
+        <Cards rows={shown} showTeam={showTeam} />
+      )}
     </div>
   );
 }
 
-// Map (F52-03): one lane per department, a circle per call, arrows between steps. Hidden from screen readers: the list
-// under it says the same. The scroll stays at the end when a new step arrives, if the user was looking at the end.
-const LANE = 44;
-const STEP = 46;
-const PAD = 26;
-const R = 14;
+// Graph (F77-05, D5–D7): nodes are HTML links placed on a grid, so Tab reaches them and they have a name; the SVG under
+// them draws only the arrows and is hidden from screen readers, which read the «Handoffs» list instead.
+const COL_W = 208;
+const NODE_W = 176;
+const NODE_H = 60;
+const ROW_H = 80;
+const PAD = 16;
 
-function MapView({ calls }: { calls: Call[] }) {
-  const scroll = useRef<HTMLDivElement>(null);
-  const atEnd = useRef(true);
-  const { lanes: order, back } = lanes(calls);
-  const at = (i: number): [number, number] => [PAD + i * STEP, order.indexOf(dept(calls[i]!)) * LANE + LANE / 2];
-  const width = PAD * 2 + Math.max(0, calls.length - 1) * STEP;
-  const height = order.length * LANE;
+const ACTIVE = new Set(["working", "waiting", "coordinating"]);
+const nodeStyle = (n: GraphNode) =>
+  ACTIVE.has(n.last.status) ? "border-2 border-dept bg-dept/15" : n.last.status === "reported" ? "border-2 border-dept bg-card" : "border-2 border-dashed border-dept/70 bg-card";
 
-  useLayoutEffect(() => {
-    const box = scroll.current;
-    if (box && atEnd.current) box.scrollLeft = box.scrollWidth;
-  }, [calls.length]);
+function edgePath(a: GraphNode, b: GraphNode): { d: string; mid: [number, number] } {
+  const ax = PAD + a.col * COL_W;
+  const bx = PAD + b.col * COL_W;
+  // A→B and B→A must not share a curve: a backward edge runs 10 px lower, an upward loop bulges less.
+  const shift = b.col < a.col ? 10 : 0;
+  const y1 = PAD + a.row * ROW_H + NODE_H / 2 + shift;
+  const y2 = PAD + b.row * ROW_H + NODE_H / 2 + shift;
+  const loop = b.row > a.row ? 28 : 14;
+  // Forward: right side to left side; back: left to right; same column: a loop on the right.
+  const [x1, c1, c2, x2] =
+    b.col > a.col
+      ? [ax + NODE_W, ax + NODE_W + 40, bx - 40, bx - 2]
+      : b.col < a.col
+        ? [ax, ax - 40, bx + NODE_W + 40, bx + NODE_W + 2]
+        : [ax + NODE_W, ax + NODE_W + loop, bx + NODE_W + loop, bx + NODE_W + 2];
+  return { d: `M${x1} ${y1}C${c1} ${y1} ${c2} ${y2} ${x2} ${y2}`, mid: [(x1 + 3 * c1 + 3 * c2 + x2) / 8, (y1 + y2) / 2] };
+}
+
+function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
+  const { inspectHref } = usePanelContext();
+  const hide = route.params.get("hide") === "1";
+  const g = graph(calls, hide);
+  const byId = new Map(g.nodes.map((n) => [n.id, n]));
+  const rows = Math.max(1, ...g.nodes.map((n) => n.row + 1));
+  const width = PAD * 2 + g.columns.length * COL_W - (COL_W - NODE_W);
+  const height = PAD * 2 + rows * ROW_H - (ROW_H - NODE_H);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex rounded-lg border bg-background/60">
-        <ol aria-hidden className="flex shrink-0 flex-col border-r">
-          {order.map((d) => (
-            <li key={d} className="flex h-11 items-center px-3">
-              <DeptTag code={d} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ul aria-label={t.legend} className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {(["active", "reported", "silent"] as const).map((k) => (
+            <li key={k} className="flex items-center gap-1.5">
+              <span
+                aria-hidden
+                className={cn("size-3 rounded-sm border-2 border-foreground/70", k === "active" && "bg-foreground/30", k === "silent" && "border-dashed")}
+              />
+              {t.legendItems[k]}
             </li>
           ))}
-        </ol>
-        <div
-          ref={scroll}
-          tabIndex={0}
-          role="region"
-          aria-label={t.mapLabel}
-          className="overflow-x-auto"
-          onScroll={(e) => {
-            const box = e.currentTarget;
-            atEnd.current = box.scrollLeft + box.clientWidth >= box.scrollWidth - 4;
-          }}
-        >
-          <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden focusable="false" className="block">
-            <defs>
-              <marker id="map-arrow" viewBox="0 0 8 8" refX={7} refY={4} markerWidth={6} markerHeight={6} orient="auto">
-                <path d="M0 0L8 4L0 8z" className="fill-muted-foreground" />
-              </marker>
-            </defs>
-            {order.map((_, n) => (
-              <rect key={n} x={0} y={n * LANE} width={width} height={LANE} className={n % 2 ? "fill-transparent" : "fill-muted/40"} />
-            ))}
-            {calls.slice(1).map((_, k) => {
-              const [x1, y1] = at(k);
-              const [x2, y2] = at(k + 1);
-              const d = y1 === y2 ? `M${x1 + R} ${y1}H${x2 - R - 2}` : `M${x1 + R} ${y1}C${x1 + R + 14} ${y1} ${x2 - R - 16} ${y2} ${x2 - R - 2} ${y2}`;
-              return <path key={k} d={d} className="fill-none stroke-muted-foreground" strokeWidth={1.5} markerEnd="url(#map-arrow)" />;
-            })}
-            {calls.map((c, i) => {
-              const [x, y] = at(i);
-              const last = i === calls.length - 1;
-              return (
-                <g key={`${c.id} ${c.time}`} data-dept={dept(c)}>
-                  {c.director && <circle cx={x} cy={y} r={R + 4} className="fill-none stroke-dept" strokeWidth={1.5} />}
-                  <circle cx={x} cy={y} r={R} className={last ? "fill-dept stroke-dept" : "fill-background stroke-dept"} strokeWidth={2} />
-                  <text x={x} y={y} textAnchor="middle" dominantBaseline="central" className={`font-mono text-[11px] ${last ? "fill-background" : "fill-foreground"}`}>
-                    {i + 1}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
+        </ul>
+        <div className="flex items-center gap-2">
+          <Switch id="hide-finished" checked={hide} onCheckedChange={(on) => navigate(href("agents", "map", on ? { hide: "1" } : {}))} />
+          <Label htmlFor="hide-finished">{t.hideFinished}</Label>
         </div>
       </div>
-      {calls.length >= MAX_CALLS && <p className="text-sm text-muted-foreground">{t.mapLimit}</p>}
-      <Accordion>
-        <AccordionItem value="steps">
-          <AccordionTrigger>{t.steps(calls.length)}</AccordionTrigger>
-          <AccordionContent>
-            <ol className="flex flex-col gap-1 text-sm">
-              {calls.map((c, i) => {
-                const marks = [c.director && t.director, back[i] && t.back, t.status[c.status]].filter(Boolean);
+      {g.nodes.length === 0 ? (
+        <Empty>{t.allFinished}</Empty>
+      ) : (
+        <div role="region" aria-label={t.graphLabel} className="overflow-x-auto rounded-lg border bg-background/60">
+          <ol aria-hidden className="flex border-b" style={{ width }}>
+            {g.columns.map((d) => (
+              <li key={d} className="flex h-9 shrink-0 items-center" style={{ width: COL_W, paddingLeft: PAD }}>
+                <DeptTag code={d} />
+              </li>
+            ))}
+          </ol>
+          <div className="relative" style={{ width, height }}>
+            <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden focusable="false" className="absolute inset-0">
+              <defs>
+                <marker id="graph-arrow" viewBox="0 0 8 8" refX={7} refY={4} markerWidth={6} markerHeight={6} orient="auto">
+                  <path d="M0 0L8 4L0 8z" className="fill-muted-foreground" />
+                </marker>
+              </defs>
+              {g.edges.map((e) => {
+                const { d, mid } = edgePath(byId.get(e.from)!, byId.get(e.to)!);
                 return (
-                  <li key={`${c.id} ${c.time}`} className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs text-muted-foreground">#{c.n}</span>
-                    <strong className="font-medium">{c.codeName}</strong>
-                    <span className="text-muted-foreground">— {c.role}</span>
-                    <DeptTag code={dept(c)} />
-                    <time dateTime={c.time} className="text-muted-foreground">
-                      {time(c.time)}
-                    </time>
-                    <span className="text-muted-foreground">· {marks.join(" · ")}</span>
-                  </li>
+                  <g key={`${e.from}>${e.to}`}>
+                    <path d={d} className="fill-none stroke-muted-foreground" strokeWidth={1.5} markerEnd="url(#graph-arrow)" />
+                    {e.count > 1 && (
+                      <text x={mid[0]} y={mid[1] + (byId.get(e.to)!.col < byId.get(e.from)!.col ? 14 : -6)} textAnchor="middle" className="fill-foreground font-mono text-[11px]">
+                        ×{e.count}
+                      </text>
+                    )}
+                  </g>
                 );
               })}
-            </ol>
-          </AccordionContent>
-        </AccordionItem>
-      </Accordion>
+            </svg>
+            <ul>
+              {g.nodes.map((n) => (
+                <li key={n.id} data-dept={dept(n.last)} className="absolute" style={{ left: PAD + n.col * COL_W, top: PAD + n.row * ROW_H, width: NODE_W, height: NODE_H }}>
+                  <a
+                    href={inspectHref({ kind: "agent", id: n.id })}
+                    aria-label={`${n.last.codeName}, ${n.last.role}, ${t.status[n.last.status]}`}
+                    className={cn(card, nodeStyle(n), "flex size-full flex-col justify-center gap-0.5 px-3")}
+                  >
+                    <span className="truncate text-sm font-medium">{star(n.last.codeName)}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {t.status[n.last.status]}
+                      {n.count > 1 && ` · ${t.calls(n.count)}`}
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+      {calls.length >= MAX_CALLS && <p className="text-sm text-muted-foreground">{t.mapLimit}</p>}
+      <section aria-labelledby="handoffs" className="flex flex-col gap-2">
+        <h3 id="handoffs" className="font-medium">
+          {t.handoffs(g.handoffs.length)}
+        </h3>
+        {g.handoffs.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t.noHandoffs}</p>
+        ) : (
+          <ol className="flex flex-col gap-1">
+            {[...g.handoffs].reverse().map(({ from, to }) => (
+              <li key={`${to.id} ${to.time}`}>
+                <a
+                  href={inspectHref({ kind: "call", id: `${to.id}@${to.time}` })}
+                  className={cn(card, "grid gap-x-3 gap-y-1 border-transparent bg-transparent px-3 py-2 sm:grid-cols-[3rem_minmax(12rem,16rem)_1fr_auto]")}
+                >
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">#{to.n}</span>
+                  <span className="text-sm">
+                    {star(from.codeName)} <span aria-hidden>→</span>
+                    <span className="sr-only">{t.to}</span> <strong className="font-medium">{star(to.codeName)}</strong>
+                  </span>
+                  <span className="text-body-sm text-muted-foreground">{firstLine(to.task) || "—"}</span>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <StatusBadge status={to.status} />
+                    <time dateTime={to.time}>{time(to.time)}</time>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
     </div>
   );
 }
@@ -216,7 +390,7 @@ function Subagents({ state }: { state: PanelState }) {
 }
 
 // A function, not a constant: the texts change with the language (F76-13).
-const hint = (tab: AgentTab) => ({ timeline: t.timelineHint, departments: t.departmentsHint, map: t.mapHint, subagents: "" })[tab];
+const hint = (tab: AgentTab) => ({ directory: t.directoryHint, timeline: t.timelineHint, map: t.graphHint, subagents: "" })[tab];
 
 export function Agents() {
   const { state, route } = usePanelContext();
@@ -236,19 +410,19 @@ export function Agents() {
         </TabsList>
         {AGENT_TABS.map((k) => (
           <TabsContent key={k} value={k} className="flex flex-col gap-4">
-            {hint(k) && <p className="text-sm text-muted-foreground">{hint(k)}</p>}
+            {hint(k) && <p className="text-sm text-muted-foreground">{brandify(hint(k))}</p>}
             {!state ? (
               <LoadingRows rows={5} />
+            ) : k === "directory" ? (
+              <Directory calls={calls} route={route} />
             ) : k === "subagents" ? (
               <Subagents state={state} />
             ) : calls.length === 0 ? (
               <Empty>{t.noActivity}</Empty>
             ) : k === "timeline" ? (
               <Timeline calls={calls} />
-            ) : k === "departments" ? (
-              <Departments calls={calls} />
             ) : (
-              <MapView calls={calls} />
+              <GraphView calls={calls} route={route} />
             )}
           </TabsContent>
         ))}

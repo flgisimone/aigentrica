@@ -25,7 +25,7 @@ The rules did not enforce themselves. The test case [examples/cases/orchestratio
 
 Roles that work in sequence can also check each other. Since phase F63 an agent with verified contrary evidence can challenge another agent's finding: it writes the challenge inside that finding, the director of the department that issued it proposes accepting or rejecting it, and the user decides. The deterministic check in [packages/mcp/src/check.ts](../../packages/mcp/src/check.ts) refuses to treat as settled a closed finding with an open challenge, and shows both pieces of evidence side by side.
 
-To watch orchestration as it happens there is the local panel: since phase F52 the «Map» view draws each loaded agent in a lane per department, in the order of the calls. The code is in [packages/panel/src/views/agents.tsx](../../packages/panel/src/views/agents.tsx); the site's [/orchestrazione](/orchestrazione) page explains the flow with a diagram.
+To watch orchestration as it happens there is the local panel: since phase F77 the «Graph» view draws one node per loaded agent in a column per department, with an arrow between two consecutive calls (in F52 it was a lane map). The code is in [packages/panel/src/views/agents.tsx](../../packages/panel/src/views/agents.tsx); the site's [/orchestrazione](/orchestrazione) page explains the flow with a diagram.
 
 ## Try it
 Take a small feature you want to add to your project, for example a contact form. Before asking for the code, ask your assistant for three separate steps, in this order:

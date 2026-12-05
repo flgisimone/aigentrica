@@ -55,6 +55,20 @@ export interface Activity {
   reportedAt?: string;
 }
 
+/**
+ * One agent of the whole catalogue for the panel's directory (F77-01): only what the cards show, never the role text.
+ * `team` is false for an agent outside the team chosen with --agents, which the server does not load.
+ */
+export interface CatalogEntry {
+  id: string;
+  codeName: string;
+  role: string;
+  department: string;
+  director: boolean;
+  model: string;
+  team: boolean;
+}
+
 /** Ratings as the panel sees them (F20): the MCP server passes them, the panel opens no connections by itself. */
 export interface PanelRatings {
   isRated(agentId: string): boolean;
@@ -239,6 +253,7 @@ export async function startPanel(
   ratings?: PanelRatings,
   update: () => string | undefined = () => undefined,
   subagents: () => Promise<SubagentRun[]> = async () => [],
+  catalog: readonly CatalogEntry[] = [],
 ): Promise<Panel> {
   const token = randomBytes(32).toString("hex");
   const pages = pageFiles(join(import.meta.dirname, "page"));
@@ -299,6 +314,10 @@ export async function startPanel(
       const noAgent = activity.length === 0 && planTouchedAfter(root, startedAt);
       // F46-04: the server version, for the page header.
       return send(res, 200, JSON.stringify({ project, questions, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION }), "application/json; charset=utf-8");
+    }
+    // F77-01: the catalogue for the directory, fixed while the server runs.
+    if (req.method === "GET" && url.pathname === "/api/catalog") {
+      return send(res, 200, JSON.stringify(catalog), "application/json; charset=utf-8");
     }
     // Token usage from the project's Claude Code files (F24): read only when the page opens the view.
     if (req.method === "GET" && url.pathname === "/api/usage") {

@@ -25,7 +25,7 @@ Le regole non si sono imposte da sole. Il caso di prova [examples/cases/orchestr
 
 I ruoli che lavorano in sequenza possono anche controllarsi a vicenda. Dalla fase F63 un agente con un'evidenza contraria verificata può contestare il rilievo di un altro agente: scrive la contestazione dentro quel rilievo, il direttore del reparto che l'ha emesso propone di accoglierla o respingerla, e decide l'utente. Il controllo deterministico in [packages/mcp/src/check.ts](../../packages/mcp/src/check.ts) non considera chiuso un rilievo con una contestazione aperta, e mette le due evidenze una accanto all'altra.
 
-Per vedere l'orchestrazione mentre succede c'è il pannello locale: dalla fase F52 la vista «Mappa» disegna ogni agente caricato in una corsia per reparto, nell'ordine delle chiamate. Il codice è in [packages/panel/src/views/agents.tsx](../../packages/panel/src/views/agents.tsx); la pagina [/orchestrazione](/orchestrazione) del sito spiega il flusso con un diagramma.
+Per vedere l'orchestrazione mentre succede c'è il pannello locale: dalla fase F77 la vista «Grafo» disegna un nodo per agente caricato in una colonna per reparto, con una freccia fra due chiamate consecutive (in F52 era una mappa a corsie). Il codice è in [packages/panel/src/views/agents.tsx](../../packages/panel/src/views/agents.tsx); la pagina [/orchestrazione](/orchestrazione) del sito spiega il flusso con un diagramma.
 
 ## Prova
 Prendi una funzione piccola che vuoi aggiungere al tuo progetto, per esempio un modulo di contatto. Prima di chiedere il codice, chiedi al tuo assistente tre passaggi separati, in quest'ordine:

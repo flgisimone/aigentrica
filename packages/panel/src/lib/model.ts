@@ -1,13 +1,13 @@
 // Pure logic of the panel page (F66): no React and no browser, so `node --test` checks it like the server. The types are
 // the server's own (type-only imports), so the page reads exactly the format panel.ts writes.
 import type { EvalResult } from "../../../mcp/src/eval.ts";
-import type { Activity, Question } from "../../../mcp/src/panel.ts";
+import type { Activity, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
 import type { Finding, Phase, Project } from "../../../mcp/src/project.ts";
 import type { SendResult } from "../../../mcp/src/ratings.ts";
 import type { ShareResult } from "../../../mcp/src/share.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
-export type { Activity, EvalResult, Finding, Phase, Question, SendResult, ShareResult, SubagentRun, Totals, UsageReport };
+export type { Activity, CatalogEntry, EvalResult, Finding, Phase, Question, SendResult, ShareResult, SubagentRun, Totals, UsageReport };
 
 /** GET /api/state, as panel.ts writes it. */
 export interface PanelState {
@@ -61,36 +61,104 @@ export function chain(activity: readonly Activity[], questions: readonly Questio
   });
 }
 
-/** One agent with all its calls, the last one first in `calls`. */
-export interface AgentRow {
-  id: string;
-  last: Call;
-  calls: Call[];
-}
-
-/** One group per department, in the order it entered; inside, one row per agent in the order of its first call. */
-export function byDepartment(calls: readonly Call[]): { dept: string; name: string; agents: AgentRow[] }[] {
-  const groups = new Map<string, { dept: string; name: string; agents: Map<string, Call[]> }>();
-  for (const c of calls) {
-    const group = groups.get(dept(c)) ?? { dept: dept(c), name: c.department, agents: new Map() };
-    groups.set(dept(c), group);
-    group.agents.set(c.id, [...(group.agents.get(c.id) ?? []), c]);
-  }
-  return [...groups.values()].map((g) => ({
-    dept: g.dept,
-    name: g.name,
-    agents: [...g.agents.entries()].map(([id, list]) => ({ id, last: list[list.length - 1]!, calls: [...list].reverse() })),
-  }));
-}
-
 /** All the calls of one agent, the most recent first. */
 export const callsOf = (calls: readonly Call[], id: string) => calls.filter((c) => c.id === id).reverse();
 
-/** Map (F52-03): lanes in order of entry, and for each step whether its department comes back. */
-export function lanes(calls: readonly Call[]): { lanes: string[]; back: boolean[] } {
-  const order = [...new Set(calls.map(dept))];
-  const back = calls.map((c, i) => i > 0 && dept(calls[i - 1]!) !== dept(c) && calls.slice(0, i).some((b) => dept(b) === dept(c)));
-  return { lanes: order, back };
+/** An agent of the directory (F77-02): its catalogue entry and, if used in the session, its calls; «never» if not. */
+export type DirectoryStatus = AgentStatus | "never";
+export interface DirectoryRow {
+  agent: CatalogEntry;
+  last: Call | undefined;
+  count: number;
+  status: DirectoryStatus;
+}
+
+/** Every catalogue agent, in catalogue order, with the status of its last call: the status comes only from the calls. */
+export function directory(catalog: readonly CatalogEntry[], calls: readonly Call[]): DirectoryRow[] {
+  const mine = new Map<string, Call[]>();
+  for (const c of calls) mine.set(c.id, [...(mine.get(c.id) ?? []), c]);
+  return catalog.map((agent) => {
+    const list = mine.get(agent.id) ?? [];
+    const last = list[list.length - 1];
+    return { agent, last, count: list.length, status: last?.status ?? "never" };
+  });
+}
+
+/** The directory's filters (D2): «active» is working or coordinating, «used» any agent with a call. */
+export const DIRECTORY_STATUSES = ["", "used", "active", "waiting", "reported", "silent", "never"] as const;
+export const DIRECTORY_SORTS = ["catalog", "name", "recent"] as const;
+export interface DirectoryFilter {
+  q: string;
+  dept: string;
+  status: string;
+  sort: string;
+}
+
+/** The star of a code name: «AISA-02 · ALTAIR» → «ALTAIR». */
+export const star = (codeName: string) => codeName.split(" · ").pop()!;
+
+function hasStatus(row: DirectoryRow, status: string): boolean {
+  if (status === "used") return row.count > 0;
+  if (status === "active") return row.status === "working" || row.status === "coordinating";
+  return !status || row.status === status;
+}
+
+export function filterDirectory(rows: readonly DirectoryRow[], f: DirectoryFilter): DirectoryRow[] {
+  const q = f.q.trim().toLowerCase();
+  const shown = rows.filter(
+    (r) => (!f.dept || dept(r.agent) === f.dept) && hasStatus(r, f.status) && (!q || `${r.agent.codeName} ${r.agent.role}`.toLowerCase().includes(q)),
+  );
+  // The sorts are stable: equal keys keep the catalogue order, so never-called agents stay in it at the end of «recent».
+  if (f.sort === "name") return shown.sort((a, b) => star(a.agent.codeName).localeCompare(star(b.agent.codeName)));
+  if (f.sort === "recent") return shown.sort((a, b) => (b.last?.n ?? 0) - (a.last?.n ?? 0));
+  return shown;
+}
+
+/**
+ * The orchestration graph (F77-05, D5): columns are the departments in order of entry, one node per agent used in the
+ * order of its first call, one edge per pair of different agents called one right after the other («×N» if repeated).
+ * An edge is a handoff between consecutive calls, never a dependency. `hideReported` drops the agents whose last call
+ * has a report, with their edges, and packs what remains.
+ */
+export interface GraphNode {
+  id: string;
+  col: number;
+  row: number;
+  last: Call;
+  count: number;
+}
+export interface GraphEdge {
+  from: string;
+  to: string;
+  count: number;
+}
+export interface Handoff {
+  from: Call;
+  to: Call;
+}
+
+export function graph(calls: readonly Call[], hideReported = false): { columns: string[]; nodes: GraphNode[]; edges: GraphEdge[]; handoffs: Handoff[] } {
+  const agents = new Map<string, { last: Call; count: number }>();
+  for (const c of calls) agents.set(c.id, { last: c, count: (agents.get(c.id)?.count ?? 0) + 1 });
+  const kept = [...agents.entries()].filter(([, a]) => !hideReported || a.last.status !== "reported");
+  const columns = [...new Set(kept.map(([, a]) => dept(a.last)))];
+  const rows = new Map<string, number>();
+  const nodes = kept.map(([id, a]) => {
+    const row = rows.get(dept(a.last)) ?? 0;
+    rows.set(dept(a.last), row + 1);
+    return { id, col: columns.indexOf(dept(a.last)), row, last: a.last, count: a.count };
+  });
+  const shown = new Set(nodes.map((n) => n.id));
+  const handoffs = calls
+    .slice(1)
+    .map((to, i) => ({ from: calls[i]!, to }))
+    .filter((h) => h.from.id !== h.to.id && shown.has(h.from.id) && shown.has(h.to.id));
+  const edges = new Map<string, GraphEdge>();
+  for (const h of handoffs) {
+    const key = `${h.from.id}>${h.to.id}`;
+    edges.set(key, { from: h.from.id, to: h.to.id, count: (edges.get(key)?.count ?? 0) + 1 });
+  }
+  return { columns, nodes, edges: [...edges.values()], handoffs };
 }
 
 /**

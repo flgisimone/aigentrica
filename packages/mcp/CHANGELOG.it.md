@@ -2,6 +2,16 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.14.0 — 2026-12-05
+
+### Nuovo
+- Pannello: in Agenti la sotto-vista **Catalogo**, predefinita, con tutti i 56 agenti in schede: nome in codice, ruolo, reparto, stato dalle chiamate della sessione o «mai chiamato», compito e ora dell'ultima chiamata; ricerca, filtri per reparto e per stato e ordine (catalogo, nome, ultima chiamata) nell'indirizzo. Con `--agents` segna chi è fuori squadra. Una rotta di sola lettura nuova, `/api/catalog`, dà solo questi campi, mai il testo dei ruoli. F77.
+- Pannello: l'inspector apre anche un agente mai chiamato, con il modello consigliato e la squadra; per l'agente che aspetta mostra la domanda aperta, a cui si risponde lì. F77.
+
+### Cambiato
+- Pannello: il **Grafo** prende il posto della mappa a corsie: una colonna per reparto, un nodo per agente con lo stato in forma e testo, una freccia fra due chiamate consecutive («×N» se si ripete), la legenda, «Nascondi i conclusi» e l'elenco «Passaggi». I nodi si raggiungono con Tab. F77.
+- Pannello: «Per reparto» confluisce nel Catalogo con il filtro «Usati in sessione»; l'indirizzo di prima porta lì. F77.
+
 ## 1.13.0 — 2026-12-05
 
 ### Nuovo

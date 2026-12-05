@@ -1,32 +1,14 @@
 // Findings (F66-09): filters for department, priority and source in the address; one table per priority with the source
 // copyable, or a link to the phase (F66-IA-06, F66-UX-09).
 import { XIcon } from "lucide-react";
-import { CopyButton, DeptTag, Empty, Inline, LoadingRows, PriorityBadge } from "@/components/common";
+import { CopyButton, DeptTag, Empty, Filter, Inline, LoadingRows, PriorityBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t } from "@/lib/i18n";
 import { DEPARTMENTS, filterFindings, groupFindings, isPhaseSource, PRIORITIES, type FindingFilter } from "@/lib/model";
 import { href, navigate } from "@/lib/route";
-
-function Filter({ label, value, options, onChange }: { label: string; value: string; options: readonly string[]; onChange: (v: string) => void }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="w-20 text-sm text-muted-foreground" aria-hidden>
-        {label}
-      </span>
-      <ToggleGroup aria-label={label} variant="outline" size="sm" value={[value]} onValueChange={(v) => onChange(String(v[0] ?? ""))} className="flex-wrap">
-        {["", ...options].map((o) => (
-          <ToggleGroupItem key={o || "all"} value={o} className="font-mono">
-            {o || t.all}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-    </div>
-  );
-}
 
 export function Findings() {
   const { state, route, inspectHref } = usePanelContext();

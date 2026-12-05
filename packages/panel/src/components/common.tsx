@@ -1,13 +1,14 @@
 // Small pieces shared by the views (F66-13): states of a block, department and status badges, copy, Markdown text.
-import { CheckIcon, CircleDotIcon, CopyIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
+import { CheckIcon, CircleDashedIcon, CircleDotIcon, CopyIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty as ShadcnEmpty, EmptyDescription } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t } from "@/lib/i18n";
-import { inlineParts, type AgentStatus } from "@/lib/model";
+import { inlineParts, type DirectoryStatus } from "@/lib/model";
 import { cn } from "@/lib/utils";
 
 /** The name with the I in cyan (F55-UI-01, F66-UI-01): whole for screen readers, copy and search. */
@@ -88,7 +89,8 @@ export function DeptTag({ code, className }: { code: string; className?: string 
   );
 }
 
-const STATUS_ICON: Record<AgentStatus, typeof CheckIcon> = {
+const STATUS_ICON: Record<DirectoryStatus, typeof CheckIcon> = {
+  never: CircleDashedIcon,
   working: CircleDotIcon,
   waiting: MessageCircleQuestionIcon,
   coordinating: UsersIcon,
@@ -97,7 +99,7 @@ const STATUS_ICON: Record<AgentStatus, typeof CheckIcon> = {
 };
 
 /** The status of a call (F66-UX-01): text and icon, not only colour. */
-export function StatusBadge({ status }: { status: AgentStatus }) {
+export function StatusBadge({ status }: { status: DirectoryStatus }) {
   const Icon = STATUS_ICON[status];
   const tone =
     status === "waiting"
@@ -207,5 +209,37 @@ export function Metric({ label, value, note, to, tone }: { label: string; value:
     </a>
   ) : (
     <div className={box}>{body}</div>
+  );
+}
+
+/** One filter as a row of toggles with a visible label (F66-09); "" is «All». `labels` names the values (F77-02). */
+export function Filter({
+  label,
+  value,
+  options,
+  onChange,
+  labels,
+  all = true,
+}: {
+  label: string;
+  value: string;
+  options: readonly string[];
+  onChange: (v: string) => void;
+  labels?: Record<string, string>;
+  all?: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-20 text-sm text-muted-foreground" aria-hidden>
+        {label}
+      </span>
+      <ToggleGroup aria-label={label} variant="outline" size="sm" value={[value]} onValueChange={(v) => onChange(String(v[0] ?? ""))} className="flex-wrap">
+        {(all ? ["", ...options] : options).map((o) => (
+          <ToggleGroupItem key={o || "all"} value={o} className={labels ? "" : "font-mono"}>
+            {labels?.[o] ?? (o || t.all)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    </div>
   );
 }

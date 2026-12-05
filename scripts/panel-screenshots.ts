@@ -278,7 +278,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
         await page.screenshot({ path: join(out, `pannello-${name}-${lang}.png`), clip: { x: 0, y: 0, width: 1280, height } });
       };
       for (const name of ["overview", "activity", "agents", "plan", "findings", "quality", "usage", "system"] as const) {
-        await view(name === "overview" ? "" : name);
+        // Agents opens on the catalog (F77): sorted by last call, the agents of the session come first.
+        await view(name === "overview" ? "" : name === "agents" ? "agents/directory?sort=recent" : name);
         await save(name);
       }
       // Light theme (F76-13): the button of the top bar, then back to dark for the other images.
@@ -300,9 +301,9 @@ async function shoot(lang: Lang, browser: Browser | null) {
       const measures = page.locator('[data-slot="card"]').filter({ hasText: /aiwda-turnio-dashboard/ });
       await measures.waitFor({ state: "visible", timeout: 20_000 });
       await measures.screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
-      // The lane map of the Agents page (F52-03).
+      // The graph of the handoffs (F77-05), at the address of the F52 lane map it replaced.
       await view("agents/map");
-      await save("agents-map", 520);
+      await save("agents-map", 760);
       // Notices: a duplicate id in the backlog, like a real format error; the attention Sheet lists it with the places.
       const phaseFile = join(project, "plan", f.phaseFile);
       writeFileSync(phaseFile, readFileSync(phaseFile, "utf8").replace(f.tasks[3]!, `${f.tasks[3]!}\n${f.tasks[3]!}`));

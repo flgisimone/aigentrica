@@ -16,7 +16,9 @@ export type Group = (typeof GROUPS)[number]["id"];
 
 export const groupOf = (view: View): Group => GROUPS.find((g) => (g.views as readonly View[]).includes(view))!.id;
 
-export const AGENT_TABS = ["timeline", "departments", "map", "subagents"] as const;
+// F77 (D1): the directory of the whole catalogue first; «map» is the graph since F77, the address of F52 stays.
+// «#/agents/departments» (until 1.13) leads to the directory with the «used in session» filter.
+export const AGENT_TABS = ["directory", "timeline", "map", "subagents"] as const;
 export type AgentTab = (typeof AGENT_TABS)[number];
 
 export const USAGE_GROUPS = ["byDay", "byAgent", "byModel", "bySession"] as const;

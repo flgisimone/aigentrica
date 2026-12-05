@@ -11,6 +11,8 @@ AIgentrica's agents know how to work, but what they know depends on the model th
 
 Cards follow the content rules of the role files (SEC-ARCH-01, `packages/catalog/src/content.ts`): no URLs or links, HTML, command blocks, invisible characters, at most 8 KB. The catalogue validates them at startup (`packages/catalog/src/library.ts`): if a card is not valid, the MCP server does not start and `npm test` fails.
 
+The index of a department's cards in the agent text stays within 3 KB per language (phase F75): a test in `packages/mcp/src/prompt.test.ts` fails beyond it. When it does, do not shorten titles to get under it: open the phase that adds local search to the `library` tool, as the plan's «Biblioteca centrale (F75)» decision says.
+
 ## The card
 
 ```json

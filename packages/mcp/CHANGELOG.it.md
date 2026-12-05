@@ -2,6 +2,18 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.15.0 — 2026-12-05
+
+### Nuovo
+- Pannello: un rilievo si apre nell'inspector con ciò che dice il suo file d'audit: descrizione, evidenza, motivazione, raccomandazione, luogo, l'issue di GitHub come link e le contestazioni. Una rotta di sola lettura nuova, `/api/finding`, lo legge all'apertura e accetta solo i file d'audit e gli id che il server elenca da sé: niente della richiesta diventa un percorso. Si aprono anche i rilievi di fase. F78.
+- Pannello: in Rilievi la ricerca su titolo, id e fonte e il filtro per stato, ogni opzione dei filtri con il suo conteggio, «N di M rilievi» e «Azzera i filtri». F78.
+- Pannello: il Piano elenca i rilievi aperti della fase in corso, ognuno apribile nell'inspector, e gli agenti della sessione per reparto; l'inspector della fase e dell'attività portano ai rilievi della fase. F78.
+- Pannello: in Valutazioni una sintesi (misure salvate, l'ultima, agenti valutati nella sessione), lo storico per caso e agente con l'ultima misura contro la precedente e l'inspector di una misura (trovati, mancati, falsi, configurazione dichiarata, riferimento). F78.
+
+### Cambiato
+- Pannello: Consumo mostra totale, ingresso e uscita degli ultimi 7 giorni contro i 7 precedenti e un grafico dei 14 giorni; le tabelle hanno ingresso e uscita separati. F78.
+- Pannello: tolte le cifre in dollari di Consumo (costo equivalente, risparmio della cache, risparmio del modello): i file di Claude Code non hanno prezzi affidabili, e la pagina lo dice. I totali di token che condividi non cambiano. F78.
+
 ## 1.14.0 — 2026-12-05
 
 ### Nuovo

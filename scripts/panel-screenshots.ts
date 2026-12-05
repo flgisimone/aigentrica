@@ -3,8 +3,8 @@
 // Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site] [--serve it|en]
 // With --serve (F66) it takes no screenshots: it prints the URL of the test project's panel and keeps it on until Ctrl-C,
 // for trying the page by hand or with `PANEL_URL=<url> npm run dev -w @aigentrica/panel`.
-// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, fourteen images per language (since F76 also Activity,
-// System, the light theme, the palette and the inspector). Playwright and the installed
+// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, fifteen images per language (since F76 also Activity,
+// System, the light theme, the palette and the inspector; since F78 the inspector of a finding). Playwright and the installed
 // Chrome come from the site repository, as for its e2e: no extra dependency here.
 // Everything happens in temporary folders: HOME (AIgentrica configuration) and CLAUDE_CONFIG_DIR (fake session files)
 // are not the user's, and a fake `open` in the PATH stops the server from opening the browser.
@@ -106,7 +106,16 @@ function fixture(lang: Lang) {
         {
           agent: "AIWDA-03",
           findings: [
-            { id: "F1-UX-01", title: it ? "I filtri non mostrano quanti prodotti restano" : "Filters do not show how many products are left", priority: "P1", status: it ? "aperto" : "open", evidence: "catalogo, 1280 px" },
+            {
+              id: "F1-UX-01",
+              title: it ? "I filtri non mostrano quanti prodotti restano" : "Filters do not show how many products are left",
+              priority: "P1",
+              status: it ? "aperto" : "open",
+              evidence: ["catalogo, 1280 px", "src/app/catalogo/filters.tsx:42"],
+              rationale: it ? "Chi filtra non sa se un clic svuoterà la pagina: prova e torna indietro." : "Whoever filters does not know whether a click will empty the page: they try and go back.",
+              recommendation: it ? "Il numero di prodotti accanto a ogni filtro, aggiornato mentre si sceglie." : "The number of products next to each filter, updated while choosing.",
+              where: "src/app/catalogo/filters.tsx",
+            },
             { id: "F1-UX-02", title: it ? "Il pulsante «Svuota» è poco visibile" : "The «Clear» button is hard to see", priority: "P3", status: it ? "aperto" : "open", evidence: "catalogo, 390 px" },
           ],
         },
@@ -155,12 +164,16 @@ const usage = { input_tokens: 50, output_tokens: 1500, cache_read_input_tokens: 
 const reply = (id: string, model: string, timestamp: string) => JSON.stringify({ type: "assistant", requestId: id, timestamp, message: { id: `msg_${id}`, model, content: [], usage } });
 const SUBAGENT_SESSION = "00000003-0000-4000-8000-000000000000";
 
-/** Fake Claude Code session files: only token counts, model and day, like the real ones. */
+/**
+ * Fake Claude Code session files: only token counts, model and day, like the real ones. Since F78 the days are counted
+ * back from today, so Usage compares the last 7 days with the 7 before.
+ */
 function writeSessions(dir: string) {
   mkdirSync(dir, { recursive: true });
-  const at = (day: number, i: number) => `2026-11-${day}T${String(9 + (i % 10)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}:00.000Z`;
-  [18, 19, 20, 21].forEach((day, s) => {
-    const lines = Array.from({ length: 86 }, (_, i) => reply(`req_${day}_${i}`, day > 18 && i % 4 === 0 ? "claude-sonnet-5-5" : "claude-opus-5-5", at(day, i)));
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  const at = (ago: number, i: number) => `${day(ago)}T${String(9 + (i % 10)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}:00.000Z`;
+  [11, 9, 4, 1].forEach((ago, s) => {
+    const lines = Array.from({ length: 70 + s * 12 }, (_, i) => reply(`req_${ago}_${i}`, s > 0 && i % 4 === 0 ? "claude-sonnet-5-5" : "claude-opus-5-5", at(ago, i)));
     writeFileSync(join(dir, `0000000${s}-0000-4000-8000-000000000000.jsonl`), `${lines.join("\n")}\n`);
   });
 }
@@ -178,6 +191,8 @@ function writeMeasures(home: string) {
   const dir = evalDir(home);
   mkdirSync(dir, { recursive: true });
   const runs = [
+    // F78-06: two measurements of the same case and agent, so Ratings shows the last against the one before.
+    { case: "aibpd-turnio", agent: "AIBPD-02", model: "claude-sonnet-5-5", missed: 1, tokens: 51_700, date: "2026-11-24T09:30:00.000Z" },
     { case: "aibpd-turnio", agent: "AIBPD-02", model: "claude-sonnet-5-5", missed: 0, tokens: 48_200, date: "2026-11-30T10:12:00.000Z" },
     { case: "aiwda-turnio-dashboard", agent: "AIWDA-05", model: "claude-haiku-5-5", missed: 3, tokens: 31_900, date: "2026-11-30T11:40:00.000Z" },
   ] as const;
@@ -296,9 +311,14 @@ async function shoot(lang: Lang, browser: Browser | null) {
       await page.keyboard.press("Escape");
       await view("agents?inspect=agent:AISA-02");
       await save("inspector");
+      // The inspector of an audit finding (F78-02), with what /api/finding reads from its file.
+      await view("findings?inspect=finding:2026-11-20-catalogo/design-ux-designer.json~F1-UX-01");
+      await page.locator('[role="dialog"]').filter({ hasText: lang === "it" ? /Raccomandazione/ : /Recommendation/ }).waitFor({ state: "visible", timeout: 20_000 });
+      await save("inspector-finding");
       // Agent measurements, in Ratings (F60-07, F61-04, F66-10).
       await view("quality");
-      const measures = page.locator('[data-slot="card"]').filter({ hasText: /aiwda-turnio-dashboard/ });
+      // Since F78 the history card above also names the cases: the measurements card is found by its title.
+      const measures = page.locator('[data-slot="card"]').filter({ hasText: lang === "it" ? /Misure degli agenti/ : /Agent measurements/ });
       await measures.waitFor({ state: "visible", timeout: 20_000 });
       await measures.screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
       // The graph of the handoffs (F77-05), at the address of the F52 lane map it replaced.

@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { useResource } from "@/hooks/use-panel";
 import { t, time, tokens } from "@/lib/i18n";
-import { alerts, chain, dept, latestByAgent, recentTokens, sessionMetrics, toRate, type PanelState, type UsageReport } from "@/lib/model";
+import { alerts, chain, dept, findingKey, latestByAgent, recentTokens, sessionMetrics, toRate, type PanelState, type UsageReport } from "@/lib/model";
 import { href } from "@/lib/route";
 
 const RECENT = 8;
@@ -106,7 +106,7 @@ function Attention({ state }: { state: PanelState }) {
                     </ItemTitle>
                   </ItemContent>
                   <ItemActions>
-                    <a href={inspectHref({ kind: "finding", id: f.id })} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                    <a href={inspectHref({ kind: "finding", id: findingKey(f, state.project.findings) })} className={buttonVariants({ variant: "outline", size: "sm" })}>
                       {t.open}
                     </a>
                   </ItemActions>

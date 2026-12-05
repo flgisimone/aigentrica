@@ -6,8 +6,18 @@ import {
   attention,
   callsOf,
   chain,
+  change,
   countByPriority,
+  evalKey,
+  evalSeries,
+  evalShare,
   events,
+  findFinding,
+  findingKey,
+  findingStatuses,
+  NO_STATUS,
+  optionCounts,
+  weeks,
   filterFindings,
   groupFindings,
   inlineParts,
@@ -24,6 +34,7 @@ import {
   toRate,
   type Activity,
   type CatalogEntry,
+  type EvalResult,
   type Finding,
   type PanelState,
   type Question,
@@ -261,4 +272,56 @@ test("events: calls, reports by reportedAt (or the call time), questions with th
   assert.equal(new Set(list.map((e) => e.key)).size, list.length, "stable unique keys");
   const early = events({ activity: [call("AISA-01", 5)], questions: [{ ...question, askedAt: "2026-12-01T09:00:00.000Z" }] });
   assert.equal(early.find((e) => e.kind === "question")!.call, undefined, "a question before any call has no agent");
+});
+
+test("findings explorer (F78-03): keys for the inspector, search, status filter and counts per option", () => {
+  const f = (id: string, source: string, status: string | null, priority = "P2", title = id): Finding => ({ id, title, priority, department: "AISA", source, status });
+  const all = [f("", "F1", null, "P1", "Lento"), f("SEC-01", "2026-12-01-x/sec.json", "aperto"), f("", "F1", null, "P3", "Altro"), f("SEC-01", "2026-12-02-y/sec.json", "accettato", "P1")];
+  assert.deepEqual(all.map((x) => findingKey(x, all)), ["F1~1", "2026-12-01-x/sec.json~SEC-01", "F1~2", "2026-12-02-y/sec.json~SEC-01"]);
+  assert.equal(findFinding(all, "F1~2"), all[2]);
+  assert.equal(findFinding(all, "2026-12-02-y/sec.json~SEC-01"), all[3], "the same id in two audits");
+  assert.equal(findFinding(all, "SEC-01"), all[1], "a bare id of 1.14 finds the first");
+  assert.equal(findFinding(all, "F9~1"), undefined);
+  assert.deepEqual(findingStatuses(all), ["aperto", "accettato", NO_STATUS]);
+  assert.deepEqual(filterFindings(all, { q: "lent" }).map((x) => x.title), ["Lento"]);
+  assert.deepEqual(filterFindings(all, { q: "12-02" }).map((x) => x.source), ["2026-12-02-y/sec.json"], "search on the source");
+  assert.deepEqual(filterFindings(all, { status: NO_STATUS }).map((x) => x.title), ["Lento", "Altro"]);
+  const filter = { q: "", dept: "", prio: "P1", status: "", source: "" };
+  assert.deepEqual(optionCounts(all, filter, "status", findingStatuses(all)), { "": 2, aperto: 0, accettato: 1, [NO_STATUS]: 1 }, "counts with the other filters on");
+  assert.deepEqual(optionCounts(all, filter, "prio", ["P1", "P2", "P3"]), { "": 4, P1: 2, P2: 1, P3: 1 }, "a filter's own value does not narrow its counts");
+});
+
+test("weeks (F78-05): last 7 days against the 7 before, input and output apart, the 14 days with zeros", () => {
+  const totals = (input: number, output: number) => ({ totalInput: input, output }) as never;
+  const byDay = [
+    { key: "2026-11-17", totals: totals(1000, 1000) },
+    { key: "2026-11-18", totals: totals(100, 10) },
+    { key: "2026-11-24", totals: totals(50, 5) },
+    { key: "2026-11-25", totals: totals(200, 20) },
+    { key: "2026-12-01", totals: totals(300, 30) },
+  ];
+  const w = weeks(byDay, new Date(2026, 11, 1, 12));
+  assert.deepEqual(w.current, { input: 500, output: 50, total: 550 });
+  assert.deepEqual(w.previous, { input: 150, output: 15, total: 165 }, "11-17 is outside the 14 days");
+  assert.equal(w.days.length, 14);
+  assert.deepEqual([w.days[0]!.key, w.days[13]!.key], ["2026-11-18", "2026-12-01"]);
+  assert.deepEqual(w.days.filter((d) => d.current).length, 7);
+  assert.equal(w.days[1]!.total, 0);
+  assert.equal(change(550, 165)!.toFixed(2), "2.33");
+  assert.equal(change(10, 0), null, "nothing before: no change");
+});
+
+test("eval series (F78-06): by case and agent, oldest first, last against the one before", () => {
+  const r = (date: string, kase: string, agent: string, found: number, missed: number) =>
+    ({ date, case: kase, agent, found: Array.from({ length: found }, (_, i) => `D${i}`), missed: Array.from({ length: missed }, (_, i) => `M${i}`) }) as unknown as EvalResult;
+  const results = [r("2026-12-01T08:00:00Z", "turnio", "AIBPD-01", 3, 2), r("2026-11-30T08:00:00Z", "turnio", "AIBPD-01", 2, 3), r("2026-11-29T08:00:00Z", "warehouse", "AISA-01", 4, 0)];
+  const series = evalSeries(results);
+  assert.deepEqual(series.map((s) => [s.key, s.runs.length]), [["turnio~AIBPD-01", 2], ["warehouse~AISA-01", 1]]);
+  assert.equal(series[0]!.last.date, "2026-12-01T08:00:00Z");
+  assert.equal(series[0]!.previous!.date, "2026-11-30T08:00:00Z");
+  assert.equal(series[1]!.previous, undefined);
+  assert.equal(evalShare(series[0]!.last), 0.6);
+  assert.equal(evalShare(r("x", "c", "a", 0, 0)), null);
+  assert.equal(evalKey(series[1]!.last), "2026-11-29T08:00:00Z~warehouse~AISA-01");
+  assert.deepEqual(parseInspect(`eval:${evalKey(series[1]!.last)}`), { kind: "eval", id: "2026-11-29T08:00:00Z~warehouse~AISA-01" });
 });

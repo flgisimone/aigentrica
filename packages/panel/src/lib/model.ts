@@ -2,12 +2,12 @@
 // the server's own (type-only imports), so the page reads exactly the format panel.ts writes.
 import type { EvalResult } from "../../../mcp/src/eval.ts";
 import type { Activity, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
-import type { Finding, Phase, Project } from "../../../mcp/src/project.ts";
+import type { Challenge, Finding, FindingDetail, Phase, Project } from "../../../mcp/src/project.ts";
 import type { SendResult } from "../../../mcp/src/ratings.ts";
 import type { ShareResult } from "../../../mcp/src/share.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
-export type { Activity, CatalogEntry, EvalResult, Finding, Phase, Question, SendResult, ShareResult, SubagentRun, Totals, UsageReport };
+export type { Activity, CatalogEntry, Challenge, EvalResult, Finding, FindingDetail, Phase, Question, SendResult, ShareResult, SubagentRun, Totals, UsageReport };
 
 /** GET /api/state, as panel.ts writes it. */
 export interface PanelState {
@@ -224,13 +224,56 @@ export function countByPriority(findings: readonly Finding[]): Record<string, nu
 export const isPhaseSource = (source: string) => /^F\d+$/.test(source);
 
 export interface FindingFilter {
+  q: string;
   dept: string;
   prio: string;
+  /** A status as the file writes it, NO_STATUS for findings without one (phase findings), "" for all (F78, D1). */
+  status: string;
   source: string;
 }
+export const NO_STATUS = "-";
 
-export function filterFindings(findings: readonly Finding[], f: FindingFilter): Finding[] {
-  return findings.filter((x) => (!f.dept || x.department === f.dept) && (!f.prio || x.priority === f.prio) && (!f.source || x.source === f.source));
+/**
+ * The inspector key of a finding (F78, D2): «source~id», or for a phase finding, which has no id, «F13~2» with its
+ * position among the phase's findings. `all` is the state's list, which `f` belongs to.
+ */
+export function findingKey(f: Finding, all: readonly Finding[]): string {
+  if (f.id) return `${f.source}~${f.id}`;
+  return `${f.source}~${all.filter((x) => x.source === f.source && !x.id).indexOf(f) + 1}`;
+}
+
+/** The finding of a key; a bare id (links of 1.12–1.14) still finds the first finding with that id. */
+export const findFinding = (all: readonly Finding[], key: string) => all.find((f) => findingKey(f, all) === key) ?? all.find((f) => f.id !== "" && f.id === key);
+
+const matches = (x: Finding, f: Partial<FindingFilter>) => {
+  const q = f.q?.trim().toLowerCase();
+  return (
+    (!f.dept || x.department === f.dept) &&
+    (!f.prio || x.priority === f.prio) &&
+    (!f.status || (x.status ?? NO_STATUS) === f.status) &&
+    (!f.source || x.source === f.source) &&
+    (!q || `${x.id} ${x.title} ${x.source}`.toLowerCase().includes(q))
+  );
+};
+
+export function filterFindings(findings: readonly Finding[], f: Partial<FindingFilter>): Finding[] {
+  return findings.filter((x) => matches(x, f));
+}
+
+/** The statuses written in the files, in order of appearance, then NO_STATUS if some finding has none. */
+export function findingStatuses(findings: readonly Finding[]): string[] {
+  const written = [...new Set(findings.map((f) => f.status).filter((s): s is string => Boolean(s)))];
+  return findings.some((f) => !f.status) ? [...written, NO_STATUS] : written;
+}
+
+/**
+ * How many findings each option of one filter would show with the other filters as they are (D1): «""» is «All».
+ * `key` is the filter whose options are counted.
+ */
+export function optionCounts(findings: readonly Finding[], f: FindingFilter, key: "dept" | "prio" | "status", options: readonly string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const o of ["", ...options]) counts[o] = findings.filter((x) => matches(x, { ...f, [key]: o })).length;
+  return counts;
 }
 
 /** Groups by priority (P0…P3, then none); inside, phase findings first, then audits. */
@@ -340,4 +383,66 @@ export function events(state: Pick<PanelState, "activity" | "questions">): Panel
   // Same time: report after its call, question after both; then the reverse for «most recent first».
   const rank: Record<EventKind, number> = { call: 0, report: 1, question: 2 };
   return list.sort((a, b) => (a.time === b.time ? rank[b.kind] - rank[a.kind] : a.time < b.time ? 1 : -1));
+}
+
+/** Input (with cache), output and their sum over a period. */
+export interface Period {
+  input: number;
+  output: number;
+  total: number;
+}
+
+/** The change from `before` to `now` as a fraction (+0.12 is +12%); null when the earlier period has nothing. */
+export const change = (now: number, before: number) => (before > 0 ? (now - before) / before : null);
+
+/**
+ * F78-05 (D5): the last 7 days (today included) against the 7 before, and the 14 days one by one for the chart, the
+ * days without usage as zero. Only measured tokens: no money.
+ */
+export function weeks(byDay: UsageReport["byDay"], now = new Date()): { current: Period; previous: Period; days: { key: string; total: number; current: boolean }[] } {
+  const rows = new Map(byDay.map((r) => [r.key, r.totals]));
+  const empty = (): Period => ({ input: 0, output: 0, total: 0 });
+  const current = empty();
+  const previous = empty();
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const key = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13 + i));
+    const totals = rows.get(key);
+    const period = i >= 7 ? current : previous;
+    if (totals) {
+      period.input += totals.totalInput;
+      period.output += totals.output;
+      period.total += spent(totals);
+    }
+    return { key, total: totals ? spent(totals) : 0, current: i >= 7 };
+  });
+  return { current, previous, days };
+}
+
+/** The inspector key of a measurement (F78-06): date, case and agent identify a saved result. */
+export const evalKey = (r: Pick<EvalResult, "date" | "case" | "agent">) => `${r.date}~${r.case}~${r.agent}`;
+
+/** Defects found over the expected ones (criteria C1–C7 for the orchestration case), as a fraction; null with none expected. */
+export const evalShare = (r: Pick<EvalResult, "found" | "missed">) => {
+  const expected = r.found.length + r.missed.length;
+  return expected > 0 ? r.found.length / expected : null;
+};
+
+/** The measurements of one case and agent, oldest first, with the last and the one before it (F78-06, D6). */
+export interface EvalSeries {
+  key: string;
+  runs: EvalResult[];
+  last: EvalResult;
+  previous: EvalResult | undefined;
+}
+
+/** The series of the saved measurements, the most recently measured first. */
+export function evalSeries(results: readonly EvalResult[]): EvalSeries[] {
+  const groups = new Map<string, EvalResult[]>();
+  for (const r of [...results].sort((a, b) => a.date.localeCompare(b.date))) {
+    const key = `${r.case}~${r.agent}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return [...groups.entries()]
+    .map(([key, runs]) => ({ key, runs, last: runs[runs.length - 1]!, previous: runs[runs.length - 2] }))
+    .sort((a, b) => b.last.date.localeCompare(a.last.date));
 }

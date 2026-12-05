@@ -15,6 +15,7 @@ import { href } from "@/lib/route";
 import { cn } from "@/lib/utils";
 
 function OpenPhase({ state }: { state: PanelState }) {
+  const { inspectHref } = usePanelContext();
   const open = state.project.openPhase;
   if (!open) {
     return (
@@ -95,7 +96,7 @@ function OpenPhase({ state }: { state: PanelState }) {
                     return (
                       <TableRow key={task.id}>
                         <TableHead scope="row" className="font-mono text-xs font-normal">
-                          {task.id}
+                          <a href={inspectHref({ kind: "task", id: task.id })}>{task.id}</a>
                         </TableHead>
                         <TableCell className="whitespace-normal">
                           <Inline text={task.task} />
@@ -142,6 +143,7 @@ function OpenPhase({ state }: { state: PanelState }) {
 }
 
 function AllPhases({ state }: { state: PanelState }) {
+  const { inspectHref } = usePanelContext();
   const { phases, openPhase } = state.project;
   const completed = phases.filter(isCompleted).length;
   return (
@@ -172,7 +174,7 @@ function AllPhases({ state }: { state: PanelState }) {
                 return (
                   <TableRow key={p.id} data-state={current ? "selected" : undefined}>
                     <TableHead scope="row" className="font-mono text-xs font-normal">
-                      {p.id}
+                      <a href={inspectHref({ kind: "phase", id: p.id })}>{p.id}</a>
                     </TableHead>
                     <TableCell className="whitespace-normal">
                       <Inline text={p.summary} />

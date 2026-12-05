@@ -29,7 +29,7 @@ function Filter({ label, value, options, onChange }: { label: string; value: str
 }
 
 export function Findings() {
-  const { state, route } = usePanelContext();
+  const { state, route, inspectHref } = usePanelContext();
   const filter: FindingFilter = { dept: route.params.get("dept") ?? "", prio: route.params.get("prio") ?? "", source: route.params.get("source") ?? "" };
   const go = (patch: Partial<FindingFilter>) => navigate(href("findings", "", { ...filter, ...patch }));
   const all = state?.project.findings ?? [];
@@ -75,7 +75,7 @@ export function Findings() {
                   {g.items.map((f, i) => (
                     <TableRow key={`${f.source} ${f.id} ${i}`}>
                       <TableHead scope="row" className="font-mono text-xs font-normal">
-                        {f.id || "—"}
+                        {f.id ? <a href={inspectHref({ kind: "finding", id: f.id })}>{f.id}</a> : "—"}
                       </TableHead>
                       <TableCell className="min-w-48 whitespace-normal">
                         <Inline text={f.title} />

@@ -1,4 +1,4 @@
-// The page's shared state (F66-03): server data, address, the open Sheets and the drafts of the forms. Drafts live here,
+// The page's shared state (F66-03): server data, address, the open Sheets and dialogs and the drafts of the forms. Drafts live here,
 // not in the forms, so the same question in the Overview and in the attention Sheet shows the same choice, and an update
 // of the data never erases it.
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
@@ -7,7 +7,7 @@ import { usePanel, type PanelData } from "@/hooks/use-panel";
 import { post } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { type Question, type SendResult } from "@/lib/model";
-import { parseHash, type Route } from "@/lib/route";
+import { parseHash, parseInspect, withInspect, type Inspect, type Route } from "@/lib/route";
 
 export interface AnswerDraft {
   choices: string[];
@@ -33,9 +33,17 @@ interface Ctx extends PanelData {
   seenUntil: string;
   attentionOpen: boolean;
   setAttentionOpen: (open: boolean) => void;
-  /** The agent shown in the detail Sheet (F66-UX-02), by id. */
-  agentOpen: string | null;
-  setAgentOpen: (id: string | null) => void;
+  /** What the inspector shows (F76-03): from the address, so it can be copied and Back closes it. */
+  inspecting: Inspect | null;
+  /** The address of the current view with the inspector open on `target`. */
+  inspectHref: (target: Inspect) => string;
+  /** Closes the inspector, replacing the address: Back then goes to before it was opened. */
+  closeInspect: () => void;
+  paletteOpen: boolean;
+  setPaletteOpen: (open: boolean) => void;
+  /** The «Share the token totals» Dialog of the top bar, also opened from the palette. */
+  shareOpen: boolean;
+  setShareOpen: (open: boolean) => void;
   answers: Record<string, AnswerDraft>;
   setAnswer: (id: string, draft: AnswerDraft) => void;
   sendAnswer: (question: Question) => Promise<string | null>;
@@ -66,7 +74,8 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const [route, setRoute] = useState(() => parseHash(location.hash));
   const [seenUntil, setSeenUntil] = useState(() => new Date().toISOString());
   const [attentionOpen, setAttentionOpen] = useState(false);
-  const [agentOpen, setAgentOpen] = useState<string | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
   const [rates, setRates] = useState<Record<string, RateDraft>>({});
   const [codes, setCodes] = useState<Record<string, string>>({});
@@ -136,8 +145,13 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     seenUntil,
     attentionOpen,
     setAttentionOpen,
-    agentOpen,
-    setAgentOpen,
+    inspecting: parseInspect(route.params.get("inspect")),
+    inspectHref: (target) => withInspect(route, target),
+    closeInspect: () => location.replace(withInspect(route, null)),
+    paletteOpen,
+    setPaletteOpen,
+    shareOpen,
+    setShareOpen,
     answers,
     setAnswer: (id, draft) => setAnswers((a) => ({ ...a, [id]: draft })),
     sendAnswer,

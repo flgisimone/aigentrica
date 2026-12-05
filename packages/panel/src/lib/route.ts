@@ -1,8 +1,20 @@
 // The address of the page (F66-IA-09): view, sub-view and filters in the hash, «#/agents/map» or «#/findings?prio=P1».
-// The browser's back and forward work without the server, and an address can be copied.
+// The browser's back and forward work without the server, and an address can be copied. Since F76 the inspector is a
+// parameter of the view below it (F76-IA-03): «#/findings?prio=P1&inspect=finding:F66-IA-01».
 
-export const VIEWS = ["overview", "agents", "plan", "findings", "quality", "usage"] as const;
+export const VIEWS = ["overview", "activity", "agents", "plan", "findings", "usage", "quality", "system"] as const;
 export type View = (typeof VIEWS)[number];
+
+/** Groups of the sidebar (F76-IA-01, F76-UXW-01): Cowork joins with F81, between Session and Project. */
+export const GROUPS = [
+  { id: "session", views: ["overview", "activity", "agents"] },
+  { id: "project", views: ["plan", "findings"] },
+  { id: "insights", views: ["usage", "quality"] },
+  { id: "system", views: ["system"] },
+] as const satisfies readonly { id: string; views: readonly View[] }[];
+export type Group = (typeof GROUPS)[number]["id"];
+
+export const groupOf = (view: View): Group => GROUPS.find((g) => (g.views as readonly View[]).includes(view))!.id;
 
 export const AGENT_TABS = ["timeline", "departments", "map", "subagents"] as const;
 export type AgentTab = (typeof AGENT_TABS)[number];
@@ -10,15 +22,28 @@ export type AgentTab = (typeof AGENT_TABS)[number];
 export const USAGE_GROUPS = ["byDay", "byAgent", "byModel", "bySession"] as const;
 export type UsageGroup = (typeof USAGE_GROUPS)[number];
 
+export const EVENT_KINDS = ["", "call", "report", "question"] as const;
+export type EventFilter = (typeof EVENT_KINDS)[number];
+
 export interface Route {
   view: View;
   sub: string;
   params: URLSearchParams;
 }
 
-const PATHS: Record<View, string> = { overview: "", agents: "agents", plan: "plan", findings: "findings", quality: "quality", usage: "usage" };
+// The paths of 1.12 stay valid: «#/» is Operations (the old Overview), the others are unchanged.
+const PATHS: Record<View, string> = {
+  overview: "",
+  activity: "activity",
+  agents: "agents",
+  plan: "plan",
+  findings: "findings",
+  usage: "usage",
+  quality: "quality",
+  system: "system",
+};
 
-/** «#/agents/map?x=1» → agents, map, x=1. Unknown views lead to the overview; the old «#session» too. */
+/** «#/agents/map?x=1» → agents, map, x=1. Unknown views lead to Operations; the old «#session» too. */
 export function parseHash(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
   const [name = "", sub = ""] = path.split("/");
@@ -39,4 +64,26 @@ export function pick<T extends string>(value: string | null, allowed: readonly T
 /** Goes to an address of the page: the hashchange updates the route. */
 export function navigate(hash: string): void {
   window.location.hash = hash;
+}
+
+/** What the inspector shows (F76-03): an agent, one call («AISA-02@<time>»), a phase, a backlog task, a finding. */
+export const INSPECT_KINDS = ["agent", "call", "phase", "task", "finding"] as const;
+export type InspectKind = (typeof INSPECT_KINDS)[number];
+export interface Inspect {
+  kind: InspectKind;
+  id: string;
+}
+
+export function parseInspect(value: string | null): Inspect | null {
+  const match = /^([a-z]+):(.+)$/.exec(value ?? "");
+  if (!match || !INSPECT_KINDS.includes(match[1] as InspectKind)) return null;
+  return { kind: match[1] as InspectKind, id: match[2]! };
+}
+
+/** The current address with the inspector open on `target`, or closed with null; the view and its filters stay. */
+export function withInspect(route: Route, target: Inspect | null): string {
+  const params = Object.fromEntries(route.params);
+  if (target) params.inspect = `${target.kind}:${target.id}`;
+  else delete params.inspect;
+  return href(route.view, route.sub, params);
 }

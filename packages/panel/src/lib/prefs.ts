@@ -1,0 +1,72 @@
+// Preferences of this browser (F76-09, F76-13): language, theme, collapsed sidebar, reduced motion. They live in
+// localStorage, never on the server; the theme and the motion are attributes of <html> that index.css reads.
+import { useSyncExternalStore } from "react";
+import { currentLang, setLang, type Lang } from "@/lib/i18n";
+
+export type Theme = "dark" | "light" | "system";
+export const THEMES: readonly Theme[] = ["dark", "light", "system"];
+
+export interface Prefs {
+  lang: Lang;
+  theme: Theme;
+  collapsed: boolean;
+  reduceMotion: boolean;
+}
+
+const KEY = "aigentrica.panel.prefs";
+
+function read(): Omit<Prefs, "lang"> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
+    return {
+      theme: THEMES.includes(raw.theme as Theme) ? (raw.theme as Theme) : "system",
+      collapsed: raw.collapsed === true,
+      reduceMotion: raw.reduceMotion === true,
+    };
+  } catch {
+    return { theme: "system", collapsed: false, reduceMotion: false };
+  }
+}
+
+let prefs: Prefs = { ...read(), lang: currentLang() };
+const listeners = new Set<() => void>();
+const light = window.matchMedia("(prefers-color-scheme: light)");
+
+/** «system» follows the operating system; dark when the system says nothing (the brand's theme). */
+export const resolvedTheme = (theme: Theme): "dark" | "light" => (theme === "system" ? (light.matches ? "light" : "dark") : theme);
+
+function apply(): void {
+  const root = document.documentElement;
+  root.dataset.theme = resolvedTheme(prefs.theme);
+  root.style.colorScheme = root.dataset.theme;
+  if (prefs.reduceMotion) root.dataset.motion = "reduce";
+  else delete root.dataset.motion;
+}
+
+// ponytail: the theme is applied when the bundle runs, so a light-theme user can see the dark background for an instant;
+// the CSP 'self' forbids the inline script that would avoid it. Revisit if the flash is reported.
+apply();
+light.addEventListener("change", () => {
+  apply();
+  for (const l of listeners) l();
+});
+
+export function setPrefs(change: Partial<Prefs>): void {
+  if (change.lang && change.lang !== prefs.lang) setLang(change.lang);
+  prefs = { ...prefs, ...change };
+  const { lang: _lang, ...rest } = prefs;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(rest));
+  } catch {
+    // ponytail: without storage (private mode) the preferences last until the page is reloaded.
+  }
+  apply();
+  for (const l of listeners) l();
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
+export const usePrefs = (): Prefs => useSyncExternalStore(subscribe, () => prefs);

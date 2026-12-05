@@ -8,7 +8,7 @@
 
 This repository contains:
 
-1. **The MCP server** `@aigentrica/mcp`: the agents, usable as tools in any project (Claude Code or another MCP client), without copying their prompts by hand. It is installed with `npx -y @aigentrica/mcp@1.12.0 install` (see [packages/mcp/README.md](packages/mcp/README.md)).
+1. **The MCP server** `@aigentrica/mcp`: the agents, usable as tools in any project (Claude Code or another MCP client), without copying their prompts by hand. It is installed with `npx -y @aigentrica/mcp@1.13.0 install` (see [packages/mcp/README.md](packages/mcp/README.md)).
 2. **The catalogue**: the role files in [`agents/`](agents/) and the `packages/catalog` package that reads them. The website https://aigentrica.it presents the agents from this catalogue.
 
 The website and the MCP server read the **same source**: the Markdown files in [`agents/`](agents/). A role is edited in one place and changes in both. Since F17 the website code lives in a private repository that reads the catalogue from `@aigentrica/mcp/catalog`: an edited role reaches the website with the next package version.

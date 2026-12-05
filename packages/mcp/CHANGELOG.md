@@ -2,6 +2,19 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.13.0 — 2026-12-05
+
+### Added
+- Panel: the **Operations** view replaces Overview, with the state of the session in six numbers (working, waiting for you, no report, open questions, open P0 and P1 findings, tokens today), what needs you inline with its action, the agents of the session and the latest activity. F76.
+- Panel: **Activity** view with every call, report and question of the session, the latest first, a filter in the address and «Pause» (WCAG 2.2.2). The `report` entries carry their time (`reportedAt`, additive). F76.
+- Panel: **Search** (⌘K or Ctrl K) finds views, agents, phases and findings and offers the actions that work in the session. F76.
+- Panel: an **inspector** for an agent, a call, a phase, a backlog task or a finding, kept in the address and closed with Esc or Back. F76.
+- Panel: language (Italian or English) and theme (dark, light or match system) can be chosen from the top bar and from the new **System** view, with collapsed sidebar and reduced motion; they are preferences of the browser, never sent to the server. The light theme passes WCAG AA. F76.
+
+### Changed
+- Panel: the sidebar groups the views into Session, Project, Insights and System and collapses to icons; a top bar on every view with breadcrumb, connection state (icon and text), search, language, theme, «Share the totals» and attention. The addresses of 1.12 keep working. F76.
+- Panel: type scale, radii and motion durations as design tokens; the pressed state of toggles uses the primary colour. F76.
+
 ## 1.12.0 — 2026-12-03
 
 ### Added

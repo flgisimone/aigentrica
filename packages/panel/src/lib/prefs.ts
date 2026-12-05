@@ -31,6 +31,10 @@ function read(): Omit<Prefs, "lang"> {
 let prefs: Prefs = { ...read(), lang: currentLang() };
 const listeners = new Set<() => void>();
 const light = window.matchMedia("(prefers-color-scheme: light)");
+const reducedSystem = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+/** Motion off (F85): the system's choice or the panel's preference. CSS covers transitions; this is for script motion. */
+export const motionReduced = (): boolean => prefs.reduceMotion || reducedSystem.matches;
 
 /** «system» follows the operating system; dark when the system says nothing (the brand's theme). */
 export const resolvedTheme = (theme: Theme): "dark" | "light" => (theme === "system" ? (light.matches ? "light" : "dark") : theme);

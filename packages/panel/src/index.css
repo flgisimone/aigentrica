@@ -2,9 +2,13 @@
 @import "tw-animate-css";
 @import "./shadcn.css";
 
-/* Design tokens copied from the site (aigentrica-site, src/app/globals.css, F28 and F55): same colours, radius and fonts, so
-   the panel looks like AIgentrica (F66-UI-03). Contrast measured there on --background, --card and --secondary. The fonts are
-   the latin subset of Inter and JetBrains Mono, served by the panel itself (CSP 'self'). */
+/* The dark: utilities of the components follow the panel's theme (data-theme on <html>, lib/prefs.ts), not the operating
+   system: with the light theme on a dark system, fields and outline buttons were dark grey (seen in F85-08). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Design tokens of the panel: palette and scale of the Stitch mockups (F76-12, F85-08), fonts and motion tokens shared with
+   the site (aigentrica-site, src/app/globals.css). The fonts are the latin subset of Inter and JetBrains Mono, served by the
+   panel itself (CSP 'self'). */
 
 @font-face {
   font-family: "Inter Variable";
@@ -25,29 +29,34 @@
 :root {
   color-scheme: dark;
 
-  --background: #070b16;
-  --foreground: #e8ebf4;
-  --card: #0d1426;
-  --card-foreground: #e8ebf4;
-  --popover: #0d1426;
-  --popover-foreground: #e8ebf4;
-  --primary: #e8ebf4;
-  --primary-foreground: #070b16;
-  --secondary: #141d33;
-  --secondary-foreground: #e8ebf4;
-  --muted: #141d33;
-  --muted-foreground: #a8b1c7;
-  --accent: #141d33;
-  --accent-foreground: #e8ebf4;
-  --destructive: #ff7a6b;
-  --border: #222d48;
+  /* Palette of the Stitch mockups (F85-08, decision «Design del pannello (F85)»): Material 3 roles on the shadcn names.
+     Contrast of every text and control on the five surfaces in aigentrica-site,
+     audit/2026-12-05-movimento/evidenze/contrasto-stitch.txt. The website keeps its own palette. */
+  --background: #11131b;
+  --foreground: #e1e2ed;
+  --card: #191b23;
+  --card-foreground: #e1e2ed;
+  --popover: #1d1f27;
+  --popover-foreground: #e1e2ed;
+  /* Fill of buttons and selected controls; white on it is 5.17:1. As text it is too dark: text uses --brand. */
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --brand: #b4c5ff;
+  --secondary: #282a32;
+  --secondary-foreground: #e1e2ed;
+  --muted: #1d1f27;
+  --muted-foreground: #c3c6d7;
+  --accent: #282a32;
+  --accent-foreground: #e1e2ed;
+  --destructive: #ffb4ab;
+  --border: #434655;
   /* Edge of controls (F76-A11Y-05): 3:1 on every surface, unlike the decorative --border. */
-  --input: #5d6a88;
-  --ring: #ffffff;
+  --input: #8d90a0;
+  --ring: #b4c5ff;
   --radius: 0.625rem;
 
-  /* The sidebar is the page background with the card edge. */
-  --sidebar: #0a1020;
+  /* The sidebar and the top bar are the lowest surface, as in Stitch. */
+  --sidebar: #0c0e16;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
@@ -56,9 +65,20 @@
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
 
+  /* Motion tokens (F85-02): same names and values in aigentrica-site src/app/globals.css, rule in CONVENTIONS §11. */
+  --duration-state: 100ms;
+  --duration-enter: 200ms;
+  --duration-exit: 150ms;
+  --duration-page: 280ms;
+  --ease-state: ease-out;
+  --ease-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 1, 1);
+  --motion-distance: 8px;
+  --stagger: 30ms;
+
   /* Status colours (F66-UI-04): the department colours are only for departments, always with the acronym. */
-  --ok: #4ade80;
-  --warn: #f5b544;
+  --ok: #34d399;
+  --warn: #fbbf24;
 
   --aibpd: #f5b544;
   --aica: #ff7a6b;
@@ -68,39 +88,40 @@
   --dept: var(--primary);
 }
 
-/* Light theme (F76-13, F76-DS-03): same names, values measured for AA on the light surfaces (evidence in
-   aigentrica-site, audit/2026-12-05-control-center/evidenze/contrasto-chiaro.txt). The website stays dark only. */
+/* Light theme (F76-13, F85-08): the light roles of Stitch, same names; ok, AISA and AIWDA darkened to stay AA on
+   --secondary (A11Y-F85-01). The website stays dark only. */
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --background: #f5f7fb;
-  --foreground: #0b1020;
-  --card: #ffffff;
-  --card-foreground: #0b1020;
-  --popover: #ffffff;
-  --popover-foreground: #0b1020;
-  --primary: #0b1020;
+  --background: #faf8ff;
+  --foreground: #191b23;
+  --card: #f3f3fe;
+  --card-foreground: #191b23;
+  --popover: #ededf9;
+  --popover-foreground: #191b23;
+  --primary: #2563eb;
   --primary-foreground: #ffffff;
-  --secondary: #eaeef6;
-  --secondary-foreground: #0b1020;
-  --muted: #eaeef6;
-  --muted-foreground: #4a556e;
-  --accent: #eaeef6;
-  --accent-foreground: #0b1020;
-  --destructive: #c0341f;
-  --border: #d3d9e6;
-  --input: #7c87a0;
-  --ring: #0b1020;
-  --sidebar: #eef1f7;
+  --brand: #004ac6;
+  --secondary: #e7e7f3;
+  --secondary-foreground: #191b23;
+  --muted: #ededf9;
+  --muted-foreground: #434655;
+  --accent: #e7e7f3;
+  --accent-foreground: #191b23;
+  --destructive: #ba1a1a;
+  --border: #c3c6d7;
+  --input: #737686;
+  --ring: #004ac6;
+  --sidebar: #ffffff;
 
-  --ok: #137a3a;
+  --ok: #11703a;
   --warn: #985400;
 
   --aibpd: #985400;
   --aica: #c0341f;
   --aipca: #6a48d4;
-  --aisa: #0a7489;
-  --aiwda: #0c7a52;
+  --aisa: #09697c;
+  --aiwda: #0a6e49;
 }
 
 [data-dept="AIBPD"] { --dept: var(--aibpd); }
@@ -118,6 +139,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -172,9 +194,6 @@
   --text-mono-md--line-height: 1.125rem;
   --text-mono-sm: 0.6875rem;
   --text-mono-sm--line-height: 1rem;
-  --duration-state: 100ms;
-  --duration-enter: 200ms;
-  --duration-exit: 150ms;
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace;
   --font-heading: var(--font-sans);
@@ -220,20 +239,118 @@
   color: var(--muted-foreground);
 }
 
-/* Reduced motion (F76-A11Y-07): the system's choice or the panel's preference turns transitions and animations off. */
+/* Motion (F85, requirements in aigentrica-site plan/85-movimento.md): only transform and opacity, the tokens of :root,
+   nothing continuous. The view enters with a view transition (panel-context.tsx), sidebar and top bar stay still. */
+#content {
+  view-transition-name: view;
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-group(view) {
+  animation: none;
+}
+::view-transition-old(view) {
+  animation: motion-fade-out var(--duration-exit) var(--ease-exit) both;
+}
+::view-transition-new(view) {
+  animation: motion-rise var(--duration-page) var(--ease-enter) 50ms both;
+}
+
+/* Cards, metrics, rows, tab panels and the graph enter when they mount: on entering the view and for new rows, never on a
+   refresh of the data, which keeps the same elements. «backwards» lets hover move them after the entrance. */
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"], [data-slot="tabs-content"]) {
+  animation: motion-item var(--duration-enter) var(--ease-enter) backwards;
+}
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(6) { animation-delay: calc(var(--stagger) * 5); }
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(7) { animation-delay: calc(var(--stagger) * 6); }
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(n + 8) { animation-delay: calc(var(--stagger) * 7); }
+#content [data-slot="graph-node"] {
+  animation: motion-item var(--duration-enter) var(--ease-enter) calc(var(--i, 0) * var(--stagger) * 2) backwards;
+}
+#content [data-slot="graph-edge"] {
+  animation: motion-fade-in var(--duration-enter) var(--ease-enter) calc(var(--i, 0) * var(--stagger) * 2 + var(--duration-exit)) backwards;
+}
+
+/* A badge or a number that appears or changes: one short pulse, the text carries the change.
+   ponytail: a badge pulses when it mounts, not when its text changes in place; key the badge on its state if one needs it. */
+#content [data-slot="badge"] {
+  animation: motion-pop var(--duration-enter) var(--ease-enter) backwards;
+}
+[data-slot="metric-value"] {
+  animation: motion-value var(--duration-enter) var(--ease-state);
+}
+
+/* Feedback on hover and press; focus is never animated (the outline of :focus-visible appears at once). */
+a:is([data-slot="card"], [data-slot="metric"]),
+#content [data-slot="graph-node"] > a {
+  transition:
+    transform var(--duration-state) var(--ease-state),
+    background-color var(--duration-state) var(--ease-state);
+}
+a:is([data-slot="card"], [data-slot="metric"]):hover,
+#content [data-slot="graph-node"] > a:hover {
+  transform: translateY(-2px);
+}
+:is([data-slot="button"], [data-slot="toggle"], [data-slot="tabs-trigger"]):active:not(:disabled, [aria-disabled="true"]) {
+  transform: scale(0.98);
+}
+
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance));
+  }
+}
+@keyframes motion-item {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@keyframes motion-pop {
+  from {
+    transform: scale(0.96);
+  }
+}
+@keyframes motion-value {
+  from {
+    opacity: 0.6;
+  }
+}
+
+/* Reduced motion (F76-A11Y-07, F85): the system's choice or the panel's preference turns transitions, animations, delays
+   and the view transition off (panel-context.tsx skips it). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }
 :root[data-motion="reduce"] *,
 :root[data-motion="reduce"] *::before,
 :root[data-motion="reduce"] *::after {
   animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
   transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
 }
 
 /* Touch targets of 44 px on touch screens (F46), without enlarging the compact layout on the computer. */

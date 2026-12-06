@@ -79,7 +79,10 @@ export const STOP_COMMAND = `npx -y --prefer-offline @aigentrica/mcp@${VERSION} 
 // ponytail: 30 s, then Claude Code drops the hook and the answer closes; a first download on a slow network may need more.
 const STOP_HOOK = { type: "command", command: STOP_COMMAND, timeout: 30 };
 // Ours at any version: a project created with an older one already has it.
-const isStopCheck = (hook: unknown) => isObject(hook) && /@aigentrica\/mcp@\S+ check --hook\b/.test(String(hook.command));
+export const isStopCheck = (hook: unknown) => isObject(hook) && /@aigentrica\/mcp@\S+ check --hook\b/.test(String(hook.command));
+
+/** Our reminder hook command, in either language (`reminder`, `doctor`). */
+export const isReminder = (command: unknown) => Object.values(TEXTS).some((texts) => reminderCommand(texts.init.reminder) === command);
 
 /** The files of the new project, by relative path, with the placeholders already replaced; subagents only with `subagents`. */
 export function projectFiles(name: string, path: string, date: string, platform: NodeJS.Platform = process.platform, lang: Lang = "it", subagents = false, reminder = true, confirm = true, stopCheck = true): Map<string, string> {
@@ -216,13 +219,12 @@ export function addReminder(dir: string, lang: Lang): "added" | "present" {
     writeFileSync(file, `${JSON.stringify({ hooks: { UserPromptSubmit: [{ hooks: [hook] }] } }, null, 2)}\n`, { flag: "wx" });
     return "added";
   }
-  const ours = new Set(Object.values(TEXTS).map((texts) => reminderCommand(texts.init.reminder)));
   const added = editSettings(file, T.init.reminderBadSettings, (settings) => {
     const hooks = settings.hooks ?? {};
     if (!isObject(hooks)) throw new Error();
     const groups = hooks.UserPromptSubmit ?? [];
     if (!Array.isArray(groups)) throw new Error();
-    if (groups.some((group) => isObject(group) && Array.isArray(group.hooks) && group.hooks.some((h) => isObject(h) && ours.has(String(h.command))))) return false;
+    if (groups.some((group) => isObject(group) && Array.isArray(group.hooks) && group.hooks.some((h) => isObject(h) && isReminder(h.command)))) return false;
     settings.hooks = { ...hooks, UserPromptSubmit: [...groups, { hooks: [hook] }] };
     return true;
   });

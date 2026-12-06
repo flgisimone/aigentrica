@@ -1,0 +1,238 @@
+// `doctor` and `status` (F83): two read-only commands for the terminal, without models.
+// - doctor says what is missing or wrong in the installation and, for each item, the command that fixes it; it writes
+//   nothing and fixes nothing (the user's choice, 2026-12-06). Problems (exit 1, for CI): Node too old, server not
+//   registered, unreadable configuration or settings, a broken aigentrica.json, `check` errors or contradictions.
+//   Warnings (exit 0): what `init` writes by default but a project may leave out on purpose (reminder, Stop hook,
+//   permissions.ask), an older pinned version, a newer version on the registry, a configuration others can read.
+//   Its only network request is the existing version check (update.ts), off with --no-update-check or in the configuration.
+// - status summarises the project: version, language, panel and history, open phase, `check`, last saved sessions.
+//   It writes nothing (the history is read without pruning) and makes no request.
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { checkProject, type Issue } from "./check.ts";
+import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
+import { savedSessions } from "./history.ts";
+import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
+import { LINK_FILE, readCodeLink, readPlan } from "./project.ts";
+import { VERSION } from "./prompt.ts";
+import { registeredScopes } from "./setup.ts";
+import { lang, T } from "./texts/index.ts";
+import { fetchLatest, installKind, isNewer, updateHow } from "./update.ts";
+
+/** A command of this package at this exact version, as the messages show it. */
+export const npxCommand = (args: string) => `npx -y @aigentrica/mcp@${VERSION} ${args}`;
+
+export interface Check {
+  level: "ok" | "warn" | "fail";
+  text: string;
+  /** What to run or do, for warn and fail. */
+  fix?: string;
+}
+
+export interface DoctorDeps {
+  home: string;
+  /** The project folder, resolved with realpath. */
+  root: string;
+  nodeVersion: string;
+  platform: NodeJS.Platform;
+  /** The registry's version; null when the check is off, undefined when the registry did not answer. */
+  latest: string | null | undefined;
+  /** Where this server runs from, for the update command. */
+  serverPath: string;
+  /** The folder as given to doctor, added to the suggested commands; empty for the current folder. */
+  folder?: string | undefined;
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const counts = (issues: readonly Issue[]) => ({ errors: issues.filter((i) => i.kind === "error").length, contradictions: issues.filter((i) => i.kind === "contradiction").length });
+
+/** The saved configuration, or the defaults when it is missing or invalid. */
+function savedConfig(home: string): Config {
+  const read = readConfig(configPath(home));
+  return "config" in read ? read.config : DEFAULTS;
+}
+
+/** The hooks of a settings group (`hooks.Stop`, `hooks.UserPromptSubmit`), flattened; a wrong shape gives none. */
+function hooksOf(settings: Record<string, unknown>, event: string): Record<string, unknown>[] {
+  const groups = isObject(settings.hooks) ? settings.hooks[event] : undefined;
+  if (!Array.isArray(groups)) return [];
+  return groups.flatMap((group) => (isObject(group) && Array.isArray(group.hooks) ? group.hooks.filter(isObject) : []));
+}
+
+/** The version pinned in the project's .mcp.json, if it registers AIgentrica with an exact version. */
+function pinnedVersion(root: string): string | undefined {
+  try {
+    const data: unknown = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"));
+    const server = isObject(data) && isObject(data.mcpServers) ? data.mcpServers.aigentrica : undefined;
+    return /@aigentrica\/mcp@(\d+\.\d+\.\d+)\b/.exec(JSON.stringify(server ?? null))?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
+/** The project checks: only in a folder with plan/README.md or aigentrica.json. */
+function projectChecks(root: string, folder: string, out: Check[]): void {
+  const d = T.doctor;
+  const at = folder ? ` "${folder}"` : "";
+  const link = readCodeLink(root);
+  if (link && "error" in link) out.push({ level: "fail", text: link.error, fix: d.fixLink(LINK_FILE) });
+
+  const pinned = pinnedVersion(root);
+  if (pinned && pinned !== VERSION) {
+    out.push(isNewer(VERSION, pinned)
+      ? { level: "warn", text: d.pinnedOlder(pinned, VERSION), fix: npxCommand("add --project") }
+      : { level: "warn", text: d.pinnedNewer(pinned, VERSION), fix: `npx -y @aigentrica/mcp@${pinned} doctor` });
+  }
+
+  const file = join(root, ".claude", "settings.json");
+  let settings: Record<string, unknown> | undefined;
+  let raw: string | undefined;
+  try {
+    raw = readFileSync(file, "utf8");
+  } catch {
+    // Missing: every item below is reported as missing.
+  }
+  if (raw !== undefined) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!isObject(parsed)) throw new Error();
+      settings = parsed;
+    } catch {
+      out.push({ level: "fail", text: d.badSettings(".claude/settings.json"), fix: d.fixSettings });
+      return;
+    }
+  }
+  const existing = npxCommand(`init${at} --existing`);
+  const reminder = settings ? hooksOf(settings, "UserPromptSubmit").some((h) => isReminder(h.command)) : false;
+  out.push(reminder ? { level: "ok", text: d.reminderOk } : { level: "warn", text: d.reminderMissing, fix: npxCommand(`reminder${at}`) });
+
+  const stop = settings ? hooksOf(settings, "Stop").find(isStopCheck) : undefined;
+  if (!stop) out.push({ level: "warn", text: d.stopMissing, fix: existing });
+  else if (stop.command !== STOP_COMMAND) out.push({ level: "warn", text: d.stopOld, fix: d.fixStop(STOP_COMMAND) });
+  else out.push({ level: "ok", text: d.stopOk });
+
+  const permissions = settings && isObject(settings.permissions) ? settings.permissions : undefined;
+  const ask = Array.isArray(permissions?.ask) ? permissions.ask : [];
+  const missing = CONFIRM_RULES.filter((rule) => !ask.includes(rule));
+  out.push(missing.length === 0 ? { level: "ok", text: d.confirmOk } : { level: "warn", text: d.confirmMissing(missing.join(", ")), fix: existing });
+
+  const { errors, contradictions } = counts(checkProject(root));
+  out.push(errors + contradictions === 0
+    ? { level: "ok", text: d.checkOk }
+    : { level: "fail", text: d.checkIssues(errors, contradictions), fix: npxCommand(`check${at}`) });
+}
+
+/** Every check, in order; nothing is written. */
+export function diagnose(deps: DoctorDeps): Check[] {
+  const d = T.doctor;
+  const out: Check[] = [];
+  const major = Number(deps.nodeVersion.split(".")[0]);
+  out.push(major >= 22 ? { level: "ok", text: d.nodeOk(deps.nodeVersion) } : { level: "fail", text: d.nodeOld(deps.nodeVersion), fix: d.fixNode });
+
+  if (deps.latest === null) out.push({ level: "ok", text: d.updateOff(VERSION) });
+  else if (deps.latest === undefined) out.push({ level: "ok", text: d.updateUnknown(VERSION) });
+  else if (isNewer(deps.latest, VERSION)) out.push({ level: "warn", text: d.updateNew(deps.latest, VERSION), fix: updateHow(deps.latest, installKind(deps.serverPath)) });
+  else out.push({ level: "ok", text: d.updateOk(VERSION) });
+
+  const scopes = registeredScopes(deps.home, deps.root);
+  const legacy = registeredScopes(deps.home, deps.root, undefined, "agentrica");
+  if (scopes.length === 0) out.push({ level: "fail", text: d.notRegistered, fix: npxCommand("add") });
+  else out.push({ level: "ok", text: d.registered(scopes.map((s) => T.setup.scope[s]).join("; ")) });
+  for (const scope of legacy) out.push({ level: "warn", text: d.legacy(T.setup.scope[scope]), fix: `claude mcp remove agentrica --scope ${scope}` });
+
+  const path = configPath(deps.home);
+  const read = readConfig(path);
+  if ("invalid" in read) out.push({ level: "fail", text: d.configBad(shownPath, read.invalid), fix: d.fixConfig(shownPath) });
+  else if ("missing" in read) out.push({ level: "ok", text: d.configMissing(shownPath) });
+  else {
+    let open = false;
+    try {
+      open = deps.platform !== "win32" && (statSync(path).mode & 0o077) !== 0;
+    } catch {
+      // Read a moment ago: a failure here leaves the permissions unchecked.
+    }
+    out.push(open ? { level: "warn", text: d.configOpen(shownPath), fix: `chmod 600 ${shownPath}` } : { level: "ok", text: d.configOk(shownPath) });
+  }
+
+  const isProject = existsSync(join(deps.root, "plan", "README.md")) || existsSync(join(deps.root, LINK_FILE));
+  if (isProject) projectChecks(deps.root, deps.folder ?? "", out);
+  else out.push({ level: "warn", text: d.noProject, fix: npxCommand(`init${deps.folder ? ` "${deps.folder}"` : ""} --existing`) });
+  return out;
+}
+
+const MARK = { ok: "✓", warn: "!", fail: "✗" } as const;
+
+/** The report: one line per check, the fix indented below it, then the totals. */
+export function doctorText(checks: readonly Check[]): string {
+  const lines = [T.doctor.title(VERSION)];
+  for (const c of checks) {
+    lines.push(`${MARK[c.level]} ${c.text}`);
+    if (c.fix) lines.push(`    → ${c.fix}`);
+  }
+  const fails = checks.filter((c) => c.level === "fail").length;
+  const warns = checks.filter((c) => c.level === "warn").length;
+  lines.push("", T.doctor.summary(fails, warns));
+  return lines.join("\n");
+}
+
+/** `doctor [folder] [--no-update-check]`: prints the report; 1 with at least one problem, 0 otherwise, 2 wrong usage. */
+export async function runDoctor(args: string[], home = homedir(), latest: (on: boolean) => Promise<string | null | undefined> = async (on) => (on ? fetchLatest() : null)): Promise<number> {
+  let root: string;
+  let folder: string | undefined;
+  let noUpdate: boolean;
+  try {
+    const { values, positionals } = parseArgs({ args, options: { lang: { type: "string" }, "no-update-check": { type: "boolean" } }, allowPositionals: true });
+    if (positionals.length > 1) throw new Error();
+    folder = positionals[0];
+    root = realpathSync(folder ?? ".");
+    noUpdate = values["no-update-check"] ?? false;
+  } catch {
+    process.stderr.write(`${T.doctor.usage}\n`);
+    return 2;
+  }
+  const checks = diagnose({
+    home,
+    root,
+    nodeVersion: process.versions.node,
+    platform: process.platform,
+    latest: await latest(!noUpdate && savedConfig(home).updateCheck),
+    serverPath: process.argv[1] ?? "",
+    folder,
+  });
+  process.stdout.write(`${doctorText(checks)}\n`);
+  return checks.some((c) => c.level === "fail") ? 1 : 0;
+}
+
+/** `status [folder]`: the project summary; 0, or 2 for wrong usage. */
+export function runStatus(args: string[], home = homedir()): number {
+  let root: string;
+  try {
+    const { positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
+    if (positionals.length > 1) throw new Error();
+    root = realpathSync(positionals[0] ?? ".");
+  } catch {
+    process.stderr.write(`${T.status.usage}\n`);
+    return 2;
+  }
+  const s = T.status;
+  const config = savedConfig(home);
+  const plan = readPlan(root);
+  const link = readCodeLink(root);
+  const lines = [s.head(VERSION, lang, config.panel, config.history), s.project(plan.name, root)];
+  if (link) lines.push("path" in link ? s.code(link.path) : link.error);
+  const open = plan.openPhase;
+  if (open) lines.push(s.phase(open.title, open.status, open.tasks.filter((t) => t.done).length, open.tasks.length));
+  else lines.push(plan.notice ?? s.noOpenPhase);
+  const { errors, contradictions } = counts(checkProject(root));
+  lines.push(errors + contradictions === 0 ? s.checkOk : s.checkIssues(errors, contradictions, npxCommand("check")));
+  if (!config.history) lines.push(s.historyOff);
+  else {
+    const sessions = savedSessions(root, home);
+    const last = sessions[0];
+    lines.push(last ? s.sessions(sessions.length, last.startedAt.slice(0, 16).replace("T", " "), last.calls, last.questions) : s.noSessions);
+  }
+  process.stdout.write(`${lines.join("\n")}\n`);
+  return 0;
+}

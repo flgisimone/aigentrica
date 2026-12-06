@@ -59,6 +59,8 @@ export async function fetchLatest(url: string = REGISTRY_URL, doFetch: typeof fe
 
 /** The notice for the user (in the panel banner too), with the right command for how the server is installed. */
 export function updateMessage(current: string, latest: string, kind: InstallKind): string {
-  const how = kind === "global" ? T.update.global(latest) : kind === "npx" ? T.update.npx(latest) : T.update.source;
-  return T.update.message(latest, current, how);
+  return T.update.message(latest, current, updateHow(latest, kind));
 }
+
+/** How to update, for how the server is installed (also `doctor`). */
+export const updateHow = (latest: string, kind: InstallKind) => (kind === "global" ? T.update.global(latest) : kind === "npx" ? T.update.npx(latest) : T.update.source);

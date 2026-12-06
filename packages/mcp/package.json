@@ -1,6 +1,6 @@
 {
   "name": "@aigentrica/mcp",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "mcpName": "io.github.flgisimone/aigentrica",
   "description": "AIgentrica's AI agents, organized in departments, as a local MCP server (stdio): one prompt per agent, four read-only tools (including the departments' library and the format check of plan/ and audit/), a tool that measures an agent on the test cases of the package and saves the result only locally (eval), three tools that send only after confirmation (agent ratings, token totals, project submissions) and, with the local panel, tools to ask the user and save agent reports.",
   "license": "MIT",

@@ -714,6 +714,80 @@ export const en: Texts = {
     cleared: (sessions: number, size: string) => `Deleted ${sessions} sessions (${size}).`,
   },
 
+  doctor: {
+    usage: "Usage: aigentrica-mcp doctor [project folder] [--no-update-check]",
+    title: (version: string) => `AIgentrica ${version}: installation check (changes nothing)`,
+    nodeOk: (v: string) => `Node ${v}`,
+    nodeOld: (v: string) => `Node ${v}: version 22 or later is needed.`,
+    fixNode: "install Node 22 or later from https://nodejs.org (or with nvm), then reopen the terminal",
+    updateOk: (v: string) => `Version ${v}, the latest.`,
+    updateOff: (v: string) => `Version ${v}; update check turned off.`,
+    updateUnknown: (v: string) => `Version ${v}; the npm registry did not answer, updates not checked.`,
+    updateNew: (latest: string, v: string) => `${latest} is out (this is ${v}).`,
+    registered: (scopes: string) => `Registered in Claude Code (${scopes}); with more than one scope the closest to the project applies.`,
+    notRegistered: "AIgentrica is not registered in Claude Code for this folder.",
+    legacy: (scope: string) => `The registration with the old name «agentrica» is still there (${scope}).`,
+    configOk: (path: string) => `Configuration ${path} is valid.`,
+    configMissing: (path: string) => `No saved configuration (${path}): the defaults apply.`,
+    configBad: (path: string, reason: string) => `Configuration ${path} cannot be read (${reason}): the server uses the defaults.`,
+    fixConfig: (path: string) => `delete ${path} and answer the form again with the client's configure command`,
+    configOpen: (path: string) => `${path} can be read by other users of the computer.`,
+    noProject: "This folder is not an AIgentrica project (plan/README.md is missing): project checks skipped.",
+    fixLink: (file: string) => `fix «code» in ${file} with the path of the code folder`,
+    pinnedOlder: (pinned: string, v: string) => `The project's .mcp.json pins ${pinned}, this command is ${v}.`,
+    pinnedNewer: (pinned: string, v: string) => `The project's .mcp.json pins ${pinned}, newer than this command (${v}).`,
+    badSettings: (file: string) => `${file} is not valid JSON: Claude Code ignores its hooks and permissions.`,
+    fixSettings: "fix the file by hand (or rename it and run init --existing again)",
+    reminderOk: "Reminder at every request (UserPromptSubmit hook).",
+    reminderMissing: "The reminder at every request is missing (UserPromptSubmit hook); ignore this if you left it out with --no-reminder.",
+    stopOk: "Check of plan/ and audit/ at the end of every answer (Stop hook).",
+    stopMissing: "The check at the end of every answer is missing (Stop hook); ignore this if you left it out with --no-stop-check.",
+    stopOld: "The Stop hook uses another version of the package.",
+    fixStop: (command: string) => `in .claude/settings.json replace the Stop hook command with: ${command}`,
+    confirmOk: "Confirmation before pushes, merges, releases and deploys (permissions.ask).",
+    confirmMissing: (rules: string) => `Confirmation rules missing from permissions.ask: ${rules}; ignore this if you left them out with --no-confirm.`,
+    checkOk: "check of plan/ and audit/: no problems.",
+    checkIssues: (errors: number, contradictions: number) => `check of plan/ and audit/: ${errors} ${errors === 1 ? "error" : "errors"}, ${contradictions} ${contradictions === 1 ? "contradiction" : "contradictions"}.`,
+    summary: (fails: number, warns: number) =>
+      fails + warns === 0 ? "All good." : `${fails} ${fails === 1 ? "problem" : "problems"}, ${warns} ${warns === 1 ? "warning" : "warnings"}.`,
+  },
+  status: {
+    usage: "Usage: aigentrica-mcp status [project folder]",
+    head: (v: string, lang: string, panel: boolean, history: boolean) =>
+      `AIgentrica ${v} · language ${lang} · panel ${panel ? "on" : "off"} · history ${history ? "on" : "off"} (from the configuration; options in the server command win)`,
+    project: (name: string, root: string) => `Project: ${name} (${root})`,
+    code: (path: string) => `Code: ${path}`,
+    phase: (title: string, status: string, done: number, total: number) => `Open phase: ${title} (${status}): ${done} of ${total} tasks done.`,
+    noOpenPhase: "No open phase.",
+    checkOk: "check: no problems.",
+    checkIssues: (errors: number, contradictions: number, command: string) =>
+      `check: ${errors} ${errors === 1 ? "error" : "errors"}, ${contradictions} ${contradictions === 1 ? "contradiction" : "contradictions"}; list them with ${command}`,
+    historyOff: "Session history turned off.",
+    noSessions: "No saved sessions for this project.",
+    sessions: (count: number, last: string, calls: number, questions: number) =>
+      `Saved sessions: ${count}; the last on ${last} UTC, ${calls} ${calls === 1 ? "call" : "calls"}, ${questions} ${questions === 1 ? "question" : "questions"}.`,
+  },
+  backup: {
+    usage: "Usage: aigentrica-mcp backup [destination folder] | backup --restore <folder> [--force]",
+    nothing: "No AIgentrica data to copy in ~/.aigentrica/.",
+    insideData: "The destination is inside ~/.aigentrica/: choose another folder.",
+    failed: (reason: string) => `Copy failed (${reason}).`,
+    done: (dest: string, config: boolean, evals: number, sessions: number, projects: number, size: string) =>
+      [
+        `Copied to ${dest} (${size}, readable only by your user):`,
+        `- configuration: ${config ? "yes" : "no"}`,
+        `- eval results: ${evals}`,
+        `- history: ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}`,
+        `To restore it: aigentrica-mcp backup --restore "${dest}"`,
+      ].join("\n"),
+    notBackup: (folder: string, marker: string) => `${folder} is not an AIgentrica backup (${marker} is missing).`,
+    dataPresent: (config: boolean, evals: number, sessions: number) =>
+      `~/.aigentrica/ already holds data (configuration: ${config ? "yes" : "no"}, eval: ${evals}, sessions: ${sessions}). With --force files with the same name are overwritten, the others stay.`,
+    restored: (config: boolean, evals: number, sessions: number, projects: number) =>
+      `Restored to ~/.aigentrica/: configuration ${config ? "yes" : "no"}, ${evals} eval ${evals === 1 ? "result" : "results"}, ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}. They apply from the next session.`,
+    badConfig: "The backup's configuration is not valid and was not restored.",
+  },
+
   cli: {
     usage:
       "Usage: aigentrica-mcp list [DEPARTMENT] | agent ID [--task \"task\"] | library ID CARD… (e.g. agent aisa-12, library aica-02 owasp-top-10-2025).",

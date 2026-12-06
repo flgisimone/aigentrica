@@ -69,7 +69,7 @@ test("four read-only tools; eval writes only locally; rate_agent, share_usage an
   assert.match(client.getInstructions() ?? "", /I dati restano sul computer: inviano ad AIgentrica solo rate_agent, share_usage e submit_project, dopo l'anteprima e il sì dell'utente; fuori va solo, se attivo, il controllo delle versioni nuove sul registro npm\./);
   // F35: phases in plan/ and sessions per phase also in projects installed with add. F58-06: the format is in the
   // check description and in the directors' text, the instructions point there.
-  assert.match(client.getInstructions() ?? "", /Il lavoro va per fasi in plan\/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan\/ o audit\/\. Se plan\/ manca, proponi di crearlo leggendo il codice\./);
+  assert.match(client.getInstructions() ?? "", /Il lavoro va per fasi in plan\/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan\/ o audit\/\. Durante una fase passa ad agent il task_id dell'attività del backlog \(es\. F3-02\)\. Se plan\/ manca, proponi di crearlo leggendo il codice\./);
   assert.doesNotMatch(client.getInstructions() ?? "", /«## Backlog»/);
   const format = /Formato di plan\/: README\.md con la tabella «## Fasi».+id F0, F1.+«## Backlog» in tabella.+«## Criteri di accettazione»/;
   assert.match(tools.find((t) => t.name === "check")!.description ?? "", format);

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject } from "./check.ts";
-import { readCodeLink, readGit, readGitHubRepo, readPlan, readProject } from "./project.ts";
+import { readCodeLink, readFullPlan, readGit, readGitHubRepo, readPlan, readProject } from "./project.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-project-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-outside-")));
@@ -89,8 +89,8 @@ test("phases, open phase with backlog and criteria, findings from phases and aud
     issue: null,
     status: "aperta",
     tasks: [
-      { id: "F1-01", task: "Scrivere `a`", priority: "P1", done: true },
-      { id: "F1-02", task: "Scrivere b", priority: "P2", done: false },
+      { id: "F1-01", task: "Scrivere `a`", priority: "P1", done: true, state: "done", departments: [], agents: [] },
+      { id: "F1-02", task: "Scrivere b", priority: "P2", done: false, state: "todo", departments: [], agents: [] },
     ],
     criteria: ["Funziona."],
   });
@@ -99,6 +99,47 @@ test("phases, open phase with backlog and criteria, findings from phases and aud
     { id: "", title: "P3: non risolto, va ripreso.", priority: "P3", department: null, source: "F0", status: null },
     { id: "S-1", title: "Uno", priority: "P2", department: "AICA", source: "2026-01-01/sec.json", status: "Accettata" },
   ]);
+});
+
+test("state and department (F80-01): read from the columns when present, from «Fatto» otherwise; the whole plan (F80-02)", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-full-")));
+  const put = (path: string, text: string) => {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  put(
+    "plan/README.md",
+    "# Plan\n\n## Phases\n\n| Phase | File | Content | Status |\n|---|---|---|---|\n| F0 | [00-old.md](00-old.md) | Old | completed |\n| F1 | [01-new.md](01-new.md) | New | in progress |\n| F2 | [02-none.md](02-none.md) | No file | to do |\n| F3 | [../x.md](../x.md) | Outside | to do |\n",
+  );
+  put("plan/00-old.md", "# F0 — Old\n\n**Goal**: g0.\n\n## Backlog\n\n| # | Task | Priority |\n|---|---|---|\n| F0-01 | A | P1 |\n| F0-02 | B | P2 |\n\n## Done\n\n- **F0-01** ok.\n");
+  put(
+    "plan/01-new.md",
+    "# F1 — New\n\n**Goal**: g1.\n**Issue**: #7\n\n## Backlog\n\n| # | Task | Status | Department | Priority |\n|---|---|---|---|---|\n| F1-01 | A | blocked | AISA, AIWDA-03 | P0 |\n| F1-02 | B | Done | — | P2 |\n| F1-03 | C | maybe | Software | P3 |\n\n## Acceptance criteria\n\n- c1\n",
+  );
+  const phases = await readFullPlan(dir);
+  rmSync(dir, { recursive: true });
+  assert.deepEqual(
+    phases.map((p) => [p.id, p.file, p.detail?.title ?? null]),
+    [
+      ["F0", "00-old.md", "F0 — Old"],
+      ["F1", "01-new.md", "F1 — New"],
+      ["F2", "02-none.md", null],
+      ["F3", null, null],
+    ],
+  );
+  const [old, fresh] = phases.map((p) => p.detail?.tasks.map(({ id, priority, state, done, departments, agents }) => ({ id, priority, state, done, departments, agents })));
+  assert.deepEqual(old, [
+    { id: "F0-01", priority: "P1", state: "done", done: true, departments: [], agents: [] },
+    { id: "F0-02", priority: "P2", state: "todo", done: false, departments: [], agents: [] },
+  ]);
+  // Priority by header even when it is not the third column; an unknown state falls back to «Done», an unknown name is dropped.
+  assert.deepEqual(fresh, [
+    { id: "F1-01", priority: "P0", state: "blocked", done: false, departments: ["AISA", "AIWDA"], agents: ["AIWDA-03"] },
+    { id: "F1-02", priority: "P2", state: "done", done: true, departments: [], agents: [] },
+    { id: "F1-03", priority: "P3", state: "todo", done: false, departments: [], agents: [] },
+  ]);
+  assert.deepEqual(phases[1]!.detail!.criteria, ["c1"]);
+  assert.equal(phases[1]!.detail!.issue!.label, "#7");
 });
 
 test("a phase file that is a link outside the project is not read", () => {

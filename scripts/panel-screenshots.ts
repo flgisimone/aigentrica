@@ -65,25 +65,29 @@ const { chromium } = (await import(pathToFileURL(join(site, "node_modules", "pla
 function fixture(lang: Lang) {
   const it = lang === "it";
   const row = (id: string, task: string, priority: string) => `| ${id} | ${task} | ${priority} |`;
+  // F80: the phase in progress has the optional «Stato» and «Reparto» columns, the others the three of `init`.
+  const full = (id: string, task: string, state: [string, string], who: string, priority: string) => `| ${id} | ${task} | ${state[it ? 0 : 1]} | ${who} | ${priority} |`;
   const tasks = it
     ? [
-        row("F1-01", "Schema dei prodotti e migrazione", "P1 — base del catalogo"),
-        row("F1-02", "Pagina del catalogo con le schede", "P1"),
-        row("F1-03", "Ricerca per nome e categoria", "P1"),
-        row("F1-04", "Filtri per prezzo e disponibilità", "P2"),
-        row("F1-05", "Pagina del prodotto", "P2"),
-        row("F1-06", "e2e del catalogo a 390 px", "P1 — obbligatoria"),
+        full("F1-01", "Schema dei prodotti e migrazione", ["fatta", "done"], "AISA-02", "P1 — base del catalogo"),
+        full("F1-02", "Pagina del catalogo con le schede", ["fatta", "done"], "AISA-05", "P1"),
+        full("F1-03", "Ricerca per nome e categoria", ["fatta", "done"], "AISA-05", "P1"),
+        full("F1-04", "Filtri per prezzo e disponibilità, con il conteggio (F1-UX-01)", ["in corso", "in progress"], "AISA-05, AIWDA-03", "P2"),
+        full("F1-05", "Pagina del prodotto", ["da fare", "to do"], "AISA", "P2"),
+        full("F1-06", "e2e del catalogo a 390 px", ["bloccata", "blocked"], "AISA-08", "P1 — obbligatoria"),
       ]
     : [
-        row("F1-01", "Product schema and migration", "P1 — base of the catalog"),
-        row("F1-02", "Catalog page with product cards", "P1"),
-        row("F1-03", "Search by name and category", "P1"),
-        row("F1-04", "Filters for price and availability", "P2"),
-        row("F1-05", "Product page", "P2"),
-        row("F1-06", "e2e of the catalog at 390 px", "P1 — required"),
+        full("F1-01", "Product schema and migration", ["fatta", "done"], "AISA-02", "P1 — base of the catalog"),
+        full("F1-02", "Catalog page with product cards", ["fatta", "done"], "AISA-05", "P1"),
+        full("F1-03", "Search by name and category", ["fatta", "done"], "AISA-05", "P1"),
+        full("F1-04", "Filters for price and availability, with the count (F1-UX-01)", ["in corso", "in progress"], "AISA-05, AIWDA-03", "P2"),
+        full("F1-05", "Product page", ["da fare", "to do"], "AISA", "P2"),
+        full("F1-06", "e2e of the catalog at 390 px", ["bloccata", "blocked"], "AISA-08", "P1 — required"),
       ];
-  const phase = (title: string, goal: string, backlog: string[], extra = "") =>
-    `# ${title}\n\n**${it ? "Obiettivo" : "Goal"}**: ${goal}\n\n## Backlog\n\n| ID | ${it ? "Attività | Priorità" : "Task | Priority"} |\n|---|---|---|\n${backlog.join("\n")}\n${extra}`;
+  const header = (columns: boolean) =>
+    columns ? (it ? "| ID | Attività | Stato | Reparto | Priorità |\n|---|---|---|---|---|" : "| ID | Task | Status | Department | Priority |\n|---|---|---|---|---|") : `| ID | ${it ? "Attività | Priorità" : "Task | Priority"} |\n|---|---|---|`;
+  const phase = (title: string, goal: string, backlog: string[], extra = "", columns = false) =>
+    `# ${title}\n\n**${it ? "Obiettivo" : "Goal"}**: ${goal}\n\n## Backlog\n\n${header(columns)}\n${backlog.join("\n")}\n${extra}`;
   const name = it ? "negozio-online" : "online-shop";
   const [f0, f1, f2] = it ? ["00-base.md", "01-catalogo.md", "02-carrello.md"] : ["00-base.md", "01-catalog.md", "02-cart.md"];
   return {
@@ -102,6 +106,7 @@ function fixture(lang: Lang) {
         it
           ? "\n## Criteri di accettazione\n\n- La ricerca risponde in meno di 300 ms su 1000 prodotti.\n- Catalogo usabile da tastiera e a 390 px.\n\n## Fatto\n\n- **F1-01** Schema e migrazione.\n- **F1-02** Pagina del catalogo.\n- **F1-03** Ricerca.\n\n## Rilievi aperti\n\n- P2: AISA, la ricerca non ignora gli accenti («caffe» non trova «caffè»).\n- P3: le immagini dei prodotti non hanno ancora la versione per lo schermo piccolo.\n"
           : "\n## Acceptance criteria\n\n- Search answers in less than 300 ms on 1000 products.\n- Catalog usable by keyboard and at 390 px.\n\n## Done\n\n- **F1-01** Schema and migration.\n- **F1-02** Catalog page.\n- **F1-03** Search.\n\n## Open findings\n\n- P2: AISA, search does not ignore accents («cafe» does not find «café»).\n- P3: product images have no small screen version yet.\n",
+        true,
       ),
       [`plan/${f2}`]: phase(it ? "F2 — Carrello e ordine" : "F2 — Cart and order", it ? "un ordine in tre passi." : "an order in three steps.", [row("F2-01", it ? "Carrello" : "Cart", "P1")]),
       "audit/2026-11-20-catalogo/design-ux-designer.json": `${JSON.stringify(
@@ -128,15 +133,15 @@ function fixture(lang: Lang) {
     agents: it
       ? [
           ["AISA-01", "Apri la fase F1, catalogo dei prodotti"],
-          ["AISA-02", "Schema dei prodotti e ricerca"],
-          ["AISA-05", "Pagina del catalogo e ricerca"],
-          ["AIWDA-03", "Revisione del catalogo"],
+          ["AISA-02", "Schema dei prodotti e ricerca", "F1-01"],
+          ["AISA-05", "Filtri del catalogo con il conteggio", "F1-04"],
+          ["AIWDA-03", "Revisione dei filtri del catalogo", "F1-04"],
         ]
       : [
           ["AISA-01", "Open phase F1, product catalog"],
-          ["AISA-02", "Product schema and search"],
-          ["AISA-05", "Catalog page and search"],
-          ["AIWDA-03", "Catalog review"],
+          ["AISA-02", "Product schema and search", "F1-01"],
+          ["AISA-05", "Catalog filters with the count", "F1-04"],
+          ["AIWDA-03", "Review of the catalog filters", "F1-04"],
         ],
     report: it
       ? "Esito: fatto. Rilievi: nessuno nuovo, evidenza nei test. Domande aperte: nessuna."
@@ -263,8 +268,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
       const base = new URL(url).origin;
       writeSubagent(claudeProjectDir(project, env), f.subagent);
       if (!browser) {
-        for (const [i, [id, task]] of f.agents.entries()) {
-          await client.callTool({ name: "agent", arguments: { id, task } });
+        for (const [i, [id, task, taskId]] of f.agents.entries()) {
+          await client.callTool({ name: "agent", arguments: { id, task, ...(taskId ? { task_id: taskId } : {}) } });
           if (i < f.agents.length - 1) await client.callTool({ name: "report", arguments: { id, summary: f.report } });
         }
         void client.callTool({ name: "ask_user", arguments: f.question }, undefined, { timeout: 3_600_000 }).catch(() => {});
@@ -274,8 +279,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
       }
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: "dark", permissions: ["notifications"] });
       await page.goto(url);
-      for (const [i, [id, task]] of f.agents.entries()) {
-        await client.callTool({ name: "agent", arguments: { id, task } });
+      for (const [i, [id, task, taskId]] of f.agents.entries()) {
+        await client.callTool({ name: "agent", arguments: { id, task, ...(taskId ? { task_id: taskId } : {}) } });
         if (i < f.agents.length - 1) await client.callTool({ name: "report", arguments: { id, summary: f.report } });
       }
       // The question stays open: the client waits for it until it closes, and the page shows it in Session.
@@ -294,7 +299,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
         const height = Math.min(maxHeight, Math.ceil((await page.locator("body").boundingBox())?.height ?? maxHeight));
         await page.screenshot({ path: join(out, `pannello-${name}-${lang}.png`), clip: { x: 0, y: 0, width: 1280, height } });
       };
-      for (const name of ["overview", "activity", "agents", "plan", "findings", "quality", "usage", "system"] as const) {
+      for (const name of ["overview", "activity", "agents", "plan", "roadmap", "backlog", "kanban", "findings", "quality", "usage", "system"] as const) {
         // Agents opens on the catalog (F77): sorted by last call, the agents of the session come first.
         await view(name === "overview" ? "" : name === "agents" ? "agents/directory?sort=recent" : name);
         await save(name);

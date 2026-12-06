@@ -108,6 +108,40 @@ test("backlog without a Priority column (old phases): the priority is not checke
   assert.deepEqual(checkProject(root), []);
 });
 
+test("state and department columns (F80-01): allowed values, agents of the catalogue, «Stato» against «Fatto»", () => {
+  const backlog = [
+    "| # | Attività | Priorità | Stato | Reparto |",
+    "|---|---|---|---|---|",
+    "| F1-01 | A | P1 | fatta | AISA, AIWDA-03 |",
+    "| F1-02 | B | P2 | In corso | — |",
+    "| F1-07 | G | P2 | annullato | AICA |",
+    "| F1-03 | C | P2 | done | |",
+    "| F1-04 | D | P2 | quasi | AISA-99, Software |",
+    "| F1-05 | E | P3 | da fare | |",
+  ].join("\n");
+  const root = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
+    "plan/01-uno.md": `# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n${backlog}\n\n## Fatto\n\n- **F1-01** fatta.\n- **F1-05** fatta.\n`,
+  });
+  const issues = checkProject(root);
+  assert.deepEqual(
+    issues.map((i) => [i.kind, i.line, i.message]),
+    [
+      ["contradiction", 12, "l'attività F1-03 ha lo stato «done», ma non è in «Fatto»."],
+      ["error", 13, "attività F1-04: «quasi» non è uno stato (da fare, in corso, bloccata, in revisione, fatta, annullata)."],
+      ["error", 13, "attività F1-04: «AISA-99» non è una sigla di reparto né un id di agente del catalogo (AISA, AISA-02)."],
+      ["error", 13, "attività F1-04: «Software» non è una sigla di reparto né un id di agente del catalogo (AISA, AISA-02)."],
+      ["contradiction", 14, "l'attività F1-05 è in «Fatto», ma il suo stato è «da fare»."],
+    ],
+  );
+  // A «Fatto» written as prose, without ids in bold, is not compared with the column (F26 of this repository's plan).
+  const prose = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
+    "plan/01-uno.md": "# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| ID | Attività | Priorità | Stato |\n|---|---|---|---|\n| F1-01 | A | P1 | fatto |\n\n## Fatto\n\n- **Sito**: pagine nuove.\n",
+  });
+  assert.deepEqual(checkProject(prose), []);
+});
+
 test("malformed audit: broken JSON with the line when Node gives it, missing fields with the id, duplicate ids", () => {
   const root = project({
     "audit/a/rotto.json": '{\n  "agente": "AICA-02"\n  "rilievi": []\n}',

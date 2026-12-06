@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/toaster";
 import { getJson } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { callKey, toRate, type CatalogEntry, type FindingDetail, type PanelState } from "@/lib/model";
+import { callKey, toRate, type CatalogEntry, type FindingDetail, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
 
 const REFRESH_MS = 10_000;
 
@@ -152,4 +152,50 @@ export function useFindingDetail(source: string, id: string) {
     setAttempt((n) => n + 1);
   };
   return { loading: !current, detail: current?.detail ?? null, failed: current?.failed ?? false, reload };
+}
+
+// F80-02: the whole plan, shared by the Projects views and the inspector. It is read again only when plan/ changes
+// (`planAt` of the state moves) or on «Retry», never at every 10-second refresh.
+let planCache: { at: number; load: Promise<PlanPhase[] | null> } | null = null;
+function loadPlan(at: number, force: boolean): Promise<PlanPhase[] | null> {
+  if (force || planCache?.at !== at) {
+    const load = getJson<PlanPhase[]>("/api/plan");
+    planCache = { at, load };
+    void load.then((plan) => plan === null && planCache?.load === load && (planCache = null));
+  }
+  return planCache!.load;
+}
+
+/** Every phase with its file; `at` is the state's planAt, undefined while the state is not there (nothing is read). */
+export function usePlan(at: number | undefined) {
+  const [result, setResult] = useState<{ plan: PlanPhase[] | null; failed: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (at === undefined) return;
+    let live = true;
+    // A new read keeps the plan on screen until the answer: no flash of the loading rows.
+    void loadPlan(at, attempt > 0).then((plan) => live && setResult((before) => ({ plan: plan ?? before?.plan ?? null, failed: plan === null })));
+    return () => {
+      live = false;
+    };
+  }, [at, attempt]);
+  const reload = () => {
+    setResult(null);
+    setAttempt((n) => n + 1);
+  };
+  return { plan: result?.plan ?? null, loading: !result, failed: Boolean(result?.failed && !result.plan), reload };
+}
+
+/** The calls for a backlog task (F80-07), read when the inspector opens it and when the session's activity changes. */
+export function useTaskCalls(id: string, changed: unknown) {
+  const [result, setResult] = useState<{ id: string; calls: TaskCall[] | null } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void getJson<TaskCall[]>(`/api/task?${new URLSearchParams({ id })}`).then((calls) => live && setResult({ id, calls }));
+    return () => {
+      live = false;
+    };
+  }, [id, changed]);
+  const current = result?.id === id ? result : null;
+  return { loading: !current, calls: current?.calls ?? null };
 }

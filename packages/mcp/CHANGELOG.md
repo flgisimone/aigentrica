@@ -2,6 +2,11 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.17.1 — 2026-12-06
+
+### Changed
+- Lessons: the phase index (`learn/phases.md`) lists F79, the study of writes from the panel, with no new concept. The panel stays read-only: writes to `plan/` are postponed until there is a real use case, and messages from the panel to the model are ruled out. No change to the server or the panel. F79.
+
 ## 1.17.0 — 2026-12-05
 
 ### Changed

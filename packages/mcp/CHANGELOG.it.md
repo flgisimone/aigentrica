@@ -2,6 +2,11 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.17.1 — 2026-12-06
+
+### Cambiato
+- Lezioni: l'indice delle fasi (`learn/phases.md`) elenca F79, lo studio delle scritture dal pannello, senza concetti nuovi. Il pannello resta in sola lettura: le scritture in `plan/` sono rinviate finché non c'è un caso d'uso reale e i messaggi dal pannello al modello sono esclusi. Nessuna modifica al server né al pannello. F79.
+
 ## 1.17.0 — 2026-12-05
 
 ### Cambiato

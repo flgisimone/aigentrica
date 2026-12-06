@@ -12,7 +12,7 @@ import { extname, join, relative, sep } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
 import { readResults } from "./eval.ts";
 import { MAX_DAYS, MAX_SESSIONS, shownHistoryPath, type History } from "./history.ts";
-import { readAuditFinding, readProject } from "./project.ts";
+import { readAuditFinding, readFullPlan, readProject } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import { MAX_COMMENT, notice, type SendResult } from "./ratings.ts";
 import { evalShareNotice, shareNotice, type EvalSharePayload, type SharePayload, type ShareResult } from "./share.ts";
@@ -50,6 +50,8 @@ export interface Activity {
   /** The department director (agent 01): it is marked in the panel's chain (F34-07). */
   director: boolean;
   task: string;
+  /** The backlog task given with the agent tool's task_id (F80-03), e.g. «F80-01»: absent when not given. */
+  taskId?: string;
   /** The report of the work done, from the report tool (F34): absent until the model sends it. */
   report?: string;
   /** When the report arrived (F76-06): the panel's activity stream orders reports by it. */
@@ -236,12 +238,18 @@ export function openBrowser(url: string): void {
  * plan/ it is false; symbolic links are not followed, as in the rest of the project reading.
  */
 export function planTouchedAfter(root: string, since: number): boolean {
+  return planChangedAt(root) > since;
+}
+
+/** The last change of a file in plan/ (ms), 0 without plan/: the page reads /api/plan again when it moves (F80-02). */
+export function planChangedAt(root: string): number {
   try {
-    return readdirSync(join(root, "plan"), { recursive: true, withFileTypes: true }).some(
-      (entry) => entry.isFile() && lstatSync(join(entry.parentPath, entry.name)).mtimeMs > since,
+    return Math.max(
+      0,
+      ...readdirSync(join(root, "plan"), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => lstatSync(join(entry.parentPath, entry.name)).mtimeMs),
     );
   } catch {
-    return false;
+    return 0;
   }
 }
 
@@ -315,9 +323,10 @@ export async function startPanel(
       const rating = ratings ? { notice: notice(), maxComment: MAX_COMMENT, rated } : null;
       const runs = await subagents();
       // activity keeps the last calls to agent, never emptied: empty means no agent since the server started.
-      const noAgent = activity.length === 0 && planTouchedAfter(root, startedAt);
+      const planAt = planChangedAt(root);
+      const noAgent = activity.length === 0 && planAt > startedAt;
       // F46-04: the server version, for the page header.
-      return send(res, 200, JSON.stringify({ project, questions, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION, history: historyState }), "application/json; charset=utf-8");
+      return send(res, 200, JSON.stringify({ project, questions, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt }), "application/json; charset=utf-8");
     }
     // F77-01: the catalogue for the directory, fixed while the server runs.
     if (req.method === "GET" && url.pathname === "/api/catalog") {
@@ -329,6 +338,18 @@ export async function startPanel(
       const detail = await readAuditFinding(root, url.searchParams.get("source") ?? "", url.searchParams.get("id") ?? "");
       if (!detail) return send(res, 404, T.panel.notFound);
       return send(res, 200, JSON.stringify(detail), "application/json; charset=utf-8");
+    }
+    // F80-02: every phase of the plan with its file, read only when a Projects view opens; nothing from the request.
+    if (req.method === "GET" && url.pathname === "/api/plan") {
+      return send(res, 200, JSON.stringify(await readFullPlan(root)), "application/json; charset=utf-8");
+    }
+    // F80-07: the calls for one backlog task, from the history (all sessions) or, without it, from this session. The id
+    // is only compared with the ones recorded.
+    if (req.method === "GET" && url.pathname === "/api/task") {
+      const id = (url.searchParams.get("id") ?? "").toUpperCase();
+      if (!/^F\d{1,4}-\d{1,4}$/.test(id)) return send(res, 404, T.panel.notFound);
+      const calls = history ? history.task(id) : activity.filter((a) => a.taskId === id).map((a) => ({ ...a, session: "", questions: [] }));
+      return send(res, 200, JSON.stringify(calls), "application/json; charset=utf-8");
     }
     // F82-04: the earlier sessions of this project, from the local history; one of them by id, compared with the listed
     // files and never used as a path (PRIV-HIST-09). Without history: no sessions.
@@ -471,8 +492,8 @@ export async function startPanel(
     },
     record(entry) {
       activity.unshift({ ...entry, time: new Date().toISOString() });
-      const { id, codeName, role, department, director, task } = entry;
-      history?.append({ type: "call", agent: { id, codeName, role, department, director }, task });
+      const { id, codeName, role, department, director, task, taskId } = entry;
+      history?.append({ type: "call", agent: { id, codeName, role, department, director }, task, ...(taskId ? { taskId } : {}) });
       activity.splice(0, activity.length, ...keepActivity(activity));
       changed();
     },

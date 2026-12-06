@@ -11,6 +11,8 @@ export interface Prefs {
   theme: Theme;
   collapsed: boolean;
   reduceMotion: boolean;
+  /** Sidebar groups the user closed (F80): the accordion keeps the others open. */
+  closedGroups: string[];
 }
 
 const KEY = "aigentrica.panel.prefs";
@@ -22,9 +24,10 @@ function read(): Omit<Prefs, "lang"> {
       theme: THEMES.includes(raw.theme as Theme) ? (raw.theme as Theme) : "system",
       collapsed: raw.collapsed === true,
       reduceMotion: raw.reduceMotion === true,
+      closedGroups: Array.isArray(raw.closedGroups) ? raw.closedGroups.filter((g): g is string => typeof g === "string") : [],
     };
   } catch {
-    return { theme: "system", collapsed: false, reduceMotion: false };
+    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [] };
   }
 }
 

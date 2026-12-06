@@ -13,7 +13,7 @@ const AGENT_NOT_FOUND = "Agent not found: use list_agents to see the ids.";
 
 /** The plan/ format (F58-06): in the directors' text and in the check description, not in the server instructions. */
 const PLAN_FORMAT =
-  "plan/ format: README.md with the «## Phases» table (Phase | File | Content | Status; ids F0, F1…; status to do, in progress or completed) and one NN-name.md file per phase with «**Goal**:», «## Backlog» as a table (# | Task | Priority; ids FN-NN) and «## Acceptance criteria».";
+  "plan/ format: README.md with the «## Phases» table (Phase | File | Content | Status; ids F0, F1…; status to do, in progress or completed) and one NN-name.md file per phase with «**Goal**:», «## Backlog» as a table (# | Task | Priority; ids FN-NN; optional columns Status: to do, in progress, blocked, in review, done, cancelled, and Department: acronyms or agent ids) and «## Acceptance criteria».";
 
 export const en: Texts = {
   locale: "en-GB",
@@ -54,7 +54,7 @@ export const en: Texts = {
       "Common rules and index come in full with the first agent of each department, then as a reference: after /compact or /clear, or if they are not in your context, call agent again with full_rules true. " +
       `Prompts are named after the agent id and the department, e.g. ${o.example}; the agent tool takes the id, e.g. ${o.exampleId}. ` +
       // F58-06: the plan/ format is in the directors' text and in the check description, not here.
-      "Work goes by phases in plan/; the directors and check give the format, use check after writing in plan/ or audit/. If plan/ is missing, offer to create it by reading the code. " +
+      "Work goes by phases in plan/; the directors and check give the format, use check after writing in plan/ or audit/. During a phase pass agent the backlog task_id (e.g. F3-02). If plan/ is missing, offer to create it by reading the code. " +
       "Planning is a session of its own: only plan/, user confirmation, then suggest /clear without developing. One phase per session; at its close suggest /clear." +
       // F39-04: what leaves the computer, for those working under a «nothing leaves» rule.
       " Data stays on the computer: " +
@@ -153,6 +153,8 @@ export const en: Texts = {
         "Returns the instructions of an agent (the department's common rules and the role file), to follow in order to work as that agent. " +
         "Common rules and library index come in full with the first agent of the department in the session, as a reference with the next ones, unless full_rules.",
       fullRules: "true: common rules and library index in full even if already sent in this session (after /compact or /clear, in a subagent or in a new context).",
+      taskId: "Optional: the id of the plan/ backlog task the agent works on (e.g. F3-02), so the panel links the call to the task.",
+      taskIdFormat: "Task id format: FN-NN, e.g. F3-02.",
       notFound: AGENT_NOT_FOUND,
     },
 
@@ -202,7 +204,7 @@ export const en: Texts = {
       title: "Format check of plan/ and audit/",
       description:
         "Checks without models the shape of the plan/ and audit/ files of the project folder: tables, required fields, unique ids, linked files that exist. " +
-        "It also reports contradictions (same finding with different values, finding closed without evidence, completed phase with P0 tasks without an outcome), with both locations. It changes nothing. " +
+        "It also reports contradictions (same finding with different values, finding closed without evidence, completed phase with P0 tasks without an outcome, task «Status» against «Done»), with both locations. It changes nothing. " +
         PLAN_FORMAT,
       unreadable: (why: string) => `Cannot read the project folder: ${why}`,
     },
@@ -580,6 +582,10 @@ export const en: Texts = {
     noBacklog: "the «## Backlog» section with its table (# | Task | Priority) is missing.",
     taskNoId: "backlog row without a task id.",
     taskPriority: (id: string) => `task ${id} has no P0–P3 priority.`,
+    taskState: (id: string, value: string) => `task ${id}: «${value}» is not a state (to do, in progress, blocked, in review, done, cancelled).`,
+    taskAssignee: (id: string, value: string) => `task ${id}: «${value}» is not a department acronym or an agent id of the catalogue (AISA, AISA-02).`,
+    stateDone: (id: string, state: string, inDone: boolean) =>
+      inDone ? `task ${id} is in «Done», but its state is «${state}».` : `task ${id} has the state «${state}», but it is not in «Done».`,
     duplicate: (id: string, first: number) => `id ${id} already appears on line ${first}.`,
     noChecks: (phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but it has no «Checks» section with the commands run and their outcome.`,
     checksNoOutcome: (phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but «Checks» has no command between backticks with its outcome (e.g. \`npm run verify\`: 120/120).`,

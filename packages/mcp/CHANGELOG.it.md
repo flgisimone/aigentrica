@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.18.0 — 2026-12-06
+
+### Nuovo
+- Pannello: tre viste nel gruppo Progetto. **Roadmap**: tutte le fasi del piano con stato, attività fatte sul totale (senza le annullate) e issue, in corso, da fare e completate. **Backlog**: tutte le attività di tutte le fasi in una tabella con fase, stato, reparto e priorità, ricerca e filtri nell'indirizzo. **Kanban**: le attività per stato, della fase in corso, di una fase o di tutto il progetto, a corsie per fase o reparto. In sola lettura: lo stato si cambia nel file del piano. Una rotta nuova di sola lettura, `/api/plan`, legge solo i file collegati dal README del piano, e solo quando si apre una vista di Progetto o il piano cambia. F80.
+- Pannello: un'attività del backlog di qualsiasi fase si apre nell'inspector con stato, priorità, reparto, criteri e rilievi aperti della fase, i rilievi che cita per id e le chiamate fatte per lei, da tutte le sessioni dello storico, ognuna con il resoconto e le domande poste nel frattempo (rotta `/api/task`). F80.
+- Tool `agent`: `task_id` facoltativo (`F3-02`), l'attività del backlog su cui lavora l'agente; se ne controlla solo il formato, si salva con la chiamata e nello storico delle sessioni. Le istruzioni del server chiedono di passarlo durante una fase. F80.
+- Formato del piano: colonne facoltative `Stato` (`Status`) e `Reparto` (`Department`) nel backlog, in qualsiasi posizione. `check` ne controlla i valori (uno stato dell'elenco, una sigla o un id di agente del catalogo) e segnala un'attività il cui stato non concorda con «Fatto» quando «Fatto» nomina le attività per id. Un backlog senza le colonne si legge come prima. F80.
+
+### Cambiato
+- Pannello: i gruppi della barra laterale si aprono e si chiudono come un accordion, ricordati nel browser; andando a una vista il suo gruppo si apre. F80.
+
 ## 1.17.1 — 2026-12-06
 
 ### Cambiato

@@ -3,7 +3,7 @@
 // reads the shared state: an SSE update re-renders it without closing it or moving the focus (F76-A11Y-03). Esc and the
 // close button replace the address without the parameter, and Base UI gives the focus back to the element that opened it.
 import { useRef } from "react";
-import { CopyButton, DeptTag, Failed, Inline, LoadingRows, PriorityBadge, StatusBadge } from "@/components/common";
+import { Assignees, CopyButton, DeptTag, Failed, Inline, LoadingRows, PriorityBadge, StateBadge, StatusBadge } from "@/components/common";
 import { QuestionForm, RateForm } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -13,22 +13,26 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { date, t, time, tokens } from "@/lib/i18n";
-import { useCatalog, useFindingDetail, useResource } from "@/hooks/use-panel";
+import { useCatalog, useFindingDetail, usePlan, useResource, useTaskCalls } from "@/hooks/use-panel";
 import {
   callsOf,
   chain,
+  citedFindings,
   dept,
   evalKey,
   findFinding,
   findingKey,
   isOrchestration,
   isPhaseSource,
+  planTasks,
+  progress,
   splitPriority,
   type Call,
   type CatalogEntry,
   type EvalResult,
   type Finding,
   type PanelState,
+  type PlanPhase,
 } from "@/lib/model";
 import { href, type Inspect } from "@/lib/route";
 import { cn } from "@/lib/utils";
@@ -175,11 +179,12 @@ function agentView(state: PanelState, target: Inspect, catalog: readonly Catalog
   };
 }
 
-function phaseView(state: PanelState, id: string): Shown | null {
+function phaseView(state: PanelState, id: string, plan: readonly PlanPhase[] | null): Shown | null {
   const phase = state.project.phases.find((p) => p.id === id);
   if (!phase) return null;
-  const open = state.project.openPhase?.id === id ? state.project.openPhase : null;
-  const done = open ? open.tasks.filter((x) => x.done).length : 0;
+  // Since F80 every phase has its file's detail from /api/plan; until it arrives, the open phase from the state.
+  const open = plan?.find((p) => p.id === id)?.detail ?? (state.project.openPhase?.id === id ? state.project.openPhase : null);
+  const { done, total } = progress(open?.tasks ?? []);
   return {
     title: open ? <Inline text={open.title} /> : phase.id,
     description: t.inspectorKinds.phase,
@@ -195,7 +200,18 @@ function phaseView(state: PanelState, id: string): Shown | null {
               <Inline text={open.goal} />
             </Field>
           )}
-          {open && open.tasks.length > 0 && <Field label={t.backlog}>{t.tasksProgress(done, open.tasks.length)}</Field>}
+          {total > 0 && <Field label={t.backlog}>{t.tasksProgress(done, total)}</Field>}
+          {open?.issue && (
+            <Field label={t.issue}>
+              {open.issue.url ? (
+                <a href={open.issue.url} target="_blank" rel="noreferrer">
+                  {t.issueLink(open.issue.label)}
+                </a>
+              ) : (
+                open.issue.label
+              )}
+            </Field>
+          )}
           {phase.file && (
             <Field label={t.file}>
               <span className="font-mono">plan/{phase.file}</span>
@@ -203,7 +219,10 @@ function phaseView(state: PanelState, id: string): Shown | null {
           )}
         </dl>
         <PhaseFindings state={state} phase={phase.id} />
-        <OpenIn to={href("plan")} view={t.views.plan} />
+        <div className="flex flex-wrap gap-2">
+          <OpenIn to={href("backlog", "", { phase: phase.id })} view={t.views.backlog} />
+          <OpenIn to={href("kanban", "", { phase: phase.id })} view={t.views.kanban} />
+        </div>
       </>
     ),
   };
@@ -242,27 +261,141 @@ export function PhaseFindings({ state, phase, max = 5 }: { state: PanelState; ph
   );
 }
 
-function taskView(state: PanelState, id: string): Shown | null {
-  const task = state.project.openPhase?.tasks.find((x) => x.id === id);
+/** The calls to agent with this task_id (F80-07), from the history or this session, with the questions asked meanwhile. */
+function TaskCalls({ state, id }: { state: PanelState; id: string }) {
+  // Read again when a call or a report arrives, not at every refresh of the state.
+  const changed = state.activity.map((a) => `${a.time}${a.reportedAt ?? ""}`).join();
+  const { loading, calls } = useTaskCalls(id, changed);
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="eyebrow">{t.taskCalls}</h3>
+      <p className="text-body-sm text-muted-foreground">{state.history.on ? t.taskCallsHint : t.taskCallsOff}</p>
+      {loading ? (
+        <LoadingRows rows={2} />
+      ) : !calls || calls.length === 0 ? (
+        <p className="text-body-md text-muted-foreground">{t.noTaskCalls}</p>
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {calls.map((c) => (
+            <li key={`${c.session}~${c.time}`} data-dept={dept(c)} className="flex flex-col gap-1.5 rounded-lg border p-3">
+              <p className="flex flex-wrap items-center gap-2 text-body-sm">
+                <DeptTag code={dept(c)} />
+                <span className="font-medium">{c.codeName}</span>
+                <time dateTime={c.time} className="font-mono text-muted-foreground">
+                  {date(c.time)} {time(c.time)}
+                </time>
+              </p>
+              {c.task && <p className="line-clamp-4 text-body-sm whitespace-pre-wrap break-words">{c.task}</p>}
+              {c.report ? <Text text={c.report} /> : <p className="text-body-sm text-muted-foreground">{t.noReport}</p>}
+              {c.questions.length > 0 && (
+                <details className="text-body-sm">
+                  <summary className="cursor-pointer text-muted-foreground">{t.callQuestions(c.questions.length)}</summary>
+                  <ul className="mt-2 flex flex-col gap-2">
+                    {c.questions.map((q) => (
+                      <li key={q.id}>
+                        <p>{q.question}</p>
+                        {q.answer && <p className="text-muted-foreground">{t.historyAnswer([q.answer.choices.join("; "), q.answer.note].filter(Boolean).join(" — "))}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function TaskAssignees({ task }: { task: Parameters<typeof Assignees>[0]["task"] }) {
+  const { inspectHref } = usePanelContext();
+  return <Assignees task={task} inspectHref={inspectHref} />;
+}
+
+/** The audit findings a task names by id, each opening its detail. */
+function CitedFindings({ cited, all }: { cited: Finding[]; all: readonly Finding[] }) {
+  const { inspectHref } = usePanelContext();
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="eyebrow">{t.citedFindings}</h3>
+      <ul className="flex flex-col gap-2">
+        {cited.map((f) => (
+          <li key={findingKey(f, all)} className="flex items-start gap-2 text-body-md">
+            <PriorityBadge priority={f.priority} />
+            <a href={inspectHref({ kind: "finding", id: findingKey(f, all) })} className="min-w-0 break-words">
+              <span className="font-mono">{f.id}</span> <Inline text={f.title} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * A backlog task of any phase (F80-07): state, priority, phase, department, the phase's criteria, the findings it cites
+ * and those of its phase, and the calls made for it. Before /api/plan arrives the open phase's tasks still show.
+ */
+function taskView(state: PanelState, id: string, plan: readonly PlanPhase[] | null): Shown | null {
+  const fromPlan = plan ? planTasks(plan).find((x) => x.id === id) : undefined;
+  const open = state.project.openPhase;
+  const fromOpen = open?.tasks.find((x) => x.id === id);
+  const task = fromPlan ?? (fromOpen && open ? { ...fromOpen, phase: open.id } : undefined);
   if (!task) return null;
   const [prio, reason] = splitPriority(task.priority);
+  const phase = plan?.find((p) => p.id === task.phase)?.detail ?? (open?.id === task.phase ? open : null);
+  const cited = citedFindings(task, state.project.findings);
   return {
     title: <span className="font-mono">{task.id}</span>,
     description: t.inspectorKinds.task,
+    header: (
+      <div className="flex flex-wrap items-center gap-2">
+        <StateBadge state={task.state} />
+        {/^P[0-3]$/.test(prio) && <PriorityBadge priority={prio} />}
+      </div>
+    ),
     body: (
       <>
         <Text text={task.task} />
         <dl className="flex flex-col gap-3">
-          <Field label={t.priority}>
-            <span className="flex flex-wrap items-center gap-2">
-              <PriorityBadge priority={prio} />
-              {reason}
-            </span>
+          {reason && (
+            <Field label={t.priority}>
+              <Inline text={reason} />
+            </Field>
+          )}
+          <Field label={t.departmentLabel}>
+            <TaskAssignees task={task} />
           </Field>
-          <Field label={t.statusLabel}>{task.done ? t.done : t.todo}</Field>
+          {phase?.issue && (
+            <Field label={t.phaseIssue}>
+              {phase.issue.url ? (
+                <a href={phase.issue.url} target="_blank" rel="noreferrer">
+                  {t.issueLink(phase.issue.label)}
+                </a>
+              ) : (
+                phase.issue.label
+              )}
+            </Field>
+          )}
         </dl>
-        <PhaseLink id={state.project.openPhase!.id} />
-        <OpenIn to={href("plan")} view={t.views.plan} />
+        <PhaseLink id={task.phase} />
+        {cited.length > 0 && <CitedFindings cited={cited} all={state.project.findings} />}
+        <TaskCalls state={state} id={task.id} />
+        {phase && phase.criteria.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h3 className="eyebrow">{t.criteria}</h3>
+            <ul className="list-disc space-y-1 pl-5 text-body-sm">
+              {phase.criteria.map((c) => (
+                <li key={c}>
+                  <Inline text={c} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <PhaseFindings state={state} phase={task.phase} />
+        <OpenIn to={href("kanban", "", { phase: task.phase })} view={t.views.kanban} />
       </>
     ),
   };
@@ -428,10 +561,10 @@ function evalView(id: string): Shown {
   };
 }
 
-function shown(state: PanelState, target: Inspect, catalog: readonly CatalogEntry[] | null): Shown | null {
+function shown(state: PanelState, target: Inspect, catalog: readonly CatalogEntry[] | null, plan: readonly PlanPhase[] | null): Shown | null {
   if (target.kind === "agent" || target.kind === "call") return agentView(state, target, catalog);
-  if (target.kind === "phase") return phaseView(state, target.id);
-  if (target.kind === "task") return taskView(state, target.id);
+  if (target.kind === "phase") return phaseView(state, target.id, plan);
+  if (target.kind === "task") return taskView(state, target.id, plan);
   if (target.kind === "eval") return evalView(target.id);
   return findingView(state, target.id);
 }
@@ -441,7 +574,9 @@ export function InspectorSheet() {
   // The title takes the focus when the Sheet opens: the first control may be the rating, at the bottom (F66-15).
   const title = useRef<HTMLHeadingElement>(null);
   const { catalog } = useCatalog();
-  const view = state && inspecting ? shown(state, inspecting, catalog) : null;
+  // F80: the whole plan only for a phase or a task; the Projects views share the same read.
+  const { plan } = usePlan(inspecting?.kind === "phase" || inspecting?.kind === "task" ? state?.planAt : undefined);
+  const view = state && inspecting ? shown(state, inspecting, catalog, plan) : null;
   return (
     <Sheet open={inspecting !== null} onOpenChange={(open) => !open && closeInspect()}>
       <SheetContent side="right" className="w-full gap-0 sm:max-w-xl" initialFocus={title}>

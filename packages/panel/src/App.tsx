@@ -15,10 +15,13 @@ import { setPrefs, usePrefs } from "@/lib/prefs";
 import type { View } from "@/lib/route";
 import { Activity } from "@/views/activity";
 import { Agents } from "@/views/agents";
+import { Backlog } from "@/views/backlog";
 import { Findings } from "@/views/findings";
+import { Kanban } from "@/views/kanban";
 import { Overview } from "@/views/overview";
 import { Plan } from "@/views/plan";
 import { Quality } from "@/views/quality";
+import { Roadmap } from "@/views/roadmap";
 import { System } from "@/views/system";
 import { Usage } from "@/views/usage";
 
@@ -27,6 +30,9 @@ const VIEW: Record<View, () => React.JSX.Element> = {
   activity: Activity,
   agents: Agents,
   plan: Plan,
+  roadmap: Roadmap,
+  backlog: Backlog,
+  kanban: Kanban,
   findings: Findings,
   usage: Usage,
   quality: Quality,

@@ -2,6 +2,17 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.18.0 — 2026-12-06
+
+### Added
+- Panel: three views in the Project group. **Roadmap**: every phase of the plan with its status, tasks done out of the total (cancelled ones left out) and issue, in progress, to do and completed. **Backlog**: every task of every phase in one table with phase, state, department and priority, search and filters in the address. **Kanban**: the tasks by state, of the phase in progress, of one phase or of the whole project, in lanes by phase or department. Read-only: the state changes in the plan file. A new read-only route, `/api/plan`, reads only the files the plan README links, and only when a Project view opens or the plan changes. F80.
+- Panel: a backlog task of any phase opens in the inspector with its state, priority, department, the phase's criteria and open findings, the findings it cites by id and the calls made for it, from every session of the history, each with its report and the questions asked meanwhile (route `/api/task`). F80.
+- `agent` tool: optional `task_id` (`F3-02`), the backlog task the agent works on; only its format is checked, it is saved with the call and in the session history. The server instructions ask to pass it during a phase. F80.
+- Plan format: optional `Status` (`Stato`) and `Department` (`Reparto`) columns in the backlog, in any position. `check` validates their values (a state of the list, an acronym or an agent id of the catalogue) and reports a task whose state disagrees with «Done» when «Done» names tasks by id. A backlog without them reads as before. F80.
+
+### Changed
+- Panel: the sidebar groups open and close as an accordion, remembered in the browser; going to a view opens its group. F80.
+
 ## 1.17.1 — 2026-12-06
 
 ### Changed

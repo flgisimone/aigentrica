@@ -18,11 +18,43 @@ export interface Phase {
   status: string;
 }
 
+/** The states of a backlog task (F80-01), from the optional «Stato» / «Status» column; the keys are the panel's. */
+// The masculine Italian forms are accepted too («fatto»: F26 of AIgentrica's own plan wrote it before F80).
+export const TASK_STATES = {
+  todo: ["da fare", "to do"],
+  inProgress: ["in corso", "in progress"],
+  blocked: ["bloccata", "bloccato", "blocked"],
+  inReview: ["in revisione", "in review"],
+  done: ["fatta", "fatto", "done"],
+  cancelled: ["annullata", "annullato", "cancelled"],
+} as const;
+export type TaskState = keyof typeof TASK_STATES;
+const STATE_KEYS = Object.keys(TASK_STATES) as TaskState[];
+
+/** The state written in a «Stato» cell, in either language; null if it is not one of TASK_STATES. */
+export const taskState = (cell: string): TaskState | null =>
+  STATE_KEYS.find((key) => (TASK_STATES[key] as readonly string[]).includes(cell.trim().toLowerCase())) ?? null;
+
+/** One entry of the optional «Reparto» / «Department» column (F80-01): a department acronym or an agent id. */
+export const ASSIGNEE = /^(AIBPD|AICA|AIPCA|AISA|AIWDA)(?:-(\d{2}))?$/;
+/** The entries of a «Reparto» cell, separated by commas; «—» or an empty cell is none. */
+export const assignees = (cell: string) => cell.split(",").map((part) => part.trim()).filter((part) => part !== "" && !/^[-—–]$/.test(part));
+
+/** The column of a backlog header, by name in either language; -1 if absent. */
+export const COLUMNS = { priority: /^(priorità|priority)$/i, state: /^(stato|status)$/i, department: /^(reparto|department)$/i } as const;
+
 export interface Task {
   id: string;
   task: string;
   priority: string;
+  /** true when the state is «done»: from the «Stato» column if the backlog has one, otherwise from «Fatto». */
   done: boolean;
+  /** Since F80: without the column, «done» or «todo» from «Fatto». */
+  state: TaskState;
+  /** Department acronyms of the «Reparto» column, with those of the agents named there; empty without the column. */
+  departments: string[];
+  /** Agent ids named in the «Reparto» column («AISA-02»). */
+  agents: string[];
 }
 
 /** The GitHub issue of a phase (F74): optional, the panel shows it as a link and never calls GitHub. */
@@ -130,11 +162,16 @@ export function section(markdown: string, heading: string | readonly string[]): 
 /** The cell separator: a «|» without the backslash, which in GFM keeps it in the cell (`it\\|en`). */
 export const CELL = /(?<!\\)\|/;
 
-/** The data rows of the first Markdown table among `lines`, without header and separator. */
-export function tableRows(lines: readonly string[]): string[][] {
-  const rows = lines.filter((line) => line.trim().startsWith("|"));
-  return rows.slice(2).map((row) => row.trim().replace(/^\||\|$/g, "").split(CELL).map((cell) => cell.replaceAll("\\|", "|").trim()));
+/** The first Markdown table among `lines`: header and data rows, without the separator. */
+export function table(lines: readonly string[]): { header: string[]; rows: string[][] } {
+  const rows = lines
+    .filter((line) => line.trim().startsWith("|"))
+    .map((row) => row.trim().replace(/^\||\|$/g, "").split(CELL).map((cell) => cell.replaceAll("\\|", "|").trim()));
+  return { header: rows[0] ?? [], rows: rows.slice(2) };
 }
+
+/** The data rows of the first Markdown table among `lines`, without header and separator. */
+export const tableRows = (lines: readonly string[]) => table(lines).rows;
 
 /** The top-level items of a bulleted list. */
 export function bullets(lines: readonly string[]): string[] {
@@ -191,12 +228,25 @@ function readOpenPhase(root: string, plan: string, phase: Phase): OpenPhase | nu
   const title = /^# (.+)$/m.exec(text)?.[1] ?? phase.id;
   const goal = /^\*\*(?:Obiettivo|Goal)\*\*:\s*(.+)$/m.exec(text)?.[1] ?? "";
   const done = (section(text, HEADINGS.done) ?? []).join("\n");
-  const tasks = tableRows(section(text, HEADINGS.backlog) ?? []).map(([id = "", task = "", priority = ""]) => ({
-    id,
-    task,
-    priority,
-    done: id !== "" && done.includes(`**${id}**`),
-  }));
+  const backlog = table(section(text, HEADINGS.backlog) ?? []);
+  // Priority by header, else the third column as before F80; «Stato» and «Reparto» only by header.
+  const at = (name: keyof typeof COLUMNS) => backlog.header.findIndex((h) => COLUMNS[name].test(h));
+  const [priorityAt, stateAt, departmentAt] = [at("priority") === -1 ? 2 : at("priority"), at("state"), at("department")];
+  const tasks = backlog.rows.map((cells): Task => {
+    const id = cells[0] ?? "";
+    const inDone = id !== "" && done.includes(`**${id}**`);
+    const state = (stateAt === -1 ? null : taskState(cells[stateAt] ?? "")) ?? (inDone ? "done" : "todo");
+    const named = departmentAt === -1 ? [] : assignees(cells[departmentAt] ?? "").map((a) => ASSIGNEE.exec(a)).filter((m) => m !== null);
+    return {
+      id,
+      task: cells[1] ?? "",
+      priority: cells[priorityAt] ?? "",
+      done: state === "done",
+      state,
+      departments: [...new Set(named.map((m) => m[1]!))],
+      agents: named.filter((m) => m[2]).map((m) => m[0]),
+    };
+  });
   return { id: phase.id, title, goal, issue: readIssue(text), status: phase.status, tasks, criteria: bullets(section(text, HEADINGS.criteria) ?? []) };
 }
 
@@ -412,6 +462,33 @@ export function readPlan(root: string): Omit<Project, "git" | "code" | "codeNoti
     findings: [...readPhaseFindings(root, plan, phases), ...readAuditFindings(root)],
     notice,
   };
+}
+
+/** A phase of the README with the content of its file (F80-02); `detail` is null without a readable file. */
+export interface PlanPhase extends Phase {
+  detail: OpenPhase | null;
+}
+
+/**
+ * The whole plan for the panel's Projects views (F80-02): every phase listed in the README with its file. Only the
+ * files the README links, inside plan/ (`readPhases` keeps only plain file names); nothing comes from the request.
+ */
+export async function readFullPlan(root: string): Promise<PlanPhase[]> {
+  const plan = join(root, "plan");
+  const phases = readPhases(root, plan, () => {});
+  const link = readCodeLink(root);
+  let repo: string | null | undefined;
+  const result: PlanPhase[] = [];
+  for (const phase of phases) {
+    const detail = readOpenPhase(root, plan, phase);
+    if (detail?.issue && !detail.issue.url) {
+      // One git call for the whole plan, and only if a phase has a «#12» issue.
+      if (repo === undefined) repo = await readGitHubRepo(link && "path" in link ? link.path : root);
+      if (repo) detail.issue.url = `${repo}/issues/${detail.issue.label.slice(1)}`;
+    }
+    result.push({ ...phase, detail });
+  }
+  return result;
 }
 
 export async function readProject(root: string): Promise<Project> {

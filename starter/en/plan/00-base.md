@@ -27,6 +27,8 @@
 | F0-06 | `.gitignore` completed with the stack's build folders; CI green on the first push | P2 |
 | F0-07 | `tokensave init` from the root, first commit of the phase on `develop` | P2 |
 
+<!-- Optional: the «Status» (to do, in progress, blocked, in review, done, cancelled) and «Department» (acronyms or agent ids, e.g. «AISA, AIWDA-03») columns, in any position; the panel shows them in Backlog and Kanban. -->
+
 ## Acceptance criteria
 
 - `npm run dev` starts the app without errors in the console.

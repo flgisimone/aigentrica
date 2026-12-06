@@ -6,9 +6,12 @@ import {
   ActivityIcon,
   BarChart3Icon,
   ClipboardListIcon,
+  KanbanIcon,
   LayoutDashboardIcon,
   ListChecksIcon,
+  ListTodoIcon,
   LoaderIcon,
+  MilestoneIcon,
   MoonIcon,
   Settings2Icon,
   StarIcon,
@@ -18,12 +21,13 @@ import {
   WifiOffIcon,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark, Inline, Wordmark } from "@/components/common";
 import { PaletteButton } from "@/components/palette-button";
 import { usePanelContext } from "@/components/panel-context";
 import { ShareDialog } from "@/components/share-dialog";
 import { AttentionButton } from "@/components/sheets";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +36,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -52,6 +55,9 @@ const ICONS: Record<View, LucideIcon> = {
   activity: ActivityIcon,
   agents: UsersIcon,
   plan: ClipboardListIcon,
+  roadmap: MilestoneIcon,
+  backlog: ListTodoIcon,
+  kanban: KanbanIcon,
   findings: ListChecksIcon,
   usage: BarChart3Icon,
   quality: StarIcon,
@@ -137,19 +143,12 @@ function Connection({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function Nav() {
+function NavItems({ views }: { views: readonly View[] }) {
   const { route, state } = usePanelContext();
   const { setOpenMobile } = useSidebar();
   return (
-    <>
-      {GROUPS.map((group) => (
-        <SidebarGroup key={group.id} role="group" aria-labelledby={`nav-${group.id}`}>
-          <SidebarGroupLabel id={`nav-${group.id}`} className="eyebrow text-sidebar-foreground/80">
-            {t.navGroups[group.id]}
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {group.views.map((view) => {
+    <SidebarMenu>
+      {views.map((view) => {
                 const Icon = ICONS[view];
                 const n = badge(view, state);
                 const name = n > 0 ? t.badgeLabel(t.views[view], n) : t.views[view];
@@ -171,13 +170,57 @@ function Nav() {
                       </SidebarMenuBadge>
                     )}
                   </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+        );
+      })}
+    </SidebarMenu>
+  );
+}
+
+/**
+ * The groups open and close as an accordion (F80), remembered in this browser; arriving at a view opens its group. With
+ * the sidebar collapsed to icons every group stays open, since there is no label to open it with.
+ */
+function Nav() {
+  const { route } = usePanelContext();
+  const { state: sidebar, isMobile } = useSidebar();
+  const { closedGroups } = usePrefs();
+  const current = groupOf(route.view);
+  useEffect(() => {
+    if (closedGroups.includes(current)) setPrefs({ closedGroups: closedGroups.filter((g) => g !== current) });
+  }, [current, closedGroups]);
+  if (sidebar === "collapsed" && !isMobile) {
+    return GROUPS.map((group) => (
+      <SidebarGroup key={group.id} role="group" aria-label={t.navGroups[group.id]}>
+        <SidebarGroupContent>
+          <NavItems views={group.views} />
+        </SidebarGroupContent>
+      </SidebarGroup>
+    ));
+  }
+  return (
+    <Accordion
+      multiple
+      value={GROUPS.map((g) => g.id).filter((id) => !closedGroups.includes(id))}
+      onValueChange={(open) => setPrefs({ closedGroups: GROUPS.map((g) => g.id).filter((id) => !open.includes(id)) })}
+    >
+      {GROUPS.map((group) => (
+        <AccordionItem key={group.id} value={group.id} className="border-none">
+          <SidebarGroup role="group" aria-labelledby={`nav-${group.id}`} className="py-1">
+            <AccordionTrigger
+              id={`nav-${group.id}`}
+              className="eyebrow h-8 items-center rounded-md px-2 py-0 text-sidebar-foreground/80 hover:text-sidebar-foreground hover:no-underline"
+            >
+              {t.navGroups[group.id]}
+            </AccordionTrigger>
+            <AccordionContent className="pb-0 [&_a]:no-underline">
+              <SidebarGroupContent>
+                <NavItems views={group.views} />
+              </SidebarGroupContent>
+            </AccordionContent>
+          </SidebarGroup>
+        </AccordionItem>
       ))}
-    </>
+    </Accordion>
   );
 }
 

@@ -15,7 +15,7 @@ const AGENT_NOT_FOUND = "Agente non trovato: usa list_agents per vedere gli id."
 
 /** Il formato di plan/ (F58-06): nel testo dei direttori e nella descrizione di check, non nelle istruzioni del server. */
 const PLAN_FORMAT =
-  "Formato di plan/: README.md con la tabella «## Fasi» (Fase | File | Contenuto | Stato; id F0, F1…; stato da fare, in corso o completata) e un file NN-nome.md per fase con «**Obiettivo**:», «## Backlog» in tabella (# | Attività | Priorità; id FN-NN) e «## Criteri di accettazione».";
+  "Formato di plan/: README.md con la tabella «## Fasi» (Fase | File | Contenuto | Stato; id F0, F1…; stato da fare, in corso o completata) e un file NN-nome.md per fase con «**Obiettivo**:», «## Backlog» in tabella (# | Attività | Priorità; id FN-NN; facoltative le colonne Stato: da fare, in corso, bloccata, in revisione, fatta, annullata, e Reparto: sigle o id di agenti) e «## Criteri di accettazione».";
 
 export const it = {
   /** Locale per numeri e ore. */
@@ -57,7 +57,7 @@ export const it = {
       "Regole comuni e indice arrivano interi al primo agente di ogni reparto, poi come riferimento: dopo /compact o /clear, o se non li hai nel contesto, richiama agent con full_rules true. " +
       `I prompt hanno il nome dell'id dell'agente e del reparto, es. ${o.example}; il tool agent vuole l'id, es. ${o.exampleId}. ` +
       // F58-06: il formato di plan/ sta nel testo dei direttori e nella descrizione di check, non qui.
-      "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Se plan/ manca, proponi di crearlo leggendo il codice. " +
+      "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear." +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
       " I dati restano sul computer: " +
@@ -156,6 +156,8 @@ export const it = {
         "Restituisce le istruzioni di un agente (regole comuni del reparto e file di ruolo), da seguire per lavorare come quell'agente. " +
         "Regole comuni e indice della biblioteca arrivano interi al primo agente del reparto nella sessione, ai successivi come riferimento, salvo full_rules.",
       fullRules: "true: regole comuni e indice della biblioteca interi anche se già inviati in questa sessione (dopo /compact o /clear, in un subagent o in un contesto nuovo).",
+      taskId: "Facoltativo: l'id dell'attività del backlog di plan/ su cui lavora l'agente (es. F3-02), così il pannello collega la chiamata all'attività.",
+      taskIdFormat: "Formato dell'id dell'attività: FN-NN, es. F3-02.",
       notFound: AGENT_NOT_FOUND,
     },
 
@@ -205,7 +207,7 @@ export const it = {
       title: "Controllo del formato di plan/ e audit/",
       description:
         "Controlla senza modelli la forma dei file di plan/ e audit/ della cartella del progetto: tabelle, campi obbligatori, id univoci, file collegati che esistono. " +
-        "Segnala anche le contraddizioni (stesso rilievo con valori diversi, rilievo chiuso senza evidenza, fase completata con attività P0 senza esito), con entrambe le posizioni. Non modifica nulla. " +
+        "Segnala anche le contraddizioni (stesso rilievo con valori diversi, rilievo chiuso senza evidenza, fase completata con attività P0 senza esito, «Stato» dell'attività contro «Fatto»), con entrambe le posizioni. Non modifica nulla. " +
         PLAN_FORMAT,
       unreadable: (why: string) => `Non riesco a leggere la cartella del progetto: ${why}`,
     },
@@ -585,6 +587,10 @@ export const it = {
     noBacklog: "manca la sezione «## Backlog» con la tabella (# | Attività | Priorità).",
     taskNoId: "riga del backlog senza id dell'attività.",
     taskPriority: (id: string) => `l'attività ${id} non ha una priorità P0–P3.`,
+    taskState: (id: string, value: string) => `attività ${id}: «${value}» non è uno stato (da fare, in corso, bloccata, in revisione, fatta, annullata).`,
+    taskAssignee: (id: string, value: string) => `attività ${id}: «${value}» non è una sigla di reparto né un id di agente del catalogo (AISA, AISA-02).`,
+    stateDone: (id: string, state: string, inDone: boolean) =>
+      inDone ? `l'attività ${id} è in «Fatto», ma il suo stato è «${state}».` : `l'attività ${id} ha lo stato «${state}», ma non è in «Fatto».`,
     duplicate: (id: string, first: number) => `l'id ${id} compare già alla riga ${first}.`,
     noChecks: (phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma non ha la sezione «Verifiche» con i comandi eseguiti e il loro esito.`,
     checksNoOutcome: (phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma «Verifiche» non riporta un comando fra backtick con il suo esito (es. \`npm run verify\`: 120/120).`,

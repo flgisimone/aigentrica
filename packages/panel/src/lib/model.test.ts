@@ -37,8 +37,11 @@ import {
   type EvalResult,
   type Finding,
   type PanelState,
+  type PlanPhase,
+  type TaskState,
   type Question,
 } from "./model.ts";
+import { byState, citedFindings, filterTasks, lanes, phaseGroup, planTasks, progress } from "./model.ts";
 import { groupOf, href, parseHash, parseInspect, pick, withInspect, AGENT_TABS, GROUPS, VIEWS } from "./route.ts";
 
 const call = (id: string, minute: number, extra: Partial<Activity> = {}): Activity => ({
@@ -65,6 +68,7 @@ const state = (extra: Partial<PanelState> = {}): PanelState => ({
   noAgent: false,
   version: "1.9.0",
   history: { on: true, path: "~/.aigentrica/history/", days: 90, sessions: 50 },
+  planAt: 0,
   ...extra,
 });
 
@@ -325,4 +329,43 @@ test("eval series (F78-06): by case and agent, oldest first, last against the on
   assert.equal(evalShare(r("x", "c", "a", 0, 0)), null);
   assert.equal(evalKey(series[1]!.last), "2026-11-29T08:00:00Z~warehouse~AISA-01");
   assert.deepEqual(parseInspect(`eval:${evalKey(series[1]!.last)}`), { kind: "eval", id: "2026-11-29T08:00:00Z~warehouse~AISA-01" });
+});
+
+test("projects (F80): tasks of every phase, progress without cancelled, filters, Kanban columns and lanes, cited findings", () => {
+  const task = (id: string, state: TaskState, departments: string[] = [], agents: string[] = [], text = "x") => ({
+    id,
+    task: text,
+    priority: id.endsWith("1") ? "P1 — why" : "P2",
+    done: state === "done",
+    state,
+    departments,
+    agents,
+  });
+  const phase = (id: string, status: string, tasks: ReturnType<typeof task>[] | null): PlanPhase => ({
+    id,
+    file: tasks ? `${id}.md` : null,
+    summary: id,
+    status,
+    detail: tasks && { id, title: id, goal: "", issue: null, status, tasks, criteria: [] },
+  });
+  const plan = [
+    phase("F1", "completata (1.0.0)", [task("F1-01", "done"), task("F1-02", "cancelled")]),
+    phase("F2", "in corso", [task("F2-01", "blocked", ["AISA", "AIWDA"], ["AIWDA-03"], "filtri, vedi SEC-01 e non SEC-010"), task("F2-02", "todo")]),
+    phase("F3", "da fare", null),
+  ];
+  const all = planTasks(plan);
+  assert.deepEqual(all.map((x) => `${x.phase}:${x.id}`), ["F1:F1-01", "F1:F1-02", "F2:F2-01", "F2:F2-02"]);
+  assert.deepEqual(progress(plan[0]!.detail!.tasks), { done: 1, total: 1 }, "cancelled counts in neither");
+  assert.deepEqual(filterTasks(all, { prio: "P1" }).map((x) => x.id), ["F1-01", "F2-01"], "priority by its code, not the reason");
+  assert.deepEqual(filterTasks(all, { dept: "AIWDA", state: "blocked" }).map((x) => x.id), ["F2-01"]);
+  assert.deepEqual(filterTasks(all, { q: "aiwda-03" }).map((x) => x.id), ["F2-01"], "search finds agents");
+  assert.deepEqual(filterTasks(all, { phase: "F1" }).length, 2);
+  assert.deepEqual(byState(all).map((c) => [c.state, c.items.length]), [["todo", 1], ["inProgress", 0], ["blocked", 1], ["inReview", 0], ["done", 1], ["cancelled", 1]]);
+  assert.deepEqual(lanes(all, "phase").map((l) => [l.key, l.items.length]), [["F1", 2], ["F2", 2]]);
+  assert.deepEqual(lanes(all, "dept").map((l) => [l.key, l.items.length]), [["AISA", 1], ["AIWDA", 1], ["", 3]], "two departments, two lanes; none last");
+  assert.deepEqual(lanes(all, "").map((l) => l.items.length), [4]);
+  const finding = (id: string) => ({ id, title: id, priority: "P1", department: null, source: "a/b.json", status: null });
+  assert.deepEqual(citedFindings(all[2]!, [finding("SEC-01"), finding("SEC-1"), finding("")]).map((f) => f.id), ["SEC-01"], "whole ids only, phase findings never");
+  assert.deepEqual(plan.map((p) => phaseGroup(p, "F9")), ["completed", "open", "next"]);
+  assert.equal(phaseGroup({ id: "F3", status: "da fare" }, "F3"), "open", "the server's open phase");
 });

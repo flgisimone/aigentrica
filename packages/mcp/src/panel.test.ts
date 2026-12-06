@@ -290,6 +290,61 @@ test("session history (F82): events written, earlier sessions read with the cook
   }
 });
 
+test("plan and task routes (F80-02, F80-07): cookie only, every phase listed, task calls from the history with their questions", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-plan-")));
+  const home = mkdtempSync(join(tmpdir(), "aigentrica-panel-home-"));
+  after(() => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  });
+  mkdirSync(join(dir, "plan"));
+  writeFileSync(
+    join(dir, "plan", "README.md"),
+    "# Piano\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | [01-uno.md](01-uno.md) | Uno | completata |\n| F2 | [02-due.md](02-due.md) | Due, senza file | in corso |\n",
+  );
+  writeFileSync(join(dir, "plan", "01-uno.md"), "# F1 — Uno\n\n**Obiettivo**: x.\n\n## Backlog\n\n| # | Attività | Priorità |\n|---|---|---|\n| F1-01 | A | P1 |\n");
+  const agent = { id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false };
+  const history = openHistory(dir, home);
+  const panel = await startPanel(dir, undefined, undefined, undefined, [], history);
+  try {
+    const origin = new URL(panel.url).origin;
+    panel.record({ ...agent, task: "Prima", taskId: "F1-01" });
+    const asked = panel.ask(question, new AbortController().signal);
+    const cookie = await login(panel.url);
+    const get = (path: string) => call(`${origin}${path}`, { headers: { Cookie: cookie } });
+    const [q] = JSON.parse((await get("/api/state")).body).questions;
+    await call(`${origin}/api/answer`, { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ id: q.id, choices: ["B"], note: "" }) });
+    await asked;
+    panel.record({ ...agent, task: "Altro" });
+    await history.flush();
+
+    assert.equal((await call(`${origin}/api/plan`)).status, 403, "no cookie");
+    assert.equal((await call(`${origin}/api/task?id=F1-01`)).status, 403, "no cookie");
+    const plan = JSON.parse((await get("/api/plan")).body);
+    assert.deepEqual(plan.map((p: { id: string; detail: { tasks: { id: string }[] } | null }) => [p.id, p.detail?.tasks.map((x) => x.id) ?? null]), [
+      ["F1", ["F1-01"]],
+      ["F2", null],
+    ]);
+    const calls = JSON.parse((await get("/api/task?id=f1-01")).body);
+    assert.deepEqual(calls.map((c: { task: string; taskId: string; questions: { answer?: unknown }[] }) => [c.task, c.taskId, c.questions.map((x) => x.answer)]), [["Prima", "F1-01", [{ choices: ["B"], note: "" }]]]);
+    assert.deepEqual(JSON.parse((await get("/api/task?id=F9-09")).body), []);
+    assert.equal((await get("/api/task?id=../x")).status, 404);
+    assert.equal((await get("/api/task")).status, 404);
+  } finally {
+    await panel.close();
+  }
+  // Without history: only this session's calls, without questions.
+  const off = await startPanel(dir);
+  try {
+    off.record({ ...agent, task: "Senza storico", taskId: "F1-01" });
+    const cookie = await login(off.url);
+    const calls = JSON.parse((await call(`${new URL(off.url).origin}/api/task?id=F1-01`, { headers: { Cookie: cookie } })).body);
+    assert.deepEqual(calls.map((c: { task: string; questions: unknown[] }) => [c.task, c.questions]), [["Senza storico", []]]);
+  } finally {
+    await off.close();
+  }
+});
+
 test("format errors and contradictions reach the page in two lists (F44-06)", async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-check-")));
   after(() => rmSync(dir, { recursive: true, force: true }));
@@ -494,6 +549,13 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
     assert.deepEqual(received, [{ usageId, agentId: "AISA-02", rating: 5, comment: "Ottimo", publish: true, mcpVersion: VERSION }]);
     const again = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", rating: 1 } });
     assert.equal(again.isError, true, "already rated from the panel");
+
+    // F80-03: task_id is optional, only its format is checked, and it reaches the activity (upper case).
+    const wrong = await client.callTool({ name: "agent", arguments: { id: "aisa-02", task_id: "uno" } });
+    assert.equal(wrong.isError, true, "task_id in the wrong format");
+    assert.equal((await client.callTool({ name: "agent", arguments: { id: "aisa-02", task: "Con attività", task_id: "f99-01" } })).isError, undefined);
+    const linked = JSON.parse((await call(`${base}/api/state`, { headers: { Cookie: cookie } })).body).activity[0];
+    assert.deepEqual([linked.task, linked.taskId], ["Con attività", "F99-01"]);
   } finally {
     await client.close();
     endpoint.close();

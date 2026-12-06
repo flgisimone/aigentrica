@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { cellsOf } from "./cases.ts";
-import { HEADINGS, isClosedFinding, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readInside, section } from "./project.ts";
+import { loadCatalog } from "./catalog.ts";
+import { ASSIGNEE, assignees, COLUMNS, HEADINGS, isClosedFinding, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readInside, section, taskState } from "./project.ts";
 import { T } from "./texts/index.ts";
 
 export interface Issue {
@@ -58,6 +59,10 @@ function tableAt(lines: readonly string[], headings: readonly string[]): { heade
   return { header: rows[0]?.cells ?? [], rows: rows.slice(2) };
 }
 
+// The agent ids of the whole catalogue, read once and only when a backlog has the «Reparto» column.
+let ids: Set<string> | undefined;
+const agentIds = () => (ids ??= new Set(loadCatalog().flatMap((d) => d.agents.map((a) => a.id))));
+
 function checkPhaseFile(root: string, file: string, phase: { id: string; status: string; line: number }, issues: Issue[]) {
   const path = `plan/${file}`;
   let text: string;
@@ -82,8 +87,14 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   if (!backlog) return error(T.check.noBacklog);
   // The priority is found by header: some closed phases have «Repository» or «Ruoli» in its place (F28, F29), and
   // there is no priority to check there.
-  const priorityColumn = backlog.header.findIndex((h) => /^(priorità|priority)$/i.test(h));
+  const priorityColumn = backlog.header.findIndex((h) => COLUMNS.priority.test(h));
   const done = (section(text, HEADINGS.done) ?? []).join("\n");
+  // F80-01: optional columns, found by header; a backlog without them is checked as before.
+  const stateColumn = backlog.header.findIndex((h) => COLUMNS.state.test(h));
+  const departmentColumn = backlog.header.findIndex((h) => COLUMNS.department.test(h));
+  // «Stato» is compared with «Fatto» only when «Fatto» names tasks by id in bold: a «Fatto» written as prose (F26 of
+  // AIgentrica's plan) says nothing about each task, and the column alone counts.
+  const doneNamesTasks = backlog.rows.some(({ cells }) => cells[0] && done.includes(`**${cells[0]}**`));
   const seen = new Map<string, number>();
   for (const { line, cells } of backlog.rows) {
     const id = cells[0] ?? "";
@@ -96,8 +107,22 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
     if (first) error(T.check.duplicate(id, first), line);
     seen.set(id, line);
     if (priorityColumn !== -1 && !PRIORITY.test(priority)) error(T.check.taskPriority(id), line);
+    const inDone = done.includes(`**${id}**`);
+    if (stateColumn !== -1) {
+      const value = (cells[stateColumn] ?? "").trim();
+      const state = taskState(value);
+      if (!state) error(T.check.taskState(id, value), line);
+      // Contradiction (F80): «Stato» says done and the task is not in «Done», or the other way round.
+      else if (doneNamesTasks && (state === "done") !== inDone) issues.push({ file: path, line, message: T.check.stateDone(id, value, inDone), kind: "contradiction" });
+    }
+    if (departmentColumn !== -1) {
+      for (const value of assignees(cells[departmentColumn] ?? "")) {
+        const match = ASSIGNEE.exec(value);
+        if (!match || (match[2] && !agentIds().has(value))) error(T.check.taskAssignee(id, value), line);
+      }
+    }
     // Contradiction: the phase says it is completed and a P0 task has no outcome in «Done».
-    if (COMPLETED.has(phaseState(phase.status)) && /\bP0\b/.test(priority) && !done.includes(`**${id}**`)) {
+    if (COMPLETED.has(phaseState(phase.status)) && /\bP0\b/.test(priority) && !inDone) {
       issues.push({ file: path, line, message: T.check.openP0(id, phase.id, phase.line), kind: "contradiction" });
     }
   }

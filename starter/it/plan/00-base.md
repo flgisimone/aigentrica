@@ -27,6 +27,8 @@
 | F0-06 | `.gitignore` completato con le cartelle di build dello stack; CI verde al primo push | P2 |
 | F0-07 | `tokensave init` dalla root, primo commit della fase su `develop` | P2 |
 
+<!-- Facoltative: le colonne «Stato» (da fare, in corso, bloccata, in revisione, fatta, annullata) e «Reparto» (sigle o id di agenti, es. «AISA, AIWDA-03»), in qualsiasi posizione; il pannello le mostra in Backlog e Kanban. -->
+
 ## Criteri di accettazione
 
 - `npm run dev` avvia l'app senza errori in console.

@@ -2,14 +2,16 @@
 // the server's own (type-only imports), so the page reads exactly the format panel.ts writes.
 import type { EvalResult } from "../../../mcp/src/eval.ts";
 import type { PastQuestion, PastSession, SessionSummary } from "../../../mcp/src/history.ts";
+import type { PastQuestion as HistoryQuestion, TaskCall } from "../../../mcp/src/history.ts";
 import type { Activity, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
-import type { Challenge, Finding, FindingDetail, Phase, Project } from "../../../mcp/src/project.ts";
+import type { Challenge, Finding, FindingDetail, Phase, PlanPhase, Project, Task, TaskState } from "../../../mcp/src/project.ts";
 import type { SendResult } from "../../../mcp/src/ratings.ts";
 import type { ShareResult } from "../../../mcp/src/share.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
 export type { PastQuestion, PastSession, SessionSummary };
-export type { Activity, CatalogEntry, Challenge, EvalResult, Finding, FindingDetail, Phase, Question, SendResult, ShareResult, SubagentRun, Totals, UsageReport };
+export type { Activity, CatalogEntry, Challenge, EvalResult, Finding, FindingDetail, Phase, PlanPhase, Question, SendResult, ShareResult, SubagentRun, Task, TaskCall, TaskState, Totals, UsageReport };
+export type { HistoryQuestion };
 
 /** GET /api/state, as panel.ts writes it. */
 export interface PanelState {
@@ -25,6 +27,8 @@ export interface PanelState {
   version: string;
   /** F82: whether the local session history is on, where and for how long (PRIV-HIST-06). */
   history: HistoryState;
+  /** F80-02: the last change in plan/ (ms); the Projects views read /api/plan again when it moves. */
+  planAt: number;
 }
 
 export interface HistoryState {
@@ -456,4 +460,73 @@ export function evalSeries(results: readonly EvalResult[]): EvalSeries[] {
   return [...groups.entries()]
     .map(([key, runs]) => ({ key, runs, last: runs[runs.length - 1]!, previous: runs[runs.length - 2] }))
     .sort((a, b) => b.last.date.localeCompare(a.last.date));
+}
+
+// Projects (F80): roadmap, backlog and Kanban from /api/plan, read-only.
+
+/** The states of a backlog task in Kanban order (TASK_STATES of project.ts). */
+export const TASK_STATES = ["todo", "inProgress", "blocked", "inReview", "done", "cancelled"] as const satisfies readonly TaskState[];
+
+/** A backlog task with the phase it belongs to. */
+export interface PlanTask extends Task {
+  phase: string;
+}
+
+/** Every task of every phase, in plan order. */
+export const planTasks = (plan: readonly PlanPhase[]): PlanTask[] => plan.flatMap((p) => (p.detail?.tasks ?? []).map((task) => ({ ...task, phase: p.id })));
+
+/** Done tasks over the tasks that count: cancelled ones are left out of both. */
+export function progress(tasks: readonly Pick<Task, "state">[]): { done: number; total: number } {
+  const counted = tasks.filter((x) => x.state !== "cancelled");
+  return { done: counted.filter((x) => x.state === "done").length, total: counted.length };
+}
+
+export interface TaskFilter {
+  q: string;
+  phase: string;
+  state: string;
+  dept: string;
+  prio: string;
+}
+
+const taskMatches = (x: PlanTask, f: Partial<TaskFilter>) => {
+  const q = f.q?.trim().toLowerCase();
+  return (
+    (!f.phase || x.phase === f.phase) &&
+    (!f.state || x.state === f.state) &&
+    (!f.dept || x.departments.includes(f.dept)) &&
+    (!f.prio || splitPriority(x.priority)[0] === f.prio) &&
+    (!q || `${x.id} ${x.task} ${x.agents.join(" ")}`.toLowerCase().includes(q))
+  );
+};
+
+export const filterTasks = (tasks: readonly PlanTask[], f: Partial<TaskFilter>): PlanTask[] => tasks.filter((x) => taskMatches(x, f));
+
+/** Kanban columns: every state, in order, with its tasks (empty columns stay, so the board keeps its shape). */
+export const byState = (tasks: readonly PlanTask[]) => TASK_STATES.map((state) => ({ state, items: tasks.filter((x) => x.state === state) }));
+
+export const KANBAN_GROUPS = ["", "phase", "dept"] as const;
+
+/**
+ * Swimlanes of the Kanban (F80-06): by phase in plan order, or by department in catalogue order with the tasks without
+ * one last («»); a task with two departments is in both lanes.
+ */
+export function lanes(tasks: readonly PlanTask[], by: (typeof KANBAN_GROUPS)[number]): { key: string; items: PlanTask[] }[] {
+  if (by === "") return [{ key: "", items: [...tasks] }];
+  if (by === "phase") return [...new Set(tasks.map((x) => x.phase))].map((key) => ({ key, items: tasks.filter((x) => x.phase === key) }));
+  return [...DEPARTMENTS, ""]
+    .map((key) => ({ key, items: tasks.filter((x) => (key === "" ? x.departments.length === 0 : x.departments.includes(key))) }))
+    .filter((lane) => lane.items.length > 0);
+}
+
+/** The audit findings a task cites by id in its text («… SEC-PW-03 …»); phase findings have no id. */
+export const citedFindings = (task: Pick<Task, "task">, findings: readonly Finding[]): Finding[] =>
+  findings.filter((f) => f.id !== "" && new RegExp(`(^|[^\\w-])${f.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w-])`).test(task.task));
+
+export const PHASE_GROUPS = ["open", "next", "completed"] as const;
+
+/** Roadmap sections (F80-04): the phase in progress and those written «in corso», the completed ones, the rest. */
+export function phaseGroup(p: Pick<Phase, "id" | "status">, openId: string | undefined): (typeof PHASE_GROUPS)[number] {
+  if (isCompleted(p)) return "completed";
+  return p.id === openId || /^(in corso|in progress)\b/i.test(p.status) ? "open" : "next";
 }

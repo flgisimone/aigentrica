@@ -262,7 +262,7 @@ let current: string | undefined;
  * An agent was loaded: it records it in the panel (id, code name, role, department and the start of the task) and, if
  * another one was in use before, asks for that one's rating, as it has finished. Returns the form's outcome.
  */
-async function used({ department, agent }: Found, task: string | undefined): Promise<string | undefined> {
+async function used({ department, agent }: Found, task: string | undefined, taskId?: string): Promise<string | undefined> {
   const previous = current;
   current = agent.id;
   if (ratings && !ratings.isRated(agent.id) && canAsk()) {
@@ -278,6 +278,7 @@ async function used({ department, agent }: Found, task: string | undefined): Pro
     director: agent.number === 1,
     // The whole task (up to 20,000 characters, the TASK limit): the page shows the first line and the rest on request.
     task: (task ?? "").trim(),
+    ...(taskId ? { taskId: taskId.toUpperCase() } : {}),
   });
   if (!previous || previous === agent.id) return undefined;
   try {
@@ -414,6 +415,8 @@ const server = new McpServer(
 
 const TASK = z.string().max(20_000).optional().describe(T.server.task);
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
+/** The id of a backlog task (F80-03), as `init`'s plan writes it: «F3-02». */
+const TASK_ID = /^F\d{1,4}-\d{1,4}$/i;
 // Allowed id: an acronym of the whole catalogue (not only of the team, so outside the team is «not found») and two digits.
 const ID = new RegExp(`^(?:${full.map((d) => d.code).join("|")})-\\d{2}$`, "i");
 const AGENT_ID = z.string().regex(ID, T.server.agentIdFormat).describe(T.server.agentId);
@@ -601,14 +604,16 @@ server.registerTool(
       id: AGENT_ID,
       task: TASK,
       full_rules: z.boolean().optional().describe(T.server.agent.fullRules),
+      // F80-03: only the format is checked; an id the plan does not have still loads the agent.
+      task_id: z.string().regex(TASK_ID, T.server.agent.taskIdFormat).optional().describe(T.server.agent.taskId),
     },
     annotations: READ_ONLY,
   },
-  async ({ id, task, full_rules }) => {
+  async ({ id, task, full_rules, task_id }) => {
     const found = findAgent(catalog, id);
     if (!found) return { isError: true, content: [{ type: "text", text: T.server.agent.notFound }] };
     const setup = await firstCall();
-    const note = await used(found, task);
+    const note = await used(found, task, task_id);
     return remind({ content: [{ type: "text", text: agentText(found, task, agentOptions(found, full_rules ?? false)) }] }, setup, note);
   },
 );

@@ -41,6 +41,8 @@ const EventSchema = z.discriminatedUnion("type", [
     time,
     agent: z.strictObject({ id: z.string().max(20), codeName: z.string().max(200), role: z.string().max(200), department: z.string().max(200), director: z.boolean() }),
     task: z.string().max(20_000),
+    // F80-03: the backlog task of the call, optional so the files of 1.16–1.17 stay valid.
+    taskId: z.string().max(20).optional(),
   }),
   z.strictObject({ v: z.literal(1), type: z.literal("report"), time, id: z.string().max(20), report: z.string().max(4000) }),
   z.strictObject({
@@ -74,6 +76,29 @@ export interface PastSession {
   questions: PastQuestion[];
 }
 
+/** A call made for a backlog task (F80-07), with its session and the questions asked until the next call of that session. */
+export interface TaskCall extends Activity {
+  session: string;
+  questions: PastQuestion[];
+}
+// ponytail: the most recent 50 calls of a task; a task with more is not a case seen so far.
+const MAX_TASK_CALLS = 50;
+
+/** The calls with `taskId` in the sessions given (most recent first), each with the questions of its window. */
+export function taskCalls(sessions: readonly PastSession[], taskId: string): TaskCall[] {
+  return sessions
+    .flatMap((s) =>
+      s.activity.flatMap((call, i) => {
+        if (call.taskId !== taskId) return [];
+        // activity is the most recent first: the call before in the array is the next one in time.
+        const until = s.activity[i - 1]?.time;
+        const questions = s.questions.filter((q) => q.askedAt >= call.time && (until === undefined || q.askedAt < until));
+        return [{ ...call, session: s.id, questions }];
+      }),
+    )
+    .slice(0, MAX_TASK_CALLS);
+}
+
 export interface History {
   /** Appends an event to this session's file, in order; a failed write is ignored (PRIV-HIST-08). */
   append(event: NewEvent): void;
@@ -81,6 +106,8 @@ export interface History {
   sessions(): SessionSummary[];
   /** One earlier session; null if `id` is not among them (it is compared, never used as a path). */
   session(id: string): PastSession | null;
+  /** The calls for a backlog task in every session of the project, this one included (F80-07). */
+  task(taskId: string): TaskCall[];
   /** Resolves when the queued writes are done (tests). */
   flush(): Promise<void>;
 }
@@ -170,7 +197,10 @@ export function toSession(id: string, list: HistoryEvent[]): PastSession {
   const activity: Activity[] = [];
   const questions = new Map<string, PastQuestion>();
   for (const e of list) {
-    if (e.type === "call") activity.unshift({ time: e.time, id: e.agent.id, codeName: e.agent.codeName, role: e.agent.role, department: e.agent.department, director: e.agent.director, task: e.task });
+    if (e.type === "call") {
+      const { id, codeName, role, department, director } = e.agent;
+      activity.unshift({ time: e.time, id, codeName, role, department, director, task: e.task, ...(e.taskId ? { taskId: e.taskId } : {}) });
+    }
     else if (e.type === "report") {
       // As in the panel: the report goes to the last call of that agent.
       const call = activity.find((a) => a.id === e.id);
@@ -217,6 +247,12 @@ export function openHistory(root: string, home = homedir(), now = new Date()): H
     session(wanted) {
       const file = earlier().find((f) => f.id === wanted);
       return file ? toSession(file.id, readEvents(file.path)) : null;
+    },
+    task(taskId) {
+      return taskCalls(
+        sessionFiles(dir).map((f) => toSession(f.id, readEvents(f.path))),
+        taskId,
+      );
     },
     flush: () => queue,
   };

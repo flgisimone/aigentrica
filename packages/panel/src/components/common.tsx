@@ -1,5 +1,5 @@
 // Small pieces shared by the views (F66-13): states of a block, department and status badges, copy, Markdown text.
-import { CheckIcon, CircleDashedIcon, CircleDotIcon, CopyIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon } from "lucide-react";
+import { BanIcon, CheckIcon, CircleDashedIcon, CircleDotIcon, CircleIcon, CopyIcon, EyeIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Empty as ShadcnEmpty, EmptyDescription } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t } from "@/lib/i18n";
-import { inlineParts, type DirectoryStatus } from "@/lib/model";
+import { inlineParts, type DirectoryStatus, type Task, type TaskState } from "@/lib/model";
 import { cn } from "@/lib/utils";
 
 /** The name with the I in cyan (F55-UI-01, F66-UI-01): whole for screen readers, copy and search. */
@@ -254,5 +254,46 @@ export function Filter({
         ))}
       </ToggleGroup>
     </div>
+  );
+}
+
+const STATE_ICON: Record<TaskState, typeof CheckIcon> = {
+  todo: CircleIcon,
+  inProgress: CircleDotIcon,
+  blocked: BanIcon,
+  inReview: EyeIcon,
+  done: CheckIcon,
+  cancelled: XIcon,
+};
+
+/** The state of a backlog task (F80): text and icon, not only colour. */
+export function StateBadge({ state }: { state: TaskState }) {
+  const Icon = STATE_ICON[state];
+  const tone = state === "blocked" ? "border-warn/40 bg-warn/10 text-warn" : state === "done" ? "text-ok" : state === "inProgress" ? "border-primary/40 text-brand" : state === "cancelled" ? "text-muted-foreground line-through" : "";
+  return (
+    <Badge variant="outline" className={tone}>
+      <Icon aria-hidden />
+      {t.states[state]}
+    </Badge>
+  );
+}
+
+/** Who a task is for (F80): the agents named, each opening the inspector, then the departments without an agent. */
+export function Assignees({ task, inspectHref }: { task: Pick<Task, "departments" | "agents">; inspectHref: (target: { kind: "agent"; id: string }) => string }) {
+  const bare = task.departments.filter((d) => !task.agents.some((a) => a.startsWith(`${d}-`)));
+  if (task.agents.length === 0 && bare.length === 0) return <span className="text-muted-foreground">—</span>;
+  return (
+    // min-h-6: each agent link is a 24 px target, also when they wrap one under the other (WCAG 2.5.8).
+    <span className="flex flex-wrap items-center gap-x-2">
+      {task.agents.map((id) => (
+        <a key={id} href={inspectHref({ kind: "agent", id })} data-dept={id.split("-")[0]} className="inline-flex min-h-6 items-center gap-1.5 font-mono text-xs">
+          <span aria-hidden className="size-2 shrink-0 rounded-full bg-dept" />
+          {id}
+        </a>
+      ))}
+      {bare.map((d) => (
+        <DeptTag key={d} code={d} />
+      ))}
+    </span>
   );
 }

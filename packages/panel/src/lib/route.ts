@@ -2,15 +2,17 @@
 // The browser's back and forward work without the server, and an address can be copied. Since F76 the inspector is a
 // parameter of the view below it (F76-IA-03): «#/findings?prio=P1&inspect=finding:F66-IA-01».
 
-export const VIEWS = ["overview", "activity", "agents", "plan", "roadmap", "backlog", "kanban", "findings", "usage", "quality", "system"] as const;
+export const VIEWS = ["overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "usage", "quality", "system"] as const;
 export type View = (typeof VIEWS)[number];
 
 /**
- * Groups of the sidebar (F76-IA-01, F76-UXW-01): Cowork joins with F81, between Session and Project. Since F80 Roadmap,
- * Backlog and Kanban are views of their own in Project, and the groups open and close as an accordion.
+ * Groups of the sidebar (F76-IA-01, F76-UXW-01): Cowork (F81) between Session and Project, with the conversation and the
+ * decision log. Since F80 Roadmap, Backlog and Kanban are views of their own in Project, and the groups open and close
+ * as an accordion.
  */
 export const GROUPS = [
   { id: "session", views: ["overview", "activity", "agents"] },
+  { id: "cowork", views: ["conversation", "decisions"] },
   { id: "project", views: ["plan", "roadmap", "backlog", "kanban", "findings"] },
   { id: "insights", views: ["usage", "quality"] },
   { id: "system", views: ["system"] },
@@ -41,6 +43,8 @@ const PATHS: Record<View, string> = {
   overview: "",
   activity: "activity",
   agents: "agents",
+  conversation: "conversation",
+  decisions: "decisions",
   plan: "plan",
   roadmap: "roadmap",
   backlog: "backlog",

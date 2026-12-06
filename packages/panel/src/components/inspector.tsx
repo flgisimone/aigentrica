@@ -4,6 +4,7 @@
 // close button replace the address without the parameter, and Base UI gives the focus back to the element that opened it.
 import { useRef } from "react";
 import { Assignees, CopyButton, DeptTag, Failed, Inline, LoadingRows, PriorityBadge, StateBadge, StatusBadge } from "@/components/common";
+import { MessageList } from "@/components/conversation";
 import { QuestionForm, RateForm } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -12,12 +13,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { date, t, time, tokens } from "@/lib/i18n";
 import { useCatalog, useFindingDetail, usePlan, useResource, useTaskCalls } from "@/hooks/use-panel";
 import {
   callsOf,
   chain,
   citedFindings,
+  conversation,
   dept,
   evalKey,
   findFinding,
@@ -26,6 +29,7 @@ import {
   isPhaseSource,
   planTasks,
   progress,
+  sessionSource,
   splitPriority,
   type Call,
   type CatalogEntry,
@@ -136,6 +140,13 @@ function agentView(state: PanelState, target: Inspect, catalog: readonly Catalog
             ))}
           </section>
         )}
+        {/* F81-05: the agent's conversation in the session next to its last call (or the call opened from the address). */}
+        <Tabs defaultValue="call">
+          <TabsList className="mb-2">
+            <TabsTrigger value="call">{t.inspectorTabs.call}</TabsTrigger>
+            <TabsTrigger value="conversation">{t.inspectorTabs.conversation}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="call" className="flex flex-col gap-4">
         <section className="flex flex-col gap-1.5">
           <h3 className="eyebrow">{t.task}</h3>
           {main.task ? <Text text={main.task} /> : <p className="text-body-md text-muted-foreground">—</p>}
@@ -164,6 +175,12 @@ function agentView(state: PanelState, target: Inspect, catalog: readonly Catalog
             </AccordionItem>
           </Accordion>
         )}
+          </TabsContent>
+          <TabsContent value="conversation" className="flex flex-col gap-3">
+            <p className="text-body-sm text-muted-foreground">{t.agentConversationHint}</p>
+            <MessageList messages={conversation(sessionSource(state), { agent: main.id })} live sender={false} label={t.messagesOf(main.codeName)} empty={t.noMessages} />
+          </TabsContent>
+        </Tabs>
         {entry && <CatalogFields entry={entry} catalog={catalog!} />}
         {state.rating && (
           <>

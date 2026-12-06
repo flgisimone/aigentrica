@@ -12,7 +12,7 @@ import { extname, join, relative, sep } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
 import { readResults } from "./eval.ts";
 import { MAX_DAYS, MAX_SESSIONS, shownHistoryPath, type History } from "./history.ts";
-import { readAuditFinding, readFullPlan, readProject } from "./project.ts";
+import { readAuditFinding, readDecisions, readFullPlan, readProject } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import { MAX_COMMENT, notice, type SendResult } from "./ratings.ts";
 import { evalShareNotice, shareNotice, type EvalSharePayload, type SharePayload, type ShareResult } from "./share.ts";
@@ -39,6 +39,12 @@ export interface Question extends QuestionInput {
 export interface Answer {
   choices: string[];
   note: string;
+}
+
+/** A question of this session with its answer (F81-01): resolved questions stay, with the same limit as the calls. */
+export interface AnsweredQuestion extends Question {
+  answer: Answer;
+  answeredAt: string;
 }
 
 export interface Activity {
@@ -269,6 +275,7 @@ export async function startPanel(
   const pages = pageFiles(join(import.meta.dirname, "page"));
   const pending = new Map<string, { question: Question; resolve: (answer: Answer) => void }>();
   const activity: Activity[] = [];
+  const answered: AnsweredQuestion[] = [];
   const startedAt = Date.now();
   const viewers = new Set<ServerResponse>();
   // F82, PRIV-HIST-06: the page always says whether the history is on, where and for how long.
@@ -326,7 +333,7 @@ export async function startPanel(
       const planAt = planChangedAt(root);
       const noAgent = activity.length === 0 && planAt > startedAt;
       // F46-04: the server version, for the page header.
-      return send(res, 200, JSON.stringify({ project, questions, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt }), "application/json; charset=utf-8");
+      return send(res, 200, JSON.stringify({ project, questions, answered, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt }), "application/json; charset=utf-8");
     }
     // F77-01: the catalogue for the directory, fixed while the server runs.
     if (req.method === "GET" && url.pathname === "/api/catalog") {
@@ -340,6 +347,10 @@ export async function startPanel(
       return send(res, 200, JSON.stringify(detail), "application/json; charset=utf-8");
     }
     // F80-02: every phase of the plan with its file, read only when a Projects view opens; nothing from the request.
+    // F81-02: the decision log, read when the Decisions view opens; only plan/README.md and the open phase's file.
+    if (req.method === "GET" && url.pathname === "/api/decisions") {
+      return send(res, 200, JSON.stringify(readDecisions(root)), "application/json; charset=utf-8");
+    }
     if (req.method === "GET" && url.pathname === "/api/plan") {
       return send(res, 200, JSON.stringify(await readFullPlan(root)), "application/json; charset=utf-8");
     }
@@ -483,6 +494,8 @@ export async function startPanel(
           question,
           resolve: (answer) => {
             history?.append({ type: "answer", qid: id, choices: answer.choices, note: answer.note });
+            answered.unshift({ ...question, answer, answeredAt: new Date().toISOString() });
+            answered.splice(MAX_ACTIVITY);
             done();
             resolve(answer);
           },

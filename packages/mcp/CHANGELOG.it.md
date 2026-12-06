@@ -2,6 +2,16 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.19.0 — 2026-12-06
+
+### Nuovo
+- Pannello: un gruppo **Cowork** con due viste. **Conversazione**: la sessione come conversazione, dalla più vecchia: il compito di ogni chiamata, il suo resoconto, le domande con la tua risposta e la nota e gli avvisi del pannello, ognuno con tipo, agente, ruolo e ora, collegato all'agente, all'attività del backlog data con `task_id` e alla sua fase; canali «Sessione» e uno per reparto usato, con i messaggi nuovi dall'ultima volta che hai guardato (contati nel browser), anche nella Ricerca; le sessioni precedenti dello storico si aprono nella stessa vista. **Decisioni**: la tabella «Decisioni» del README del piano con il suo stato (accettata, sostituita con il collegamento a quella che l'ha sostituita, o nessuno), le «Proposte da confermare» della fase in corso e le risposte date nella sessione, con ricerca e filtro per stato, da una rotta nuova di sola lettura, `/api/decisions`. In sola lettura: da qui si scrive solo la risposta a una domanda. F81.
+- Pannello: l'inspector di un agente ha la scheda «Conversazione» con i suoi compiti, i resoconti e le domande fatte mentre lavorava. F81.
+- Pannello: le domande con risposta restano nello stato della sessione con risposta, nota e ora (al più 100); lo storico delle sessioni tiene l'ora di ogni risposta. F81.
+
+### Corretto
+- Pannello: le schede inattive del tema chiaro raggiungono il contrasto AA. F81 (#140).
+
 ## 1.18.0 — 2026-12-06
 
 ### Nuovo

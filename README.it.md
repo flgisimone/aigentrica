@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.18.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.19.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -122,6 +122,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F77 | Agenti nel pannello: catalogo di tutti gli agenti con ricerca e filtri da una rotta di sola lettura, inspector anche per gli agenti mai chiamati, grafo dei passaggi fra chiamate consecutive al posto della mappa a corsie | completata (1.14.0) |
 | F78 | Piano, rilievi, consumo e valutazioni collegati nel pannello: rilievo nell'inspector con evidenza e raccomandazione da una rotta di sola lettura, ricerca e filtro per stato, rilievi e agenti nel piano, consumo a 7 giorni contro i 7 precedenti senza dollari, storico delle misure | completata (1.15.0) |
 | F80 | Progetti nel pannello: viste Roadmap, Backlog e Kanban da tutto il piano, in sola lettura, colonne facoltative «Stato» e «Reparto» nel backlog controllate da `check`, `task_id` facoltativo del tool `agent` con le chiamate di un'attività nell'inspector, gruppi della barra laterale ad accordion | completata (1.18.0) |
+| F81 | Cowork nel pannello: viste Conversazione (compiti, resoconti, domande e risposte, avvisi, per canale di reparto, con le sessioni precedenti dello storico) e Decisioni (tabella «Decisioni» del piano con lo stato e la sostituta, proposte della fase, risposte di sessione), scheda «Conversazione» nell'inspector dell'agente, in sola lettura | completata (1.19.0) |
 | F82 | Storico locale delle sessioni: chiamate, resoconti, domande e risposte restano in `~/.aigentrica/history/` per 90 giorni e 50 sessioni per progetto, «Sessioni precedenti» nel pannello, comando `history --clear`, `--no-history`; revisione privacy prima e dopo, nulla esce dal computer e nulla torna al modello | completata (1.16.0) |
 | F85 | Movimento e palette di Stitch nel pannello: transizione fra le viste, componenti che entrano e rispondono a hover e pressione, token di movimento comuni con il sito, tutto spento con il movimento ridotto; palette dei mockup di Stitch nei due temi con contrasto AA misurato | completata (1.17.0) |
 

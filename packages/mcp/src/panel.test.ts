@@ -271,6 +271,7 @@ test("session history (F82): events written, earlier sessions read with the cook
       const session = JSON.parse((await get(`/api/history/session?id=${sessions[0].id}`)).body);
       assert.deepEqual(session.activity.map((a: { task: string; report?: string }) => [a.task, a.report]), [["Disegna", "Fatto."]]);
       assert.deepEqual(session.questions[0].answer, { choices: ["B"], note: "" });
+      assert.ok(session.questions[0].answeredAt >= session.questions[0].askedAt);
       assert.equal((await get(`/api/history/session?id=../${sessions[0].id}`)).status, 404);
       assert.equal((await call(`${origin}/api/history/session?id=${sessions[0].id}`)).status, 403);
     } finally {
@@ -319,6 +320,8 @@ test("plan and task routes (F80-02, F80-07): cookie only, every phase listed, ta
     await history.flush();
 
     assert.equal((await call(`${origin}/api/plan`)).status, 403, "no cookie");
+    assert.equal((await call(`${origin}/api/decisions`)).status, 403, "no cookie");
+    assert.deepEqual(JSON.parse((await get("/api/decisions")).body), { decisions: [], proposals: null }, "no table, open phase without file");
     assert.equal((await call(`${origin}/api/task?id=F1-01`)).status, 403, "no cookie");
     const plan = JSON.parse((await get("/api/plan")).body);
     assert.deepEqual(plan.map((p: { id: string; detail: { tasks: { id: string }[] } | null }) => [p.id, p.detail?.tasks.map((x) => x.id) ?? null]), [
@@ -463,11 +466,20 @@ test("difese: token, cookie, Host, Origin, tipo e dimensione del corpo", async (
     assert.equal((await post(json, JSON.stringify({ id: waiting[0].id, choices: ["B"], note: "va bene" }))).status, 204);
     assert.deepEqual(await answered, { choices: ["B"], note: "va bene" });
     assert.equal((await post(json, JSON.stringify({ id: waiting[0].id, choices: ["B"] }))).status, 404, "una risposta sola");
+    // F81-01: the resolved question stays in the state with its answer, note and time.
+    const after = JSON.parse((await call(`${base}/api/state`, { headers: { Cookie: cookie } })).body);
+    assert.deepEqual(after.questions, []);
+    assert.equal(after.answered.length, 1);
+    assert.equal(after.answered[0].id, waiting[0].id);
+    assert.deepEqual(after.answered[0].answer, { choices: ["B"], note: "va bene" });
+    assert.ok(after.answered[0].answeredAt >= after.answered[0].askedAt);
 
     const dropped = panel.ask(question, controller.signal);
     controller.abort();
     await assert.rejects(dropped);
-    assert.deepEqual(JSON.parse((await call(`${base}/api/state`, { headers: { Cookie: cookie } })).body).questions, []);
+    const final = JSON.parse((await call(`${base}/api/state`, { headers: { Cookie: cookie } })).body);
+    assert.deepEqual(final.questions, []);
+    assert.equal(final.answered.length, 1, "a question withdrawn is not an answer");
   } finally {
     await panel.close();
   }

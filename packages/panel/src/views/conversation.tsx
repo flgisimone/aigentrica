@@ -1,0 +1,183 @@
+// Conversation (F81-03, F81-04): the session as cowork_channels of Stitch, adapted to what really happens. Channels are
+// «Session» and one per department used; the address carries the channel («#/conversation/AISA») and an earlier session
+// of the local history (F82, «?session=<id>»), read-only like everything here: no composer, no mentions (F79). The
+// count of new messages per channel is a memory of this browser, the last time each channel was shown.
+import { useEffect, useState } from "react";
+import { DeptTag, Empty, LoadingRows } from "@/components/common";
+import { MessageList } from "@/components/conversation";
+import { usePanelContext } from "@/components/panel-context";
+import { alertText, alertTitle } from "@/components/sheets";
+import { ViewHeader } from "@/components/shell";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { buttonVariants } from "@/components/ui/button";
+import { getJson } from "@/lib/api";
+import { date, t, time } from "@/lib/i18n";
+import { alerts, conversation, sessionSource, unreadCount, usedDepartments, type Alert, type PastSession, type SessionSummary } from "@/lib/model";
+import { href } from "@/lib/route";
+import { cn } from "@/lib/utils";
+
+const SEEN_KEY = "aigentrica.panel.seen";
+
+function readSeen(): Record<string, string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "{}") as unknown;
+    return raw && typeof raw === "object" ? (raw as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The channel name: «Session» or the department acronym. */
+const channelName = (channel: string) => channel || t.channelSession;
+
+function ChannelLink({ channel, active, unread, session }: { channel: string; active: boolean; unread: number; session: string }) {
+  return (
+    <a
+      href={href("conversation", channel, { session })}
+      aria-current={active ? "page" : undefined}
+      aria-label={t.channelName(channelName(channel), unread)}
+      className={cn(buttonVariants({ variant: active ? "secondary" : "ghost", size: "sm" }), "w-full justify-between")}
+    >
+      {channel ? <DeptTag code={channel} className="text-foreground" /> : <span># {t.channelSession}</span>}
+      {unread > 0 && (
+        <span aria-hidden data-slot="badge" className="rounded-full bg-primary px-1.5 font-mono text-xs text-primary-foreground tabular-nums">
+          {unread}
+        </span>
+      )}
+    </a>
+  );
+}
+
+function SystemMessages({ list }: { list: Alert[] }) {
+  if (list.length === 0) return null;
+  return (
+    <ul aria-label={t.systemSender} className="flex flex-col gap-2">
+      {list.map((a) => (
+        <li key={a.kind} data-slot="message" data-kind="system" className="flex max-w-3xl flex-col gap-1 rounded-lg border border-dashed px-3 py-2 text-body-sm">
+          <p className="flex flex-wrap items-center gap-x-3">
+            <span className="eyebrow">{t.systemSender}</span>
+            <span className="font-medium">{alertTitle(a)}</span>
+          </p>
+          {alertText(a) && <p className="text-muted-foreground">{alertText(a)}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Conversation() {
+  const { state, route } = usePanelContext();
+  const session = route.params.get("session") ?? "";
+  const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
+  const [past, setPast] = useState<{ id: string; data: PastSession | null } | null>(null);
+
+  useEffect(() => {
+    void getJson<SessionSummary[]>("/api/history").then((list) => setSessions(list ?? []));
+  }, []);
+  useEffect(() => {
+    if (!session) return;
+    let live = true;
+    void getJson<PastSession>(`/api/history/session?id=${encodeURIComponent(session)}`).then((data) => live && setPast({ id: session, data }));
+    return () => {
+      live = false;
+    };
+  }, [session]);
+
+  const pastData = session && past?.id === session ? past.data : undefined;
+  const source = session ? (pastData ?? null) : state ? sessionSource(state) : null;
+  const channels = ["", ...usedDepartments(source?.activity ?? [])];
+  const channel = channels.includes(route.sub) ? route.sub : "";
+  const messages = source ? conversation(source, { dept: channel }) : [];
+  const latest = messages[messages.length - 1]?.time ?? "";
+
+  // The channel shown in the current session is seen up to its latest message; the others count from their own time.
+  // localStorage is read at each render, which an update of the state brings anyway.
+  const seen = readSeen();
+  useEffect(() => {
+    const before = readSeen();
+    if (session || !latest || (before[channel] ?? "") >= latest) return;
+    localStorage.setItem(SEEN_KEY, JSON.stringify({ ...before, [channel]: latest }));
+  }, [session, channel, latest]);
+
+  const pastTitle = (s: SessionSummary) => t.pastSession(date(s.startedAt), time(s.startedAt), time(s.endedAt));
+  const shownSession = sessions?.find((s) => s.id === session);
+
+  return (
+    <>
+      <ViewHeader view="conversation">
+        <p className="max-w-3xl text-body-sm text-muted-foreground">{t.coworkNote}</p>
+      </ViewHeader>
+      <div className="grid gap-6 md:grid-cols-[13rem_1fr]">
+        <nav aria-label={t.channels} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <h2 className="eyebrow px-2">{t.channels}</h2>
+            <ul className="flex flex-col gap-0.5">
+              {channels.map((c) => (
+                <li key={c || "session"}>
+                  <ChannelLink
+                    channel={c}
+                    session={session}
+                    active={c === channel}
+                    unread={session || !state || c === channel ? 0 : unreadCount(conversation(sessionSource(state), { dept: c }), seen[c] ?? "")}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Accordion defaultValue={session ? ["past"] : []}>
+            <AccordionItem value="past" className="border-none">
+              <AccordionTrigger className="px-2 py-1 text-body-sm">{t.pastSessions}</AccordionTrigger>
+              <AccordionContent>
+                {sessions === null ? (
+                  <LoadingRows rows={2} />
+                ) : sessions.length === 0 ? (
+                  <p className="px-2 text-body-sm text-muted-foreground">{state?.history.on === false ? t.historyOffEmpty : t.noPastSessions}</p>
+                ) : (
+                  <ul className="flex flex-col gap-0.5">
+                    {sessions.map((s) => (
+                      <li key={s.id}>
+                        <a
+                          href={href("conversation", "", { session: s.id })}
+                          aria-current={s.id === session ? "page" : undefined}
+                          className={cn(buttonVariants({ variant: s.id === session ? "secondary" : "ghost", size: "sm" }), "h-auto w-full justify-start py-1 text-left whitespace-normal")}
+                        >
+                          {pastTitle(s)}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </nav>
+        <section aria-labelledby="conv-title" className="flex min-w-0 flex-col gap-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="conv-title" className="text-headline-md font-semibold">
+              {session ? (shownSession ? pastTitle(shownSession) : t.pastSessions) : t.currentSession} · {channelName(channel)}
+            </h2>
+            {session && (
+              <a href={href("conversation", channel)} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                {t.backToCurrent}
+              </a>
+            )}
+          </div>
+          {source === null ? (
+            session && pastData === null ? <Empty>{t.sessionUnreadable}</Empty> : <LoadingRows rows={5} />
+          ) : (
+            <>
+              <MessageList
+                messages={messages}
+                live={!session}
+                label={t.messagesOf(channelName(channel))}
+                empty={channel ? t.noMessagesChannel : t.noMessages}
+                showDay={Boolean(session)}
+              />
+              {!session && !channel && state && <SystemMessages list={alerts(state)} />}
+            </>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}

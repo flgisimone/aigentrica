@@ -69,6 +69,7 @@ export interface SessionSummary {
 }
 export interface PastQuestion extends Question {
   answer?: Answer;
+  answeredAt?: string;
 }
 export interface PastSession {
   id: string;
@@ -208,7 +209,7 @@ export function toSession(id: string, list: HistoryEvent[]): PastSession {
     } else if (e.type === "question") questions.set(e.qid, { id: e.qid, askedAt: e.time, header: e.header, question: e.question, options: e.options, multiple: e.multiple });
     else {
       const q = questions.get(e.qid);
-      if (q) q.answer = { choices: e.choices, note: e.note };
+      if (q) Object.assign(q, { answer: { choices: e.choices, note: e.note }, answeredAt: e.time });
     }
   }
   return { id, activity, questions: [...questions.values()] };

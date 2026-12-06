@@ -9,7 +9,7 @@ import { usePanelContext } from "@/components/panel-context";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { t } from "@/lib/i18n";
-import { chain, findingKey, latestByAgent, toRate, type PanelState } from "@/lib/model";
+import { chain, findingKey, latestByAgent, toRate, usedDepartments, type PanelState } from "@/lib/model";
 import { href, navigate, VIEWS, type Inspect } from "@/lib/route";
 
 interface Entry {
@@ -34,6 +34,13 @@ function groups(state: PanelState | null, ctx: ReturnType<typeof usePanelContext
     hint: `${a.role} · ${t.status[a.status]}`,
     run: inspect({ kind: "agent", id: a.id }),
   }));
+  // F81-04: the channels of the conversation, «Session» and one per department used.
+  const channels = ["", ...usedDepartments(state.activity)].map((c) => ({
+    value: `channel:${c || "session"}`,
+    label: `# ${c || t.channelSession}`,
+    hint: t.views.conversation,
+    run: go(href("conversation", c)),
+  }));
   const phases = state.project.phases.map((p) => ({ value: `phase:${p.id}`, label: p.id, hint: p.summary.replace(/[`*]/g, ""), run: inspect({ kind: "phase", id: p.id }) }));
   // F78: the key carries the source, so the same id in two audits opens the right one, and phase findings open too.
   const all = state.project.findings;
@@ -48,6 +55,7 @@ function groups(state: PanelState | null, ctx: ReturnType<typeof usePanelContext
   return [
     { value: t.searchGroups.action!, items: actions },
     { value: t.searchGroups.view!, items: views },
+    { value: t.searchGroups.channel!, items: channels },
     { value: t.searchGroups.agent!, items: agents },
     { value: t.searchGroups.phase!, items: phases },
     { value: t.searchGroups.finding!, items: findings },

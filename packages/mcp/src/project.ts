@@ -138,7 +138,17 @@ export const HEADINGS = {
   findings: ["Rilievi aperti", "Open findings"],
   retrospective: ["Retrospettiva", "Retrospective"],
   decisions: ["Decisioni", "Decisions"],
+  proposals: ["Proposte da confermare", "Proposte da confermare all'apertura", "Proposals to confirm", "Proposals to confirm at opening"],
 } as const;
+
+/** «sostituita da «Tema»» / «superseded by «Topic»» in the «Stato» column of the decisions (F72-03): group 1 is the topic. */
+export const SUPERSEDED = /^(?:sostituita da|superseded by)\s+(.+)$/i;
+const unquote = (text: string) => text.replace(/^[«"`]+|[»"`]+$/g, "").trim();
+/** The topic a decision status says it was superseded by, or undefined. */
+export const supersededBy = (status: string) => {
+  const target = SUPERSEDED.exec(status.trim())?.[1];
+  return target === undefined ? undefined : unquote(target);
+};
 
 /** Reads a text file under `root`, refusing symbolic links that lead out and files that are too large. */
 export function readInside(root: string, path: string): string {
@@ -462,6 +472,58 @@ export function readPlan(root: string): Omit<Project, "git" | "code" | "codeNoti
     findings: [...readPhaseFindings(root, plan, phases), ...readAuditFindings(root)],
     notice,
   };
+}
+
+/** A row of the «Decisioni» table (F81-02), with the status as written and its kind. */
+export interface Decision {
+  topic: string;
+  decision: string;
+  reason: string;
+  status: string;
+  /** accepted, superseded (with `supersededBy`) or other: an empty status or one the format does not name. */
+  state: "accepted" | "superseded" | "other";
+  supersededBy: string | null;
+}
+
+export interface DecisionLog {
+  decisions: Decision[];
+  /** The «Proposte da confermare» of the open phase, still to decide with the user; empty without an open phase. */
+  proposals: { phase: string; items: string[] } | null;
+}
+
+const ACCEPTED = /^(accettat[ao]|accepted)\b/i;
+
+/**
+ * The decision log for the panel (F81-02): the «Decisioni» table of plan/README.md, read by header like `check`
+ * (Tema | Decisione | Motivo | Stato, the status optional), and the proposals of the open phase. Only files the plan lists.
+ */
+export function readDecisions(root: string): DecisionLog {
+  const plan = join(root, "plan");
+  let readme = "";
+  try {
+    readme = readInside(root, join(plan, "README.md"));
+  } catch {
+    return { decisions: [], proposals: null };
+  }
+  const { header, rows } = table(section(readme, HEADINGS.decisions) ?? []);
+  const statusAt = header.findIndex((h) => /^(stato|status)$/i.test(h));
+  const decisions = rows.map((cells): Decision => {
+    const [topic = "", decision = "", reason = ""] = cells;
+    const status = statusAt === -1 ? "" : (cells[statusAt] ?? "");
+    const target = supersededBy(status);
+    return { topic, decision, reason, status, state: target !== undefined ? "superseded" : ACCEPTED.test(status) ? "accepted" : "other", supersededBy: target ?? null };
+  });
+  const open = readPhases(root, plan, () => {}).find((phase) => !CLOSED.has(phaseState(phase.status)));
+  let proposals: DecisionLog["proposals"] = null;
+  if (open?.file) {
+    try {
+      const items = bullets(section(readInside(root, join(plan, open.file)), HEADINGS.proposals) ?? []);
+      proposals = { phase: open.id, items };
+    } catch {
+      // An unreadable phase file leaves the proposals out, never the decisions.
+    }
+  }
+  return { decisions, proposals };
 }
 
 /** A phase of the README with the content of its file (F80-02); `detail` is null without a readable file. */

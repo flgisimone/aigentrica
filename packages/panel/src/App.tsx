@@ -16,6 +16,8 @@ import type { View } from "@/lib/route";
 import { Activity } from "@/views/activity";
 import { Agents } from "@/views/agents";
 import { Backlog } from "@/views/backlog";
+import { Conversation } from "@/views/conversation";
+import { Decisions } from "@/views/decisions";
 import { Findings } from "@/views/findings";
 import { Kanban } from "@/views/kanban";
 import { Overview } from "@/views/overview";
@@ -29,6 +31,8 @@ const VIEW: Record<View, () => React.JSX.Element> = {
   overview: Overview,
   activity: Activity,
   agents: Agents,
+  conversation: Conversation,
+  decisions: Decisions,
   plan: Plan,
   roadmap: Roadmap,
   backlog: Backlog,

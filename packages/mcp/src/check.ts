@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { cellsOf } from "./cases.ts";
 import { loadCatalog } from "./catalog.ts";
-import { ASSIGNEE, assignees, COLUMNS, HEADINGS, isClosedFinding, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readInside, section, taskState } from "./project.ts";
+import { ASSIGNEE, assignees, COLUMNS, HEADINGS, isClosedFinding, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readInside, section, supersededBy, taskState } from "./project.ts";
 import { T } from "./texts/index.ts";
 
 export interface Issue {
@@ -156,7 +156,6 @@ function checkRetrospective(text: string, lines: readonly string[], path: string
 }
 
 // F72-03: the optional «Stato»/«Status» column of the decisions; «sostituita da «Tema»» must name a topic of the table.
-const SUPERSEDED = /^(?:sostituita da|superseded by)\s+(.+)$/i;
 
 function checkDecisions(lines: readonly string[], issues: Issue[]) {
   const table = tableAt(lines, HEADINGS.decisions);
@@ -164,7 +163,7 @@ function checkDecisions(lines: readonly string[], issues: Issue[]) {
   if (!table || status === -1) return;
   const topics = new Set(table.rows.map(({ cells }) => cells[0] ?? ""));
   for (const { line, cells } of table.rows) {
-    const target = SUPERSEDED.exec(cells[status] ?? "")?.[1]?.replace(/^[«"`]+|[»"`]+$/g, "").trim();
+    const target = supersededBy(cells[status] ?? "");
     if (target !== undefined && !topics.has(target)) {
       issues.push({ file: "plan/README.md", line, message: T.check.supersededUnknown(cells[0] ?? "", target), kind: "error" });
     }

@@ -1,4 +1,4 @@
-// The shell (F66-04, F76-02): sidebar in groups (Session, Project, Insights, System; Cowork joins with F81), collapsible to
+// The shell (F66-04, F76-02): sidebar in groups (Session, Cowork since F81, Project, Insights, System), collapsible to
 // icons with the name in a tooltip, with project, phase in progress, folders and connection at the bottom; a top bar with
 // where you are, search (palette), language, theme, «Share the token totals» and attention, the same on the phone, where
 // the sidebar opens in a Sheet. A banner when the session is closed (F66-UX-05).
@@ -11,8 +11,10 @@ import {
   ListChecksIcon,
   ListTodoIcon,
   LoaderIcon,
+  MessagesSquareIcon,
   MilestoneIcon,
   MoonIcon,
+  ScaleIcon,
   Settings2Icon,
   StarIcon,
   SunIcon,
@@ -54,6 +56,8 @@ const ICONS: Record<View, LucideIcon> = {
   overview: LayoutDashboardIcon,
   activity: ActivityIcon,
   agents: UsersIcon,
+  conversation: MessagesSquareIcon,
+  decisions: ScaleIcon,
   plan: ClipboardListIcon,
   roadmap: MilestoneIcon,
   backlog: ListTodoIcon,

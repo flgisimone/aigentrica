@@ -42,6 +42,7 @@ import {
   type Question,
 } from "./model.ts";
 import { byState, citedFindings, filterTasks, lanes, phaseGroup, planTasks, progress } from "./model.ts";
+import { conversation, decisionRows, filterDecisions, sessionSource, unreadCount, usedDepartments, type AnsweredQuestion } from "./model.ts";
 import { groupOf, href, parseHash, parseInspect, pick, withInspect, AGENT_TABS, GROUPS, VIEWS } from "./route.ts";
 
 const call = (id: string, minute: number, extra: Partial<Activity> = {}): Activity => ({
@@ -61,6 +62,7 @@ const question: Question = { id: "q", askedAt: "", header: "", question: "?", op
 const state = (extra: Partial<PanelState> = {}): PanelState => ({
   project: { name: "p", git: null, code: null, codeNotice: null, phases: [], openPhase: null, findings: [], notice: null, problems: [], contradictions: [] },
   questions: [],
+  answered: [],
   activity,
   subagents: [],
   rating: { notice: "", maxComment: 1000, rated: [] },
@@ -368,4 +370,66 @@ test("projects (F80): tasks of every phase, progress without cancelled, filters,
   assert.deepEqual(citedFindings(all[2]!, [finding("SEC-01"), finding("SEC-1"), finding("")]).map((f) => f.id), ["SEC-01"], "whole ids only, phase findings never");
   assert.deepEqual(plan.map((p) => phaseGroup(p, "F9")), ["completed", "open", "next"]);
   assert.equal(phaseGroup({ id: "F3", status: "da fare" }, "F3"), "open", "the server's open phase");
+});
+
+test("cowork (F81): conversation oldest first, answers after their question, channels by department and agent, unread", () => {
+  const answered: AnsweredQuestion = { ...question, id: "a", askedAt: "2026-12-01T10:02:30.000Z", answer: { choices: ["B"], note: "ok" }, answeredAt: "2026-12-01T10:03:30.000Z" };
+  const open = { ...question, id: "o", askedAt: "2026-12-01T10:04:30.000Z" };
+  const src = sessionSource({
+    activity: [call("AIWDA-03", 4), call("AISA-02", 2, { report: "done", reportedAt: "2026-12-01T10:03:00.000Z" }), call("AISA-01", 1)],
+    questions: [open],
+    answered: [answered],
+  });
+  const all = conversation(src);
+  assert.deepEqual(
+    all.map((m) => [m.kind, m.call?.id ?? null, m.time.slice(11, 19)]),
+    [
+      ["task", "AISA-01", "10:01:00"],
+      ["task", "AISA-02", "10:02:00"],
+      ["question", "AISA-02", "10:02:30"],
+      ["report", "AISA-02", "10:03:00"],
+      ["answer", "AISA-02", "10:03:30"],
+      ["task", "AIWDA-03", "10:04:00"],
+      ["question", "AIWDA-03", "10:04:30"],
+    ],
+  );
+  assert.equal(new Set(all.map((m) => m.key)).size, all.length, "stable unique keys");
+  assert.deepEqual(conversation(src, { dept: "AIWDA" }).map((m) => m.kind), ["task", "question"]);
+  assert.deepEqual(conversation(src, { agent: "AISA-02" }).map((m) => m.kind), ["task", "question", "report", "answer"]);
+  assert.deepEqual(usedDepartments(activity), ["AISA", "AIWDA"], "catalogue order, only those used");
+  assert.equal(unreadCount(all, ""), all.length);
+  assert.equal(unreadCount(all, "2026-12-01T10:03:30.000Z"), 2);
+  // A past session: an unanswered question has no answer message.
+  assert.deepEqual(conversation({ activity: [], questions: [{ ...question, askedAt: "2026-12-01T09:00:00.000Z" }] }).map((m) => [m.kind, m.call]), [["question", undefined]]);
+});
+
+test("decision log (F81-06): proposals, README rows with the replacement linked, session answers, filters", () => {
+  const rows = decisionRows(
+    {
+      decisions: [
+        { topic: "Stack", decision: "Node", reason: "F0", status: "sostituita da «Runtime»", state: "superseded", supersededBy: "Runtime" },
+        { topic: "Runtime", decision: "Bun", reason: "F3", status: "accettata", state: "accepted", supersededBy: null },
+        { topic: "Old", decision: "x", reason: "", status: "superseded by «Missing»", state: "superseded", supersededBy: "Missing" },
+      ],
+      proposals: { phase: "F2", items: ["Nomi dei canali"] },
+    },
+    [{ ...question, id: "a", header: "Canali", question: "Quali?", askedAt: "t0", answer: { choices: ["Due voci"], note: "" }, answeredAt: "t1" }],
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.state, r.topic, r.replacedBy]),
+    [
+      ["proposed", "Nomi dei canali", null],
+      ["superseded", "Stack", "d1"],
+      ["accepted", "Runtime", null],
+      ["superseded", "Old", null],
+      ["answered", "Canali", null],
+    ],
+  );
+  assert.equal(rows[4]!.decision, "Due voci");
+  assert.equal(rows[0]!.phase, "F2");
+  assert.deepEqual(filterDecisions(rows, { state: "superseded" }).map((r) => r.topic), ["Stack", "Old"]);
+  assert.deepEqual(filterDecisions(rows, { q: "bun" }).map((r) => r.topic), ["Runtime"]);
+  assert.equal(groupOf("conversation"), "cowork");
+  assert.equal(parseHash("#/conversation/AISA").sub, "AISA");
+  assert.equal(parseHash("#/decisions?state=accepted").view, "decisions");
 });

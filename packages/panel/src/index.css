@@ -258,7 +258,7 @@
 
 /* Cards, metrics, rows, tab panels and the graph enter when they mount: on entering the view and for new rows, never on a
    refresh of the data, which keeps the same elements. «backwards» lets hover move them after the entrance. */
-#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"], [data-slot="tabs-content"]) {
+#content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"], [data-slot="tabs-content"], [data-slot="message"]) {
   animation: motion-item var(--duration-enter) var(--ease-enter) backwards;
 }
 #content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(2) { animation-delay: calc(var(--stagger) * 1); }

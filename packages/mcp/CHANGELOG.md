@@ -2,6 +2,16 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.19.0 — 2026-12-06
+
+### Added
+- Panel: a **Cowork** group with two views. **Conversation**: the session as a conversation, oldest first: the task of every call, its report, the questions with your answer and note, and the panel's notices, each with its kind, agent, role and time, linked to the agent, to the backlog task given with `task_id` and to its phase; channels «Session» and one per department used, with the new messages since you last looked (counted in the browser), also in Search; the earlier sessions of the history open in the same view. **Decisions**: the «Decisions» table of the plan README with its status (accepted, superseded with a link to the decision that replaced it, or none), the «Proposals to confirm» of the phase in progress and the answers given in the session, with search and a status filter, through a new read-only route, `/api/decisions`. Read-only: nothing is written from here but the answer to a question. F81.
+- Panel: an agent's inspector has a «Conversation» tab with its tasks, reports and the questions asked while it worked. F81.
+- Panel: the questions answered in the session stay in its state with the answer, the note and the time (at most 100); the session history keeps the time of each answer. F81.
+
+### Fixed
+- Panel: inactive tabs in the light theme reach AA contrast. F81 (#140).
+
 ## 1.18.0 — 2026-12-06
 
 ### Added

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject } from "./check.ts";
-import { readCodeLink, readFullPlan, readGit, readGitHubRepo, readPlan, readProject } from "./project.ts";
+import { readCodeLink, readDecisions, readFullPlan, readGit, readGitHubRepo, readPlan, readProject } from "./project.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-project-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-outside-")));
@@ -140,6 +140,32 @@ test("state and department (F80-01): read from the columns when present, from «
   ]);
   assert.deepEqual(phases[1]!.detail!.criteria, ["c1"]);
   assert.equal(phases[1]!.detail!.issue!.label, "#7");
+});
+
+test("decision log (F81-02): rows by header with their state and replacement, proposals of the open phase", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-decisions-")));
+  after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, "plan"));
+  assert.deepEqual(readDecisions(dir), { decisions: [], proposals: null }, "without plan/");
+  writeFileSync(
+    join(dir, "plan", "README.md"),
+    "# Piano\n\n## Decisioni\n\n| Tema | Decisione | Motivo | Stato |\n|---|---|---|---|\n| Stack | Node | F0 | sostituita da «Runtime» |\n| Runtime | Bun | F3 | accettata |\n| Test | x \\| y | | |\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | [01-uno.md](01-uno.md) | Uno | completata |\n| F2 | [02-due.md](02-due.md) | Due | da fare |\n",
+  );
+  writeFileSync(join(dir, "plan", "01-uno.md"), "# F1\n\n## Proposte da confermare\n\n- vecchia\n");
+  writeFileSync(join(dir, "plan", "02-due.md"), "# F2\n\n## Proposte da confermare all'apertura\n\n- Nomi dei canali\n- Limite\n\n## Backlog\n");
+  const log = readDecisions(dir);
+  assert.deepEqual(
+    log.decisions.map((d) => [d.topic, d.decision, d.state, d.supersededBy]),
+    [
+      ["Stack", "Node", "superseded", "Runtime"],
+      ["Runtime", "Bun", "accepted", null],
+      ["Test", "x | y", "other", null],
+    ],
+  );
+  assert.deepEqual(log.proposals, { phase: "F2", items: ["Nomi dei canali", "Limite"] });
+  // Without the «Stato» column every row is «other», with an empty status; English headings read the same.
+  writeFileSync(join(dir, "plan", "README.md"), "# Plan\n\n## Decisions\n\n| Topic | Decision | Reason |\n|---|---|---|\n| Stack | Node | F0 |\n");
+  assert.deepEqual(readDecisions(dir), { decisions: [{ topic: "Stack", decision: "Node", reason: "F0", status: "", state: "other", supersededBy: null }], proposals: null });
 });
 
 test("a phase file that is a link outside the project is not read", () => {

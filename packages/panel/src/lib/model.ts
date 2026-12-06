@@ -3,20 +3,22 @@
 import type { EvalResult } from "../../../mcp/src/eval.ts";
 import type { PastQuestion, PastSession, SessionSummary } from "../../../mcp/src/history.ts";
 import type { PastQuestion as HistoryQuestion, TaskCall } from "../../../mcp/src/history.ts";
-import type { Activity, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
-import type { Challenge, Finding, FindingDetail, Phase, PlanPhase, Project, Task, TaskState } from "../../../mcp/src/project.ts";
+import type { Activity, Answer, AnsweredQuestion, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
+import type { Challenge, Decision, DecisionLog, Finding, FindingDetail, Phase, PlanPhase, Project, Task, TaskState } from "../../../mcp/src/project.ts";
 import type { SendResult } from "../../../mcp/src/ratings.ts";
 import type { ShareResult } from "../../../mcp/src/share.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
 export type { PastQuestion, PastSession, SessionSummary };
-export type { Activity, CatalogEntry, Challenge, EvalResult, Finding, FindingDetail, Phase, PlanPhase, Question, SendResult, ShareResult, SubagentRun, Task, TaskCall, TaskState, Totals, UsageReport };
+export type { Activity, Answer, AnsweredQuestion, CatalogEntry, Decision, DecisionLog, Challenge, EvalResult, Finding, FindingDetail, Phase, PlanPhase, Question, SendResult, ShareResult, SubagentRun, Task, TaskCall, TaskState, Totals, UsageReport };
 export type { HistoryQuestion };
 
 /** GET /api/state, as panel.ts writes it. */
 export interface PanelState {
   project: Project & { problems: string[]; contradictions: string[] };
   questions: Question[];
+  /** F81-01: the questions of this session already answered, the most recent first (at most 100). */
+  answered: AnsweredQuestion[];
   /** The calls to `agent`, the most recent first. */
   activity: Activity[];
   subagents: SubagentRun[];
@@ -529,4 +531,117 @@ export const PHASE_GROUPS = ["open", "next", "completed"] as const;
 export function phaseGroup(p: Pick<Phase, "id" | "status">, openId: string | undefined): (typeof PHASE_GROUPS)[number] {
   if (isCompleted(p)) return "completed";
   return p.id === openId || /^(in corso|in progress)\b/i.test(p.status) ? "open" : "next";
+}
+
+// Cowork (F81): the session as a conversation and the decision log, read-only.
+
+/** A question with its answer when there is one: the current session's (open or answered) or a past session's. */
+export type ConvQuestion = Question & { answer?: Answer; answeredAt?: string };
+
+/** One message: the task of a call, its report, a question of ask_user, the user's answer. */
+export type MessageKind = "task" | "report" | "question" | "answer";
+export interface Message {
+  kind: MessageKind;
+  time: string;
+  key: string;
+  /** task and report: their call; question and answer: the call that came last before the question, if any. */
+  call?: Call | undefined;
+  question?: ConvQuestion;
+}
+
+/** A conversation from the calls and the questions; `dept` or `agent` keep the messages of a channel or of one agent. */
+export interface ConversationFilter {
+  dept?: string;
+  agent?: string;
+}
+
+/**
+ * The messages oldest first, as a conversation reads (F81-03): new ones arrive at the bottom, so nothing moves under the
+ * reader. A question and its answer belong to the agent of the last call before the question, as in `events`: the server
+ * does not record who asked.
+ */
+export function conversation(src: { activity: readonly Activity[]; questions: readonly ConvQuestion[] }, f: ConversationFilter = {}): Message[] {
+  const calls = chain(src.activity);
+  const list: Message[] = [];
+  for (const c of calls) {
+    list.push({ kind: "task", time: c.time, key: `task ${callKey(c)}`, call: c });
+    if (c.report) list.push({ kind: "report", time: c.reportedAt ?? c.time, key: `report ${callKey(c)}`, call: c });
+  }
+  for (const q of src.questions) {
+    const before = calls.filter((c) => c.time <= q.askedAt).pop();
+    list.push({ kind: "question", time: q.askedAt, key: `question ${q.id}`, question: q, call: before });
+    if (q.answer) list.push({ kind: "answer", time: q.answeredAt ?? q.askedAt, key: `answer ${q.id}`, question: q, call: before });
+  }
+  const rank: Record<MessageKind, number> = { task: 0, report: 1, question: 2, answer: 3 };
+  return list
+    .filter((m) => (!f.dept || (m.call && dept(m.call) === f.dept)) && (!f.agent || m.call?.id === f.agent))
+    .sort((a, b) => (a.time === b.time ? rank[a.kind] - rank[b.kind] : a.time < b.time ? -1 : 1));
+}
+
+/** The current session as a conversation source: open and answered questions together. */
+export const sessionSource = (state: Pick<PanelState, "activity" | "questions" | "answered">) => ({ activity: state.activity, questions: [...state.answered, ...state.questions] });
+
+/** The department channels (F81-04): one per department used in the session, in catalogue order. */
+export const usedDepartments = (activity: readonly Activity[]) => DEPARTMENTS.filter((d) => activity.some((a) => dept(a) === d));
+
+/** New messages since the channel was last seen (an ISO time, "" for never). */
+export const unreadCount = (messages: readonly Message[], seenAt: string) => messages.filter((m) => m.time > seenAt).length;
+
+/** A row of the decision log (F81-06): from the README, a proposal of the open phase, or an answer given in session. */
+export type DecisionState = "proposed" | "accepted" | "superseded" | "other" | "answered";
+export const DECISION_STATES = ["proposed", "accepted", "superseded", "answered", "other"] as const satisfies readonly DecisionState[];
+export interface DecisionRow {
+  key: string;
+  topic: string;
+  decision: string;
+  reason: string;
+  status: string;
+  state: DecisionState;
+  /** The key of the row that replaces this one, when the table names an existing topic. */
+  replacedBy: string | null;
+  /** The phase of a proposal, the time of an answer. */
+  phase?: string;
+  time?: string;
+}
+
+/** Proposals first (they wait for the user), then the README in its order, then the session answers, the latest first. */
+export function decisionRows(log: DecisionLog, answered: readonly AnsweredQuestion[]): DecisionRow[] {
+  // Keys by position (a topic can repeat and has spaces); a replacement leads to the first row with that topic.
+  const keyOf = new Map<string, string>();
+  log.decisions.forEach((d, i) => keyOf.has(d.topic) || keyOf.set(d.topic, `d${i}`));
+  const proposals: DecisionRow[] = (log.proposals?.items ?? []).map((item, i) => ({
+    key: `p${i}`,
+    topic: item,
+    decision: "",
+    reason: "",
+    status: "",
+    state: "proposed",
+    replacedBy: null,
+    phase: log.proposals!.phase,
+  }));
+  const plan: DecisionRow[] = log.decisions.map((d, i) => ({
+    key: `d${i}`,
+    topic: d.topic,
+    decision: d.decision,
+    reason: d.reason,
+    status: d.status,
+    state: d.state,
+    replacedBy: (d.supersededBy && keyOf.get(d.supersededBy)) ?? null,
+  }));
+  const session: DecisionRow[] = answered.map((q) => ({
+    key: `a${q.id}`,
+    topic: q.header,
+    decision: [q.answer.choices.join("; "), q.answer.note].filter(Boolean).join(" — "),
+    reason: q.question,
+    status: "",
+    state: "answered",
+    replacedBy: null,
+    time: q.answeredAt,
+  }));
+  return [...proposals, ...plan, ...session];
+}
+
+export function filterDecisions(rows: readonly DecisionRow[], f: { q?: string; state?: string }): DecisionRow[] {
+  const q = f.q?.trim().toLowerCase();
+  return rows.filter((r) => (!f.state || r.state === f.state) && (!q || `${r.topic} ${r.decision} ${r.reason} ${r.status}`.toLowerCase().includes(q)));
 }

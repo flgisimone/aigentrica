@@ -3,8 +3,9 @@
 // Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site] [--serve it|en]
 // With --serve (F66) it takes no screenshots: it prints the URL of the test project's panel and keeps it on until Ctrl-C,
 // for trying the page by hand or with `PANEL_URL=<url> npm run dev -w @aigentrica/panel`.
-// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, fifteen images per language (since F76 also Activity,
-// System, the light theme, the palette and the inspector; since F78 the inspector of a finding). Playwright and the installed
+// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, twenty images per language (since F76 also Activity,
+// System, the light theme, the palette and the inspector; since F78 the inspector of a finding; since F81 Conversation and
+// Decisions). Playwright and the installed
 // Chrome come from the site repository, as for its e2e: no extra dependency here.
 // Everything happens in temporary folders: HOME (AIgentrica configuration) and CLAUDE_CONFIG_DIR (fake session files)
 // are not the user's, and a fake `open` in the PATH stops the server from opening the browser.
@@ -96,16 +97,16 @@ function fixture(lang: Lang) {
     tasks,
     files: {
       "plan/README.md": it
-        ? `# Piano di ${name}\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F0 | [${f0}](${f0}) | Base tecnica | completata |\n| F1 | [${f1}](${f1}) | Catalogo dei prodotti | in corso |\n| F2 | [${f2}](${f2}) | Carrello e ordine | da fare |\n`
-        : `# Plan of ${name}\n\n## Phases\n\n| Phase | File | Content | Status |\n|---|---|---|---|\n| F0 | [${f0}](${f0}) | Technical base | completed |\n| F1 | [${f1}](${f1}) | Product catalog | in progress |\n| F2 | [${f2}](${f2}) | Cart and order | to do |\n`,
+        ? `# Piano di ${name}\n\n## Decisioni\n\n| Tema | Decisione | Motivo | Stato |\n|---|---|---|---|\n| Database | SQLite in un file | Un solo server, F0 | sostituita da «Database gestito» |\n| Database gestito | PostgreSQL gestito, con i backup del fornitore | Più istanze dal rilascio, F1 | accettata |\n| Immagini | Una dimensione sola per ora | Rinviate a F3 le versioni per schermo piccolo | accettata |\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F0 | [${f0}](${f0}) | Base tecnica | completata |\n| F1 | [${f1}](${f1}) | Catalogo dei prodotti | in corso |\n| F2 | [${f2}](${f2}) | Carrello e ordine | da fare |\n`
+        : `# Plan of ${name}\n\n## Decisions\n\n| Topic | Decision | Reason | Status |\n|---|---|---|---|\n| Database | SQLite in a file | One server, F0 | superseded by «Managed database» |\n| Managed database | Managed PostgreSQL, with the provider's backups | Several instances from the release, F1 | accepted |\n| Images | One size for now | Small screen versions postponed to F3 | accepted |\n\n## Phases\n\n| Phase | File | Content | Status |\n|---|---|---|---|\n| F0 | [${f0}](${f0}) | Technical base | completed |\n| F1 | [${f1}](${f1}) | Product catalog | in progress |\n| F2 | [${f2}](${f2}) | Cart and order | to do |\n`,
       [`plan/${f0}`]: phase(it ? "F0 — Base tecnica" : "F0 — Technical base", it ? "stack, test e CI pronti." : "stack, tests and CI ready.", [row("F0-01", it ? "Stack e struttura" : "Stack and structure", "P1")], `\n## ${it ? "Fatto" : "Done"}\n\n- **F0-01** ${it ? "fatto" : "done"}.\n`),
       [`plan/${f1}`]: phase(
         it ? "F1 — Catalogo dei prodotti" : "F1 — Product catalog",
         it ? "chi visita il negozio trova un prodotto in pochi secondi." : "a visitor finds a product in a few seconds.",
         tasks,
         it
-          ? "\n## Criteri di accettazione\n\n- La ricerca risponde in meno di 300 ms su 1000 prodotti.\n- Catalogo usabile da tastiera e a 390 px.\n\n## Fatto\n\n- **F1-01** Schema e migrazione.\n- **F1-02** Pagina del catalogo.\n- **F1-03** Ricerca.\n\n## Rilievi aperti\n\n- P2: AISA, la ricerca non ignora gli accenti («caffe» non trova «caffè»).\n- P3: le immagini dei prodotti non hanno ancora la versione per lo schermo piccolo.\n"
-          : "\n## Acceptance criteria\n\n- Search answers in less than 300 ms on 1000 products.\n- Catalog usable by keyboard and at 390 px.\n\n## Done\n\n- **F1-01** Schema and migration.\n- **F1-02** Catalog page.\n- **F1-03** Search.\n\n## Open findings\n\n- P2: AISA, search does not ignore accents («cafe» does not find «café»).\n- P3: product images have no small screen version yet.\n",
+          ? "\n## Proposte da confermare\n\n- Filtri nella barra laterale o sopra la griglia.\n\n## Criteri di accettazione\n\n- La ricerca risponde in meno di 300 ms su 1000 prodotti.\n- Catalogo usabile da tastiera e a 390 px.\n\n## Fatto\n\n- **F1-01** Schema e migrazione.\n- **F1-02** Pagina del catalogo.\n- **F1-03** Ricerca.\n\n## Rilievi aperti\n\n- P2: AISA, la ricerca non ignora gli accenti («caffe» non trova «caffè»).\n- P3: le immagini dei prodotti non hanno ancora la versione per lo schermo piccolo.\n"
+          : "\n## Proposals to confirm\n\n- Filters in the sidebar or above the grid.\n\n## Acceptance criteria\n\n- Search answers in less than 300 ms on 1000 products.\n- Catalog usable by keyboard and at 390 px.\n\n## Done\n\n- **F1-01** Schema and migration.\n- **F1-02** Catalog page.\n- **F1-03** Search.\n\n## Open findings\n\n- P2: AISA, search does not ignore accents («cafe» does not find «café»).\n- P3: product images have no small screen version yet.\n",
         true,
       ),
       [`plan/${f2}`]: phase(it ? "F2 — Carrello e ordine" : "F2 — Cart and order", it ? "un ordine in tre passi." : "an order in three steps.", [row("F2-01", it ? "Carrello" : "Cart", "P1")]),
@@ -299,7 +300,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
         const height = Math.min(maxHeight, Math.ceil((await page.locator("body").boundingBox())?.height ?? maxHeight));
         await page.screenshot({ path: join(out, `pannello-${name}-${lang}.png`), clip: { x: 0, y: 0, width: 1280, height } });
       };
-      for (const name of ["overview", "activity", "agents", "plan", "roadmap", "backlog", "kanban", "findings", "quality", "usage", "system"] as const) {
+      for (const name of ["overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "quality", "usage", "system"] as const) {
         // Agents opens on the catalog (F77): sorted by last call, the agents of the session come first.
         await view(name === "overview" ? "" : name === "agents" ? "agents/directory?sort=recent" : name);
         await save(name);

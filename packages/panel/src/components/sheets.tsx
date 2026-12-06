@@ -37,7 +37,7 @@ export function alertTitle(a: Alert): string {
   return t.alert[a.kind];
 }
 
-function alertText(a: Alert): string | undefined {
+export function alertText(a: Alert): string | undefined {
   if (a.kind === "agent") return t.alert.agentText;
   if (a.kind === "error") return t.alert.errorText;
   if (a.kind === "contradiction") return t.alert.contradictionText;

@@ -2,6 +2,13 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.20.0 — 2026-12-06
+
+### Nuovo
+- Comando `doctor`: controlla Node, una versione più recente (il controllo della versione già esistente, spento con `--no-update-check`), la registrazione in Claude Code, la configurazione e, in una cartella di progetto, `aigentrica.json`, la versione fissata in `.mcp.json`, le voci di promemoria, hook Stop e `permissions.ask` scritte da `init` e `check` di `plan/` e `audit/`; per ogni voce la causa e il comando che la risolve. Non scrive nulla; esce con 1 se c'è un problema, per la CI. F83.
+- Comando `status`: versione, lingua, pannello e storico, la fase aperta con le attività fatte sul totale, l'esito di `check` e l'ultima sessione salvata, senza scrivere né fare richieste. F83.
+- Comando `backup`: copia `~/.aigentrica/` (configurazione, risultati di `eval`, storico delle sessioni) in una cartella datata leggibile solo dall'utente; `backup --restore <cartella>` la riporta, e rifiuta se ci sono già dati salvo `--force`. Solo i file di AIgentrica, mai i collegamenti. F83.
+
 ## 1.19.0 — 2026-12-06
 
 ### Nuovo

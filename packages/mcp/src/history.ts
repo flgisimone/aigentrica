@@ -28,9 +28,9 @@ const DAY_MS = 86_400_000;
 
 /** The folder of a project: the first 32 hex digits of the SHA-256 of its real path (PRIV-HIST-02). */
 export const projectKey = (root: string) => createHash("sha256").update(root).digest("hex").slice(0, 32);
-const KEY = /^[0-9a-f]{32}$/;
+export const KEY = /^[0-9a-f]{32}$/;
 /** A session file: start time and a random part, e.g. 20261205T101500Z-1a2b3c4d.jsonl. */
-const SESSION = /^\d{8}T\d{6}Z-[0-9a-f]{8}$/;
+export const SESSION = /^\d{8}T\d{6}Z-[0-9a-f]{8}$/;
 
 // PRIV-HIST-03: only what the panel shows, with the limits of the tools; any other key makes the line invalid.
 const time = z.iso.datetime();
@@ -215,6 +215,17 @@ export function toSession(id: string, list: HistoryEvent[]): PastSession {
   return { id, activity, questions: [...questions.values()] };
 }
 
+function summaries(files: readonly { id: string; path: string }[]): SessionSummary[] {
+  return files.flatMap(({ id, path }) => {
+    const list = readEvents(path);
+    if (list.length === 0) return [];
+    return [{ id, startedAt: list[0]!.time, endedAt: list.at(-1)!.time, calls: list.filter((e) => e.type === "call").length, questions: list.filter((e) => e.type === "question").length }];
+  });
+}
+
+/** The saved sessions of the project in `root`, the most recent first, without pruning or writing (F83, `status`). */
+export const savedSessions = (root: string, home = homedir()): SessionSummary[] => summaries(sessionFiles(join(historyDir(home), projectKey(root))));
+
 /** Opens this session's history for the project in `root`: prunes, then writes a new file at the first event. */
 export function openHistory(root: string, home = homedir(), now = new Date()): History {
   pruneHistory(home, now.getTime());
@@ -238,13 +249,7 @@ export function openHistory(root: string, home = homedir(), now = new Date()): H
         })
         .catch(() => {});
     },
-    sessions() {
-      return earlier().flatMap(({ id, path }) => {
-        const list = readEvents(path);
-        if (list.length === 0) return [];
-        return [{ id, startedAt: list[0]!.time, endedAt: list.at(-1)!.time, calls: list.filter((e) => e.type === "call").length, questions: list.filter((e) => e.type === "question").length }];
-      });
-    },
+    sessions: () => summaries(earlier()),
     session(wanted) {
       const file = earlier().find((f) => f.id === wanted);
       return file ? toSession(file.id, readEvents(file.path)) : null;

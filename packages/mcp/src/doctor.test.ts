@@ -1,0 +1,156 @@
+// doctor and status (F83): a healthy project made from init's files, then broken one piece at a time, on a temporary
+// home with made-up data. No test touches the real ~/.aigentrica or ~/.claude.json, and none uses the network.
+import assert from "node:assert/strict";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { diagnose, doctorText, npxCommand, runDoctor, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
+import { historyDir, projectKey } from "./history.ts";
+import { projectFiles, STOP_COMMAND } from "./init.ts";
+import { VERSION } from "./prompt.ts";
+
+const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-doctor-")));
+after(() => rmSync(temp, { recursive: true, force: true }));
+let n = 0;
+
+/** A new home with AIgentrica registered and a valid configuration, and a project with init's plan and settings. */
+function place() {
+  const home = join(temp, `home${++n}`);
+  const root = join(temp, `project${n}`);
+  for (const [file, text] of projectFiles("Prova", root, "2026-12-06", "darwin", "it")) {
+    if (/^(plan\/|\.mcp\.json$|\.claude\/settings\.json$)/.test(file)) write(join(root, file), text);
+  }
+  write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx" } } }));
+  write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, lang: "it" }), 0o600);
+  return { home, root };
+}
+function write(path: string, text: string, mode = 0o644) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text, { mode });
+}
+const deps = (home: string, root: string, extra: Partial<DoctorDeps> = {}): DoctorDeps => ({
+  home, root, nodeVersion: "22.12.0", platform: process.platform, latest: VERSION, serverPath: "/x/_npx/1/node_modules/@aigentrica/mcp/dist/mcp/src/server.js", ...extra,
+});
+const bad = (checks: Check[]) => checks.filter((c) => c.level !== "ok");
+
+/** Captures stdout while `run` runs. */
+async function output(run: () => number | Promise<number>): Promise<{ code: number; text: string }> {
+  const write = process.stdout.write.bind(process.stdout);
+  let text = "";
+  process.stdout.write = ((chunk: string) => ((text += chunk), true)) as typeof process.stdout.write;
+  try {
+    return { code: await run(), text };
+  } finally {
+    process.stdout.write = write;
+  }
+}
+
+test("doctor: a project made by init reports no problems and no warnings", () => {
+  const { home, root } = place();
+  const checks = diagnose(deps(home, root));
+  assert.deepEqual(bad(checks), []);
+  assert.match(doctorText(checks), /Tutto a posto\.$/);
+});
+
+test("doctor: each missing piece is reported with the command that fixes it", () => {
+  const { home, root } = place();
+  write(join(root, ".claude", "settings.json"), JSON.stringify({ hooks: {}, permissions: { ask: ["Bash(git push:*)"] } }));
+  rmSync(join(home, ".claude.json"));
+  rmSync(join(root, ".mcp.json"));
+  const found = bad(diagnose(deps(home, root)));
+  const fixOf = (pattern: RegExp) => found.find((c) => pattern.test(c.text));
+  assert.deepEqual(fixOf(/non è registrato/), { level: "fail", text: fixOf(/non è registrato/)!.text, fix: npxCommand("add") });
+  assert.equal(fixOf(/promemoria/)?.fix, npxCommand("reminder"));
+  assert.equal(fixOf(/hook Stop/)?.fix, npxCommand("init --existing"));
+  assert.equal(fixOf(/regole di conferma/)?.level, "warn");
+  assert.match(fixOf(/regole di conferma/)!.text, /Bash\(git merge:\*\)/);
+  assert.doesNotMatch(fixOf(/regole di conferma/)!.text, /git push/, "only the missing rules");
+});
+
+test("doctor: an old Stop hook, an older pinned version and a newer release are warnings", () => {
+  const { home, root } = place();
+  write(join(root, ".claude", "settings.json"), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "npx -y --prefer-offline @aigentrica/mcp@1.0.0 check --hook" }] }] } }));
+  write(join(root, ".mcp.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx", args: ["-y", "@aigentrica/mcp@0.1.0"] } } }));
+  const found = bad(diagnose(deps(home, root, { latest: "999.0.0" })));
+  assert.ok(found.every((c) => c.level === "warn"));
+  assert.ok(found.some((c) => c.fix?.includes(STOP_COMMAND)));
+  assert.ok(found.some((c) => /0\.1\.0/.test(c.text) && c.fix === npxCommand("add --project")));
+  assert.ok(found.some((c) => /999\.0\.0/.test(c.text) && c.fix?.includes("@aigentrica/mcp@999.0.0")));
+});
+
+test("doctor: old Node, broken configuration, broken settings and check issues are problems", () => {
+  const { home, root } = place();
+  write(join(home, ".aigentrica", "config.json"), "{ not json", 0o600);
+  const config = diagnose(deps(home, root, { nodeVersion: "20.11.0" }));
+  assert.ok(config.some((c) => c.level === "fail" && /Node 20/.test(c.text)));
+  assert.ok(config.some((c) => c.level === "fail" && /config\.json non leggibile/.test(c.text)));
+
+  write(join(root, ".claude", "settings.json"), "[1, 2");
+  assert.ok(diagnose(deps(home, root)).some((c) => c.level === "fail" && /non è un JSON valido/.test(c.text)));
+
+  const other = place();
+  write(join(other.root, "plan", "README.md"), "# Piano\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F0 | [00-x.md](00-x.md) | x | da fare |\n");
+  const check = diagnose(deps(other.home, other.root)).find((c) => /^check/.test(c.text));
+  assert.equal(check?.level, "fail");
+  assert.equal(check?.fix, npxCommand("check"));
+});
+
+test("doctor: a configuration readable by others is a warning, but not on Windows", () => {
+  const { home, root } = place();
+  chmodSync(join(home, ".aigentrica", "config.json"), 0o644);
+  // On Windows the mode always reads 0o666: as if open, so the warning shows when the platform says darwin.
+  assert.ok(diagnose(deps(home, root, { platform: "darwin" })).some((c) => c.level === "warn" && c.fix?.startsWith("chmod 600")));
+  assert.deepEqual(bad(diagnose(deps(home, root, { platform: "win32" }))), []);
+});
+
+test("doctor: outside a project the project checks are skipped; the update check off or unanswered is not a warning", () => {
+  const { home } = place();
+  const empty = join(temp, `empty${n}`);
+  mkdirSync(empty);
+  const found = bad(diagnose(deps(home, empty, { latest: null })));
+  assert.equal(found.length, 1);
+  assert.equal(found[0]!.fix, npxCommand("init --existing"));
+  assert.deepEqual(bad(diagnose(deps(home, place().root, { latest: undefined }))).length, 0);
+});
+
+test("runDoctor: exit 1 with a problem, the folder given in the commands, 2 for wrong usage, no request with --no-update-check", async () => {
+  const { home, root } = place();
+  rmSync(join(home, ".claude.json"));
+  rmSync(join(root, ".mcp.json"));
+  rmSync(join(root, ".claude", "settings.json"));
+  let asked: boolean | undefined;
+  const run = await output(() => runDoctor([root, "--no-update-check"], home, async (on) => ((asked = on), null)));
+  assert.equal(run.code, 1);
+  assert.equal(asked, false);
+  assert.match(run.text, new RegExp(`reminder "${root.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`));
+  assert.match(run.text, /✗ AIgentrica non è registrato/);
+  const healthy = place();
+  assert.equal((await output(() => runDoctor([healthy.root], healthy.home, async () => VERSION))).code, 0);
+  assert.equal(await runDoctor(["a", "b"], home, async () => null), 2);
+});
+
+test("status: version, open phase with its tasks, check and the last session, without writing or pruning", async () => {
+  const { home, root } = place();
+  const dir = join(historyDir(home), projectKey(root));
+  const line = (e: object) => `${JSON.stringify({ v: 1, time: "2026-01-02T10:00:00.000Z", ...e })}\n`;
+  const old = join(dir, "20260102T100000Z-1a2b3c4d.jsonl");
+  write(old, line({ type: "call", agent: { id: "AISA-02", codeName: "x", role: "y", department: "z", director: false }, task: "t" }));
+  utimesSync(old, new Date("2026-01-02"), new Date("2026-01-02"));
+  const before = readdirSync(home, { recursive: true }).sort();
+  const run = await output(() => runStatus([root], home));
+  assert.equal(run.code, 0);
+  assert.match(run.text, new RegExp(`AIgentrica ${VERSION.replace(/\./g, "\\.")} · lingua it · pannello acceso · storico acceso`));
+  assert.match(run.text, /Fase aperta: F0 .*: 0 di \d+ attività fatte\./);
+  assert.match(run.text, /check: nessun problema\./);
+  assert.match(run.text, /Sessioni salvate: 1; l'ultima del 2026-01-02 10:00 UTC, 1 chiamata, 0 domande\./);
+  assert.ok(existsSync(old), "a session older than 90 days is not pruned by status");
+  assert.deepEqual(readdirSync(home, { recursive: true }).sort(), before);
+  assert.equal(runStatus(["a", "b"], home), 2);
+});
+
+test("status: history off in the configuration", async () => {
+  const { home, root } = place();
+  write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, history: false }), 0o600);
+  assert.match((await output(() => runStatus([root], home))).text, /Storico delle sessioni spento\./);
+});

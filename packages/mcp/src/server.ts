@@ -90,6 +90,19 @@ if (process.argv[2] === "history") {
   const { runHistory } = await import("./history.ts");
   process.exit(runHistory(process.argv.slice(3)));
 }
+// `doctor`, `status` and `backup` (F83): installation check, project summary, copy of the local data; they exit (doctor.ts, backup.ts).
+if (process.argv[2] === "doctor") {
+  const { runDoctor } = await import("./doctor.ts");
+  process.exit(await runDoctor(process.argv.slice(3)));
+}
+if (process.argv[2] === "status") {
+  const { runStatus } = await import("./doctor.ts");
+  process.exit(runStatus(process.argv.slice(3)));
+}
+if (process.argv[2] === "backup") {
+  const { runBackup } = await import("./backup.ts");
+  process.exit(runBackup(process.argv.slice(3)));
+}
 if (process.argv[2] === "add" || process.argv[2] === "install") {
   const { runSetup } = await import("./setup.ts");
   process.exit(runSetup(process.argv[2], process.argv.slice(3)));

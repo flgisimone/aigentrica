@@ -4,6 +4,8 @@ Prima di implementare leggi le sezioni pertinenti di [CONVENTIONS.md](CONVENTION
 
 **Regola principale: ogni lavoro sul progetto passa dagli agenti di AIgentrica, anche se l'utente non li nomina.** Una funzione nuova, una modifica, una scelta di stack, la fase F0, un audit o un rilievo da correggere si cominciano dal server MCP di AIgentrica: carica i suoi tool con ToolSearch (`mcp__aigentrica__`), poi `list_agents` e il direttore del reparto con `agent`, come dice «Come si consulta un agente». Le domande all'utente si fanno con `ask_user`, che le mostra nel pannello. Senza agenti si lavora solo se l'utente lo chiede, o per le risposte brevi che non toccano il progetto.
 
+**Lingua: rispondi all'utente in italiano**, anche nelle domande di `ask_user` e nei resoconti degli agenti. Il server di AIgentrica parte in italiano (`--lang it` in `.mcp.json`): per cambiare lingua si cambiano tutte e due.
+
 <!-- Se il framework scrive da solo un blocco di regole qui in testa (per esempio Next.js con `next dev`), lascialo e committalo. -->
 
 ## Esplorare il codice: tokensave

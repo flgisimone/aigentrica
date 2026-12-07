@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -52,7 +52,7 @@ async function start(env: Record<string, string>, args: string[] = [], forms?: (
     });
   }
   await client.connect(
-    new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, "server.ts"), "--lang", "it", ...args], cwd, env: { ...process.env, HOME: home, USERPROFILE: home, ...env } as Record<string, string>, stderr: "pipe" }),
+    new StdioClientTransport({ command: process.execPath, args: [join(import.meta.dirname, "server.ts"), "--lang", "it", ...args], cwd, env: { ...process.env, PATH: dirname(process.execPath), HOME: home, USERPROFILE: home, ...env } as Record<string, string>, stderr: "pipe" }),
   );
   clients.push(client);
   return client;

@@ -37,9 +37,10 @@ test("project files: starter, the package's agents/, subagents and .mcp.json, wi
   assert.match(files.get("plan/README.md")!, /^# Piano di Prova App/);
   assert.match(files.get("CONVENTIONS.md")!, /### 2\.6 Fasi e backlog/);
   assert.match(files.get(".claude/agents/software/sw-cto.md")!, /del progetto Prova App\./);
-  assert.deepEqual(JSON.parse(files.get(".mcp.json")!).mcpServers.aigentrica.args, ["-y", `@aigentrica/mcp@${VERSION}`]);
+  assert.deepEqual(JSON.parse(files.get(".mcp.json")!).mcpServers.aigentrica.args, ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", "it"]);
+  assert.match(files.get("AGENTS.md")!, /rispondi all'utente in italiano/i, "F87-03");
   const windows = JSON.parse(projectFiles("X", "C:\\x", "2026-01-01", "win32").get(".mcp.json")!).mcpServers.aigentrica;
-  assert.deepEqual([windows.command, ...windows.args], ["cmd", "/c", "npx", "-y", `@aigentrica/mcp@${VERSION}`]);
+  assert.deepEqual([windows.command, ...windows.args], ["cmd", "/c", "npx", "-y", `@aigentrica/mcp@${VERSION}`, "--lang", "it"]);
   for (const [file, text] of files) {
     assert.doesNotMatch(text, /\{\{(PROJECT_|DATE)/, file);
     if (file.startsWith(".claude/")) assert.doesNotMatch(text, /progetto AIgentrica/, file);
@@ -125,6 +126,17 @@ test("init --lang en: the panel reads the English plan without problems", () => 
   assert.equal(plan.phases[0]?.id, "F0");
   assert.equal(plan.openPhase?.tasks.length, 7);
   assert.equal(plan.openPhase?.goal.startsWith("a project that starts"), true);
+  const english = join(tmp, "english");
+  assert.deepEqual(JSON.parse(readFileSync(join(english, ".mcp.json"), "utf8")).mcpServers.aigentrica.args.slice(-2), ["--lang", "en"]);
+  assert.match(readFileSync(join(english, "AGENTS.md"), "utf8"), /answer the user in English/i);
+});
+
+test("init without --lang (F87-03): no terminal, so an error that asks for it and nothing written", () => {
+  const result = spawnSync(process.execPath, [server, "init", "nolang"], { cwd: tmp, encoding: "utf8", input: "", env: { ...process.env, ...identity, LANG: "it_IT.UTF-8" } });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--lang it (o|or) --lang en/);
+  assert.equal(existsSync(join(tmp, "nolang")), false);
+  assert.equal(spawnSync(process.execPath, [server, "init", "bad", "--lang", "fr"], { cwd: tmp, encoding: "utf8" }).status, 1);
 });
 
 test("init --existing (F35): writes only the missing files, skips the others and lists them, no commit", () => {

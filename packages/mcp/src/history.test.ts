@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { clearPreview, historyDir, MAX_PROJECT_BYTES, MAX_SESSIONS, openHistory, projectKey, pruneHistory, runHistory, toSession, type HistoryEvent } from "./history.ts";
+import { clearPreview, historyDir, lastTaskId, MAX_PROJECT_BYTES, MAX_SESSIONS, openHistory, projectKey, pruneHistory, runHistory, toSession, type HistoryEvent } from "./history.ts";
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-history-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -174,4 +174,17 @@ test("a write that fails does not throw and does not stop the session (PRIV-HIST
   history.append({ type: "call", agent, task: "x" });
   await history.flush();
   assert.deepEqual(history.sessions(), []);
+});
+
+test("lastTaskId (F87-01): the last task_id of the most recent session that has one, for status", async () => {
+  const { home, root } = place();
+  assert.equal(lastTaskId(root, home), undefined, "no history");
+  const older = openHistory(root, home, new Date("2026-12-01T10:00:00Z"));
+  older.append({ type: "call", agent, task: "Prima", taskId: "F1-01" });
+  older.append({ type: "call", agent, task: "Poi", taskId: "F2-03" });
+  await older.flush();
+  const newer = openHistory(root, home, new Date("2026-12-02T10:00:00Z"));
+  newer.append({ type: "call", agent, task: "Senza task" });
+  await newer.flush();
+  assert.equal(lastTaskId(root, home), "F2-03", "a newer session without task_id leaves the older one");
 });

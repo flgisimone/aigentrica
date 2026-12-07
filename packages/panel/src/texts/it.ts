@@ -148,6 +148,7 @@ export const it: Texts = {
     `${n === 1 ? "Di un subagent" : `Di ${n} subagent`} non riesco a leggere tipo e stato: Claude Code ha probabilmente cambiato il formato dei suoi file. Aggiorna AIgentrica; se succede anche con l'ultima versione, segnalalo su GitHub (flgisimone/aigentrica).`,
 
   openPhase: "Fase in corso",
+  alsoInProgress: "Anche in corso",
   noOpenPhase: "Nessuna fase in corso: tutte le fasi sono completate, sospese o da aprire.",
   goal: "Obiettivo",
   issue: "Issue",

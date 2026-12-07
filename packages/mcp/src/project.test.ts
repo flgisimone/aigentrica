@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject } from "./check.ts";
-import { readCodeLink, readDecisions, readFullPlan, readGit, readGitHubRepo, readPlan, readProject } from "./project.ts";
+import { pickOpenPhase, readCodeLink, readDecisions, readFullPlan, readGit, readGitHubRepo, readPlan, readProject } from "./project.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-project-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-outside-")));
@@ -18,6 +18,27 @@ const write = (path: string, text: string) => {
   mkdirSync(join(root, path, ".."), { recursive: true });
   writeFileSync(join(root, path), text);
 };
+
+test("the open phase (F87-01): the session's task_id first, then the first in progress, then the first not closed", () => {
+  const phases = [
+    { id: "F1", status: "completata (1.0.0)" },
+    { id: "F2", status: "da fare" },
+    { id: "F3", status: "in corso" },
+    { id: "F31", status: "in progress" },
+    { id: "F4", status: "sospesa" },
+    { id: "F5", status: "on hold" },
+  ];
+  const pick = (taskId?: string, list = phases) => pickOpenPhase(list, taskId)?.id;
+  assert.equal(pick(), "F3", "the first in progress, not the first to do");
+  assert.equal(pick("F31-02"), "F31");
+  assert.equal(pick("F3-UX-01"), "F3", "a finding id of the phase");
+  assert.equal(pick("F2-01"), "F2", "a phase to do, once the session works on it");
+  assert.equal(pick("F1-01"), "F3", "a completed phase is never the open one");
+  assert.equal(pick("F4-01"), "F3", "nor one on hold");
+  assert.equal(pick("F9-01"), "F3", "an unknown phase");
+  assert.equal(pick(undefined, phases.filter((p) => p.id !== "F3" && p.id !== "F31")), "F2", "without phases in progress, as before");
+  assert.equal(pick(undefined, [phases[0]!, phases[5]!]), undefined);
+});
 
 test("without plan/ the panel gives information with the two ways, not a problem (F35)", () => {
   const empty = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-empty-")));

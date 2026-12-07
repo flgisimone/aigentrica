@@ -13,9 +13,9 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkProject, type Issue } from "./check.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
-import { savedSessions } from "./history.ts";
+import { lastTaskId, savedSessions } from "./history.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
-import { LINK_FILE, readCodeLink, readPlan } from "./project.ts";
+import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import { registeredScopes } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
@@ -61,25 +61,40 @@ function hooksOf(settings: Record<string, unknown>, event: string): Record<strin
   return groups.flatMap((group) => (isObject(group) && Array.isArray(group.hooks) ? group.hooks.filter(isObject) : []));
 }
 
-/** The version pinned in the project's .mcp.json, if it registers AIgentrica with an exact version. */
-function pinnedVersion(root: string): string | undefined {
+/** AIgentrica's entry in the project's .mcp.json, if any. */
+function projectServer(root: string): unknown {
   try {
     const data: unknown = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"));
-    const server = isObject(data) && isObject(data.mcpServers) ? data.mcpServers.aigentrica : undefined;
-    return /@aigentrica\/mcp@(\d+\.\d+\.\d+)\b/.exec(JSON.stringify(server ?? null))?.[1];
+    return isObject(data) && isObject(data.mcpServers) ? data.mcpServers.aigentrica : undefined;
   } catch {
     return undefined;
   }
 }
 
+/** The version pinned in the project's .mcp.json, if it registers AIgentrica with an exact version. */
+const pinnedVersion = (server: unknown) => /@aigentrica\/mcp@(\d+\.\d+\.\d+)\b/.exec(JSON.stringify(server ?? null))?.[1];
+
+/** The language given to the project's server with --lang (F87-03), if any. */
+function serverLang(server: unknown): string | undefined {
+  const args = isObject(server) && Array.isArray(server.args) ? server.args.map(String) : [];
+  const at = args.findIndex((arg) => arg === "--lang" || arg.startsWith("--lang="));
+  return at === -1 ? undefined : args[at]!.includes("=") ? args[at]!.slice("--lang=".length) : args[at + 1];
+}
+
 /** The project checks: only in a folder with plan/README.md or aigentrica.json. */
-function projectChecks(root: string, folder: string, out: Check[]): void {
+function projectChecks(root: string, folder: string, out: Check[], savedLang: string): void {
   const d = T.doctor;
   const at = folder ? ` "${folder}"` : "";
   const link = readCodeLink(root);
   if (link && "error" in link) out.push({ level: "fail", text: link.error, fix: d.fixLink(LINK_FILE) });
 
-  const pinned = pinnedVersion(root);
+  const server = projectServer(root);
+  // F87-03: the language comes from --lang in .mcp.json, else from the configuration; «system» only in old configurations.
+  const projectLang = serverLang(server);
+  if (projectLang !== undefined) out.push({ level: "ok", text: d.langProject(projectLang) });
+  else if (savedLang) out.push({ level: "ok", text: d.langSaved(savedLang) });
+  else out.push({ level: "warn", text: d.langSystem, fix: d.fixLang });
+  const pinned = pinnedVersion(server);
   if (pinned && pinned !== VERSION) {
     out.push(isNewer(VERSION, pinned)
       ? { level: "warn", text: d.pinnedOlder(pinned, VERSION), fix: npxCommand("add --project") }
@@ -157,7 +172,7 @@ export function diagnose(deps: DoctorDeps): Check[] {
   }
 
   const isProject = existsSync(join(deps.root, "plan", "README.md")) || existsSync(join(deps.root, LINK_FILE));
-  if (isProject) projectChecks(deps.root, deps.folder ?? "", out);
+  if (isProject) projectChecks(deps.root, deps.folder ?? "", out, "config" in read ? read.config.lang : "");
   else out.push({ level: "warn", text: d.noProject, fix: npxCommand(`init${deps.folder ? ` "${deps.folder}"` : ""} --existing`) });
   return out;
 }
@@ -218,13 +233,16 @@ export function runStatus(args: string[], home = homedir()): number {
   }
   const s = T.status;
   const config = savedConfig(home);
-  const plan = readPlan(root);
+  // F87-01: as the panel, the phase of the last backlog task, here from the saved sessions.
+  const plan = readPlan(root, config.history ? lastTaskId(root, home) : undefined);
   const link = readCodeLink(root);
   const lines = [s.head(VERSION, lang, config.panel, config.history), s.project(plan.name, root)];
   if (link) lines.push("path" in link ? s.code(link.path) : link.error);
   const open = plan.openPhase;
   if (open) lines.push(s.phase(open.title, open.status, open.tasks.filter((t) => t.done).length, open.tasks.length));
   else lines.push(plan.notice ?? s.noOpenPhase);
+  const others = plan.phases.filter((p) => isInProgress(p.status) && p.id !== open?.id).map((p) => p.id);
+  if (others.length > 0) lines.push(s.alsoInProgress(others.join(", ")));
   const { errors, contradictions } = counts(checkProject(root));
   lines.push(errors + contradictions === 0 ? s.checkOk : s.checkIssues(errors, contradictions, npxCommand("check")));
   if (!config.history) lines.push(s.historyOff);

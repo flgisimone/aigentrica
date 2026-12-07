@@ -6,7 +6,7 @@
 import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { isLang, T } from "./texts/index.ts";
+import { isLang, lang, T } from "./texts/index.ts";
 
 export interface Config {
   /** Language of the texts (F32): «it», «en» or empty for the system one. */
@@ -108,14 +108,12 @@ export function writeConfig(path: string, config: Config): void {
   renameSync(temp, path);
 }
 
-const SYSTEM = "system";
-
 /** The form fields, without those fixed by a flag; the proposed values are those of `base`. */
 export function configForm(base: Config, fixed: ReadonlySet<ConfigKey>) {
   const f = T.config.form;
   const fields = {
-    // A choice with «system» in place of the empty value, which stays "" in the file (system language).
-    lang: { type: "string" as const, title: f.lang, description: f.langHelp, enum: [SYSTEM, "it", "en"], enumNames: f.langNames, default: base.lang || SYSTEM },
+    // F87-03: Italian or English only; a saved "" (the system's, before 1.21.0) proposes the language in use.
+    lang: { type: "string" as const, title: f.lang, description: f.langHelp, enum: ["it", "en"], enumNames: f.langNames, default: base.lang || lang },
     agents: { type: "string" as const, title: f.agents, description: f.agentsHelp, maxLength: MAX_AGENTS, default: base.agents },
     panel: { type: "boolean" as const, title: f.panel, description: f.panelHelp, default: base.panel },
     ratings: { type: "boolean" as const, title: f.ratings, description: f.ratingsHelp, default: base.ratings },
@@ -134,7 +132,6 @@ export function parseConfigForm(base: Config, content: Record<string, unknown> |
     if (typeof value !== typeof DEFAULTS[key]) return undefined;
     (config as Record<string, unknown>)[key] = typeof value === "string" ? value.trim() : value;
   }
-  if (config.lang === SYSTEM) config.lang = "";
   return valid(config) ? config : undefined;
 }
 

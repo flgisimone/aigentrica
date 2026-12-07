@@ -1,7 +1,7 @@
 // Defences of the local panel and a full round with a real MCP client: ask_user, answer from the page, result to the client.
 // The browser does not open: the server runs with an empty PATH, so open/xdg-open are not found (error ignored).
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -498,6 +498,10 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
   });
   await new Promise<void>((resolve) => endpoint.listen(0, "127.0.0.1", resolve));
   const ratingsUrl = `http://127.0.0.1:${(endpoint.address() as AddressInfo).port}/api/ratings`;
+  // F87-04: a fake browser in PATH (root) that writes down each address it is asked to open.
+  const openedLog = join(root, "opened.log");
+  for (const name of ["open", "xdg-open"]) writeFileSync(join(root, name), `#!/bin/sh\necho "$1" >> "${openedLog}"\n`, { mode: 0o755 });
+  const opens = () => (existsSync(openedLog) ? readFileSync(openedLog, "utf8").trim().split("\n").length : 0);
   const client = new Client({ name: "test", version: "0" });
   await client.connect(
     new StdioClientTransport({
@@ -512,7 +516,18 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
   try {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "ask_user", "check", "eval", "library", "list_agents", "open_panel", "rate_agent", "report", "share_usage", "submit_project"]);
+    // F87-04: the first AIgentrica call opens the panel once; the next ones do not (the browser is spawned detached).
+    const waitOpens = async (n: number) => {
+      for (let i = 0; i < 50 && opens() < n; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+      return opens();
+    };
+    if (process.platform !== "win32") {
+      await client.callTool({ name: "list_agents" });
+      await client.callTool({ name: "check" });
+      assert.equal(await waitOpens(1), 1);
+    }
     const opened = await client.callTool({ name: "open_panel" });
+    if (process.platform !== "win32") assert.equal(await waitOpens(2), 2, "open_panel always opens it");
     const url = /(http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]{64})/.exec((opened.content as { text: string }[])[0]!.text)![1]!;
     const base = new URL(url).origin;
     const cookie = await login(url);

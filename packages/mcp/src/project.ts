@@ -118,7 +118,23 @@ export interface Project {
 const MAX_FILE_BYTES = 1_000_000;
 const DEPARTMENT = /\b(AIBPD|AICA|AIPCA|AISA|AIWDA)\b/;
 export const PRIORITY = /\bP[0-3]\b/;
-const CLOSED = new Set(["completata", "sospesa", "completed", "suspended"]);
+/** A phase completed or on hold («sospesa», «on hold», F87-02): not open, the panel does not show it as the current one. */
+export const isClosedPhase = (status: string) => /^(completata|completed|sospesa|suspended|on hold)\b/i.test(status.trim());
+/** A phase written «in corso» / «in progress» (F87-01). */
+export const isInProgress = (status: string) => /^(in corso|in progress)\b/i.test(status.trim());
+
+/**
+ * The phase the panel and `status` show (F87-01): the one of `taskId` (the last backlog task of the session, «F87-01»
+ * belongs to «F87») if it is not closed, else the first in progress, else the first not closed, in the table order.
+ */
+export function pickOpenPhase<P extends Pick<Phase, "id" | "status">>(phases: readonly P[], taskId?: string): P | undefined {
+  const notClosed = phases.filter((phase) => !isClosedPhase(phase.status));
+  return (
+    (taskId ? notClosed.find((phase) => phase.id !== "" && taskId.startsWith(`${phase.id}-`)) : undefined) ??
+    notClosed.find((phase) => isInProgress(phase.status)) ??
+    notClosed[0]
+  );
+}
 /** The first word of a phase status, in lowercase: «completata (0.10.0)» is «completata» (F46-UX-01). */
 export const phaseState = (status: string) => /^\p{L}+/u.exec(status.trim().toLowerCase())?.[0] ?? "";
 // A finding is closed when the text (phases) or the status (audits) says «risolto» or «chiuso», in any gender and
@@ -460,11 +476,11 @@ export function readCodeLink(root: string): { path: string } | { error: string }
 }
 
 /** Reads plan/ and audit/ of `root` (the project folder, already resolved with realpath). */
-export function readPlan(root: string): Omit<Project, "git" | "code" | "codeNotice"> {
+export function readPlan(root: string, taskId?: string): Omit<Project, "git" | "code" | "codeNotice"> {
   let notice: string | null = null;
   const plan = join(root, "plan");
   const phases = readPhases(root, plan, (text) => (notice = text));
-  const open = phases.find((phase) => !CLOSED.has(phaseState(phase.status)));
+  const open = pickOpenPhase(phases, taskId);
   return {
     name: basename(root),
     phases,
@@ -497,7 +513,7 @@ const ACCEPTED = /^(accettat[ao]|accepted)\b/i;
  * The decision log for the panel (F81-02): the «Decisioni» table of plan/README.md, read by header like `check`
  * (Tema | Decisione | Motivo | Stato, the status optional), and the proposals of the open phase. Only files the plan lists.
  */
-export function readDecisions(root: string): DecisionLog {
+export function readDecisions(root: string, taskId?: string): DecisionLog {
   const plan = join(root, "plan");
   let readme = "";
   try {
@@ -513,7 +529,7 @@ export function readDecisions(root: string): DecisionLog {
     const target = supersededBy(status);
     return { topic, decision, reason, status, state: target !== undefined ? "superseded" : ACCEPTED.test(status) ? "accepted" : "other", supersededBy: target ?? null };
   });
-  const open = readPhases(root, plan, () => {}).find((phase) => !CLOSED.has(phaseState(phase.status)));
+  const open = pickOpenPhase(readPhases(root, plan, () => {}), taskId);
   let proposals: DecisionLog["proposals"] = null;
   if (open?.file) {
     try {
@@ -553,10 +569,10 @@ export async function readFullPlan(root: string): Promise<PlanPhase[]> {
   return result;
 }
 
-export async function readProject(root: string): Promise<Project> {
+export async function readProject(root: string, taskId?: string): Promise<Project> {
   const link = readCodeLink(root);
   const code = link && "path" in link ? { path: link.path, git: await readGit(link.path) } : null;
-  const plan = readPlan(root);
+  const plan = readPlan(root, taskId);
   // «#12» is an issue of the code repository: the linked one (F65) or this folder's.
   const issue = plan.openPhase?.issue;
   if (issue && !issue.url) {

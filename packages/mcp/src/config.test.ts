@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -44,7 +44,8 @@ async function start(home: string, args: string[] = [], forms?: (params: Form) =
     command: process.execPath,
     args: [join(import.meta.dirname, "server.ts"), "--lang", "it", "--no-update-check", ...args],
     cwd: root,
-    env: { ...process.env, HOME: home, USERPROFILE: home } as Record<string, string>,
+    // F87-04: only Node's folder in PATH, so the panel opened at the first call finds no browser to start.
+    env: { ...process.env, PATH: dirname(process.execPath), HOME: home, USERPROFILE: home } as Record<string, string>,
     stderr: "pipe",
   });
   transport.stderr?.on("data", (chunk: Buffer) => (stderr += chunk.toString()));

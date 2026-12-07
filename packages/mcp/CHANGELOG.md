@@ -2,6 +2,19 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.22.0 — 2026-12-07
+
+### Added
+- Panel, Conversation: search by text and agent (code name, role, id, department), case and accents ignored, kept in the address; it filters the messages, marks the matches, says how many of how many, and «Show in conversation» brings a result back into its context with the focus on it. It works in earlier sessions too. F86.
+- Panel, Activity and Roadmap: the same search, in Activity together with the kind filter, in Roadmap by phase id and title. F86.
+
+### Changed
+- Panel, Conversation: the messages scroll in their own area that opens on the latest, like a chat; a new message keeps you at the bottom only if you were there, otherwise «New messages (N)» takes you down (immediately with reduced motion). F86.
+- Panel, Graph: wider gutters and lanes between rows; arrows between non-adjacent columns run along a lane, loops within a column stay in the drawing, arrows are spread along the side of their node, «×N» labels are pills that do not overlap; the node shows its call count next to the name and its status in full. F86.
+
+### Fixed
+- Panel: the attention button of the top bar held a two-digit count outside its edge; it now grows with the count and shows «99+» beyond 99, while its name says the real number. F86.
+
 ## 1.21.0 — 2026-12-07
 
 ### Added

@@ -581,6 +581,53 @@ export function conversation(src: { activity: readonly Activity[]; questions: re
     .sort((a, b) => (a.time === b.time ? rank[a.kind] - rank[b.kind] : a.time < b.time ? -1 : 1));
 }
 
+/** Text for search (F86-03): lower case, accents dropped, so «perche» finds «perché». */
+export const fold = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Does the folded haystack contain the query? An empty query matches everything. */
+export const found = (haystack: string, q: string) => !q.trim() || fold(haystack).includes(fold(q.trim()));
+
+/**
+ * The text split around the matches of the query, for <mark> (F86-03, A11Y-03): accents and case are ignored, the
+ * pieces keep the original text.
+ */
+export function matchParts(text: string, q: string): { text: string; hit: boolean }[] {
+  const needle = fold(q.trim());
+  if (!needle) return [{ text, hit: false }];
+  // Each folded character remembers the original character it comes from.
+  let folded = "";
+  const from: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const f = fold(text[i]!);
+    folded += f;
+    for (let k = 0; k < f.length; k++) from.push(i);
+  }
+  const parts: { text: string; hit: boolean }[] = [];
+  let at = 0;
+  for (let i = folded.indexOf(needle); i !== -1; i = folded.indexOf(needle, i + needle.length)) {
+    const start = from[i]!;
+    const end = from[i + needle.length - 1]! + 1;
+    if (start > at) parts.push({ text: text.slice(at, start), hit: false });
+    parts.push({ text: text.slice(start, end), hit: true });
+    at = end;
+  }
+  if (at < text.length) parts.push({ text: text.slice(at), hit: false });
+  return parts;
+}
+
+/** The body of a message: the task, the report, the question or the answer with its note. */
+export function messageText(m: Message): string {
+  const q = m.question;
+  if (m.kind === "task") return m.call!.task;
+  if (m.kind === "report") return m.call!.report ?? "";
+  if (m.kind === "question") return q!.question;
+  return [q!.answer!.choices.join("; "), q!.answer!.note].filter(Boolean).join(" — ");
+}
+
+/** The messages matching the search (F86-03, UX-06): body, code name, role, id and department of the agent. */
+export const searchMessages = (messages: readonly Message[], q: string) =>
+  messages.filter((m) => found(`${messageText(m)} ${m.call ? `${m.call.codeName} ${m.call.role} ${m.call.id} ${dept(m.call)}` : ""}`, q));
+
 /** The current session as a conversation source: open and answered questions together. */
 export const sessionSource = (state: Pick<PanelState, "activity" | "questions" | "answered">) => ({ activity: state.activity, questions: [...state.answered, ...state.questions] });
 

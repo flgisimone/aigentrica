@@ -2,18 +2,20 @@
 // «Session» and one per department used; the address carries the channel («#/conversation/AISA») and an earlier session
 // of the local history (F82, «?session=<id>»), read-only like everything here: no composer, no mentions (F79). The
 // count of new messages per channel is a memory of this browser, the last time each channel was shown.
-import { useEffect, useState } from "react";
+import { ArrowDownIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DeptTag, Empty, LoadingRows } from "@/components/common";
-import { MessageList } from "@/components/conversation";
+import { MessageList, messageId } from "@/components/conversation";
+import { SearchField, useAddressSearch } from "@/components/search";
 import { usePanelContext } from "@/components/panel-context";
 import { alertText, alertTitle } from "@/components/sheets";
 import { ViewHeader } from "@/components/shell";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { getJson } from "@/lib/api";
 import { date, t, time } from "@/lib/i18n";
-import { alerts, conversation, sessionSource, unreadCount, usedDepartments, type Alert, type PastSession, type SessionSummary } from "@/lib/model";
-import { href } from "@/lib/route";
+import { alerts, conversation, searchMessages, sessionSource, unreadCount, usedDepartments, type Alert, type Message, type PastSession, type SessionSummary } from "@/lib/model";
+import { href, navigate } from "@/lib/route";
 import { cn } from "@/lib/utils";
 
 const SEEN_KEY = "aigentrica.panel.seen";
@@ -30,10 +32,10 @@ function readSeen(): Record<string, string> {
 /** The channel name: «Session» or the department acronym. */
 const channelName = (channel: string) => channel || t.channelSession;
 
-function ChannelLink({ channel, active, unread, session }: { channel: string; active: boolean; unread: number; session: string }) {
+function ChannelLink({ channel, active, unread, session, q }: { channel: string; active: boolean; unread: number; session: string; q: string }) {
   return (
     <a
-      href={href("conversation", channel, { session })}
+      href={href("conversation", channel, { session, q })}
       aria-current={active ? "page" : undefined}
       aria-label={t.channelName(channelName(channel), unread)}
       className={cn(buttonVariants({ variant: active ? "secondary" : "ghost", size: "sm" }), "w-full justify-between")}
@@ -65,6 +67,83 @@ function SystemMessages({ list }: { list: Alert[] }) {
   );
 }
 
+/** «At the bottom» is within 48 px of the end (UX-03). */
+const AT_BOTTOM = 48;
+const reducedMotion = () => document.documentElement.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * The messages in their own scroll area, as a chat (F86-02): already at the bottom when the place changes (channel,
+ * session, search text: a filter that changes is not a new message); a new message keeps the bottom only if the reader was there, otherwise «New messages (N)».
+ * `target` is the id of the message to bring into view instead of the bottom, after «Show in conversation».
+ */
+function MessageArea({ place, count, target, labelledBy, children }: { place: string; count: number; target: string; labelledBy: string; children: ReactNode }) {
+  const area = useRef<HTMLDivElement>(null);
+  const atBottom = useRef(true);
+  const seen = useRef({ place: "", count: 0 });
+  const [unseen, setUnseen] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    const before = seen.current;
+    seen.current = { place, count };
+    if (before.place === place) {
+      if (count <= before.count) return;
+      if (atBottom.current) el.scrollTop = el.scrollHeight;
+      else setUnseen((n) => n + count - before.count);
+      return;
+    }
+    setUnseen(0);
+    const m = target ? document.getElementById(target) : null;
+    if (m) {
+      m.scrollIntoView({ block: "center" });
+      m.focus({ preventScroll: true });
+      m.setAttribute("data-flash", "");
+      setTimeout(() => m.removeAttribute("data-flash"), 400);
+      atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight <= AT_BOTTOM;
+      return;
+    }
+    el.scrollTop = el.scrollHeight;
+    atBottom.current = true;
+  }, [place, count, target]);
+
+  const toBottom = () => {
+    const el = area.current!;
+    el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
+    el.focus({ preventScroll: true });
+    setUnseen(0);
+  };
+
+  return (
+    <div className="relative">
+      <div
+        ref={area}
+        role="region"
+        aria-labelledby={labelledBy}
+        tabIndex={0}
+        data-slot="message-area"
+        className="flex h-[60dvh] flex-col gap-4 overflow-y-auto overscroll-contain rounded-lg border bg-background/60 p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-[max(20rem,calc(100dvh-20rem))]"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight <= AT_BOTTOM;
+          if (atBottom.current && unseen > 0) setUnseen(0);
+        }}
+      >
+        {children}
+      </div>
+      {unseen > 0 && (
+        <Button size="sm" data-slot="new-messages" className="absolute bottom-3 left-1/2 -translate-x-1/2 shadow-md" onClick={toBottom}>
+          <ArrowDownIcon aria-hidden />
+          {t.newMessages(unseen)}
+        </Button>
+      )}
+      <p role="status" className="sr-only">
+        {unseen > 0 ? t.newMessagesBelow(unseen) : ""}
+      </p>
+    </div>
+  );
+}
+
 export function Conversation() {
   const { state, route } = usePanelContext();
   const session = route.params.get("session") ?? "";
@@ -89,6 +168,13 @@ export function Conversation() {
   const channel = channels.includes(route.sub) ? route.sub : "";
   const messages = source ? conversation(source, { dept: channel }) : [];
   const latest = messages[messages.length - 1]?.time ?? "";
+  const q = route.params.get("q") ?? "";
+  const [query, setQuery] = useAddressSearch(q, (v) => href("conversation", channel, { session, q: v }));
+  const shown = q.trim() ? searchMessages(messages, q) : messages;
+  // «Show in conversation» (F86-03, A11Y-04): leaves the search (a history entry, so Back returns to it) and the area
+  // brings that message («?at=», its element id) into view with the focus on it.
+  const at = route.params.get("at") ?? "";
+  const show = (m: Message) => navigate(href("conversation", channel, { session, at: messageId(m) }));
 
   // The channel shown in the current session is seen up to its latest message; the others count from their own time.
   // localStorage is read at each render, which an update of the state brings anyway.
@@ -117,6 +203,7 @@ export function Conversation() {
                   <ChannelLink
                     channel={c}
                     session={session}
+                    q={q}
                     active={c === channel}
                     unread={session || !state || c === channel ? 0 : unreadCount(conversation(sessionSource(state), { dept: c }), seen[c] ?? "")}
                   />
@@ -166,14 +253,36 @@ export function Conversation() {
             session && pastData === null ? <Empty>{t.sessionUnreadable}</Empty> : <LoadingRows rows={5} />
           ) : (
             <>
-              <MessageList
-                messages={messages}
-                live={!session}
-                label={t.messagesOf(channelName(channel))}
-                empty={channel ? t.noMessagesChannel : t.noMessages}
-                showDay={Boolean(session)}
-              />
-              {!session && !channel && state && <SystemMessages list={alerts(state)} />}
+              <SearchField id="message-search" label={t.searchMessages} placeholder={t.searchTextOrAgent} value={query} onChange={setQuery} />
+              {q.trim() && (
+                <p role="status" className="font-mono text-sm text-muted-foreground">
+                  {t.messagesShownOf(shown.length, messages.length)}
+                </p>
+              )}
+              <MessageArea place={`${session}|${channel}|${q.trim()}|${source === null ? "" : "ready"}|${at}`} count={shown.length} target={at} labelledBy="conv-title">
+                {q.trim() && shown.length === 0 && messages.length > 0 ? (
+                  <Empty>
+                    <span className="flex flex-col items-center gap-3">
+                      {t.noMessageMatches}
+                      <Button variant="outline" size="sm" onClick={() => setQuery("")}>
+                        {t.clearSearch}
+                      </Button>
+                    </span>
+                  </Empty>
+                ) : (
+                  <MessageList
+                    messages={shown}
+                    live={!session}
+                    label={t.messagesOf(channelName(channel))}
+                    empty={channel ? t.noMessagesChannel : t.noMessages}
+                    showDay={Boolean(session)}
+                    q={q}
+                    anchor
+                    {...(q.trim() ? { onShow: show } : {})}
+                  />
+                )}
+                {!session && !channel && !q.trim() && state && <SystemMessages list={alerts(state)} />}
+              </MessageArea>
             </>
           )}
         </section>

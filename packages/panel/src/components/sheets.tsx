@@ -14,19 +14,23 @@ import { t } from "@/lib/i18n";
 import { alerts, attention, toRate, type Alert, type Call } from "@/lib/model";
 import { href } from "@/lib/route";
 
-/** The button that opens the attention Sheet, with the count (F66-IA-02, F66-IA-08). */
+/** The button that opens the attention Sheet, with the count (F66-IA-02, F66-IA-08). Compact, it is a 32 px icon at
+ * zero and grows with the count, «99+» beyond 99 (F86-05, UI-08); the aria-label always says the real count. */
 export function AttentionButton({ compact = false }: { compact?: boolean }) {
   const { state, setAttentionOpen } = usePanelContext();
   const n = state ? attention(state).total : 0;
   return (
-    <Button variant={n > 0 ? "default" : "outline"} size={compact ? "icon" : "default"} onClick={() => setAttentionOpen(true)} aria-label={t.attentionButton(n)}>
+    <Button
+      variant={n > 0 ? "default" : "outline"}
+      size={compact && n === 0 ? "icon" : "default"}
+      className={cn(compact && n > 0 && "gap-1 px-2")}
+      onClick={() => setAttentionOpen(true)}
+      aria-label={t.attentionButton(n)}
+    >
       <BellIcon aria-hidden />
-      {compact ? (n > 0 ? <span className="sr-only">{n}</span> : null) : <span aria-hidden>{t.attentionButton(n)}</span>}
-      {compact && n > 0 && (
-        <span aria-hidden className="font-mono text-xs">
-          {n}
-        </span>
-      )}
+      <span aria-hidden className={cn(compact && "font-mono text-xs tabular-nums")}>
+        {compact ? (n > 0 ? (n > 99 ? "99+" : n) : null) : t.attentionButton(n)}
+      </span>
     </Button>
   );
 }

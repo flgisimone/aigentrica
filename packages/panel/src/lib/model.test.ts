@@ -433,3 +433,20 @@ test("decision log (F81-06): proposals, README rows with the replacement linked,
   assert.equal(parseHash("#/conversation/AISA").sub, "AISA");
   assert.equal(parseHash("#/decisions?state=accepted").view, "decisions");
 });
+
+test("search: case and accents ignored, matches marked on the original text (F86-03)", async () => {
+  const { found, matchParts, searchMessages } = await import("./model.ts");
+  assert.ok(found("Perché il Grafo", "perche"));
+  assert.ok(found("anything", "  "));
+  assert.ok(!found("Grafo", "graph"));
+  assert.deepEqual(matchParts("Perché sì, perché", "PERCHE"), [
+    { text: "Perché", hit: true },
+    { text: " sì, ", hit: false },
+    { text: "perché", hit: true },
+  ]);
+  assert.deepEqual(matchParts("testo", ""), [{ text: "testo", hit: false }]);
+  const messages = conversation({ activity: [call("AISA-05", 1, { task: "Fix the graph", report: "done" }), call("AIWDA-03", 2, { task: "Review" })], questions: [] });
+  assert.deepEqual(searchMessages(messages, "graph").map((m) => m.key.split(" ")[0]), ["task"]);
+  assert.equal(searchMessages(messages, "aiwda").length, 1, "by department");
+  assert.equal(searchMessages(messages, "AISA-05").length, 2, "by agent id: task and report");
+});

@@ -268,6 +268,10 @@
 #content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(6) { animation-delay: calc(var(--stagger) * 5); }
 #content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(7) { animation-delay: calc(var(--stagger) * 6); }
 #content :is([data-slot="card"], [data-slot="metric"], [data-slot="table-row"]):nth-child(n + 8) { animation-delay: calc(var(--stagger) * 7); }
+/* The message reached with «Show in conversation» (F86-03): one short pulse; the focus ring stays as the lasting sign. */
+#content [data-slot="message"][data-flash] {
+  animation: motion-pop var(--duration-enter) var(--ease-enter);
+}
 #content [data-slot="graph-node"] {
   animation: motion-item var(--duration-enter) var(--ease-enter) calc(var(--i, 0) * var(--stagger) * 2) backwards;
 }

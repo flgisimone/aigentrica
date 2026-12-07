@@ -60,7 +60,7 @@ Serve Node 22 o successivo, con npm. I comandi sono gli stessi su Mac, Windows (
 **Su tutto il computer (consigliato)**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 install
+npx -y @aigentrica/mcp@1.22.0 install
 ```
 
 Installa il pacchetto con `npm install -g` e lo registra in Claude Code con ambito `user`: ogni progetto che apri ha già AIgentrica. Il server parte con `node` dalla cartella globale di npm: parte in fretta e funziona anche offline. Riavvia Claude Code e controlla con `claude mcp list`.
@@ -68,13 +68,13 @@ Installa il pacchetto con `npm install -g` e lo registra in Claude Code con ambi
 **Senza installare nulla**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 add
+npx -y @aigentrica/mcp@1.22.0 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache. L'ambito è `user`, tutti i tuoi progetti; con `--project` scrive `.mcp.json` nella cartella corrente, da condividere con il team (vale per il sistema su cui l'hai creato), con `--local` vale solo per il progetto corrente e solo per te. Per il team, dalla cartella del progetto:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 add --project
+npx -y @aigentrica/mcp@1.22.0 add --project
 ```
 
 Le opzioni del server (`--lang`, `--agents`, `--no-panel`, `--no-ratings`, `--no-update-check`) si aggiungono in fondo a `install` e `add`, che le passano al server. Lanciati di nuovo, sostituiscono la registrazione di AIgentrica nello stesso ambito. Se mancano Node 22, npm o il comando `claude`, lo dicono e stampano i comandi da lanciare a mano.
@@ -84,10 +84,10 @@ La versione resta quella indicata finché non la cambi tu: un aggiornamento dei 
 **A mano in Claude Code**, senza `install` né `add`:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@1.21.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@1.22.0
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@1.21.0`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@1.22.0`.
 
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
@@ -96,7 +96,7 @@ Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@1.21.0"]
+      "args": ["-y", "@aigentrica/mcp@1.22.0"]
     }
   }
 }
@@ -109,7 +109,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@1.21.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@1.22.0"]
     }
   }
 }
@@ -118,7 +118,7 @@ Su Windows:
 **Permessi minimi (consigliato).** Installa il pacchetto in una cartella sua e avvialo con il permission model di Node: il server può solo leggere quella cartella, e Node blocca scritture su file, connessioni di rete e processi figli. Il server non ne ha bisogno, quindi funziona uguale; i permessi limitano i danni di un eventuale difetto futuro. Con questi permessi l'invio di una [valutazione](#valutazioni) fallisce con un messaggio chiaro e il controllo della versione non parte: se vuoi votare gli agenti aggiungi `--allow-net`, altrimenti aggiungi `--no-ratings --no-update-check` in fondo al comando. Il [pannello](#pannello-locale) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@1.21.0
+npm install -g --ignore-scripts @aigentrica/mcp@1.22.0
 npm root -g
 ```
 
@@ -153,7 +153,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 **Squadra.** Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@1.22.0 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.
@@ -207,10 +207,10 @@ I file degli agenti, i testi del server e il pannello esistono in italiano e in 
 Gli stessi testi di `list_agents`, `agent` e `library` sono anche comandi, da usare fuori da un client MCP: in uno script, o passati alla riga di comando di un altro assistente. Stampano su stdout e terminano, senza avviare il server né inviare nulla:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 list [REPARTO]
-npx -y @aigentrica/mcp@1.21.0 agent AISA-12 [--task "Rivedi il diff"]
-npx -y @aigentrica/mcp@1.21.0 library AICA-02 owasp-top-10-2025
-npx -y @aigentrica/mcp@1.21.0 agent aisa-12 --task "Rivedi il diff" | claude -p
+npx -y @aigentrica/mcp@1.22.0 list [REPARTO]
+npx -y @aigentrica/mcp@1.22.0 agent AISA-12 [--task "Rivedi il diff"]
+npx -y @aigentrica/mcp@1.22.0 library AICA-02 owasp-top-10-2025
+npx -y @aigentrica/mcp@1.22.0 agent aisa-12 --task "Rivedi il diff" | claude -p
 ```
 
 `agent` stampa sempre regole comuni e indice della biblioteca interi, perché ogni comando è una sessione a sé; non c'è la valutazione né il resoconto, che restano al server. Il codice d'uscita è 0 se riesce, 1 per un agente, un reparto o una scheda che non esistono, 2 per argomenti sbagliati.
@@ -222,10 +222,10 @@ Rispetto al server non risparmiano contesto: il testo dell'agente è lo stesso, 
 Da 1.20.0 tre comandi aiutano con l'installazione e i dati locali, senza modelli; lanciali dalla cartella del progetto (o passala come primo argomento):
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 doctor [--no-update-check]
-npx -y @aigentrica/mcp@1.21.0 status
-npx -y @aigentrica/mcp@1.21.0 backup [cartella di destinazione]
-npx -y @aigentrica/mcp@1.21.0 backup --restore <cartella> [--force]
+npx -y @aigentrica/mcp@1.22.0 doctor [--no-update-check]
+npx -y @aigentrica/mcp@1.22.0 status
+npx -y @aigentrica/mcp@1.22.0 backup [cartella di destinazione]
+npx -y @aigentrica/mcp@1.22.0 backup --restore <cartella> [--force]
 ```
 
 - **`doctor`** controlla Node (22 o successiva), se è uscita una versione più recente (la stessa richiesta del [controllo della versione](#aggiornare-e-disinstallare), spenta con `--no-update-check` o nella [configurazione](#configurazione)), la registrazione in Claude Code, la [configurazione](#configurazione) e, in una cartella di progetto, `aigentrica.json`, la lingua del progetto (da 1.21.0: `--lang` in `.mcp.json`, altrimenti quella salvata; un avviso se segue il sistema), la versione fissata in `.mcp.json`, le voci di [promemoria](#promemoria), [check alla fine della risposta](#check-alla-fine-della-risposta) e [conferme](#conferme) in `.claude/settings.json` e il [controllo del formato](#controllo-del-formato) di `plan/` e `audit/`. Per ogni voce stampa la causa e il comando o la modifica che la risolve; non scrive e non corregge nulla. Un problema (Node vecchio, server non registrato, configurazione o impostazioni illeggibili, errori o contraddizioni di `check`) dà codice d'uscita 1, per la CI; un avviso (una voce che `init` scrive ma che puoi aver tolto, una versione fissata più vecchia, una versione nuova) no.
@@ -308,9 +308,9 @@ I modelli consigliati vengono dalle nostre misure. Con `eval` puoi ripeterle nel
 Il valutatore gira sul modello del tuo client: il server non chiama modelli e non invia nulla. Client, modello, effort e token sono quelli che dichiari. Lo stesso rapporto con gli stessi verdetti dà sempre gli stessi conteggi. Dal terminale i passi prendono dei file:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 eval start aisa-warehouse-manager AISA-04
-npx -y @aigentrica/mcp@1.21.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
-npx -y @aigentrica/mcp@1.21.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
+npx -y @aigentrica/mcp@1.22.0 eval start aisa-warehouse-manager AISA-04
+npx -y @aigentrica/mcp@1.22.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
+npx -y @aigentrica/mcp@1.22.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
 ```
 
 Il codice di uscita è 1 se il rapporto o i verdetti non si possono usare, 2 per argomenti sbagliati.
@@ -371,18 +371,18 @@ Le conoscenze di un modello si fermano alla sua data di addestramento. Ogni repa
 Il server apre anche una pagina sul tuo computer da cui segui il progetto e prendi le scelte che l'agente ti chiede, invece di rispondere nel terminale. Da 0.8.0 è acceso di predefinito: chiedi «apri il pannello di AIgentrica». Da 1.21.0 la pagina si apre nel browser alla prima chiamata di AIgentrica della sessione, una volta sola, se nessuno la sta guardando; prima, alla prima scelta da fare. Per spegnerlo scegli nel modulo della [configurazione](#configurazione) o aggiungi `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 install --no-panel
+npx -y @aigentrica/mcp@1.22.0 install --no-panel
 ```
 
 Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si apre nel browser. Dalla 1.8.0 è fatta con React e ha l'aspetto del sito. A sinistra una barra (sul telefono un menu in alto) con le viste in cinque gruppi, Sessione, Cowork (dalla 1.19.0), Progetto, Andamento e Sistema, che si aprono e si chiudono (dalla 1.18.0, ricordati nel browser), e che si comprime alle icone; un badge solo dove qualcosa aspetta te (domande, agenti da valutare, rilievi P0–P1); in fondo la fase in corso, le cartelle che il pannello legge con il branch e i file modificati di ciascuna (piano e codice, quando stanno in due cartelle) e lo stato del collegamento con l'ora dell'ultimo aggiornamento. Una barra in alto in ogni vista (dalla 1.13.0) ha dove ti trovi, lo stato del collegamento, **Cerca** (⌘K o Ctrl K: viste, canali della conversazione, agenti, fasi, rilievi e le azioni che funzionano nella sessione), la lingua (italiano o inglese), il tema (scuro o chiaro), «Condividi i totali» e l'attenzione. Lingua e tema sono preferenze del browser, tenute nella sua memoria e mai mandate al server. Una riga di un agente, una chiamata, una fase, un'attività o un rilievo apre l'**inspector**, un pannello laterale tenuto nell'indirizzo che si chiude con Esc o Indietro. Il pulsante **Serve la tua attenzione**, in ogni vista, apre un pannello laterale con le scelte da prendere, con le opzioni e le motivazioni, la cui risposta, con una nota facoltativa, torna all'agente; poi gli agenti da valutare e gli avvisi (versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni, con i punti `file:riga` da copiare). Le viste:
 
 - **Operazioni**: lo stato della sessione in sei numeri (al lavoro sugli agenti usati, aspettano te, senza resoconto, domande aperte, rilievi P0 e P1 aperti, token di oggi e degli ultimi 7 giorni), ciò che serve da te con la sua azione, gli agenti della sessione e l'attività recente; il pannello mostra lo stato e non avvia né ferma agenti;
-- **Attività**: ogni chiamata, resoconto e domanda della sessione, dal più recente, con un filtro tenuto nell'indirizzo e «Metti in pausa», che conta le righe nuove e le fa entrare quando riprendi; sotto, da 1.16.0, le **Sessioni precedenti** del progetto dallo [storico delle sessioni](#storico-delle-sessioni), ognuna si apre con chiamate, resoconti, domande e risposte, e una nota che dice se lo storico è acceso, dove e come spegnerlo;
-- **Agenti**: lo stato di ogni agente viene solo dalle chiamate della sessione (al lavoro, coordina, resoconto inviato, senza resoconto, aspetta te, mai chiamato), in quattro sotto-viste: **Catalogo** (tutti gli agenti di AIgentrica in schede, con ricerca, filtri per reparto e per stato e ordine nell'indirizzo; con `--agents` segna chi è fuori squadra), **Cronologia** (una riga per chiamata, la più recente in alto), **Grafo** (dalla 1.14.0 al posto della mappa a corsie: una colonna per reparto, un nodo per agente, una freccia fra due chiamate consecutive, «Nascondi i conclusi» e sotto l'elenco dei passaggi) e **Subagent di Claude Code** (tipo, descrizione e stato). Una riga apre il dettaglio: il compito intero, il resoconto che l'agente ha mandato con il tool `report`, le chiamate precedenti e «Valuta»;
-- **Conversazione** (dalla 1.19.0): la sessione come conversazione, dalla più vecchia: il compito di ogni chiamata, il suo resoconto, le domande con la tua risposta e la nota e gli avvisi del pannello, ognuno con tipo, agente, ruolo, ora e collegamenti all'agente, all'attività del backlog data con `task_id` e alla sua fase. Canali: «Sessione» e uno per reparto usato, con i messaggi nuovi dall'ultima volta che hai guardato (contati nel browser); una domanda aperta ha «Rispondi». Le sessioni precedenti dello [storico delle sessioni](#storico-delle-sessioni) si aprono nella stessa vista. In sola lettura: da qui si scrive solo la risposta a una domanda, e la pagina dice che gli agenti li esegue il modello del client, quindi nessun «online». L'inspector di un agente ha la stessa conversazione, la sua, nella scheda «Conversazione»;
+- **Attività**: ogni chiamata, resoconto e domanda della sessione, dal più recente, con un filtro e, dalla 1.22.0, una ricerca per testo e agente tenuti nell'indirizzo, e «Metti in pausa», che conta le righe nuove e le fa entrare quando riprendi; sotto, da 1.16.0, le **Sessioni precedenti** del progetto dallo [storico delle sessioni](#storico-delle-sessioni), ognuna si apre con chiamate, resoconti, domande e risposte, e una nota che dice se lo storico è acceso, dove e come spegnerlo;
+- **Agenti**: lo stato di ogni agente viene solo dalle chiamate della sessione (al lavoro, coordina, resoconto inviato, senza resoconto, aspetta te, mai chiamato), in quattro sotto-viste: **Catalogo** (tutti gli agenti di AIgentrica in schede, con ricerca, filtri per reparto e per stato e ordine nell'indirizzo; con `--agents` segna chi è fuori squadra), **Cronologia** (una riga per chiamata, la più recente in alto), **Grafo** (dalla 1.14.0 al posto della mappa a corsie: una colonna per reparto, un nodo per agente, una freccia fra due chiamate consecutive, «Nascondi i conclusi» e sotto l'elenco dei passaggi; dalla 1.22.0 le frecce passano fra i nodi, mai dietro, e quelle ripetute hanno «×N») e **Subagent di Claude Code** (tipo, descrizione e stato). Una riga apre il dettaglio: il compito intero, il resoconto che l'agente ha mandato con il tool `report`, le chiamate precedenti e «Valuta»;
+- **Conversazione** (dalla 1.19.0): la sessione come conversazione, dalla più vecchia: il compito di ogni chiamata, il suo resoconto, le domande con la tua risposta e la nota e gli avvisi del pannello, ognuno con tipo, agente, ruolo, ora e collegamenti all'agente, all'attività del backlog data con `task_id` e alla sua fase. Canali: «Sessione» e uno per reparto usato, con i messaggi nuovi dall'ultima volta che hai guardato (contati nel browser); una domanda aperta ha «Rispondi». Le sessioni precedenti dello [storico delle sessioni](#storico-delle-sessioni) si aprono nella stessa vista. In sola lettura: da qui si scrive solo la risposta a una domanda, e la pagina dice che gli agenti li esegue il modello del client, quindi nessun «online». Dalla 1.22.0 i messaggi scorrono in un'area loro che si apre sugli ultimi, come una chat: un messaggio nuovo ti tiene in fondo solo se c'eri, altrimenti «Nuovi messaggi» ti porta giù; una ricerca per testo e agente li filtra, con il conteggio, e «Mostra nella conversazione» riporta un risultato nel suo contesto. L'inspector di un agente ha la stessa conversazione, la sua, nella scheda «Conversazione»;
 - **Decisioni** (dalla 1.19.0): la tabella «Decisioni» di `plan/README.md` con lo stato scritto (accettata, sostituita con il collegamento a quella che l'ha sostituita, o nessuno), le «Proposte da confermare» della fase in corso e le risposte date nella sessione, con ricerca e filtro per stato; letta solo quando si apre la vista o cambia il piano, da una rotta di sola lettura; da qui non si approva nulla;
 - **Piano**: la fase in corso con obiettivo, attività fatte sul totale, i suoi rilievi aperti (ognuno si apre nell'inspector), backlog con l'esito di ogni attività e criteri di accettazione; gli agenti chiamati nella sessione, per reparto; tutte le fasi con quella in corso segnata;
-- **Roadmap** (dalla 1.18.0): tutte le fasi del piano con il loro stato, le attività fatte sul totale (senza le annullate), l'issue e la fase in corso in evidenza, in tre sezioni (in corso, da fare e sospese, completate); nessuna data, il piano non ne ha;
+- **Roadmap** (dalla 1.18.0): tutte le fasi del piano con il loro stato, le attività fatte sul totale (senza le annullate), l'issue e la fase in corso in evidenza, in tre sezioni (in corso, da fare e sospese, completate), con la ricerca per id e titolo della fase dalla 1.22.0; nessuna data, il piano non ne ha;
 - **Backlog** (dalla 1.18.0): tutte le attività di tutte le fasi in una tabella, con fase, stato, reparto e priorità, ricerca e filtri tenuti nell'indirizzo; un'attività si apre nell'inspector con il suo stato, i criteri e i rilievi della fase, i rilievi che cita per id e le chiamate fatte per lei con `task_id`, da tutte le sessioni dello [storico](#storico-delle-sessioni) (con lo storico spento, da questa sessione), ognuna con il resoconto e le domande poste nel frattempo;
 - **Kanban** (dalla 1.18.0): le attività per stato, della fase in corso, di una fase o di tutto il progetto, a corsie per fase o per reparto se vuoi; in sola lettura, come tutto il pannello: lo stato si cambia nel file del piano;
 - **Rilievi**: i rilievi aperti delle fasi e degli audit, una tabella per priorità, con ricerca e filtri per reparto, priorità e stato tenuti nell'indirizzo, ogni opzione con il suo conteggio; la fonte apre la sua fase o dà il percorso dell'audit da copiare. Dalla 1.15.0 un rilievo si apre nell'inspector con ciò che dice il suo file d'audit (descrizione, evidenza, motivazione, raccomandazione, luogo, issue, contestazioni), letto solo all'apertura da una rotta di sola lettura che accetta solo i file e gli id che il server elenca da sé;
@@ -416,7 +416,7 @@ Da 1.16.0 le chiamate agli agenti (con il compito intero), i resoconti, le doman
 - **Cancellarlo.** Dalla cartella del progetto: `history` ne mostra lo stato, `history --clear` elenca cosa cancellerebbe e `history --clear --yes` lo cancella; `--all` vale per tutti i progetti.
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 history --clear
+npx -y @aigentrica/mcp@1.22.0 history --clear
 ```
 
 Ciò che scrivi in un compito o in una nota resta com'è: se incolli un segreto per errore, `history --clear --yes` lo toglie.
@@ -434,7 +434,7 @@ Ciò che scrivi in un compito o in una nota resta com'è: se incolli un segreto 
 Dalla 0.15.0 il server controlla, senza modelli, la forma dei file di `plan/` e `audit/`: tabelle e sezioni del formato qui sopra, campi obbligatori, id univoci, file delle fasi che esistono, priorità `P0`–`P3` dove il backlog ha la colonna «Priorità» e, per un rilievo chiuso, l'evidenza (`evidenza`, `evidence`). Dalla 1.18.0 controlla i valori delle colonne facoltative `Stato` e `Reparto` (uno stato dell'elenco, una sigla o un id di agente del catalogo) e segnala una settima contraddizione: un'attività con `Stato` fatta che non è in «Fatto», o il contrario, confrontati solo quando «Fatto» nomina le attività con l'id in grassetto. Segnala anche sei contraddizioni, con entrambe le posizioni e senza scegliere quale vale: lo stesso id di rilievo in due file con titolo, priorità o stato diversi; un rilievo chiuso senza evidenza; un rilievo chiuso con una contestazione aperta, con l'evidenza di entrambi; una fase `completata` con attività `P0` che non compaiono in «Fatto»; dalla 1.9.0, una fase `completata` con le verifiche assenti, vuote o senza un comando fra backtick con il suo esito sulla stessa riga (`## Verifiche`, `## Checks`, o le forme più vecchie `## Esito`, `## Outcome`, `## Verifica`; es. `` - `npm run verify`: 120/120 ``); dalla 1.10.0, una fase `completata` con la sezione «Retrospettiva» presente ma vuota, o con il solo commento del template (una fase senza la sezione non è segnalata). Se il comando sia stato eseguito davvero non si può sapere dal file. Dalla 1.10.0 una decisione `sostituita da` un tema che non c'è nella tabella «Decisioni» è un errore di formato. Una contestazione (dalla 1.6.0) sta nel rilievo contestato: `contestazioni` (`challenges`), un elenco di `{ da, evidenza, stato, deciso_da, motivo }` con stato `aperta`, `accolta` o `respinta` (`open`, `accepted`, `rejected`); una contestazione decisa senza `deciso_da`, o senza evidenza, è un errore di formato. Controlla la struttura, non il contenuto, e non modifica nulla. Lo stesso controllo si usa in tre modi: il tool `check`, che le istruzioni del server chiedono di usare dopo aver scritto in `plan/` o `audit/`; il pannello, che mostra errori e contraddizioni nella zona degli avvisi, con il conteggio, cosa fare e i punti `file:riga`; il comando, per la CI, che stampa `file:riga: causa` ed esce con 1 se trova qualcosa. Da 1.21.0 dà anche avvisi, che non sono errori e non lo fanno uscire con 1: più fasi in corso, con quella che mostra il pannello:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 check [cartella del progetto]
+npx -y @aigentrica/mcp@1.22.0 check [cartella del progetto]
 ```
 
 Dalla 1.11.0 `check --hook` è l'hook `Stop` di Claude Code che scrive `init`: blocca la fine di una risposta solo sulle contraddizioni ([Check alla fine della risposta](#check-alla-fine-della-risposta)).
@@ -444,7 +444,7 @@ Dalla 1.11.0 `check --hook` è l'hook `Stop` di Claude Code che scrive `init`: b
 `init` crea un progetto con il metodo di lavoro di AIgentrica, pronto per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 init mio-progetto --name "Mio progetto" --lang it
+npx -y @aigentrica/mcp@1.22.0 init mio-progetto --name "Mio progetto" --lang it
 ```
 
 Senza cartella usa quella corrente; senza `--name` il nome è quello della cartella. Scrive nella lingua del progetto: da 1.21.0 `init` la chiede (italiano o inglese) in un terminale; senza, come quando lo lancia Claude Code, serve `--lang it` o `--lang en`, e la lingua del sistema non si usa mai in modo implicito. La lingua va in `.mcp.json` (`--lang` fra gli argomenti del server, così server, agenti e pannello restano in quella) e in una riga di `AGENTS.md` che chiede al modello di rispondere in quella. Scrive:
@@ -467,7 +467,7 @@ Le istruzioni del server arrivano al modello una volta, all'avvio della sessione
 - Se `.claude/settings.json` esiste già, `init --existing` non aggiunge l'hook (aggiunge solo le [regole di conferma](#conferme)) e lo dice. Con [`add`](#installazione) o `install`, senza `init`, il promemoria non c'è. In entrambi i casi lo aggiunge `reminder`, dalla cartella del progetto:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 reminder [cartella del progetto]
+npx -y @aigentrica/mcp@1.22.0 reminder [cartella del progetto]
 ```
 
   Crea `.claude/settings.json` se manca; se c'è, aggiunge l'hook a `hooks.UserPromptSubmit` e lascia com'è tutto il resto, rientro e fine riga compresi. Se il promemoria c'è già (in italiano o in inglese) non lo ripete; se il file non è un JSON nella forma di Claude Code non lo tocca e lo dice. La lingua è quella del server (`--lang`). A mano, la parte `hooks` è questa (la riga in inglese è nel README inglese):
@@ -516,7 +516,7 @@ Le regole chiedono di lanciare [`check`](#pannello-locale) dopo aver scritto in 
   "hooks": {
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "npx -y --prefer-offline @aigentrica/mcp@1.21.0 check --hook", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "npx -y --prefer-offline @aigentrica/mcp@1.22.0 check --hook", "timeout": 30 }]
       }
     ]
   }
@@ -534,7 +534,7 @@ Le regole chiedono di lanciare [`check`](#pannello-locale) dopo aver scritto in 
 In un progetto che esiste già (per esempio installato con [`add`](#installazione)) `init --existing` aggiunge le regole di AIgentrica senza toccare i tuoi file:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 init --existing
+npx -y @aigentrica/mcp@1.22.0 init --existing
 ```
 
 Scrive solo i file che mancano e salta quelli presenti, con l'elenco nell'output: un tuo `AGENTS.md` o `CLAUDE.md` resta com'è (se hai già `CLAUDE.md`, aggiungi una riga `@AGENTS.md`). Non fa commit e non copia la base tecnica di un progetto nuovo: niente F0 «base tecnica», CI, `.nvmrc` ed `.env.example`. Il `plan/README.md` parte senza fasi: chiedi a Claude «Crea le fasi del progetto dal codice esistente». Anche senza `init --existing` le istruzioni del server descrivono il formato di `plan/` e, se il piano manca, Claude propone di crearlo.
@@ -546,7 +546,7 @@ Scrive solo i file che mancano e salta quelli presenti, con l'elenco nell'output
 Per tenere il metodo fuori dal repository del codice, `init --for` crea una cartella d'appoggio accanto al codice, un repository git a sé, e non scrive nulla nella cartella del codice:
 
 ```sh
-npx -y @aigentrica/mcp@1.21.0 init mio-progetto-piano --for ../mio-progetto
+npx -y @aigentrica/mcp@1.22.0 init mio-progetto-piano --for ../mio-progetto
 ```
 
 La cartella d'appoggio riceve i file di `--existing` (`plan/`, `audit/`, `agents/`, `CONVENTIONS.md`, `AGENTS.md`, `.mcp.json`), un primo commit suo e tre cose in più:

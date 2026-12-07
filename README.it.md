@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.21.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.22.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -126,6 +126,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F82 | Storico locale delle sessioni: chiamate, resoconti, domande e risposte restano in `~/.aigentrica/history/` per 90 giorni e 50 sessioni per progetto, «Sessioni precedenti» nel pannello, comando `history --clear`, `--no-history`; revisione privacy prima e dopo, nulla esce dal computer e nulla torna al modello | completata (1.16.0) |
 | F83 | Diagnostica dal terminale: `doctor` (installazione, registrazione, hook, configurazione, `check`, con il comando che risolve ogni voce e uscita 1 per la CI), `status` del progetto, `backup` e `backup --restore` di `~/.aigentrica/`; nessuna dipendenza e nessuna richiesta nuova | completata (1.20.0) |
 | F85 | Movimento e palette di Stitch nel pannello: transizione fra le viste, componenti che entrano e rispondono a hover e pressione, token di movimento comuni con il sito, tutto spento con il movimento ridotto; palette dei mockup di Stitch nei due temi con contrasto AA misurato | completata (1.17.0) |
+| F86 | Pannello: Grafo con le frecce fra i nodi e i conteggi in pillole, Conversazione come una chat aperta sugli ultimi messaggi con «Nuovi messaggi», ricerca in Conversazione, Attività e Roadmap, conteggio a due cifre nel pulsante dell'attenzione | completata (1.22.0) |
 | F87 | Comportamento del server: più fasi in corso con la precedenza al `task_id` della sessione e l'avviso di `check`, stato «sospesa», lingua scelta all'`init` in `.mcp.json`, pannello alla prima chiamata, messaggio per ripartire dopo `/clear`, titolo «AIgentrica» | completata (1.21.0) |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).

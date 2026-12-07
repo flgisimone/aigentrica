@@ -5,11 +5,12 @@
 import { CircleDotIcon, FileCheckIcon, MessageCircleQuestionIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 import { DeptTag, Empty } from "@/components/common";
+import { Highlight } from "@/components/search";
 import { usePanelContext } from "@/components/panel-context";
 import { Button } from "@/components/ui/button";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { t, time } from "@/lib/i18n";
-import { dept, events, type EventKind, type PanelEvent, type PanelState } from "@/lib/model";
+import { dept, events, found, type EventKind, type PanelEvent, type PanelState } from "@/lib/model";
 
 const KIND_ICON: Record<EventKind, typeof CircleDotIcon> = { call: CircleDotIcon, report: FileCheckIcon, question: MessageCircleQuestionIcon };
 
@@ -18,11 +19,16 @@ const firstLine = (text: string) => {
   return line.length > 160 ? `${line.slice(0, 159)}…` : line;
 };
 
-function EventRow({ event }: { event: PanelEvent }) {
+const eventText = (e: PanelEvent) => (e.kind === "question" ? e.question!.question : e.kind === "report" ? e.call!.report! : e.call!.task);
+
+/** Search in the stream (F86-04, IA-01): the whole text, the agent's code name, role, id and department. */
+const eventMatches = (e: PanelEvent, q: string) => found(`${eventText(e)} ${e.call ? `${e.call.codeName} ${e.call.role} ${e.call.id} ${dept(e.call)}` : ""}`, q);
+
+function EventRow({ event, q }: { event: PanelEvent; q: string }) {
   const { inspectHref, setAttentionOpen } = usePanelContext();
   const Icon = KIND_ICON[event.kind];
   const c = event.call;
-  const what = event.kind === "question" ? event.question!.question : event.kind === "report" ? c!.report! : c!.task;
+  const what = eventText(event);
   const verb = event.kind === "call" ? t.eventCall : event.kind === "report" ? t.eventReport : t.eventQuestion;
   const body = (
     <>
@@ -36,13 +42,15 @@ function EventRow({ event }: { event: PanelEvent }) {
             <span>{verb}</span>
           ) : (
             <>
-              <span>{c!.codeName}</span>
+              <span>
+                <Highlight text={c!.codeName} q={q} />
+              </span>
               <span className="font-normal text-muted-foreground">{verb}</span>
             </>
           )}
           {c && <DeptTag code={dept(c)} />}
         </ItemTitle>
-        {what && <ItemDescription className="text-body-sm">{firstLine(what)}</ItemDescription>}
+        {what && <ItemDescription className="text-body-sm"><Highlight text={firstLine(what)} q={q} /></ItemDescription>}
       </ItemContent>
     </>
   );
@@ -62,10 +70,11 @@ function EventRow({ event }: { event: PanelEvent }) {
   );
 }
 
-/** The stream with its pause; `limit` keeps the latest rows (Operations), `kind` filters them (Activity). */
-export function EventStream({ state, limit, kind = "" }: { state: PanelState; limit?: number; kind?: EventKind | "" }) {
+/** The stream with its pause; `limit` keeps the latest rows (Operations), `kind` and `q` filter them (Activity). */
+export function EventStream({ state, limit, kind = "", q = "" }: { state: PanelState; limit?: number; kind?: EventKind | ""; q?: string }) {
   const [pausedAt, setPausedAt] = useState<string | null>(null);
-  const all = events(state).filter((e) => !kind || e.kind === kind);
+  const every = events(state);
+  const all = every.filter((e) => (!kind || e.kind === kind) && eventMatches(e, q));
   const shown = pausedAt === null ? all : all.filter((e) => e.time <= pausedAt);
   const waiting = all.length - shown.length;
   const rows = limit ? shown.slice(0, limit) : shown;
@@ -77,13 +86,18 @@ export function EventStream({ state, limit, kind = "" }: { state: PanelState; li
           {pausedAt === null ? t.pause : t.resume(waiting)}
         </Button>
         {pausedAt !== null && <span className="text-body-sm text-muted-foreground">{t.pausedNote}</span>}
+        {q.trim() && (
+          <p role="status" className="font-mono text-sm text-muted-foreground">
+            {t.eventsShownOf(all.length, every.length)}
+          </p>
+        )}
       </div>
       {rows.length === 0 ? (
-        <Empty>{kind && events(state).length > 0 ? t.noEventsHere : t.noEvents}</Empty>
+        <Empty>{q.trim() && every.length > 0 ? t.noEventMatches : kind && every.length > 0 ? t.noEventsHere : t.noEvents}</Empty>
       ) : (
         <ItemGroup className="gap-0 divide-y">
           {rows.map((e) => (
-            <EventRow key={e.key} event={e} />
+            <EventRow key={e.key} event={e} q={q} />
           ))}
         </ItemGroup>
       )}

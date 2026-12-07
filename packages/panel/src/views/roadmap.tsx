@@ -1,8 +1,10 @@
 // Roadmap (F80-04): every phase of plan/README.md with its progress from the phase file, in three sections (in progress,
 // to do and on hold, completed), the phase in progress marked. The plan has no dates, so the roadmap has none
-// (projects_backlog_epics of Stitch, adapted: phases in place of epics, no owners or estimates).
+// (projects_backlog_epics of Stitch, adapted: phases in place of epics, no owners or estimates). The search (F86-04,
+// IA-02) filters the three sections by phase id and title; the counts above stay those of the whole plan.
 import { Empty, Failed, Inline, LoadingRows } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
+import { SearchField, useAddressSearch } from "@/components/search";
 import { ViewHeader } from "@/components/shell";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,7 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePlan } from "@/hooks/use-panel";
 import { t } from "@/lib/i18n";
-import { isCompleted, phaseGroup, planTasks, progress, PHASE_GROUPS, type PlanPhase } from "@/lib/model";
+import { found, isCompleted, phaseGroup, planTasks, progress, PHASE_GROUPS, type PlanPhase } from "@/lib/model";
 import { href } from "@/lib/route";
 import { cn } from "@/lib/utils";
 
@@ -70,8 +72,11 @@ function PhaseRows({ phases, openId }: { phases: PlanPhase[]; openId: string | u
 }
 
 export function Roadmap() {
-  const { state } = usePanelContext();
+  const { state, route } = usePanelContext();
   const { plan, loading, failed, reload } = usePlan(state?.planAt);
+  const q = route.params.get("q") ?? "";
+  const [query, setQuery] = useAddressSearch(q, (v) => href("roadmap", "", { q: v }));
+  const shown = (plan ?? []).filter((p) => found(`${p.id} ${p.summary}`, q));
   const openId = state?.project.openPhase?.id;
   const completed = plan?.filter(isCompleted).length ?? 0;
   const tasks = progress(planTasks(plan ?? []));
@@ -114,9 +119,18 @@ export function Roadmap() {
               </CardContent>
             </Card>
           </div>
+          <div className="flex flex-col gap-2">
+            <SearchField id="phase-search" label={t.searchPhases} placeholder={t.searchPhasesPlaceholder} value={query} onChange={setQuery} />
+            {q.trim() && (
+              <p role="status" className="font-mono text-sm text-muted-foreground">
+                {t.phasesShownOf(shown.length, plan.length)}
+              </p>
+            )}
+          </div>
+          {q.trim() && shown.length === 0 && <Empty>{t.noPhaseMatches}</Empty>}
           {PHASE_GROUPS.map((group) => {
             // The most recent first, as in Plan: the history of a long plan stays at the bottom.
-            const phases = plan.filter((p) => phaseGroup(p, openId) === group).reverse();
+            const phases = shown.filter((p) => phaseGroup(p, openId) === group).reverse();
             if (phases.length === 0) return null;
             return (
               <section key={group} aria-labelledby={`roadmap-${group}`} className="flex flex-col gap-3">

@@ -34,6 +34,8 @@ interface Locator {
   locator(selector: string): Locator;
   waitFor(options: { state: "visible"; timeout: number }): Promise<void>;
   boundingBox(): Promise<{ height: number } | null>;
+  count(): Promise<number>;
+  evaluate<T>(fn: (el: HTMLElement) => T): Promise<T>;
   click(): Promise<void>;
   screenshot(options: { path: string }): Promise<unknown>;
 }
@@ -45,6 +47,7 @@ interface Page {
   evaluate<T>(fn: () => T | Promise<T>): Promise<T>;
   emulateMedia(options: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
   screenshot(options: { path: string; clip?: { x: number; y: number; width: number; height: number } }): Promise<unknown>;
+  setViewportSize(size: { width: number; height: number }): Promise<void>;
 }
 interface Browser {
   newPage(options: { viewport: { width: number; height: number }; colorScheme: "dark"; permissions: string[] }): Promise<Page>;
@@ -346,6 +349,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
       await page.waitForTimeout(800);
       await save("avvisi", 800);
       if (lang === "it") await checkMotion(page, base);
+      if (lang === "it") await checkConversation(page, base);
     } finally {
       await client.close();
     }
@@ -408,6 +412,37 @@ async function checkMotion(page: Page, base: string) {
   if (long > 0) fail(`con il movimento ridotto restano ${long} animazioni`);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   console.log("Movimento del pannello: transizione delle viste, movimento ridotto e CLS verificati");
+}
+
+/**
+ * F86-06: the Conversation opens on its latest messages, the search filters with its count and marks, «Show in
+ * conversation» leaves the search with the focus on the message, and the top bar does not overflow at 360 px. Throws on the first failure, like checkMotion.
+ */
+async function checkConversation(page: Page, base: string) {
+  const fail = (what: string) => {
+    throw new Error(`Conversazione e ricerca (F86-06): ${what}`);
+  };
+  await page.goto(`${base}/#/conversation`);
+  await page.waitForTimeout(1500);
+  const area = page.locator('[data-slot="message-area"]');
+  const gap = await area.evaluate((el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight);
+  if (gap > 48) fail(`la conversazione non si apre in fondo (${gap} px dalla fine)`);
+  await page.goto(`${base}/#/conversation?q=filtri`);
+  await page.waitForTimeout(1000);
+  const status = await page.locator('[role="status"]').filter({ hasText: / di \d+ messaggi/ }).count();
+  const marks = await area.locator("mark").count();
+  if (status !== 1 || marks === 0) fail(`ricerca senza conteggio (${status}) o senza evidenziazione (${marks})`);
+  await area.locator("button").filter({ hasText: /^Mostra nella conversazione$/ }).first().click();
+  await page.waitForTimeout(800);
+  const jumped = await page.evaluate(() => ({ slot: document.activeElement?.getAttribute("data-slot"), search: location.hash.includes("q=") }));
+  if (jumped.slot !== "message" || jumped.search) fail(`«Mostra nella conversazione» non porta al messaggio (${JSON.stringify(jumped)})`);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`${base}/#/`);
+  await page.waitForTimeout(1000);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  if (overflow > 0) fail(`a 360 px la pagina scorre in orizzontale di ${overflow} px`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  console.log("Conversazione e ricerca: apertura in fondo, conteggio, evidenziazione e header a 360 px verificati");
 }
 
 if (values.serve === "it" || values.serve === "en") {

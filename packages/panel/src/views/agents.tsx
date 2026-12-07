@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCatalog } from "@/hooks/use-panel";
+import { COL_W, layoutGraph, PAD } from "@/lib/graph-layout";
 import { t, time } from "@/lib/i18n";
 import {
   chain,
@@ -212,42 +213,16 @@ function Directory({ calls, route }: { calls: Call[]; route: Route }) {
 
 // Graph (F77-05, D5–D7): nodes are HTML links placed on a grid, so Tab reaches them and they have a name; the SVG under
 // them draws only the arrows and is hidden from screen readers, which read the «Handoffs» list instead.
-const COL_W = 208;
-const NODE_W = 176;
-const NODE_H = 60;
-const ROW_H = 80;
-const PAD = 16;
-
 const ACTIVE = new Set(["working", "waiting", "coordinating"]);
 const nodeStyle = (n: GraphNode) =>
   ACTIVE.has(n.last.status) ? "border-2 border-dept bg-dept/15" : n.last.status === "reported" ? "border-2 border-dept bg-card" : "border-2 border-dashed border-dept/70 bg-card";
-
-function edgePath(a: GraphNode, b: GraphNode): { d: string; mid: [number, number] } {
-  const ax = PAD + a.col * COL_W;
-  const bx = PAD + b.col * COL_W;
-  // A→B and B→A must not share a curve: a backward edge runs 10 px lower, an upward loop bulges less.
-  const shift = b.col < a.col ? 10 : 0;
-  const y1 = PAD + a.row * ROW_H + NODE_H / 2 + shift;
-  const y2 = PAD + b.row * ROW_H + NODE_H / 2 + shift;
-  const loop = b.row > a.row ? 28 : 14;
-  // Forward: right side to left side; back: left to right; same column: a loop on the right.
-  const [x1, c1, c2, x2] =
-    b.col > a.col
-      ? [ax + NODE_W, ax + NODE_W + 40, bx - 40, bx - 2]
-      : b.col < a.col
-        ? [ax, ax - 40, bx + NODE_W + 40, bx + NODE_W + 2]
-        : [ax + NODE_W, ax + NODE_W + loop, bx + NODE_W + loop, bx + NODE_W + 2];
-  return { d: `M${x1} ${y1}C${c1} ${y1} ${c2} ${y2} ${x2} ${y2}`, mid: [(x1 + 3 * c1 + 3 * c2 + x2) / 8, (y1 + y2) / 2] };
-}
 
 function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
   const { inspectHref } = usePanelContext();
   const hide = route.params.get("hide") === "1";
   const g = graph(calls, hide);
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const rows = Math.max(1, ...g.nodes.map((n) => n.row + 1));
-  const width = PAD * 2 + g.columns.length * COL_W - (COL_W - NODE_W);
-  const height = PAD * 2 + rows * ROW_H - (ROW_H - NODE_H);
+  const { width, height, boxes, edges } = layoutGraph(g.columns.length, g.nodes, g.edges);
 
   return (
     <div className="flex flex-col gap-4">
@@ -272,7 +247,7 @@ function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
         <Empty>{t.allFinished}</Empty>
       ) : (
         <div role="region" aria-label={t.graphLabel} className="overflow-x-auto rounded-lg border bg-background/60">
-          <ol aria-hidden className="flex border-b" style={{ width }}>
+          <ol aria-hidden className="flex min-w-full border-b" style={{ width }}>
             {g.columns.map((d) => (
               <li key={d} className="flex h-9 shrink-0 items-center" style={{ width: COL_W, paddingLeft: PAD }}>
                 <DeptTag code={d} />
@@ -286,36 +261,39 @@ function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
                   <path d="M0 0L8 4L0 8z" className="fill-muted-foreground" />
                 </marker>
               </defs>
-              {g.edges.map((e) => {
-                const { d, mid } = edgePath(byId.get(e.from)!, byId.get(e.to)!);
-                return (
-                  <g key={`${e.from}>${e.to}`} data-slot="graph-edge" style={{ "--i": Math.min(byId.get(e.to)!.col, 8) } as CSSProperties}>
-                    <path d={d} className="fill-none stroke-muted-foreground" strokeWidth={1.5} markerEnd="url(#graph-arrow)" />
-                    {e.count > 1 && (
-                      <text x={mid[0]} y={mid[1] + (byId.get(e.to)!.col < byId.get(e.from)!.col ? 14 : -6)} textAnchor="middle" className="fill-foreground font-mono text-[11px]">
-                        ×{e.count}
+              {edges.map(({ edge: e, d, label }) => (
+                <g key={`${e.from}>${e.to}`} data-slot="graph-edge" style={{ "--i": Math.min(byId.get(e.to)!.col, 8) } as CSSProperties}>
+                  <path d={d} className="fill-none stroke-muted-foreground" strokeWidth={1.5} strokeLinejoin="round" markerEnd="url(#graph-arrow)" />
+                  {label && (
+                    <g data-slot="graph-count">
+                      <rect x={label.x} y={label.y} width={label.w} height={label.h} rx={label.h / 2} className="fill-card stroke-border" />
+                      <text x={label.x + label.w / 2} y={label.y + label.h / 2} dy="0.35em" textAnchor="middle" className="fill-foreground font-mono text-[11px]">
+                        {label.text}
                       </text>
-                    )}
-                  </g>
-                );
-              })}
+                    </g>
+                  )}
+                </g>
+              ))}
             </svg>
             <ul>
-              {g.nodes.map((n) => (
-                <li key={n.id} data-dept={dept(n.last)} data-slot="graph-node" className="absolute" style={{ left: PAD + n.col * COL_W, top: PAD + n.row * ROW_H, width: NODE_W, height: NODE_H, "--i": Math.min(n.col, 8) } as CSSProperties}>
-                  <a
-                    href={inspectHref({ kind: "agent", id: n.id })}
-                    aria-label={`${n.last.codeName}, ${n.last.role}, ${t.status[n.last.status]}`}
-                    className={cn(card, nodeStyle(n), "flex size-full flex-col justify-center gap-0.5 px-3")}
-                  >
-                    <span className="truncate text-sm font-medium">{star(n.last.codeName)}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {t.status[n.last.status]}
-                      {n.count > 1 && ` · ${t.calls(n.count)}`}
-                    </span>
-                  </a>
-                </li>
-              ))}
+              {g.nodes.map((n) => {
+                const b = boxes.get(n.id)!;
+                return (
+                  <li key={n.id} data-dept={dept(n.last)} data-slot="graph-node" className="absolute" style={{ left: b.x, top: b.y, width: b.w, height: b.h, "--i": Math.min(n.col, 8) } as CSSProperties}>
+                    <a
+                      href={inspectHref({ kind: "agent", id: n.id })}
+                      aria-label={[n.last.codeName, n.last.role, t.status[n.last.status], n.count > 1 ? t.calls(n.count) : ""].filter(Boolean).join(", ")}
+                      className={cn(card, nodeStyle(n), "flex size-full flex-col justify-center gap-0.5 px-3")}
+                    >
+                      <span className="flex items-baseline justify-between gap-2">
+                        <span className="truncate text-sm font-medium">{star(n.last.codeName)}</span>
+                        {n.count > 1 && <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">×{n.count}</span>}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">{t.status[n.last.status]}</span>
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </div>

@@ -10,7 +10,7 @@ Each version with its npm publication date and its changes by type: Added, Chang
 
 ### Changed
 - Panel, Conversation: the messages scroll in their own area that opens on the latest, like a chat; a new message keeps you at the bottom only if you were there, otherwise «New messages (N)» takes you down (immediately with reduced motion). F86.
-- Panel, Graph: wider gutters and lanes between rows; arrows between non-adjacent columns run along a lane, loops within a column stay in the drawing, arrows are spread along the side of their node, «×N» labels are pills that do not overlap; the node shows its call count next to the name and its status in full. F86.
+- Panel, Graph: a timeline. One row per department, always all five, and one node per turn of an agent (its consecutive calls, «×N»), one column each in order: an agent called again after another one comes back further right, so every arrow goes forward, as an elbow, from a turn to the next. It is a carousel that opens on the latest turns, with «Earlier turns» and «Later turns», the count of the turns in view and the department acronyms fixed at the left; a turn opens its call in the inspector. F86.
 
 ### Fixed
 - Panel: the attention button of the top bar held a two-digit count outside its edge; it now grows with the count and shows «99+» beyond 99, while its name says the real number. F86.

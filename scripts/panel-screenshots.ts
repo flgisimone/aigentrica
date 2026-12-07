@@ -333,8 +333,11 @@ async function shoot(lang: Lang, browser: Browser | null) {
       await measures.waitFor({ state: "visible", timeout: 20_000 });
       await measures.screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
       // The graph of the handoffs (F77-05), at the address of the F52 lane map it replaced.
+      // F86: the five department rows make it taller; a 1080 px window reaches the first handoffs below.
+      await page.setViewportSize({ width: 1280, height: 1080 });
       await view("agents/map");
-      await save("agents-map", 760);
+      await save("agents-map", 1080);
+      await page.setViewportSize({ width: 1280, height: 800 });
       // Notices: a duplicate id in the backlog, like a real format error; the attention Sheet lists it with the places.
       const phaseFile = join(project, "plan", f.phaseFile);
       writeFileSync(phaseFile, readFileSync(phaseFile, "utf8").replace(f.tasks[3]!, `${f.tasks[3]!}\n${f.tasks[3]!}`));

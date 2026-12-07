@@ -10,7 +10,7 @@ Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, 
 
 ### Cambiato
 - Pannello, Conversazione: i messaggi scorrono in un'area loro che si apre sugli ultimi, come una chat; un messaggio nuovo ti tiene in fondo solo se c'eri, altrimenti «Nuovi messaggi (N)» ti porta giù (subito, con il movimento ridotto). F86.
-- Pannello, Grafo: più spazio fra le colonne e fra le righe; le frecce fra colonne non adiacenti passano nella corsia fra le righe, gli anelli della stessa colonna restano nel disegno, le frecce si distribuiscono lungo il lato del nodo, le etichette «×N» sono pillole che non si sovrappongono; il nodo mostra il conteggio delle chiamate accanto al nome e lo stato per intero. F86.
+- Pannello, Grafo: una linea del tempo. Una riga per reparto, sempre tutti e cinque, e un nodo per ogni turno di un agente (le sue chiamate consecutive, «×N»), una colonna ciascuno in ordine: un agente richiamato dopo un altro torna più a destra, così ogni freccia va avanti, a gomito, da un turno al successivo. È un carosello che si apre sugli ultimi turni, con «Turni precedenti» e «Turni successivi», il conteggio dei turni in vista e le sigle dei reparti ferme a sinistra; un turno apre la sua chiamata nell'inspector. F86.
 
 ### Corretto
 - Pannello: il pulsante dell'attenzione nella barra in alto lasciava uscire dal bordo un conteggio a due cifre; ora si allarga con il numero e mostra «99+» oltre 99, mentre il suo nome dice il numero reale. F86.

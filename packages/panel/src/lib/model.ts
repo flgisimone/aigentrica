@@ -132,10 +132,11 @@ export function filterDirectory(rows: readonly DirectoryRow[], f: DirectoryFilte
 }
 
 /**
- * The orchestration graph (F77-05, D5): columns are the departments in order of entry, one node per agent used in the
- * order of its first call, one edge per pair of different agents called one right after the other («×N» if repeated).
- * An edge is a handoff between consecutive calls, never a dependency. `hideReported` drops the agents whose last call
- * has a report, with their edges, and packs what remains.
+ * The orchestration graph (F77-05, D5; since F86 a timeline): one row per department of the catalogue, always all five,
+ * and one node per turn of an agent (its consecutive calls, «×N»), in order, one column each: an agent called again
+ * after another one comes back further right, so every arrow goes forward, from a turn to the next. An arrow is a
+ * handoff between consecutive calls, never a dependency. `hideReported` drops the turns of the agents whose last call has
+ * a report and joins what remains.
  */
 export interface GraphNode {
   id: string;
@@ -147,35 +148,35 @@ export interface GraphNode {
 export interface GraphEdge {
   from: string;
   to: string;
-  count: number;
 }
 export interface Handoff {
   from: Call;
   to: Call;
 }
 
-export function graph(calls: readonly Call[], hideReported = false): { columns: string[]; nodes: GraphNode[]; edges: GraphEdge[]; handoffs: Handoff[] } {
-  const agents = new Map<string, { last: Call; count: number }>();
-  for (const c of calls) agents.set(c.id, { last: c, count: (agents.get(c.id)?.count ?? 0) + 1 });
-  const kept = [...agents.entries()].filter(([, a]) => !hideReported || a.last.status !== "reported");
-  const columns = [...new Set(kept.map(([, a]) => dept(a.last)))];
-  const rows = new Map<string, number>();
-  const nodes = kept.map(([id, a]) => {
-    const row = rows.get(dept(a.last)) ?? 0;
-    rows.set(dept(a.last), row + 1);
-    return { id, col: columns.indexOf(dept(a.last)), row, last: a.last, count: a.count };
-  });
-  const shown = new Set(nodes.map((n) => n.id));
+export function graph(calls: readonly Call[], hideReported = false): { columns: number; nodes: GraphNode[]; edges: GraphEdge[]; handoffs: Handoff[] } {
+  const latest = new Map<string, Call>();
+  for (const c of calls) latest.set(c.id, c);
+  const shown = (id: string) => !hideReported || latest.get(id)!.status !== "reported";
   const handoffs = calls
     .slice(1)
     .map((to, i) => ({ from: calls[i]!, to }))
-    .filter((h) => h.from.id !== h.to.id && shown.has(h.from.id) && shown.has(h.to.id));
-  const edges = new Map<string, GraphEdge>();
-  for (const h of handoffs) {
-    const key = `${h.from.id}>${h.to.id}`;
-    edges.set(key, { from: h.from.id, to: h.to.id, count: (edges.get(key)?.count ?? 0) + 1 });
+    .filter((h) => h.from.id !== h.to.id && shown(h.from.id) && shown(h.to.id));
+  const turns: { last: Call; count: number }[] = [];
+  for (const c of calls.filter((c) => shown(c.id))) {
+    const turn = turns[turns.length - 1];
+    if (turn && turn.last.id === c.id) turns[turns.length - 1] = { last: c, count: turn.count + 1 };
+    else turns.push({ last: c, count: 1 });
   }
-  return { columns, nodes, edges: [...edges.values()], handoffs };
+  const nodes = turns.map(({ last, count }, col) => ({
+    id: `${col} ${last.id}`,
+    col,
+    row: DEPARTMENTS.indexOf(dept(last) as (typeof DEPARTMENTS)[number]),
+    last,
+    count,
+  }));
+  const edges = nodes.slice(1).map((to, i) => ({ from: nodes[i]!.id, to: to.id }));
+  return { columns: nodes.length, nodes, edges, handoffs };
 }
 
 /**

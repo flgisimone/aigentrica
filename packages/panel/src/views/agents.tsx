@@ -2,7 +2,8 @@
 // (F77-05, in place of the F52 map) and Claude Code's subagents apart. A card, a row or a node opens the inspector; the
 // sub-view and the filters are in the address (F66-IA-09). Statuses come only from the calls (decision «Execution
 // controls (F76)»): no control here starts, stops or retries an agent.
-import { useState, type CSSProperties } from "react";
+import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { brandify, DeptTag, Empty, Failed, Filter, LoadingRows, NewMark, StatusBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
@@ -14,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCatalog } from "@/hooks/use-panel";
-import { COL_W, layoutGraph, PAD } from "@/lib/graph-layout";
+import { COL_W, layoutGraph, NODE_H, NODE_W, PAD, ROW_H } from "@/lib/graph-layout";
 import { t, time } from "@/lib/i18n";
 import {
   chain,
@@ -222,7 +223,38 @@ function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
   const hide = route.params.get("hide") === "1";
   const g = graph(calls, hide);
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const { width, height, boxes, edges } = layoutGraph(g.columns.length, g.nodes, g.edges);
+  const { width, height, boxes, edges } = layoutGraph(g.columns, g.nodes, g.edges, DEPARTMENTS.length);
+
+  // Carousel (F86): the strip opens on the latest turns; the buttons move by the turns that fit, the scroll snaps to the
+  // start of a turn, and the count says which turns are in view.
+  const strip = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState({ first: 1, last: 1 });
+  const fit = () => {
+    const el = strip.current!;
+    const labels = (el.firstElementChild as HTMLElement).offsetWidth;
+    return { el, labels, visible: el.clientWidth - labels };
+  };
+  const measure = () => {
+    if (!strip.current) return;
+    const { el, visible } = fit();
+    const first = Math.max(0, Math.round(el.scrollLeft / COL_W));
+    const last = Math.min(g.columns - 1, Math.floor((el.scrollLeft + visible - PAD - NODE_W) / COL_W));
+    setShown({ first: first + 1, last: Math.max(first, last) + 1 });
+  };
+  const turns = g.columns;
+  useLayoutEffect(() => {
+    if (!strip.current) return;
+    const { el, labels } = fit();
+    el.style.scrollPaddingLeft = `${labels}px`;
+    el.scrollLeft = el.scrollWidth;
+    measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- measure reads the strip, not state
+  }, [turns, hide]);
+  const page = (dir: 1 | -1) => {
+    const { el, visible } = fit();
+    const reduce = document.documentElement.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: dir * Math.max(1, Math.floor(visible / COL_W)) * COL_W, behavior: reduce ? "auto" : "smooth" });
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -246,42 +278,53 @@ function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
       {g.nodes.length === 0 ? (
         <Empty>{t.allFinished}</Empty>
       ) : (
-        <div role="region" aria-label={t.graphLabel} className="overflow-x-auto rounded-lg border bg-background/60">
-          <ol aria-hidden className="flex min-w-full border-b" style={{ width }}>
-            {g.columns.map((d) => (
-              <li key={d} className="flex h-9 shrink-0 items-center" style={{ width: COL_W, paddingLeft: PAD }}>
+        <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="icon" aria-label={t.graphPrev} disabled={shown.first <= 1} onClick={() => page(-1)}>
+            <ChevronLeftIcon aria-hidden />
+          </Button>
+          <Button variant="outline" size="icon" aria-label={t.graphNext} disabled={shown.last >= turns} onClick={() => page(1)}>
+            <ChevronRightIcon aria-hidden />
+          </Button>
+          <p className="font-mono text-sm text-muted-foreground tabular-nums">{t.graphRange(shown.first, shown.last, turns)}</p>
+        </div>
+        <div ref={strip} role="region" aria-label={t.graphLabel} onScroll={measure} className="flex snap-x snap-mandatory overflow-x-auto rounded-lg border bg-background/60">
+          {/* One row per department (F86): its acronym at the left, sticky while the drawing scrolls. */}
+          <ul aria-hidden className="sticky left-0 z-10 shrink-0 border-r bg-background" style={{ height }}>
+            {DEPARTMENTS.map((d, r) => (
+              <li key={d} className="absolute flex items-center px-3" style={{ top: PAD + r * ROW_H, height: NODE_H }}>
                 <DeptTag code={d} />
               </li>
             ))}
-          </ol>
-          <div className="relative" style={{ width, height }}>
+            <li aria-hidden className="invisible px-3 font-mono text-xs">AIBPD●●</li>
+          </ul>
+          <div className="relative shrink-0" style={{ width, height }}>
             <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden focusable="false" className="absolute inset-0">
               <defs>
                 <marker id="graph-arrow" viewBox="0 0 8 8" refX={7} refY={4} markerWidth={6} markerHeight={6} orient="auto">
                   <path d="M0 0L8 4L0 8z" className="fill-muted-foreground" />
                 </marker>
               </defs>
-              {edges.map(({ edge: e, d, label }) => (
-                <g key={`${e.from}>${e.to}`} data-slot="graph-edge" style={{ "--i": Math.min(byId.get(e.to)!.col, 8) } as CSSProperties}>
-                  <path d={d} className="fill-none stroke-muted-foreground" strokeWidth={1.5} strokeLinejoin="round" markerEnd="url(#graph-arrow)" />
-                  {label && (
-                    <g data-slot="graph-count">
-                      <rect x={label.x} y={label.y} width={label.w} height={label.h} rx={label.h / 2} className="fill-card stroke-border" />
-                      <text x={label.x + label.w / 2} y={label.y + label.h / 2} dy="0.35em" textAnchor="middle" className="fill-foreground font-mono text-[11px]">
-                        {label.text}
-                      </text>
-                    </g>
-                  )}
-                </g>
+              {edges.map(({ edge: e, d }) => (
+                <path
+                  key={`${e.from}>${e.to}`}
+                  data-slot="graph-edge"
+                  d={d}
+                  style={{ "--i": Math.min(byId.get(e.to)!.col, 8) } as CSSProperties}
+                  className="fill-none stroke-muted-foreground"
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                  markerEnd="url(#graph-arrow)"
+                />
               ))}
             </svg>
             <ul>
               {g.nodes.map((n) => {
                 const b = boxes.get(n.id)!;
                 return (
-                  <li key={n.id} data-dept={dept(n.last)} data-slot="graph-node" className="absolute" style={{ left: b.x, top: b.y, width: b.w, height: b.h, "--i": Math.min(n.col, 8) } as CSSProperties}>
+                  <li key={n.id} data-dept={dept(n.last)} data-slot="graph-node" className="absolute snap-start" style={{ left: b.x, top: b.y, width: b.w, height: b.h, "--i": Math.min(n.col, 8) } as CSSProperties}>
                     <a
-                      href={inspectHref({ kind: "agent", id: n.id })}
+                      href={inspectHref({ kind: "call", id: `${n.last.id}@${n.last.time}` })}
                       aria-label={[n.last.codeName, n.last.role, t.status[n.last.status], n.count > 1 ? t.calls(n.count) : ""].filter(Boolean).join(", ")}
                       className={cn(card, nodeStyle(n), "flex size-full flex-col justify-center gap-0.5 px-3")}
                     >
@@ -296,6 +339,7 @@ function GraphView({ calls, route }: { calls: Call[]; route: Route }) {
               })}
             </ul>
           </div>
+        </div>
         </div>
       )}
       {calls.length >= MAX_CALLS && <p className="text-sm text-muted-foreground">{t.mapLimit}</p>}

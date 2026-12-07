@@ -133,37 +133,28 @@ test("directory: every catalogue agent with the status of its last call, filters
   assert.deepEqual(ids({ dept: "AIBPD" }), []);
 });
 
-test("graph: departments in order of entry, one node per agent, edges only between consecutive calls (F77-05)", () => {
+test("graph: one row per department, one node per turn of an agent, arrows only forward (F77-05, F86)", () => {
   // AISA-01 → AISA-02 → AIWDA-03 → AISA-02 → AISA-02 → AISA-05
   const calls = chain([call("AISA-05", 6), call("AISA-02", 5), call("AISA-02", 4, { report: "done" }), call("AIWDA-03", 3, { report: "done" }), call("AISA-02", 2), call("AISA-01", 1)]);
   const g = graph(calls);
-  assert.deepEqual(g.columns, ["AISA", "AIWDA"]);
-  assert.deepEqual(g.nodes.map((n) => [n.id, n.col, n.row, n.count]), [
-    ["AISA-01", 0, 0, 1],
-    ["AISA-02", 0, 1, 3],
-    ["AIWDA-03", 1, 0, 1],
-    ["AISA-05", 0, 2, 1],
+  // Rows: AIBPD 0, AICA 1, AIPCA 2, AISA 3, AIWDA 4. AISA-02 comes back after AIWDA-03: a new turn further right, with
+  // its two consecutive calls in one node.
+  assert.equal(g.columns, 5);
+  assert.deepEqual(g.nodes.map((n) => [n.last.id, n.col, n.row, n.count]), [
+    ["AISA-01", 0, 3, 1],
+    ["AISA-02", 1, 3, 1],
+    ["AIWDA-03", 2, 4, 1],
+    ["AISA-02", 3, 3, 2],
+    ["AISA-05", 4, 3, 1],
   ]);
-  assert.deepEqual(g.edges, [
-    { from: "AISA-01", to: "AISA-02", count: 1 },
-    { from: "AISA-02", to: "AIWDA-03", count: 1 },
-    { from: "AIWDA-03", to: "AISA-02", count: 1 },
-    { from: "AISA-02", to: "AISA-05", count: 1 },
-  ]);
+  assert.deepEqual(g.edges.map((e) => `${e.from}>${e.to}`), ["0 AISA-01>1 AISA-02", "1 AISA-02>2 AIWDA-03", "2 AIWDA-03>3 AISA-02", "3 AISA-02>4 AISA-05"]);
   // The same agent twice in a row is not a handoff.
   assert.deepEqual(g.handoffs.map((h) => `${h.from.n}>${h.to.n}`), ["1>2", "2>3", "3>4", "5>6"]);
-  // Repeated pairs make one edge with its count.
-  const back = graph(chain([call("AIWDA-03", 4), call("AISA-02", 3), call("AIWDA-03", 2), call("AISA-02", 1)]));
-  assert.deepEqual(back.edges, [
-    { from: "AISA-02", to: "AIWDA-03", count: 2 },
-    { from: "AIWDA-03", to: "AISA-02", count: 1 },
-  ]);
-  // «Hide the finished»: the reported agent goes with its edges, the rest is packed.
+  // «Hide the finished»: the turns of the reported agent go, the remaining ones join.
   const hidden = graph(calls, true);
-  assert.deepEqual(hidden.columns, ["AISA"]);
-  assert.deepEqual(hidden.nodes.map((n) => [n.id, n.row]), [["AISA-01", 0], ["AISA-02", 1], ["AISA-05", 2]]);
+  assert.deepEqual(hidden.nodes.map((n) => [n.last.id, n.col, n.count]), [["AISA-01", 0, 1], ["AISA-02", 1, 3], ["AISA-05", 2, 1]]);
   assert.deepEqual(hidden.handoffs.map((h) => `${h.from.n}>${h.to.n}`), ["1>2", "5>6"]);
-  assert.deepEqual(graph([]), { columns: [], nodes: [], edges: [], handoffs: [] });
+  assert.deepEqual(graph([]), { columns: 0, nodes: [], edges: [], handoffs: [] });
 });
 
 test("toRate: not rated, with a report or no longer active; nothing with ratings off (F66-UX-03)", () => {

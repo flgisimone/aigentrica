@@ -530,8 +530,11 @@ export const PHASE_GROUPS = ["open", "next", "completed"] as const;
 /** Roadmap sections (F80-04): the phase in progress and those written «in corso», the completed ones, the rest. */
 export function phaseGroup(p: Pick<Phase, "id" | "status">, openId: string | undefined): (typeof PHASE_GROUPS)[number] {
   if (isCompleted(p)) return "completed";
-  return p.id === openId || /^(in corso|in progress)\b/i.test(p.status) ? "open" : "next";
+  return p.id === openId || isInProgress(p) ? "open" : "next";
 }
+
+/** A phase written «in corso» / «in progress», as the server reads it (F87-01). */
+export const isInProgress = (p: Pick<Phase, "status">) => /^(in corso|in progress)\b/i.test(p.status.trim());
 
 // Cowork (F81): the session as a conversation and the decision log, read-only.
 

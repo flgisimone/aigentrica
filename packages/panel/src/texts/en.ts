@@ -151,6 +151,7 @@ export const en = {
 
   // Plan (F66-IA-06)
   openPhase: "Phase in progress",
+  alsoInProgress: "Also in progress",
   noOpenPhase: "No phase in progress: all phases are completed, on hold or to open.",
   goal: "Goal",
   issue: "Issue",

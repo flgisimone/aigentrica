@@ -86,4 +86,6 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F81 | no new concept |
 | F82 | no new concept |
 | F83 | no new concept |
+| F84 | no new concept |
 | F85 | no new concept |
+| F87 | no new concept |

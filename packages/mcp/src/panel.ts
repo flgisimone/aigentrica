@@ -275,6 +275,8 @@ export async function startPanel(
   const pages = pageFiles(join(import.meta.dirname, "page"));
   const pending = new Map<string, { question: Question; resolve: (answer: Answer) => void }>();
   const activity: Activity[] = [];
+  // F87-01: the last backlog task of the session picks the phase shown when more than one is in progress.
+  const sessionTask = () => activity.find((a) => a.taskId)?.taskId;
   const answered: AnsweredQuestion[] = [];
   const startedAt = Date.now();
   const viewers = new Set<ServerResponse>();
@@ -324,7 +326,7 @@ export async function startPanel(
       // since F44-06 in two lists, which the page shows in two boxes.
       const issues = checkProject(root);
       const list = (kind: string) => issues.filter((i) => i.kind === kind).map(formatIssue);
-      const project = { ...(await readProject(root)), problems: list("error"), contradictions: list("contradiction") };
+      const project = { ...(await readProject(root, sessionTask())), problems: list("error"), contradictions: list("contradiction") };
       const questions = [...pending.values()].map((p) => p.question);
       const rated = ratings ? [...new Set(activity.map((a) => a.id))].filter((id) => ratings.isRated(id)) : [];
       const rating = ratings ? { notice: notice(), maxComment: MAX_COMMENT, rated } : null;
@@ -349,7 +351,7 @@ export async function startPanel(
     // F80-02: every phase of the plan with its file, read only when a Projects view opens; nothing from the request.
     // F81-02: the decision log, read when the Decisions view opens; only plan/README.md and the open phase's file.
     if (req.method === "GET" && url.pathname === "/api/decisions") {
-      return send(res, 200, JSON.stringify(readDecisions(root)), "application/json; charset=utf-8");
+      return send(res, 200, JSON.stringify(readDecisions(root, sessionTask())), "application/json; charset=utf-8");
     }
     if (req.method === "GET" && url.pathname === "/api/plan") {
       return send(res, 200, JSON.stringify(await readFullPlan(root)), "application/json; charset=utf-8");

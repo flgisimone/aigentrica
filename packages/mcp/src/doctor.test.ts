@@ -149,6 +149,28 @@ test("status: version, open phase with its tasks, check and the last session, wi
   assert.equal(runStatus(["a", "b"], home), 2);
 });
 
+test("doctor (F87-03): the language from --lang in .mcp.json, else the saved one, else a warning for the system's", () => {
+  const { home, root } = place();
+  const langCheck = () => diagnose(deps(home, root)).find((c) => /[Ll]ingua/.test(c.text))!;
+  assert.deepEqual(langCheck(), { level: "ok", text: "Lingua del progetto: it (--lang in .mcp.json)." });
+  write(join(root, ".mcp.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx", args: ["-y", `@aigentrica/mcp@${VERSION}`] } } }));
+  assert.equal(langCheck().level, "ok", "lang «it» in the saved configuration");
+  write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, lang: "" }), 0o600);
+  assert.equal(langCheck().level, "warn");
+  assert.match(langCheck().fix!, /"--lang", "it"/);
+});
+
+test("status (F87-01): with two phases in progress, the one of the last task_id in the history, the other named", async () => {
+  const { home, root } = place();
+  const readme = (rows: string) => `# Piano\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n${rows}\n`;
+  write(join(root, "plan", "README.md"), readme("| F1 | — | Uno | in corso |\n| F0 | [00-base.md](00-base.md) | Base | in corso |"));
+  const agent = { id: "AISA-02", codeName: "x", role: "y", department: "z", director: false };
+  write(join(historyDir(home), projectKey(root), "20260102T100000Z-1a2b3c4d.jsonl"), `${JSON.stringify({ v: 1, time: "2026-01-02T10:00:00.000Z", type: "call", agent, task: "t", taskId: "F0-02" })}\n`);
+  const text = (await output(() => runStatus([root], home))).text;
+  assert.match(text, /Fase aperta: F0 .*\nAnche in corso: F1\.\ncheck:/);
+  assert.doesNotMatch(text, /Nessuna fase aperta/);
+});
+
 test("status: history off in the configuration", async () => {
   const { home, root } = place();
   write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, history: false }), 0o600);

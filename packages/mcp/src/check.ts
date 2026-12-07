@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { cellsOf } from "./cases.ts";
 import { loadCatalog } from "./catalog.ts";
-import { ASSIGNEE, assignees, COLUMNS, HEADINGS, isClosedFinding, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readInside, section, supersededBy, taskState } from "./project.ts";
+import { ASSIGNEE, assignees, COLUMNS, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readInside, section, supersededBy, taskState } from "./project.ts";
 import { T } from "./texts/index.ts";
 
 export interface Issue {
@@ -18,7 +18,8 @@ export interface Issue {
   /** Line (from 1), if the place is found. */
   line?: number | undefined;
   message: string;
-  kind: "error" | "contradiction";
+  /** A warning (F87-02) is information: it does not make `check` fail and the Stop hook ignores it. */
+  kind: "error" | "contradiction" | "warning";
 }
 
 /** «plan/01-one.md:12: …», the compilers' form: editors make it clickable. */
@@ -184,6 +185,12 @@ function checkPlan(root: string, issues: Issue[]) {
   const rows = tableAt(lines, HEADINGS.phases)?.rows;
   if (!rows) return issues.push({ file: "plan/README.md", message: T.check.noPhases, kind: "error" });
   const seen = new Map<string, number>();
+  // F87-02: more phases in progress are allowed, with a warning that names the one the panel shows.
+  const inProgress = rows.filter(({ cells }) => cells[0] && isInProgress(cells[3] ?? ""));
+  if (inProgress.length > 1) {
+    const ids = inProgress.map(({ cells }) => cells[0]!);
+    issues.push({ file: "plan/README.md", line: inProgress[1]!.line, message: T.check.manyInProgress(ids.join(", "), ids[0]!), kind: "warning" });
+  }
   for (const { line, cells } of rows) {
     const [id = "", fileCell = "", , status = ""] = cells;
     const error = (message: string) => issues.push({ file: "plan/README.md", line, message, kind: "error" });
@@ -396,13 +403,21 @@ export function checkProject(root: string): Issue[] {
   return issues;
 }
 
-/** The result text for the command and the tool: «no problems» or the reports, errors first. */
+/** true if there are errors or contradictions: warnings alone do not count (F87-02). */
+export const hasProblems = (issues: readonly Issue[]) => issues.some((i) => i.kind !== "warning");
+
+/** The result text for the command and the tool: «no problems» or the reports, errors first, warnings last. */
 export function checkText(issues: readonly Issue[]): string {
-  if (issues.length === 0) return T.check.ok;
   const errors = issues.filter((i) => i.kind === "error");
   const contradictions = issues.filter((i) => i.kind === "contradiction");
+  const warnings = issues.filter((i) => i.kind === "warning");
   const block = (title: string, list: readonly Issue[]) => (list.length ? [title, ...list.map((i) => `- ${formatIssue(i)}`)] : []);
-  return [...block(T.check.errors(errors.length), errors), ...block(T.check.contradictions(contradictions.length), contradictions)].join("\n");
+  return [
+    ...(hasProblems(issues) ? [] : [T.check.ok]),
+    ...block(T.check.errors(errors.length), errors),
+    ...block(T.check.contradictions(contradictions.length), contradictions),
+    ...block(T.check.warnings(warnings.length), warnings),
+  ].join("\n");
 }
 
 // The three parts of the handover (F41-05), in Italian or in English, whatever the server language.
@@ -452,7 +467,7 @@ function runHook(dir: string | undefined): number {
   return 0;
 }
 
-/** The `aigentrica-mcp check [folder] [--hook]` command: prints the reports; 1 if there are any, 0 if not. */
+/** The `aigentrica-mcp check [folder] [--hook]` command: prints the reports; 1 with errors or contradictions, else 0. */
 export function runCheck(args: string[]): number {
   let dir: string;
   try {
@@ -474,6 +489,6 @@ export function runCheck(args: string[]): number {
   }
   const issues = checkProject(root);
   process.stdout.write(`${checkText(issues)}\n`);
-  return issues.length === 0 ? 0 : 1;
+  return hasProblems(issues) ? 1 : 0;
 }
 

@@ -33,6 +33,10 @@ after(async () => {
 
 const text = (result: Record<string, unknown>) => (result.content as { type: string; text: string }[])[0]!.text;
 
+test("serverInfo (F87-06): name «aigentrica» for the ids, title with the brand's spelling", () => {
+  assert.deepEqual([client.getServerVersion()?.name, client.getServerVersion()?.title], ["aigentrica", "AIgentrica"]);
+});
+
 test("56 agent prompts with lowercase id and department, optional task argument, plus rate, project and configure", async () => {
   const { prompts } = await client.listPrompts();
   assert.equal(prompts.length, 59);
@@ -79,6 +83,11 @@ test("four read-only tools; eval writes only locally; rate_agent, share_usage an
   assert.match(text(director), format);
   assert.doesNotMatch(text(specialist), format);
   assert.match(client.getInstructions() ?? "", /Pianificare è una sessione a sé: solo plan\/.+proponi \/clear senza sviluppare\. Una fase per sessione; alla chiusura proponi \/clear/);
+  // F87-05: every /clear comes with the message to paste after it, in the instructions and in the director's text.
+  const resume = /Ogni volta che proponi \/clear dai anche, in un blocco da copiare, il messaggio da incollare dopo: fase, task_id e stato/;
+  assert.match(client.getInstructions() ?? "", resume);
+  assert.match(text(director), resume);
+  assert.doesNotMatch(text(specialist), resume);
 });
 
 test("server instructions within 4096 characters in both languages, with panel and ratings (F35-R1)", async () => {

@@ -226,6 +226,15 @@ function summaries(files: readonly { id: string; path: string }[]): SessionSumma
 /** The saved sessions of the project in `root`, the most recent first, without pruning or writing (F83, `status`). */
 export const savedSessions = (root: string, home = homedir()): SessionSummary[] => summaries(sessionFiles(join(historyDir(home), projectKey(root))));
 
+/** The last backlog task given to `agent` in the most recent saved session that has one (F87-01, `status`). */
+export function lastTaskId(root: string, home = homedir()): string | undefined {
+  for (const { path } of sessionFiles(join(historyDir(home), projectKey(root)))) {
+    const call = readEvents(path).findLast((e) => e.type === "call" && e.taskId);
+    if (call?.type === "call") return call.taskId;
+  }
+  return undefined;
+}
+
 /** Opens this session's history for the project in `root`: prunes, then writes a new file at the first event. */
 export function openHistory(root: string, home = homedir(), now = new Date()): History {
   pruneHistory(home, now.getTime());

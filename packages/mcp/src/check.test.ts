@@ -258,6 +258,15 @@ test("handover: the missing parts, in Italian or in English", () => {
   assert.deepEqual(missingHandoff("Ho scritto il codice e i rilievi sono due."), ["outcome", "questions"]);
 });
 
+test("phases in progress (F87-02): one is fine, two or more give one warning, «sospesa» and «on hold» are not in progress", () => {
+  const issues = (rows: string) => checkProject(project({ "plan/README.md": README(rows) }));
+  assert.deepEqual(issues("| F1 | — | Uno | in corso |\n| F2 | — | Due | sospesa |\n| F3 | — | Tre | on hold |"), []);
+  const warned = issues("| F1 | — | Uno | completata |\n| F2 | — | Due | in progress |\n| F3 | — | Tre | in corso (da F2) |");
+  assert.deepEqual(warned.map((i) => [i.kind, i.line]), [["warning", 9]]);
+  assert.match(checkText(warned), /^plan\/ e audit\/: nessun problema di formato\.\n1 avviso/);
+  assert.equal(stopDecision(warned, false), null, "the Stop hook ignores warnings");
+});
+
 test("the check command: 0 without problems, 1 with problems, 2 with wrong arguments", () => {
   const server = join(import.meta.dirname, "server.ts");
   const run = (...args: string[]) => spawnSync(process.execPath, [server, "check", ...args, "--lang", "it"], { encoding: "utf8" });
@@ -267,6 +276,10 @@ test("the check command: 0 without problems, 1 with problems, 2 with wrong argum
   assert.match(good.stdout, /nessun problema/);
   assert.equal(bad.status, 1);
   assert.match(bad.stdout, /^1 errore di formato:\n- plan\/README\.md: manca la tabella/);
+  // F87-02: more phases in progress are a warning, which does not make the command fail.
+  const two = run(project({ "plan/README.md": README("| F1 | — | Uno | in corso |\n| F2 | — | Due | sospesa |\n| F3 | — | Tre | in corso |") }));
+  assert.equal(two.status, 0, two.stdout);
+  assert.match(two.stdout, /^plan\/ e audit\/: nessun problema di formato\.\n1 avviso \(non è un errore\):\n- plan\/README\.md:9: fasi in corso: F1, F3\. .*altrimenti F1; .*«sospesa»\.$/m);
   assert.equal(run("a", "b").status, 2);
   assert.equal(run(join(tmpdir(), "aigentrica-non-esiste")).status, 2);
   // Node permission model without read access to the project: it is not «folder not found» (F48-02).

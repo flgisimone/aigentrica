@@ -11,9 +11,13 @@ const confirmStep = (tool: string, code: string) =>
   `Show this preview to the user and ask whether to send it. Only after they say yes, call ${tool} again with code "${code}" (valid for 10 minutes, once). If they say no, do nothing.`;
 const AGENT_NOT_FOUND = "Agent not found: use list_agents to see the ids.";
 
+/** F87-05: with every /clear suggested, the message to resume; in the server instructions and the directors' text. */
+const RESUME =
+  "Every time you suggest /clear also give, in a block to copy, the message to paste after it: phase, task_id and state to resume from (done, next step).";
+
 /** The plan/ format (F58-06): in the directors' text and in the check description, not in the server instructions. */
 const PLAN_FORMAT =
-  "plan/ format: README.md with the «## Phases» table (Phase | File | Content | Status; ids F0, F1…; status to do, in progress or completed) and one NN-name.md file per phase with «**Goal**:», «## Backlog» as a table (# | Task | Priority; ids FN-NN; optional columns Status: to do, in progress, blocked, in review, done, cancelled, and Department: acronyms or agent ids) and «## Acceptance criteria».";
+  "plan/ format: README.md with the «## Phases» table (Phase | File | Content | Status; ids F0, F1…; status to do, in progress, on hold or completed; «on hold» for a phase open but waiting for someone else; with more phases in progress the panel shows the one of the task_id) and one NN-name.md file per phase with «**Goal**:», «## Backlog» as a table (# | Task | Priority; ids FN-NN; optional columns Status: to do, in progress, blocked, in review, done, cancelled, and Department: acronyms or agent ids) and «## Acceptance criteria».";
 
 export const en: Texts = {
   locale: "en-GB",
@@ -55,7 +59,7 @@ export const en: Texts = {
       `Prompts are named after the agent id and the department, e.g. ${o.example}; the agent tool takes the id, e.g. ${o.exampleId}. ` +
       // F58-06: the plan/ format is in the directors' text and in the check description, not here.
       "Work goes by phases in plan/; the directors and check give the format, use check after writing in plan/ or audit/. During a phase pass agent the backlog task_id (e.g. F3-02). If plan/ is missing, offer to create it by reading the code. " +
-      "Planning is a session of its own: only plan/, user confirmation, then suggest /clear without developing. One phase per session; at its close suggest /clear." +
+      "Planning is a session of its own: only plan/, user confirmation, then suggest /clear without developing. One phase per session; at its close suggest /clear. " + RESUME +
       // F39-04: what leaves the computer, for those working under a «nothing leaves» rule.
       " Data stays on the computer: " +
       (o.ratings ? "only rate_agent, share_usage and submit_project send to AIgentrica, after the preview and the user's yes; " : "") +
@@ -280,6 +284,7 @@ export const en: Texts = {
     lead: (code: string) =>
       `You are the director of the department: for the task choose the specialists needed and the order (list_agents with department ${code} lists them). ` +
       "The session loads them with agent one at a time, each from the previous one's handover, not their whole answer; at the end you consolidate the results and present them to the user, who confirms them. " +
+      `${RESUME} ` +
       PLAN_FORMAT,
     reportsTo: (director: string, id: string) =>
       `You report to ${director}, the director of the department: if they have not been loaded yet in this session, load them first with agent (id ${id}). ` +
@@ -437,8 +442,8 @@ export const en: Texts = {
     unreadable: "not readable",
     form: {
       lang: "Language",
-      langHelp: "Language of the server, agent and panel texts. System: the computer's language.",
-      langNames: ["System", "Italiano", "English"],
+      langHelp: "Language of the server, agent and panel texts. A project's --lang (written by init) takes precedence.",
+      langNames: ["Italiano", "English"],
       agents: "Squad",
       agentsHelp: "Agent ids and department codes separated by commas, e.g. aisa,aiwda-08. Empty: all agents.",
       panel: "Local panel",
@@ -502,6 +507,7 @@ export const en: Texts = {
     commitFailed: "git: commit failed (set user.name and user.email), files left staged on main",
     committed: "git: initial commit on main, develop branch active",
     usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm] [--no-stop-check]',
+    langRequired: "choose the project's language with --lang it or --lang en: without a terminal init does not ask for it and does not use the system's",
     forExisting: "--for and --existing do not go together: --for creates a new support folder, next to the code",
     forMissing: (code: string) => `--for: ${code} does not exist or is not a folder`,
     forNested: "--for: the support folder and the code folder must be outside each other (usually siblings)",
@@ -570,6 +576,9 @@ export const en: Texts = {
     noPhases: "the «## Phases» table is missing (Phase | File | Content | Status).",
     phaseNoId: "row of the «Phases» table without a phase id.",
     phaseNoStatus: (id: string) => `phase ${id} has no status.`,
+    warnings: (n: number) => (n === 1 ? "1 warning (not an error):" : `${n} warnings (not errors):`),
+    manyInProgress: (ids: string, first: string) =>
+      `phases in progress: ${ids}. The panel and status show the phase of the last task_id given to agent in the session, else ${first}; a phase open but waiting for someone else goes «on hold».`,
     badLink: (target: string, id: string) => `the file of phase ${id} (${target}) must be a .md file name inside plan/.`,
     unreadable: (why: string) => `cannot be read: ${why}.`,
     accessDenied: "access denied by the Node permission model, the project folder needs --allow-fs-read",
@@ -728,6 +737,10 @@ export const en: Texts = {
     notRegistered: "AIgentrica is not registered in Claude Code for this folder.",
     legacy: (scope: string) => `The registration with the old name «agentrica» is still there (${scope}).`,
     configOk: (path: string) => `Configuration ${path} is valid.`,
+    langProject: (lang: string) => `Project language: ${lang} (--lang in .mcp.json).`,
+    langSaved: (lang: string) => `Language: ${lang}, from the saved configuration (the project has no --lang in .mcp.json).`,
+    langSystem: "The language follows the system: the model may switch between Italian and English.",
+    fixLang: 'add "--lang", "en" (or "it") to the args of aigentrica in .mcp.json, and the language line in AGENTS.md',
     configMissing: (path: string) => `No saved configuration (${path}): the defaults apply.`,
     configBad: (path: string, reason: string) => `Configuration ${path} cannot be read (${reason}): the server uses the defaults.`,
     fixConfig: (path: string) => `delete ${path} and answer the form again with the client's configure command`,
@@ -759,6 +772,7 @@ export const en: Texts = {
     code: (path: string) => `Code: ${path}`,
     phase: (title: string, status: string, done: number, total: number) => `Open phase: ${title} (${status}): ${done} of ${total} tasks done.`,
     noOpenPhase: "No open phase.",
+    alsoInProgress: (ids: string) => `Also in progress: ${ids}.`,
     checkOk: "check: no problems.",
     checkIssues: (errors: number, contradictions: number, command: string) =>
       `check: ${errors} ${errors === 1 ? "error" : "errors"}, ${contradictions} ${contradictions === 1 ? "contradiction" : "contradictions"}; list them with ${command}`,

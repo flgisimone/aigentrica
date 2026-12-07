@@ -2,6 +2,23 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 1.21.0 — 2026-12-07
+
+### Added
+- `check`: warnings, which are not errors and do not make the command, `doctor` or the Stop hook fail. The first one: more than one phase in progress, naming the phase the panel shows. F87.
+- Plan format: the `on hold` (`sospesa`) phase status, for a phase open but waiting for someone else, in the format the directors and `check` describe. F87.
+- `doctor`: the project's language, from `--lang` in `.mcp.json` or the saved configuration, with a warning when it follows the system. F87.
+- The server's `serverInfo` has the title «AIgentrica», for clients that show it. Claude Code shows the `.mcp.json` key instead, so it still reads «Aigentrica». F87.
+
+### Changed
+- With more phases in progress, the panel and `status` show the phase of the last `task_id` given to `agent` in the session (for `status`, in the saved sessions), else the first in progress; the Plan view and `status` name the others. F87.
+- `init` asks for the project's language in a terminal; without one, `--lang it` or `--lang en` is required. The language goes in `.mcp.json` (`--lang`) and in a line of `AGENTS.md`. The configuration form offers Italian or English; an empty saved value still means the system's language. F87.
+- The panel opens in the browser at AIgentrica's first call of the session, once, if nobody is watching it. F87.
+- Every `/clear` the server instructions and the directors suggest comes with the message to paste after it: phase, `task_id` and state to resume from. F87.
+
+### Fixed
+- A phase written `on hold` counted as open. F87.
+
 ## 1.20.0 — 2026-12-06
 
 ### Added

@@ -63,7 +63,7 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 // `add` and `install` (F23) register the server in Claude Code and exit (setup.ts).
 if (process.argv[2] === "init") {
   const { runInit } = await import("./init.ts");
-  process.exit(runInit(process.argv.slice(3)));
+  process.exit(await runInit(process.argv.slice(3)));
 }
 // `check` (F42) checks the format of plan/ and audit/ and exits: 1 if it finds problems, for CI (check.ts).
 if (process.argv[2] === "check") {
@@ -410,8 +410,10 @@ function codeAtStart(): string | undefined {
   }
 }
 
+// F87-06: the brand's spelling in `title`, for the clients that show it. Claude Code (2.1.337) shows instead the
+// .mcp.json key from the tool ids, capitalised with the rest in lowercase, so «Aigentrica»: key and ids stay as they are.
 const server = new McpServer(
-  { name: "aigentrica", version: VERSION },
+  { name: "aigentrica", title: "AIgentrica", version: VERSION },
   {
     instructions: T.server.instructions({
       agents: all.length,
@@ -435,11 +437,21 @@ const ID = new RegExp(`^(?:${full.map((d) => d.code).join("|")})-\\d{2}$`, "i");
 const AGENT_ID = z.string().regex(ID, T.server.agentIdFormat).describe(T.server.agentId);
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
+// F87-04: at the session's first AIgentrica call the panel opens in the browser, once, if on and nobody is watching it;
+// open_panel and ask_user count as that opening.
+let panelShown = false;
+function showPanelOnce(): void {
+  if (panelShown || !panel) return;
+  panelShown = true;
+  if (!panel.hasViewers()) openBrowser(panel.url);
+}
+
 /**
  * Queued after a tool's answer: the pending sentences (new version, outcome of a form) and the F20 reminder (agents in
  * use for 30 minutes and not rated, once per agent) for clients without forms.
  */
 function remind<T extends ToolResult>(result: T, ...extra: (string | undefined)[]): T {
+  showPanelOnce();
   const lines = [...extra.filter((line) => line !== undefined), ...notes.splice(0)];
   const due = ratings?.due() ?? [];
   if (due.length > 0) {
@@ -807,6 +819,7 @@ function registerPanelTools(panel: Panel) {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     () => {
+      panelShown = true;
       openBrowser(panel.url);
       return remind({
         content: [{ type: "text", text: T.server.openPanel.opened(panel.url) }],
@@ -870,6 +883,7 @@ function registerPanelTools(panel: Panel) {
                 })
                 .catch(() => {});
             }, PROGRESS_MS);
+      panelShown = true;
       if (!panel.hasViewers()) openBrowser(panel.url);
       try {
         const answer = await panel.ask(

@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { t } from "@/lib/i18n";
-import { chain, dept, isCompleted, latestByAgent, splitPriority, type PanelState } from "@/lib/model";
+import { chain, dept, isCompleted, isInProgress, latestByAgent, splitPriority, type PanelState } from "@/lib/model";
 import { cn } from "@/lib/utils";
 
 function OpenPhase({ state }: { state: PanelState }) {
@@ -30,6 +30,7 @@ function OpenPhase({ state }: { state: PanelState }) {
     );
   }
   const done = open.tasks.filter((x) => x.done).length;
+  const others = state.project.phases.filter((p) => p.id !== open.id && isInProgress(p));
   return (
     <Card>
       <CardHeader>
@@ -38,6 +39,20 @@ function OpenPhase({ state }: { state: PanelState }) {
           <Inline text={open.title} />
         </CardTitle>
         <p className="text-sm text-muted-foreground">{open.status}</p>
+        {/* F87-01: with more phases in progress the card shows the session's one, the others are listed with a link. */}
+        {others.length > 0 && (
+          <p className="text-sm">
+            <span className="text-muted-foreground">{t.alsoInProgress}: </span>
+            {others.map((p, i) => (
+              <span key={p.id}>
+                {i > 0 && " · "}
+                <a href={inspectHref({ kind: "phase", id: p.id })} className="font-mono">
+                  {p.id}
+                </a>
+              </span>
+            ))}
+          </p>
+        )}
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {open.goal && (

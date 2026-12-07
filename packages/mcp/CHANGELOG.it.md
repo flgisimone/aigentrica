@@ -2,6 +2,23 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 1.21.0 — 2026-12-07
+
+### Nuovo
+- `check`: avvisi, che non sono errori e non fanno fallire il comando, `doctor` né l'hook Stop. Il primo: più di una fase in corso, con la fase che mostra il pannello. F87.
+- Formato del piano: lo stato di fase `sospesa` (`on hold`), per una fase aperta ma in attesa di qualcun altro, nel formato descritto dai direttori e da `check`. F87.
+- `doctor`: la lingua del progetto, da `--lang` in `.mcp.json` o dalla configurazione salvata, con un avviso se segue il sistema. F87.
+- Il `serverInfo` del server ha il titolo «AIgentrica», per i client che lo mostrano. Claude Code mostra invece la chiave di `.mcp.json`, quindi resta «Aigentrica». F87.
+
+### Cambiato
+- Con più fasi in corso, il pannello e `status` mostrano la fase dell'ultimo `task_id` passato ad `agent` nella sessione (per `status`, nelle sessioni salvate), altrimenti la prima in corso; la vista Piano e `status` nominano le altre. F87.
+- `init` chiede la lingua del progetto in un terminale; senza, serve `--lang it` o `--lang en`. La lingua va in `.mcp.json` (`--lang`) e in una riga di `AGENTS.md`. Il modulo di configurazione offre italiano o inglese; un valore vuoto già salvato vale ancora come lingua del sistema. F87.
+- Il pannello si apre nel browser alla prima chiamata di AIgentrica della sessione, una volta sola, se nessuno lo sta guardando. F87.
+- Ogni `/clear` proposto dalle istruzioni del server e dai direttori arriva con il messaggio da incollare dopo: fase, `task_id` e stato da cui ripartire. F87.
+
+### Corretto
+- Una fase scritta `on hold` contava come aperta. F87.
+
 ## 1.20.0 — 2026-12-06
 
 ### Nuovo

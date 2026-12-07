@@ -20,11 +20,12 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
 import { LINK_FILE } from "./project.ts";
 import { VERSION } from "./prompt.ts";
-import { isLang, lang as serverLang, T, TEXTS, type Lang } from "./texts/index.ts";
+import { isLang, lang as serverLang, setLang, T, TEXTS, type Lang } from "./texts/index.ts";
 
 // starter/ and agents/ live at the repository root and, copied by prepack, at the package root.
 const STARTER_DIR = join(dirname(AGENTS_DIR), "starter");
@@ -103,7 +104,8 @@ export function projectFiles(name: string, path: string, date: string, platform:
   }
   // On Windows npx is npx.cmd, which Claude Code does not start without cmd /c (F23).
   // Since F29 the panel starts by default: no --panel, so the user's saved configuration applies here too.
-  const npx = ["-y", `@aigentrica/mcp@${VERSION}`];
+  // F87-03: the project's language in its own server, so it does not change with the system or the saved configuration.
+  const npx = ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", lang];
   const server = platform === "win32" ? { command: "cmd", args: ["/c", "npx", ...npx] } : { command: "npx", args: npx };
   files.set(".mcp.json", `${JSON.stringify({ mcpServers: { aigentrica: server } }, null, 2)}\n`);
   const hooks = {
@@ -305,8 +307,31 @@ function codeLink(code: string, dir: string): { real: string; code: string } {
   return { real, code: relative(support, real).split(sep).join("/") };
 }
 
+// Both languages: the project's is not chosen yet.
+const LANG_QUESTION = "Lingua del progetto / Project language (it, en): ";
+
+/**
+ * The project's language (F87-03): --lang, else asked in a terminal; without one (Claude Code's Bash) an error that asks
+ * for --lang, never the system's implicitly. The server texts switch to it, for the rest of init.
+ */
+async function projectLang(flag: string | undefined): Promise<Lang> {
+  let value = flag;
+  if (value === undefined) {
+    if (!process.stdin.isTTY) throw new Error(T.init.langRequired);
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      value = (await rl.question(LANG_QUESTION)).trim().toLowerCase();
+    } finally {
+      rl.close();
+    }
+  }
+  if (!isLang(value)) throw new Error(T.server.langInvalid(value));
+  setLang(value);
+  return value;
+}
+
 /** Runs the command; returns the exit code. */
-export function runInit(args: string[]): number {
+export async function runInit(args: string[]): Promise<number> {
   try {
     const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" }, "no-stop-check": { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error(T.init.usage);
@@ -317,8 +342,8 @@ export function runInit(args: string[]): number {
     const codeDir = link?.real ?? null;
     const name = (values.name ?? basename(codeDir ?? dir)).trim();
     if (!name || /\p{Cc}/u.test(name)) throw new Error(T.init.badName);
+    await projectLang(values.lang);
 
-    // The language is already the server's (server.ts reads --lang before init): here it only selects the files.
     // With --for the tokensave index is the code's: PROJECT_PATH (graph_root in AGENTS.md) is the code folder.
     const all = projectFiles(name, codeDir ?? dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"], !values["no-confirm"], !values["no-stop-check"]);
     const support = link ? supportFiles(existingFiles(all, serverLang), link.code, link.real, serverLang) : null;

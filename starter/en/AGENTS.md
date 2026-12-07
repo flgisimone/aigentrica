@@ -4,6 +4,8 @@ Before implementing, read the relevant sections of [CONVENTIONS.md](CONVENTIONS.
 
 **Main rule: all work on the project goes through AIgentrica's agents, even if the user does not name them.** A new feature, a change, a stack choice, phase F0, an audit or a finding to fix starts from the AIgentrica MCP server: load its tools with ToolSearch (`mcp__aigentrica__`), then `list_agents` and the department director with `agent`, as «How to consult an agent» says. Questions to the user are asked with `ask_user`, which shows them in the panel. Work without agents only if the user asks for it, or for short answers that do not touch the project.
 
+**Language: answer the user in English**, in `ask_user` questions and agent reports too. The AIgentrica server starts in English (`--lang en` in `.mcp.json`): to change language, change both.
+
 <!-- If the framework writes its own block of rules here at the top (for example Next.js with `next dev`), leave it and commit it. -->
 
 ## Exploring the code: tokensave

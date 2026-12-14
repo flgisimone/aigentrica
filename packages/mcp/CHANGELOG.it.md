@@ -2,6 +2,31 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.0.0 — 2026-12-14
+
+AIgentrica torna open source, con licenza MIT, da un nuovo repository pubblico. La 2.0.0 prosegue dalla 1.22.0: le versioni dalla 1.23.0 alla 1.39.0 sono deprecate.
+
+### Incompatibile
+- **Per chi usava la 1.23.0–1.39.0.** Le integrazioni e tutto ciò che si appoggiava a loro non sono in questa versione: gli eventi dei tool, credenziali, policy e approvazioni e il tool `operation`, gli adattatori, le letture di GitHub, Bitbucket e Jira e `init --clone`, gli scanner e gli strumenti di test esterni, le viste dei dipartimenti, le scritture del pannello in `plan/` e sulle issue, la timeline, i flussi tra dipartimenti e il tool `resume`. I file `aigentrica.json` e i token salvati da quelle versioni non sono più letti.
+
+### Nuovo
+- Piano: colonna facoltativa «Dipende da» (`Depends on`) nel backlog, con id di attività di qualsiasi fase. `check` segnala come errori un id che non è un'attività del piano, un'attività che dipende da sé e un ciclo; come contraddizione un'attività in corso, in revisione o fatta con dipendenze non fatte; come avviso una dipendenza annullata. F96.
+- Attività pronte e in attesa, calcolate senza modelli dalla stessa lettura: elencate nell'output di `check` e mostrate nel pannello (Piano, Backlog, Kanban, inspector) come «Pronta» o «In attesa di» con le dipendenze. F96.
+- Evidenza dell'attività fatta: in una fase non completata con la colonna «Stato», la sua voce di «Fatto» richiede un commit, un comando con il suo esito o un file in `audit/<id>/evidenze/`. Il pannello la chiama «dichiarata», non verificata. Le fasi completate mantengono il loro esito. F96.
+- Pannello, Sistema: la card «Controlli» dice chi impone ogni controllo e se è un blocco tecnico o un consiglio; la stessa tabella è nel README. F96.
+- Design Studio: il tool `design` (con il pannello) salva in `design/<progetto>/` della cartella del progetto il brief (Product Brief di AIBPD, Design Brief di AIWDA) e l'HTML delle schermate, un file per revisione, mai sovrascritto, con `design.json` a schema chiuso. Le schermate vengono da Google Stitch, configurato come server MCP del tuo client (AIgentrica non lo chiama mai), oppure dal modello. F108.
+- Prima della prima schermata da Stitch di un progetto il server mostra un avviso nel pannello (cosa va a Google, revisione umana a campione, addestramento spento, niente feedback, solo dati d'esempio) e registra solo la versione del testo e la data. Approvare una revisione e autorizzare l'implementazione con AISA sono due domande distinte che fa il server: si registra la tua risposta. F108.
+- Pannello: **Progetto › Prototipi** (`#/prototypes`), progetti, schermate e revisioni in sola lettura, con l'anteprima e il confronto di due revisioni. L'anteprima gira in un riquadro isolato che non può leggere il pannello e carica solo la CDN di Tailwind e Google Fonts, che l'HTML di Stitch richiede. F108.
+- Scheda `stitch-prompt-review` della biblioteca di AIWDA: come scrivere i prompt per Stitch con dati d'esempio e rivedere le schermate. F108.
+
+### Cambiato
+- Licenza: MIT, come fino alla 1.22.0. Il pacchetto rimanda di nuovo al repository `flgisimone/aigentrica` ed è pubblicato dalla sua CI con la provenance di npm. F119.
+- Le voci di «Fatto» si riconoscono anche come `- F3-02:`, oltre a `**F3-02**`; lo Stop hook richiama una volta anche per le contraddizioni nuove. F96.
+- Pannello, Piano: il backlog mostra lo stato scritto («Bloccata» compresa) invece del solo fatto o da fare. F96.
+
+### Corretto
+- **Il server non esaurisce più i file** (`EMFILE`): con il pannello aperto il server lasciava aperti i transcript dei subagent che legge per sapere quando sono partiti; in una sessione lunga non riusciva più ad aprire file.
+
 ## 1.22.0 — 2026-12-07
 
 ### Nuovo

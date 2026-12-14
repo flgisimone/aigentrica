@@ -1,0 +1,310 @@
+// Prototypes (F108-02): the Design Studio of design/, read only, a view of its own in Project. Projects → screens →
+// revisions, with the preview and the comparison of two revisions. The preview is an iframe on the server's own route,
+// sandboxed without allow-same-origin and with its own CSP (F108-UX-01): it cannot read the page or its API. Approving
+// happens in the client, when the server asks (design tool); the page shows the outcome. The selection is in the
+// address (?project=&screen=&rev=&tab=&compare=&device=). `ponytail:` «generating» and «failed» are not shown: no
+// observed event ties a Stitch call to a screen yet (F108-UX-03 forbids guessing them); add them when one does.
+import type { Design, DesignView, RevisionState } from "../../../mcp/src/design.ts";
+import { Empty, Failed, LoadingRows } from "@/components/common";
+import { usePanelContext } from "@/components/panel-context";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useResource } from "@/hooks/use-panel";
+import { date, t } from "@/lib/i18n";
+import { href, navigate, pick } from "@/lib/route";
+import { cn } from "@/lib/utils";
+import { RefreshCwIcon } from "lucide-react";
+
+type Screen = Design["screens"][string];
+type Device = Screen["device"];
+const DEVICES: readonly Device[] = ["desktop", "tablet", "mobile"];
+const TABS = ["preview", "compare"] as const;
+// The width of the preview: the device's, never wider than the column.
+const WIDTH: Record<Device, string> = { desktop: "w-full", tablet: "w-[820px] max-w-full", mobile: "w-[390px] max-w-full" };
+
+const TONE: Record<RevisionState, string> = {
+  generated: "",
+  in_review: "border-warn/40 bg-warn/10 text-warn",
+  approved: "border-ok/40 bg-ok/10 text-ok",
+  rejected: "border-destructive/40 bg-destructive/10 text-destructive",
+  superseded: "text-muted-foreground",
+};
+
+function StateBadge({ state }: { state: RevisionState }) {
+  return (
+    <Badge variant="outline" className={TONE[state]}>
+      {t.design.states[state]}
+    </Badge>
+  );
+}
+
+/** A project's state has its own words (a project is «approved» when all its screens are). */
+function ProjectBadge({ design }: { design: Design }) {
+  const state = projectState(design);
+  return (
+    <Badge variant="outline" className={state === "draft" ? "" : TONE[state]}>
+      {t.design.projectStates[state === "generated" ? "working" : state]}
+    </Badge>
+  );
+}
+
+/** The project's state from its screens: draft without screens, approved when every screen has an approved revision. */
+function projectState(design: Design): "draft" | "generated" | "in_review" | "approved" {
+  const screens = Object.values(design.screens);
+  if (screens.length === 0) return "draft";
+  if (screens.some((s) => s.revisions.some((r) => r.state === "in_review"))) return "in_review";
+  if (screens.every((s) => s.revisions.some((r) => r.state === "approved"))) return "approved";
+  return "generated";
+}
+
+/** The revision a screen shows first: the approved one, else the last. */
+const currentRevision = (screen: Screen) => (screen.revisions.find((r) => r.state === "approved") ?? screen.revisions.at(-1))!;
+
+function noticeText(design: Design) {
+  return design.notice ? t.design.notice.accepted(date(design.notice.acceptedAt)) : design.stitch === false ? t.design.notice.declined : t.design.notice.missing;
+}
+
+function Preview({ project, screen, n, device, label }: { project: string; screen: string; n: number; device: Device; label: string }) {
+  const src = `/design/preview?${new URLSearchParams({ project, screen, n: String(n) })}`;
+  return (
+    <figure className="flex min-w-0 flex-1 flex-col items-center gap-2">
+      <iframe
+        key={src}
+        src={src}
+        title={label}
+        sandbox="allow-scripts"
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        className={cn("h-[640px] rounded-md border bg-white", WIDTH[device])}
+      />
+      <figcaption className="text-body-sm text-muted-foreground">{label}</figcaption>
+    </figure>
+  );
+}
+
+function ScreenDetail({ id, screenId, screen }: { id: string; screenId: string; screen: Screen }) {
+  const { route } = usePanelContext();
+  const params = Object.fromEntries(route.params);
+  const go = (changes: Record<string, string>) => navigate(href("prototypes", "", { ...params, ...changes }));
+  const numbers = screen.revisions.map((r) => r.n);
+  const rev = numbers.includes(Number(params.rev)) ? Number(params.rev) : currentRevision(screen).n;
+  const others = numbers.filter((n) => n !== rev);
+  const compare = others.includes(Number(params.compare)) ? Number(params.compare) : (others.filter((n) => n < rev).at(-1) ?? others[0]);
+  const device = pick(params.device ?? screen.device, DEVICES);
+  const tab = pick(params.tab ?? "", TABS);
+  return (
+    <section aria-labelledby="design-screen" className="flex flex-col gap-4">
+      <h3 id="design-screen" className="text-title-lg font-semibold">
+        {screen.name} <span className="font-mono text-body-sm text-muted-foreground">{screenId}</span>
+      </h3>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t.design.columns.revision}</TableHead>
+            <TableHead>{t.design.columns.date}</TableHead>
+            <TableHead>{t.design.columns.source}</TableHead>
+            <TableHead>{t.design.columns.state}</TableHead>
+            <TableHead>{t.design.columns.reason}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {[...screen.revisions].reverse().map((r) => (
+            <TableRow key={r.n} data-state={r.n === rev ? "selected" : undefined}>
+              <TableCell>
+                <a href={href("prototypes", "", { ...params, rev: String(r.n), compare: "" })} aria-current={r.n === rev ? "true" : undefined} className="font-medium underline-offset-4 hover:underline">
+                  {t.design.revision(r.n)}
+                </a>
+              </TableCell>
+              <TableCell>{date(r.createdAt)}</TableCell>
+              <TableCell>{t.design.sources[r.source]}</TableCell>
+              <TableCell>
+                <StateBadge state={r.state} />
+              </TableCell>
+              <TableCell className="max-w-md whitespace-normal text-body-sm">{r.reason ?? ""}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-body-sm text-muted-foreground">{t.design.hosts}</p>
+        <ToggleGroup aria-label={t.design.deviceLabel} variant="outline" size="sm" value={[device]} onValueChange={(v) => v[0] && go({ device: String(v[0]) })}>
+          {DEVICES.map((d) => (
+            <ToggleGroupItem key={d} value={d}>
+              {t.design.devices[d]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
+      <Tabs value={tab} onValueChange={(value) => go({ tab: String(value) })}>
+        <TabsList>
+          {TABS.map((k) => (
+            <TabsTrigger key={k} value={k}>
+              {t.design.tabs[k]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="preview" className="pt-4">
+          <Preview project={id} screen={screenId} n={rev} device={device} label={t.design.previewTitle(screen.name, rev)} />
+        </TabsContent>
+        <TabsContent value="compare" className="flex flex-col gap-4 pt-4">
+          {compare === undefined ? (
+            <Empty>{t.design.noCompare}</Empty>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <span id="design-compare" className="text-body-sm font-medium">
+                  {t.design.compareWith}
+                </span>
+                <ToggleGroup aria-labelledby="design-compare" variant="outline" size="sm" value={[String(compare)]} onValueChange={(v) => v[0] && go({ compare: String(v[0]) })} className="flex-wrap">
+                  {others.map((n) => (
+                    <ToggleGroupItem key={n} value={String(n)}>
+                      {t.design.revision(n)}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
+              <p className="text-body-sm text-muted-foreground">{t.design.compareHint}</p>
+              {/* Side by side from 1024 px, one above the other below. */}
+              <div className="flex flex-col gap-4 lg:flex-row">
+                <Preview project={id} screen={screenId} n={compare} device={device} label={t.design.previewTitle(screen.name, compare)} />
+                <Preview project={id} screen={screenId} n={rev} device={device} label={t.design.previewTitle(screen.name, rev)} />
+              </div>
+            </>
+          )}
+        </TabsContent>
+      </Tabs>
+    </section>
+  );
+}
+
+function ProjectDetail({ view }: { view: Extract<DesignView, { design: Design }> }) {
+  const { route } = usePanelContext();
+  const params = Object.fromEntries(route.params);
+  const { design } = view;
+  const entries = Object.entries(design.screens);
+  const screenId = entries.some(([key]) => key === params.screen) ? params.screen! : entries[0]?.[0];
+  return (
+    <section aria-labelledby="design-project" className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h2 id="design-project" className="flex flex-wrap items-center gap-3 text-headline-md font-semibold">
+          {design.name} <ProjectBadge design={design} />
+        </h2>
+        <p className="text-body-sm text-muted-foreground">
+          {noticeText(design)}
+          {design.implementation ? ` · ${t.design.authorised(date(design.implementation.authorisedAt))}` : ""}
+        </p>
+      </header>
+      {view.brief !== null && (
+        <Accordion>
+          <AccordionItem value="brief">
+            <AccordionTrigger>{t.design.brief}</AccordionTrigger>
+            <AccordionContent>
+              <pre className="whitespace-pre-wrap font-sans text-body-md">{view.brief}</pre>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      )}
+      {entries.length === 0 ? (
+        <Empty>{t.design.onlyBrief}</Empty>
+      ) : (
+        <>
+          <Table aria-label={t.design.screens}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t.design.columns.name}</TableHead>
+                <TableHead>{t.design.columns.device}</TableHead>
+                <TableHead>{t.design.columns.revision}</TableHead>
+                <TableHead>{t.design.columns.state}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {entries.map(([key, screen]) => {
+                const current = currentRevision(screen);
+                return (
+                  <TableRow key={key} data-state={key === screenId ? "selected" : undefined}>
+                    <TableCell>
+                      <a href={href("prototypes", "", { project: view.id, screen: key })} aria-current={key === screenId ? "true" : undefined} className="font-medium underline-offset-4 hover:underline">
+                        {screen.name}
+                      </a>
+                    </TableCell>
+                    <TableCell>{t.design.devices[screen.device]}</TableCell>
+                    <TableCell>{t.design.revision(current.n)}</TableCell>
+                    <TableCell>
+                      <StateBadge state={current.state} />
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          {screenId && <ScreenDetail key={`${view.id}/${screenId}`} id={view.id} screenId={screenId} screen={design.screens[screenId]!} />}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function Prototypes() {
+  const { route } = usePanelContext();
+  const designs = useResource<DesignView[]>("/api/design", true);
+  const list = designs.data ?? [];
+  const wanted = route.params.get("project");
+  const selected = list.find((v) => v.id === wanted) ?? list[0];
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="max-w-prose text-body-md text-muted-foreground">{t.design.hint}</p>
+        <Button variant="outline" size="sm" onClick={designs.reload} disabled={designs.loading}>
+          <RefreshCwIcon aria-hidden data-icon="inline-start" />
+          {t.design.refresh}
+        </Button>
+      </div>
+      {designs.loading && !designs.data ? (
+        <LoadingRows rows={4} />
+      ) : designs.failed && !designs.data ? (
+        <Failed text={t.design.failed} onRetry={designs.reload} />
+      ) : list.length === 0 ? (
+        <Empty>{t.design.empty}</Empty>
+      ) : (
+        <>
+          <section aria-labelledby="design-projects" className="flex flex-col gap-4">
+            <h2 id="design-projects" className="text-headline-md font-semibold">
+              {t.design.projects}
+            </h2>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {list.map((v) => (
+                <Card key={v.id} className={cn("relative transition-colors hover:bg-muted/50", v === selected && "ring-2 ring-primary")}>
+                  <CardHeader>
+                    <CardTitle className="flex flex-wrap items-center gap-2">
+                      {/* The whole card is the link (after: covers it); the focus ring is the link's own. */}
+                      <a href={href("prototypes", "", { project: v.id })} aria-current={v === selected ? "true" : undefined} className="after:absolute after:inset-0">
+                        {"design" in v ? v.design.name : v.id}
+                      </a>
+                      {"design" in v && <ProjectBadge design={v.design} />}
+                    </CardTitle>
+                    <CardDescription>
+                      {"design" in v ? `${t.design.screensCount(Object.keys(v.design.screens).length)} · ${t.design.updated(date(v.design.updatedAt))}` : t.design.invalidShort}
+                    </CardDescription>
+                  </CardHeader>
+                </Card>
+              ))}
+            </div>
+          </section>
+          {selected && "error" in selected ? (
+            <Alert variant="destructive">
+              <AlertDescription>{t.design.invalid(selected.error)}</AlertDescription>
+            </Alert>
+          ) : selected ? (
+            <ProjectDetail key={selected.id} view={selected} />
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

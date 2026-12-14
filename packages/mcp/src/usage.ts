@@ -181,7 +181,8 @@ const MAX_DESCRIPTION = 120;
 /** The time of the first line of a subagent's transcript, that is of its start; undefined if missing or unreadable. */
 async function startedAt(path: string): Promise<number | undefined> {
   if (!(await readable(path))) return undefined;
-  const lines = createInterface({ input: createReadStream(path, { encoding: "utf8" }), crlfDelay: Infinity });
+  const input = createReadStream(path, { encoding: "utf8" });
+  const lines = createInterface({ input, crlfDelay: Infinity });
   try {
     for await (const line of lines) {
       const time = Date.parse(String((JSON.parse(line) as { timestamp?: unknown }).timestamp));
@@ -190,7 +191,9 @@ async function startedAt(path: string): Promise<number | undefined> {
   } catch {
     // Invalid line: the file time is used.
   } finally {
+    // Closing readline leaves the stream, and its descriptor, open: the panel polling exhausted them (EMFILE).
     lines.close();
+    input.destroy();
   }
   return undefined;
 }

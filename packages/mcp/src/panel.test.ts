@@ -9,6 +9,7 @@ import { basename, join, relative } from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { saveBrief, storeRevision } from "./design.ts";
 import { openHistory } from "./history.ts";
 import { VERSION } from "./prompt.ts";
 import { keepActivity, pageFiles, parseAnswer, parseRate, planTouchedAfter, startPanel, type RateInput } from "./panel.ts";
@@ -515,7 +516,7 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
   );
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "ask_user", "check", "eval", "library", "list_agents", "open_panel", "rate_agent", "report", "share_usage", "submit_project"]);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "ask_user", "check", "design", "eval", "library", "list_agents", "open_panel", "rate_agent", "report", "share_usage", "submit_project"]);
     // F87-04: the first AIgentrica call opens the panel once; the next ones do not (the browser is spawned detached).
     const waitOpens = async (n: number) => {
       for (let i = 0; i < 50 && opens() < n; i++) await new Promise((resolve) => setTimeout(resolve, 20));
@@ -654,6 +655,99 @@ test("finding detail (F78-01): only listed audit files and ids, read-only, no pa
     assert.equal(post.status, 404, "GET only");
   } finally {
     await panel.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("F108-04: design projects read only, and the preview with its own sandbox and CSP (F108-UX-01)", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-design-panel-")));
+  saveBrief(dir, "shop", "Shop", "brief");
+  storeRevision(dir, "shop", { screen: "home", html: "<!DOCTYPE html><p>home</p>", source: "model" });
+  const panel = await startPanel(dir);
+  try {
+    const origin = new URL(panel.url).origin;
+    const cookie = await login(panel.url);
+    const list = JSON.parse((await call(`${origin}/api/design`, { headers: { Cookie: cookie } })).body);
+    assert.equal(list[0].id, "shop");
+    assert.equal(list[0].design.screens.home.revisions[0].state, "generated");
+    const preview = await call(`${origin}/design/preview?project=shop&screen=home&n=1`, { headers: { Cookie: cookie } });
+    assert.equal(preview.status, 200);
+    assert.equal(preview.body, "<!DOCTYPE html><p>home</p>");
+    const csp = String(preview.headers["content-security-policy"]);
+    assert.match(csp, /sandbox allow-scripts$/);
+    assert.ok(!csp.includes("allow-same-origin"));
+    assert.match(csp, /default-src 'none'/);
+    assert.match(csp, /frame-ancestors 'self'/);
+    assert.equal(preview.headers["referrer-policy"], "no-referrer");
+    for (const bad of ["project=shop&screen=home&n=2", "project=..&screen=home&n=1", "project=shop&screen=home&n=x"]) {
+      assert.equal((await call(`${origin}/design/preview?${bad}`, { headers: { Cookie: cookie } })).status, 404, bad);
+    }
+    assert.equal((await call(`${origin}/design/preview?project=shop&screen=home&n=1`)).status, 403, "without the cookie");
+  } finally {
+    await panel.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("F108-04: the design tool with a real client: the server asks in the page, the user's answer is what is recorded", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-design-tool-")));
+  const client = new Client({ name: "test", version: "0" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [join(import.meta.dirname, "server.ts"), "--lang", "it", "--panel", "--agents", "aiwda", "--no-update-check", "--no-ratings"],
+      // The project folder is a temporary one: design/ is written there, never in this repository.
+      cwd: dir,
+      env: { PATH: dir, HOME: dir, USERPROFILE: dir },
+      stderr: "pipe",
+    }),
+  );
+  try {
+    const text = (result: Record<string, unknown>) => (result.content as { text: string }[])[0]!.text;
+    const opened = await client.callTool({ name: "open_panel" });
+    const url = /(http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]{64})/.exec(text(opened))![1]!;
+    const base = new URL(url).origin;
+    const cookie = await login(url);
+    const design = (args: Record<string, unknown>) => client.callTool({ name: "design", arguments: { project: "shop", ...args } });
+    /** Answers the next question of the page with `choice` and `note`; returns its text. */
+    const answer = async (choice: string, note = "") => {
+      let questions: { id: string; question: string }[];
+      do questions = JSON.parse((await call(`${base}/api/state`, { headers: { Cookie: cookie } })).body).questions;
+      while (questions.length === 0);
+      const body = JSON.stringify({ id: questions[0]!.id, choices: [choice], note });
+      assert.equal((await call(`${base}/api/answer`, { method: "POST", headers: { Cookie: cookie, Origin: base, "Content-Type": "application/json" }, body })).status, 204);
+      return questions[0]!.question;
+    };
+    const file = () => JSON.parse(readFileSync(join(dir, "design/shop/design.json"), "utf8"));
+
+    assert.match(text(await design({ action: "store", screen: "home", html: "<p>x</p>", source: "model" })), /non esiste: comincia con action brief/);
+    assert.match(text(await design({ action: "brief", name: "Shop", text: "# Product Brief" })), /design\/shop\/brief\.md/);
+    // F108-PRIV-01: Stitch only after the notice, which the server asks itself.
+    const refused = await design({ action: "store", screen: "home", html: "<p>x</p>", source: "stitch" });
+    assert.equal(refused.isError, true);
+    assert.match(text(refused), /serve l'avviso/);
+    const notice = design({ action: "notice" });
+    assert.match(await answer("Ho capito, uso Stitch"), /revisori umani/);
+    assert.match(text(await notice), /Avviso accettato/);
+    assert.equal(file().notice.version, 1);
+    assert.match(text(await design({ action: "store", screen: "home", name: "Home", device: "mobile", html: "<p>1</p>", source: "stitch", stitch_screen: "s1" })), /Revisione 1 archiviata/);
+
+    const review = design({ action: "review", screen: "home" });
+    assert.match(await answer("Approva", "Chiara"), /revisione 1 della schermata «home»/);
+    assert.match(text(await review), /^Revisione approvata\.\nNota dell'utente: Chiara$/);
+    assert.deepEqual([file().screens.home.revisions[0].state, file().screens.home.revisions[0].reason], ["approved", "Chiara"]);
+
+    // F108-UX-02: a separate question; «Not now» records nothing.
+    const notNow = design({ action: "authorise" });
+    assert.match(await answer("Non ora"), /home 1/);
+    assert.match(text(await notNow), /non autorizzata/);
+    assert.equal(file().implementation, undefined);
+    const yes = design({ action: "authorise" });
+    await answer("Autorizza");
+    assert.match(text(await yes), /autorizzata sulle revisioni home 1/);
+    assert.deepEqual(file().implementation.revisions, { home: 1 });
+  } finally {
+    await client.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

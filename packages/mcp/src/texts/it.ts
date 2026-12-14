@@ -19,7 +19,7 @@ const RESUME =
 
 /** Il formato di plan/ (F58-06): nel testo dei direttori e nella descrizione di check, non nelle istruzioni del server. */
 const PLAN_FORMAT =
-  "Formato di plan/: README.md con la tabella «## Fasi» (Fase | File | Contenuto | Stato; id F0, F1…; stato da fare, in corso, sospesa o completata; «sospesa» per una fase aperta ma in attesa di qualcun altro; con più fasi in corso il pannello mostra quella del task_id) e un file NN-nome.md per fase con «**Obiettivo**:», «## Backlog» in tabella (# | Attività | Priorità; id FN-NN; facoltative le colonne Stato: da fare, in corso, bloccata, in revisione, fatta, annullata, e Reparto: sigle o id di agenti) e «## Criteri di accettazione».";
+  "Formato di plan/: README.md con la tabella «## Fasi» (Fase | File | Contenuto | Stato; id F0, F1…; stato da fare, in corso, sospesa o completata; «sospesa» per una fase aperta ma in attesa di qualcun altro; con più fasi in corso il pannello mostra quella del task_id) e un file NN-nome.md per fase con «**Obiettivo**:», «## Backlog» in tabella (# | Attività | Priorità; id FN-NN; facoltative le colonne Stato: da fare, in corso, bloccata, in revisione, fatta, annullata, Reparto: sigle o id di agenti, Dipende da: id di attività di qualsiasi fase) e «## Criteri di accettazione»; «## Fatto» elenca le attività come «- FN-NN:» con l'evidenza (commit, comando con esito, file in audit/<id>/evidenze/).";
 
 export const it = {
   /** Locale per numeri e ore. */
@@ -581,6 +581,9 @@ export const it = {
     noPhases: "manca la tabella «## Fasi» (Fase | File | Contenuto | Stato).",
     phaseNoId: "riga della tabella «Fasi» senza id della fase.",
     phaseNoStatus: (id: string) => `la fase ${id} non ha lo stato.`,
+    ready: (n: number, ids: string) => `Pronte (${n}): ${ids}.`,
+    waiting: (n: number) => (n === 1 ? "1 attività in attesa di dipendenze:" : `${n} attività in attesa di dipendenze:`),
+    waitingFor: (id: string, deps: string) => `${id}: in attesa di ${deps}`,
     warnings: (n: number) => (n === 1 ? "1 avviso (non è un errore):" : `${n} avvisi (non sono errori):`),
     manyInProgress: (ids: string, first: string) =>
       `fasi in corso: ${ids}. Il pannello e status mostrano la fase dell'ultimo task_id passato ad agent nella sessione, altrimenti ${first}; una fase aperta ma in attesa di qualcun altro va «sospesa».`,
@@ -598,6 +601,13 @@ export const it = {
     taskPriority: (id: string) => `l'attività ${id} non ha una priorità P0–P3.`,
     taskState: (id: string, value: string) => `attività ${id}: «${value}» non è uno stato (da fare, in corso, bloccata, in revisione, fatta, annullata).`,
     taskAssignee: (id: string, value: string) => `attività ${id}: «${value}» non è una sigla di reparto né un id di agente del catalogo (AISA, AISA-02).`,
+    dependsOnUnknown: (id: string, dep: string) => `l'attività ${id} dipende da «${dep}», che non è un'attività del piano.`,
+    dependsOnSelf: (id: string) => `l'attività ${id} dipende da sé stessa.`,
+    dependsOnCycle: (path: string) => `ciclo di dipendenze: ${path}.`,
+    startedBeforeDependencies: (id: string, deps: string) => `l'attività ${id} è avviata, ma dipende da attività non fatte: ${deps}.`,
+    cancelledDependency: (id: string, deps: string) => `l'attività ${id} dipende da attività annullate: ${deps}. Resta bloccata finché la dipendenza non cambia.`,
+    noEvidence: (id: string) =>
+      `l'attività ${id} è fatta, ma la sua voce in «Fatto» non ha un'evidenza: un commit (\`a1b2c3d\`), un comando fra backtick con il suo esito o un file in audit/<id>/evidenze/.`,
     stateDone: (id: string, state: string, inDone: boolean) =>
       inDone ? `l'attività ${id} è in «Fatto», ma il suo stato è «${state}».` : `l'attività ${id} ha lo stato «${state}», ma non è in «Fatto».`,
     duplicate: (id: string, first: number) => `l'id ${id} compare già alla riga ${first}.`,
@@ -713,6 +723,75 @@ export const it = {
         `Salvato in ${path}; il pannello lo mostra.`,
       ].join("\n"),
   },
+  design: {
+    title: "Design Studio: brief, schermate e approvazioni",
+    description:
+      "Archivia il lavoro del Design Studio in design/<progetto>/ della cartella del progetto (accanto a plan/), versionato in git. Azioni: brief (scrive brief.md con Product Brief di AIBPD e Design Brief di AIWDA; crea il progetto), notice (mostra all'utente l'avviso su Stitch e registra la risposta: va fatta prima della prima chiamata a Stitch del progetto), store (archivia l'HTML di una schermata come nuova revisione, mai sovrascritta; source stitch solo dopo l'avviso accettato), review (chiede all'utente di approvare, chiedere modifiche o rifiutare l'ultima revisione di una schermata), authorise (chiede all'utente, separatamente, di autorizzare l'implementazione con AISA: solo con una revisione approvata per ogni schermata). Le domande le fa il server, nel pannello: l'esito è la risposta dell'utente. " +
+      "Stitch è un server MCP del tuo client: AIgentrica non lo chiama. Nei prompt e nelle schermate solo dati d'esempio, mai nomi, email, numeri, codice o testi veri; non usare il feedback di Stitch. Come scrivere i prompt e rivedere le schermate: scheda stitch-prompt-review della biblioteca di AIWDA.",
+    action: "brief, notice, store, review o authorise.",
+    project: "Id del progetto di design: minuscole, cifre e trattini (es. checkout).",
+    name: "brief: nome del progetto; store: nome della schermata.",
+    text: "brief: il testo intero di brief.md (Markdown).",
+    screen: "store e review: id della schermata (minuscole, cifre e trattini).",
+    device: "store, alla prima revisione: desktop, tablet o mobile.",
+    html: "store: l'HTML della schermata (da get_screen di Stitch, oppure scritto dal modello).",
+    source: "store: stitch o model.",
+    stitchScreen: "store: l'id della schermata in Stitch, per modificarla di nuovo.",
+    missing: (field: string) => `Manca ${field} per questa azione.`,
+    noChannel: "Il pannello di AIgentrica non è aperto: le approvazioni del Design Studio si chiedono lì. Aprilo con open_panel e riprova.",
+    noAnswer: "L'utente non ha risposto: nulla è stato registrato.",
+    notice: {
+      header: "Stitch",
+      question:
+        "Stitch è un servizio di Google che usi con il tuo account, dal tuo client. AIgentrica non lo chiama e non vede le chiamate: archivia solo l'HTML che il modello le passa. Cosa riceve Google: i prompt, il brief e le schermate. Un campione può essere letto da revisori umani. L'addestramento dei modelli è disattivato, salvo che tu lo attivi: lascialo spento. Non usare il feedback di Stitch (pollice): invia prompt, caricamenti e risultati. Usa solo dati d'esempio: niente nomi, email, numeri, codice o testi veri. Nel pannello l'anteprima carica gli stili da cdn.tailwindcss.com e i font da Google Fonts: il tuo browser li contatta, senza ricevere il contenuto della schermata.",
+      accept: "Ho capito, uso Stitch",
+      acceptDescription: "Registra la presa d'atto (versione del testo e data) in design.json.",
+      decline: "Continua senza Stitch",
+      declineDescription: "Le schermate le scrive il modello; il tool rifiuta quelle da Stitch.",
+    },
+    review: {
+      header: "Revisione",
+      question: (project: string, screen: string, n: number) => `Design Studio, progetto ${project}: approvi la revisione ${n} della schermata «${screen}»? Puoi vederla nel pannello, in AIWDA › Prototipi. Nella nota la motivazione o le modifiche da fare.`,
+      approve: "Approva",
+      approveDescription: "La revisione diventa il riferimento; un'eventuale approvata prima diventa superata.",
+      changes: "Chiedi modifiche",
+      changesDescription: "La revisione torna da rivedere; scrivi le modifiche nella nota.",
+      reject: "Rifiuta",
+      rejectDescription: "La revisione resta rifiutata, con la motivazione della nota.",
+    },
+    authorise: {
+      header: "Implementazione",
+      question: (project: string, list: string) => `Design Studio, progetto ${project}: autorizzi l'implementazione con AISA sulle revisioni approvate (${list})? È una decisione distinta dall'approvazione grafica: il design approvato è un riferimento, non l'approvazione del codice.`,
+      yes: "Autorizza",
+      yesDescription: "Registra l'autorizzazione in design.json; AISA può partire.",
+      no: "Non ora",
+      noDescription: "Nulla cambia; le revisioni restano approvate.",
+    },
+    briefSaved: (project: string) => `Brief salvato in design/${project}/brief.md.`,
+    noticeAccepted: "Avviso accettato e registrato: ora puoi usare Stitch per questo progetto, con soli dati d'esempio.",
+    noticeDeclined: "Senza Stitch: scrivi tu l'HTML delle schermate e archivialo con source model.",
+    stored: (project: string, screen: string, n: number) => `Revisione ${n} archiviata in design/${project}/screens/${screen}/${n}.html. Per farla approvare: action review.`,
+    decided: { approved: "Revisione approvata.", changes: "L'utente chiede modifiche: fai una nuova revisione.", rejected: "Revisione rifiutata." } as Record<string, string>,
+    note: (text: string) => `Nota dell'utente: ${text}`,
+    authorised: (list: string) => `Implementazione autorizzata sulle revisioni ${list}. Ora AISA, con queste revisioni come riferimento.`,
+    notAuthorised: "Implementazione non autorizzata: AISA non parte.",
+    errors: {
+      slug: (d: string) => `Id non valido: «${d}». Solo minuscole, cifre e trattini.`,
+      "unsafe-path": (d: string) => `${d} è un collegamento simbolico o fuori dalla cartella del progetto: non lo uso.`,
+      "no-project": (d: string) => `Il progetto di design ${d} non esiste: comincia con action brief.`,
+      "invalid-file": (d: string) => `${d} non è leggibile o non rispetta lo schema: correggilo a mano, nulla è stato scritto.`,
+      "too-large": (d: string) => `${d} supera il limite di dimensione.`,
+      "no-notice": (d: string) => `Progetto ${d}: prima di usare Stitch serve l'avviso (action notice).`,
+      "without-stitch": (d: string) => `Progetto ${d}: l'utente ha scelto di continuare senza Stitch; archivia con source model, o richiedi l'avviso.`,
+      "no-screen": (d: string) => `La schermata ${d} non esiste in questo progetto.`,
+      "screen-mismatch": (d: string) => `La schermata ${d} ha già un altro dispositivo: usa un altro id per l'altra versione.`,
+      "not-reviewable": (d: string) => `Nulla da rivedere (${d}): solo l'ultima revisione, se generata, va in revisione.`,
+      "not-in-review": (d: string) => `La revisione ${d} non è in revisione.`,
+      "not-approved": (d: string) => `Prima dell'autorizzazione ogni schermata deve avere una revisione approvata${d ? `; mancano: ${d}` : ""}.`,
+    },
+  },
+
+
   history: {
     usage: "Uso: aigentrica-mcp history [--clear [--all] [--yes]], dalla cartella del progetto.",
     status: (on: boolean, path: string, days: number, sessions: number, mine: number, all: number) =>

@@ -41,6 +41,7 @@ For each tool, command and page: whether it stays on your computer or what leave
 | `check`, tool and command | nothing: they read `plan/` and `audit/` of the project folder |
 | `eval`, tool and command | nothing: they copy a test case of the package into a temporary folder and write the result in `~/.aigentrica/eval/` |
 | `report`, `ask_user`, `open_panel` and the [panel](#local-panel) | nothing: server memory and a page on `127.0.0.1`, which reads `plan/`, `audit/`, `git status` and Claude Code's token counts; from 1.16.0 calls, reports, questions and answers also go to the [session history](#session-history) in `~/.aigentrica/history/` |
+| `design` (with the panel) | nothing: it writes `design/<project>/` of the project folder (brief, screens' HTML, `design.json`) and asks your approvals in the panel. Stitch is an MCP server of your client: AIgentrica never calls it. In the panel the preview of a screen loads Tailwind's CDN and Google Fonts, which the screens of Stitch use (see [Design Studio](#design-studio)) |
 | `history` | nothing: it shows or deletes the [session history](#session-history) |
 | `doctor`, `status` | nothing: they read the installation, `~/.aigentrica/`, `plan/` and `audit/`; `doctor` also makes the version check below, unless `--no-update-check` |
 | `backup` | nothing: it copies `~/.aigentrica/` into a folder on your computer, or back with `--restore` |
@@ -62,7 +63,7 @@ You need Node 22 or later, with npm. The commands are the same on Mac, Windows (
 **On the whole computer (recommended)**, for Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 install
+npx -y @aigentrica/mcp@2.0.0 install
 ```
 
 It installs the package with `npm install -g` and registers it in Claude Code with `user` scope: every project you open already has AIgentrica. The server starts with `node` from npm's global folder: it starts fast and also works offline. Restart Claude Code and check with `claude mcp list`.
@@ -70,13 +71,13 @@ It installs the package with `npm install -g` and registers it in Claude Code wi
 **Without installing anything**, for Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 add
+npx -y @aigentrica/mcp@2.0.0 add
 ```
 
 It registers the server started with npx (on Windows `cmd /c npx`), which downloads the package to its cache on first start. The scope is `user`, all your projects; with `--project` it writes `.mcp.json` in the current folder, to share with your team (it works on the system it was created on), with `--local` it applies to the current project and to you only. For your team, from the project folder:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 add --project
+npx -y @aigentrica/mcp@2.0.0 add --project
 ```
 
 The server options (`--lang`, `--agents`, `--no-panel`, `--no-ratings`, `--no-update-check`) go at the end of `install` and `add`, which pass them to the server. Run again, they replace AIgentrica's registration in the same scope. If Node 22, npm or the `claude` command are missing, they say so and print the commands to run by hand.
@@ -86,10 +87,10 @@ The version stays the one you set until you change it: role updates do not arriv
 **By hand in Claude Code**, without `install` or `add`:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@1.22.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.0.0
 ```
 
-On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@1.22.0`.
+On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.0.0`.
 
 **Other MCP clients**: add the server to the client configuration, usually a JSON file like this:
 
@@ -98,7 +99,7 @@ On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@1.22.0"]
+      "args": ["-y", "@aigentrica/mcp@2.0.0"]
     }
   }
 }
@@ -111,7 +112,7 @@ On Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@1.22.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.0.0"]
     }
   }
 }
@@ -120,7 +121,7 @@ On Windows:
 **Least privilege (recommended).** Install the package in its own folder and start it with Node's permission model: the server can only read that folder, and Node blocks file writes, network connections and child processes. The server needs none of them, so it works the same; the permissions limit the damage of any future defect. With these permissions, sending a [rating](#ratings) fails with a clear message and the version check does not run: to rate agents add `--allow-net`, otherwise add `--no-ratings --no-update-check` at the end of the command. The [panel](#local-panel) does not start with these permissions. The `check` tool cannot read `plan/` and `audit/` and says so, instead of answering «no format problems»: to use it add another `--allow-fs-read` with the project folder.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@1.22.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.0.0
 npm root -g
 ```
 
@@ -155,7 +156,7 @@ Put the task in quotes: Claude Code splits arguments on spaces.
 **Squad.** With `--agents` the server loads only the agents you list: agent ids and department codes, comma-separated, case-insensitive. For example the whole software department plus the accessibility agent:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.0.0 install --agents aisa,aiwda-08
 ```
 
 The command menu shows only the squad's prompts, and `list_agents` and `agent` see only those agents too. Without `--agents` all the agents are available. An unknown id or code stops the server with a message naming it, in the client's logs. In Claude Code prompts do not enter the model's context (we checked with `/context`): a squad makes the menu shorter, it does not save tokens.
@@ -209,10 +210,10 @@ While working, the agent says who it is, for example "AISA-02 · ALTAIR — Seni
 The same texts as `list_agents`, `agent` and `library` are also commands, for use outside an MCP client: in a script, or piped into another assistant's command line. They print to stdout and exit, without starting the server or sending anything:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 list [DEPARTMENT]
-npx -y @aigentrica/mcp@1.22.0 agent AISA-12 [--task "Review the diff"]
-npx -y @aigentrica/mcp@1.22.0 library AICA-02 owasp-top-10-2025
-npx -y @aigentrica/mcp@1.22.0 agent aisa-12 --task "Review the diff" | claude -p
+npx -y @aigentrica/mcp@2.0.0 list [DEPARTMENT]
+npx -y @aigentrica/mcp@2.0.0 agent AISA-12 [--task "Review the diff"]
+npx -y @aigentrica/mcp@2.0.0 library AICA-02 owasp-top-10-2025
+npx -y @aigentrica/mcp@2.0.0 agent aisa-12 --task "Review the diff" | claude -p
 ```
 
 `agent` always prints the common rules and the library index in full, since each command is a session of its own; there is no rating or report, which only the server handles. The exit code is 0 on success, 1 for an unknown agent, department or card, 2 for wrong arguments.
@@ -224,10 +225,10 @@ They do not save context compared with the server: the agent's text is the same,
 From 1.20.0 three commands help with the installation and the local data, without models; run them from the project folder (or give it as the first argument):
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 doctor [--no-update-check]
-npx -y @aigentrica/mcp@1.22.0 status
-npx -y @aigentrica/mcp@1.22.0 backup [destination folder]
-npx -y @aigentrica/mcp@1.22.0 backup --restore <folder> [--force]
+npx -y @aigentrica/mcp@2.0.0 doctor [--no-update-check]
+npx -y @aigentrica/mcp@2.0.0 status
+npx -y @aigentrica/mcp@2.0.0 backup [destination folder]
+npx -y @aigentrica/mcp@2.0.0 backup --restore <folder> [--force]
 ```
 
 - **`doctor`** checks Node (22 or later), whether a newer version is out (the same request as the [version check](#updating-and-uninstalling), off with `--no-update-check` or in the [configuration](#configuration)), the registration in Claude Code, the [configuration](#configuration) and, in a project folder, `aigentrica.json`, the project's language (from 1.21.0: `--lang` in `.mcp.json`, else the saved one; a warning when it follows the system), the version pinned in `.mcp.json`, the [reminder](#reminder), [check at the end of the answer](#check-at-the-end-of-the-answer) and [confirmation](#confirmations) entries in `.claude/settings.json` and the [format check](#format-check) of `plan/` and `audit/`. For each item it prints the cause and the command or change that fixes it; it writes and fixes nothing. A problem (old Node, server not registered, unreadable configuration or settings, `check` errors or contradictions) gives exit code 1, for CI; a warning (an entry `init` writes but you may have left out, an older pinned version, a newer release) does not.
@@ -310,9 +311,9 @@ The recommended models come from our measurements. With `eval` you can repeat th
 The evaluator runs on your client's model: the server calls no model and sends nothing. Client, model, effort and tokens are the ones you declare. The same report with the same verdicts always gives the same counts. From the terminal the steps take files:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 eval start aisa-warehouse-manager AISA-04
-npx -y @aigentrica/mcp@1.22.0 eval submit aisa-warehouse-manager AISA-04 report.md
-npx -y @aigentrica/mcp@1.22.0 eval judge aisa-warehouse-manager AISA-04 report.md verdicts.json --model sonnet
+npx -y @aigentrica/mcp@2.0.0 eval start aisa-warehouse-manager AISA-04
+npx -y @aigentrica/mcp@2.0.0 eval submit aisa-warehouse-manager AISA-04 report.md
+npx -y @aigentrica/mcp@2.0.0 eval judge aisa-warehouse-manager AISA-04 report.md verdicts.json --model sonnet
 ```
 
 The exit code is 1 if the report or the verdicts cannot be used, 2 for wrong arguments.
@@ -373,7 +374,7 @@ A model's knowledge stops at its training date. Each department has a library of
 The server also opens a page on your computer where you follow the project and make the choices the agent asks you for, instead of answering in the terminal. From 0.8.0 it is on by default: ask "open the AIgentrica panel". From 1.21.0 the page opens in the browser at AIgentrica's first call of the session, once, if nobody is watching it; before, at the first choice to make. To turn it off, choose so in the [configuration](#configuration) form or add `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 install --no-panel
+npx -y @aigentrica/mcp@2.0.0 install --no-panel
 ```
 
 Then ask the agent to open the panel (`open_panel` tool): the page opens in your browser. From 1.8.0 it is built with React and has the look of the site. On the left a sidebar (on a phone a menu at the top) with the views in five groups, Session, Cowork (from 1.19.0), Project, Insights and System, that open and close (from 1.18.0, remembered in the browser) and collapse to icons; a badge only where something needs you (questions, agents to rate, P0–P1 findings); at the bottom the phase in progress, the folders the panel reads with the branch and changed files of each (plan and code, when they are in two folders), and the connection state with the time of the last update. A top bar on every view (from 1.13.0) has where you are, the connection state, **Search** (⌘K or Ctrl K: views, conversation channels, agents, phases, findings and the actions that work in the session), the language (Italian or English), the theme (dark or light), «Share the totals» and attention. Language and theme are preferences of the browser, kept in its storage and never sent to the server. A row of an agent, a call, a phase, a task or a finding opens the **inspector**, a side panel kept in the address that closes with Esc or Back. The **Needs you** button, on every view, opens a side panel with the pending choices, with options and reasons, whose answer, with an optional note, goes back to the agent; then the agents to rate and the notices (new version, `plan/` changed without agents, plan to create, format errors and contradictions, with the `file:line` places to copy). The views:
@@ -394,17 +395,26 @@ Then ask the agent to open the panel (`open_panel` tool): the page opens in your
 
 Every sending opens a window with the exact rows that leave, «Confirm sending» and the outcome, with «Retry» if it fails. When the session ends a banner says from what time the data is and the forms are disabled. When a new agent starts working, a new question arrives or there is one more agent to rate, the page says so with a short notice, and the timeline marks the new calls. With «Turn on notifications» it also shows a system notification when the panel tab is not in view; it needs the browser's permission, and the browser shows it, without external services. The page and its fonts (Inter and JetBrains Mono, under the SIL Open Font License, included) come from the package: no external resources.
 
-With the panel the model has three more tools:
+With the panel the model has four more tools:
 
 | Tool | Input | What it does |
 |---|---|---|
 | `open_panel` | none | opens the page in the browser and returns its URL |
 | `ask_user` | `question`, 2–4 `options` (`label`, `description`), optional `header` and `multiple` | shows the choice in the page and returns the answer |
 | `report` | agent `id`, `summary` (at most 4000 characters) | saves in the panel the report of what the agent did; each agent's text asks to send it at the end of the task. From 0.15.0, if the handover lacks an outcome, findings or open questions, it saves it anyway and tells the model |
+| `design` | `action` (`brief`, `notice`, `store`, `review`, `authorise`), `project` and the fields of the action | the [Design Studio](#design-studio): saves briefs and screens in `design/`, asks the notice, the reviews and the authorisation in the page |
 
 If the page is not open, `ask_user` opens it. The client waits for the answer as long as the server sends progress notifications (up to 4 hours; 25 minutes with a client that does not request them), then the agent asks in the terminal. The client's own questions, such as tool permissions, stay in the client.
 
 **What the panel does.** The server opens a random port on `127.0.0.1` only, reads `plan/`, `audit/` and the git status (`git status`) of the project folder and, with the page open, every 5 seconds the transcripts of the subagents started after the server, in the folder where Claude Code saves the project (`~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`, reading only the time of the first line), and their `.meta.json` files, taking only type, description and state. Claude Code does not document the content of the `.meta.json` files: if it changes, the subagent still appears, with «format not recognised». It keeps the last 100 agent calls in memory, with the task and the report, and looks at the modification time of the files in `plan/` for the [notice](#reminder) when they change without agents. The only files it writes are those of the [session history](#session-history), outside the project; it sends no data off your computer, except the ratings and token totals you send from the page. The page opens only with the random token in the URL, valid for that session; requests from other sites or with another `Host` are refused. The panel needs the local network and `git`: with the Node permission model recommended above it does not start, and the server works without it (with an explicit `--panel`, instead, it stops with a message).
+
+#### Design Studio
+
+From 1.30.0 AIBPD and AIWDA design the screens of a feature before AISA implements it, in `design/<project>/` of the project folder, next to `plan/`, versioned in git: `brief.md` (Product Brief and Design Brief), `screens/<screen>/<n>.html` (one file per revision, never overwritten) and `design.json` (closed schema: states, notice, approvals). The screens can come from [Google Stitch](https://stitch.google.com/), configured as an MCP server of your client next to AIgentrica, or be written by the model: Stitch is optional.
+
+- Before the first screen from Stitch of a project the `design` tool shows a notice in the panel: prompts and screens go to Google, a sample may be read by human reviewers, training stays off unless you turn it on, the feedback sends the content. Only sample data, never real data. `design.json` records the text's version and the date, nothing about you.
+- Approving a revision and authorising the implementation are two separate questions, asked in the panel by the server: what is recorded is your answer.
+- Project › Prototypes in the panel shows projects, screens and revisions, read only, with the preview and the comparison of two revisions. The preview runs in a sandboxed frame that cannot read the panel; it loads styles from `cdn.tailwindcss.com` and fonts from Google Fonts, as the HTML of Stitch requires: your browser contacts them, without the screen's content and without referrer.
 
 #### Session history
 
@@ -418,7 +428,7 @@ From 1.16.0 the calls to agents (with the whole task), the reports, the question
 - **Deleting it.** From the project folder: `history` shows its state, `history --clear` lists what it would delete and `history --clear --yes` deletes it; `--all` acts on every project.
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 history --clear
+npx -y @aigentrica/mcp@2.0.0 history --clear
 ```
 
 Whatever you write in a task or a note is kept as it is: if you paste a secret by mistake, `history --clear --yes` removes it.
@@ -429,6 +439,7 @@ Whatever you write in a task or a note is kept as it is: if you paste a secret b
 - Optional, in `plan/README.md`: a `## Decisions` (`## Decisioni`) table with a `Status` (`Stato`) column, where a replaced decision says `superseded by «Topic»` (`sostituita da «Tema»`) and keeps its row.
 - In the phase file: `# Title`, a `**Goal**: …` (`**Obiettivo**`) line, `## Backlog` with the `| # | Task | Priority |` table, `## Acceptance criteria` (`## Criteri di accettazione`) and `## Done` (`## Fatto`) as lists; a task is done when its id appears in bold under «Done» (`- **F0-01** …`). `## Open findings` (`## Rilievi aperti`) is a list, with the priority (`P0`–`P3`) in the text; an item that says «resolved» or «closed» («risolto», «chiuso») stays in the plan but the panel does not show it. Optional, under the goal, an `**Issue**: #12` line or one with the full address of the GitHub issue (from 1.12.0): the panel shows it as a link, built from the `origin` remote of the code repository without calling GitHub; `check` reports a value in another form. `## Retrospective` (`## Retrospettiva`), from 1.10.0 in the template, says what to change in the way of working: «no change», a row in «Decisions» or a task of a future phase.
 - Optional in the backlog, from 1.18.0, the `Status` (`Stato`) and `Department` (`Reparto`) columns, found by their header in any position: the state is one of `to do`, `in progress`, `blocked`, `in review`, `done`, `cancelled` (`da fare`, `in corso`, `bloccata`, `in revisione`, `fatta`, `annullata`), the department one or more acronyms or agent ids separated by commas (`AISA, AIWDA-03`). With the column the panel shows its state; without it, «done» or «to do» from «Done». A backlog without them reads as before. Example: `| # | Task | Status | Department | Priority |`.
+- Optional in the backlog, from 1.24.0, the `Depends on` (`Dipende da`) column: task ids `FN-NN` separated by commas, also of other phases; `—` or an empty cell is none. A task in «Done» is the line that names it in bold (`**F3-02**`) or starts with `- F3-02:`; in a phase not completed with the `Status` column, a task done has evidence in its entry: a commit between backticks (`` `a1b2c3d` ``), a command between backticks with its outcome, or a file in `audit/<id>/evidence/`.
 - `audit/<folder>/<file>.json` with `agent` (`agente`, e.g. `"AICA-02 · …"`, which gives the department) and a `findings` (`rilievi`, or `observations` in the design department's format) list of objects with `id`, `title`, `priority` and optional `status` (`titolo`, `priorita`, `stato`); a finding whose status says «resolved» or «closed» is not shown.
 
 #### Format check
@@ -436,17 +447,31 @@ Whatever you write in a task or a note is kept as it is: if you paste a secret b
 From 0.15.0 the server checks, without models, the shape of the `plan/` and `audit/` files: tables and sections of the format above, required fields, unique ids, phase files that exist, `P0`–`P3` priorities where the backlog has the «Priority» column and, for a closed finding, the evidence (`evidence`, `evidenza`). From 1.18.0 it checks the values of the optional `Status` and `Department` columns (a state of the list, an acronym or an agent id of the catalogue) and reports a seventh contradiction: a task whose `Status` says done when it is not in «Done», or the other way round, compared only when «Done» names tasks by id in bold. It also reports six contradictions, with both locations and without choosing which one holds: the same finding id in two files with a different title, priority or status; a closed finding without evidence; a closed finding with an open challenge, with the evidence of both; a `completed` phase with `P0` tasks that do not appear in «Done»; from 1.9.0, a `completed` phase whose checks are missing, empty or without a command between backticks with its outcome on the same line (`## Checks`, `## Verifiche`, or the older `## Outcome`, `## Esito`, `## Verifica`; e.g. `` - `npm run verify`: 120/120 ``); from 1.10.0, a `completed` phase whose «Retrospective» section is there but empty, or holds only the template comment (a phase without the section is not reported). Whether the command really ran is not knowable from the file. From 1.10.0 a decision `superseded by` a topic that is not in the «Decisions» table is a format error. A challenge (from 1.6.0) lives in the challenged finding: `challenges` (`contestazioni`), a list of `{ by, evidence, status, decided_by, reason }` with status `open`, `accepted` or `rejected` (`aperta`, `accolta`, `respinta`); a decided challenge without `decided_by`, or a challenge without evidence, is a format error. It checks the structure, not the content, and changes nothing. The same check works in three ways: the `check` tool, which the server instructions ask to use after writing in `plan/` or `audit/`; the panel, which shows errors and contradictions in the notices area, with the count, what to do and the `file:line` locations; the command, for CI, which prints `file:line: cause` and exits with 1 if it finds something. From 1.21.0 it also gives warnings, which are not errors and do not make it exit with 1: more phases in progress, with the one the panel shows:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 check [project folder]
+npx -y @aigentrica/mcp@2.0.0 check [project folder]
 ```
 
 From 1.11.0 `check --hook` is the Claude Code `Stop` hook that `init` writes: it blocks the end of an answer only on contradictions ([Check at the end of the answer](#check-at-the-end-of-the-answer)).
+
+From 1.24.0 it checks the dependencies and the evidence of the tasks. Format errors: a `Depends on` id that is not a task of the plan, a task that depends on itself, a cycle. Contradictions: a task in progress, in review or done whose dependencies are not done; in a phase not completed with the `Status` column, a task done without evidence in its «Done» entry, and `Status` always compared with «Done» there. A cancelled dependency of a task not begun is a warning. A completed phase keeps the outcome it had. A task to do in a backlog with the column is *ready* when its dependencies are done, *waiting* otherwise: the output of `check` lists both and the panel shows them, from the same reading, in Plan, Backlog, Kanban and the inspector. The evidence is *declared*: `check` reads its form, not whether the command ran.
+
+#### What blocks and what advises
+
+Each control says who enforces it and whether it is a technical block (from 1.24.0, also in the panel's System view):
+
+| Control | Who enforces it | Kind |
+|---|---|---|
+| `check` in CI, when the `main` ruleset requires it | GitHub, through exit code 1 | technical block: it blocks the merge |
+| Confirmation of push, merge, releases and deploys (`permissions.ask` written by `init`) | Claude Code; the user can change `.claude/settings.json` | revocable block: the client asks |
+| Stop hook `check --hook` | Claude Code; it stops once, and does not block if it fails | strong advice: a reminder at the end of the answer |
+| `check` by hand, the panel, the dependency and evidence rules outside CI | nobody: they report | advice |
+| A question with `ask_user` | nobody: the model writes the text, which does not bind the operation | advice: not an approval |
 
 ## New project
 
 `init` creates a project with AIgentrica's way of working, ready for Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 init my-project --name "My project" --lang en
+npx -y @aigentrica/mcp@2.0.0 init my-project --name "My project" --lang en
 ```
 
 Without a folder it uses the current one; without `--name` the name is the folder's. It writes in the project's language: from 1.21.0 `init` asks for it (Italian or English) in a terminal; without one, as when Claude Code runs it, `--lang en` or `--lang it` is required, and the system's language is never used implicitly. The language goes in `.mcp.json` (`--lang` among the server's arguments, so the server, the agents and the panel stay in it) and in a line of `AGENTS.md` that asks the model to answer in it. It writes:
@@ -469,7 +494,7 @@ The server instructions reach the model once, when the session starts. So that i
 - If `.claude/settings.json` already exists, `init --existing` does not add the hook (it adds only the [confirmation rules](#confirmations)) and says so. With [`add`](#installation) or `install`, without `init`, there is no reminder. In both cases `reminder` adds it, from the project folder:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 reminder [project folder]
+npx -y @aigentrica/mcp@2.0.0 reminder [project folder]
 ```
 
   It creates `.claude/settings.json` if missing; if it exists, it adds the hook to `hooks.UserPromptSubmit` and leaves everything else as it is, indentation and line endings included. If the reminder is already there (in Italian or English) it does not repeat it; if the file is not JSON in the shape Claude Code uses, it leaves it untouched and says so. The language is the server's (`--lang`). By hand, the `hooks` part is this (the Italian line is in the Italian README):
@@ -518,7 +543,7 @@ The rules ask to run [`check`](#local-panel) after writing in `plan/` or `audit/
   "hooks": {
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "npx -y --prefer-offline @aigentrica/mcp@1.22.0 check --hook", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "npx -y --prefer-offline @aigentrica/mcp@2.0.0 check --hook", "timeout": 30 }]
       }
     ]
   }
@@ -536,7 +561,7 @@ The rules ask to run [`check`](#local-panel) after writing in `plan/` or `audit/
 In a project that already exists (for example one installed with [`add`](#installation)) `init --existing` adds AIgentrica's rules without touching your files:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 init --existing
+npx -y @aigentrica/mcp@2.0.0 init --existing
 ```
 
 It writes only the missing files and skips those already there, listing them in the output: your own `AGENTS.md` or `CLAUDE.md` stays as it is (if you already have `CLAUDE.md`, add a line `@AGENTS.md`). It does not commit and does not copy the technical base of a new project: no F0 «technical base», CI, `.nvmrc` or `.env.example`. The `plan/README.md` starts without phases: ask Claude «Create the project phases from the existing code». Even without `init --existing` the server instructions describe the `plan/` format and, if the plan is missing, Claude offers to create it.
@@ -548,7 +573,7 @@ It writes only the missing files and skips those already there, listing them in 
 To keep the method out of the code repository, `init --for` creates a support folder next to the code, a git repository of its own, and writes nothing in the code folder:
 
 ```sh
-npx -y @aigentrica/mcp@1.22.0 init my-project-plan --for ../my-project
+npx -y @aigentrica/mcp@2.0.0 init my-project-plan --for ../my-project
 ```
 
 The support folder gets the files of `--existing` (`plan/`, `audit/`, `agents/`, `CONVENTIONS.md`, `AGENTS.md`, `.mcp.json`), its own first commit and three more things:

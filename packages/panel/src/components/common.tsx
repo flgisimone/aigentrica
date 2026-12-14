@@ -1,5 +1,5 @@
 // Small pieces shared by the views (F66-13): states of a block, department and status badges, copy, Markdown text.
-import { BanIcon, CheckIcon, CircleDashedIcon, CircleDotIcon, CircleIcon, CopyIcon, EyeIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react";
+import { BanIcon, CheckIcon, CircleCheckIcon, CircleDashedIcon, CircleDotIcon, CircleIcon, CopyIcon, EyeIcon, HourglassIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import { Empty as ShadcnEmpty, EmptyDescription } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t } from "@/lib/i18n";
-import { inlineParts, type DirectoryStatus, type Task, type TaskState } from "@/lib/model";
+import { inlineParts, readiness, type DirectoryStatus, type Task, type TaskState } from "@/lib/model";
 import { cn } from "@/lib/utils";
 
 /** The name with the I in cyan (F55-UI-01, F66-UI-01): whole for screen readers, copy and search. */
@@ -275,6 +275,39 @@ export function StateBadge({ state }: { state: TaskState }) {
       <Icon aria-hidden />
       {t.states[state]}
     </Badge>
+  );
+}
+
+/**
+ * Computed readiness (F96-05, GOV-03), next to the written state and never in its place: «Ready», or «Waiting for» with
+ * the dependencies not done, each opening the inspector. The words, not the colour, set it apart from «Blocked».
+ */
+export function Readiness({ task, inspectHref }: { task: Pick<Task, "state" | "dependsOn" | "blockedBy">; inspectHref: (target: { kind: "task"; id: string }) => string }) {
+  const value = readiness(task);
+  if (value === null) return null;
+  if (value === "ready") {
+    return (
+      <Badge variant="outline" className="text-ok">
+        <CircleCheckIcon aria-hidden />
+        {t.ready}
+      </Badge>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <HourglassIcon aria-hidden className="size-3.5" />
+        {t.waitingFor}
+      </span>
+      {task.blockedBy.map((id, i) => (
+        <span key={id}>
+          <a href={inspectHref({ kind: "task", id })} className="font-mono">
+            {id}
+          </a>
+          {i < task.blockedBy.length - 1 && ","}
+        </span>
+      ))}
+    </span>
   );
 }
 

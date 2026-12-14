@@ -3,7 +3,7 @@
 // reads the shared state: an SSE update re-renders it without closing it or moving the focus (F76-A11Y-03). Esc and the
 // close button replace the address without the parameter, and Base UI gives the focus back to the element that opened it.
 import { useRef } from "react";
-import { Assignees, CopyButton, DeptTag, Failed, Inline, LoadingRows, PriorityBadge, StateBadge, StatusBadge } from "@/components/common";
+import { Assignees, CopyButton, DeptTag, Failed, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge, StatusBadge } from "@/components/common";
 import { MessageList } from "@/components/conversation";
 import { QuestionForm, RateForm } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
@@ -330,6 +330,27 @@ function TaskAssignees({ task }: { task: Parameters<typeof Assignees>[0]["task"]
   return <Assignees task={task} inspectHref={inspectHref} />;
 }
 
+function TaskReadiness({ task }: { task: Parameters<typeof Readiness>[0]["task"] }) {
+  const { inspectHref } = usePanelContext();
+  return <Readiness task={task} inspectHref={inspectHref} />;
+}
+
+/** The dependencies of a task (F96-05), each opening it in the inspector. */
+function TaskLinks({ ids }: { ids: readonly string[] }) {
+  const { inspectHref } = usePanelContext();
+  return (
+    <ul className="flex flex-wrap gap-2">
+      {ids.map((id) => (
+        <li key={id}>
+          <a href={inspectHref({ kind: "task", id })} className="font-mono">
+            {id}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The audit findings a task names by id, each opening its detail. */
 function CitedFindings({ cited, all }: { cited: Finding[]; all: readonly Finding[] }) {
   const { inspectHref } = usePanelContext();
@@ -370,6 +391,7 @@ function taskView(state: PanelState, id: string, plan: readonly PlanPhase[] | nu
       <div className="flex flex-wrap items-center gap-2">
         <StateBadge state={task.state} />
         {/^P[0-3]$/.test(prio) && <PriorityBadge priority={prio} />}
+        <TaskReadiness task={task} />
       </div>
     ),
     body: (
@@ -384,6 +406,12 @@ function taskView(state: PanelState, id: string, plan: readonly PlanPhase[] | nu
           <Field label={t.departmentLabel}>
             <TaskAssignees task={task} />
           </Field>
+          {task.dependsOn && task.dependsOn.length > 0 && (
+            <Field label={t.dependsOnLabel}>
+              <TaskLinks ids={task.dependsOn} />
+            </Field>
+          )}
+          {task.state === "done" && task.evidence && <Field label={t.evidenceLabel}>{t.evidenceDeclared}</Field>}
           {phase?.issue && (
             <Field label={t.phaseIssue}>
               {phase.issue.url ? (

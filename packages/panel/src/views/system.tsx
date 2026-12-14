@@ -6,6 +6,7 @@ import { ViewHeader } from "@/components/shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LANGS, serverLang, t, type Lang } from "@/lib/i18n";
 import { setPrefs, THEMES, usePrefs, type Theme } from "@/lib/prefs";
@@ -105,6 +106,37 @@ export function System() {
                 </Row>
               )}
             </dl>
+          </CardContent>
+        </Card>
+        {/* F96-06 (GOV-09): what blocks and what only advises, as in the package README. */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>
+              <h2 className="text-headline-md font-semibold">{t.controlsHead}</h2>
+            </CardTitle>
+            <CardDescription>{t.controlsHint}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {t.controlsCols.map((h) => (
+                    <TableHead key={h}>{h}</TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {t.controls.map(([control, who, kind]) => (
+                  <TableRow key={control}>
+                    <TableHead scope="row" className="font-normal whitespace-normal">
+                      {control}
+                    </TableHead>
+                    <TableCell className="whitespace-normal">{who}</TableCell>
+                    <TableCell className="whitespace-normal">{kind}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       </div>

@@ -37,11 +37,23 @@ export const taskState = (cell: string): TaskState | null =>
 
 /** One entry of the optional «Reparto» / «Department» column (F80-01): a department acronym or an agent id. */
 export const ASSIGNEE = /^(AIBPD|AICA|AIPCA|AISA|AIWDA)(?:-(\d{2}))?$/;
-/** The entries of a «Reparto» cell, separated by commas; «—» or an empty cell is none. */
+/** The entries of a «Reparto» or «Dipende da» cell, separated by commas; «—» or an empty cell is none. */
 export const assignees = (cell: string) => cell.split(",").map((part) => part.trim()).filter((part) => part !== "" && !/^[-—–]$/.test(part));
 
-/** The column of a backlog header, by name in either language; -1 if absent. */
-export const COLUMNS = { priority: /^(priorità|priority)$/i, state: /^(stato|status)$/i, department: /^(reparto|department)$/i } as const;
+/** The column of a backlog header, by name in either language; -1 if absent. «Dipende da» since F96-01 (GOV-01). */
+export const COLUMNS = {
+  priority: /^(priorità|priority)$/i,
+  state: /^(stato|status)$/i,
+  department: /^(reparto|department)$/i,
+  dependsOn: /^(dipende da|depends on)$/i,
+} as const;
+
+/**
+ * GOV-03 (F96-02): the dependencies of a task that are not done, so it is not ready; a cancelled or unknown one counts
+ * as not resolved. A task «to do» is ready when this is empty, blocked by dependency otherwise; computed, never written.
+ */
+export const blockingDependencies = (dependsOn: readonly string[], stateOf: (id: string) => TaskState | undefined) =>
+  dependsOn.filter((id) => stateOf(id) !== "done");
 
 export interface Task {
   id: string;
@@ -55,6 +67,23 @@ export interface Task {
   departments: string[];
   /** Agent ids named in the «Reparto» column («AISA-02»). */
   agents: string[];
+  /** Since F96-05: the ids of the «Dipende da» column; null when the backlog has no such column. */
+  dependsOn: string[] | null;
+  /** The dependencies not done (GOV-03), from the whole plan; a task «to do» is ready when it is empty. */
+  blockedBy: string[];
+  /** Its «Fatto» entry has evidence in the form check accepts (GOV-08): declared, not verified. */
+  evidence: boolean;
+}
+
+/** GOV-03 (F96-05): «ready» or «blocked» for a task «to do» in a backlog with the «Dipende da» column, else null. */
+export const readiness = (task: Pick<Task, "state" | "dependsOn" | "blockedBy">) =>
+  task.state !== "todo" || task.dependsOn === null ? null : task.blockedBy.length === 0 ? "ready" : "blocked";
+
+/** Fills `blockedBy` of `tasks` from the states of `all`, the tasks of the whole plan (the first row of an id counts). */
+function markBlocked(tasks: readonly Task[], all: readonly Task[]) {
+  const states = new Map<string, TaskState>();
+  for (const task of all) if (!states.has(task.id)) states.set(task.id, task.state);
+  for (const task of tasks) task.blockedBy = blockingDependencies(task.dependsOn ?? [], (id) => states.get(id));
 }
 
 /** The GitHub issue of a phase (F74): optional, the panel shows it as a link and never calls GitHub. */
@@ -185,6 +214,28 @@ export function section(markdown: string, heading: string | readonly string[]): 
   return lines.slice(start + 1, end === -1 ? undefined : end);
 }
 
+// The outcome of a command: passed or failed, a count «253/253» or «82 test», the Code Reviewer's outcome (F69-02).
+// ponytail: words in Italian and English only, like the headings; another language needs its own words here.
+export const CHECK_OUTCOME = /\b(?:verd[ei]|green|superat[oi]|passat[oi]|passed|pass|fallit[oi]|failed|fail|ok|APPROVE|REQUEST_CHANGES|COMMENT|\d+\s*\/\s*\d+|\d+ (?:test|tests|passed|passati))\b/i;
+// F96-03 (GOV-06): the evidence of a task done, in its «Fatto» entry: a commit between backticks, a file of the audit
+// evidence, or a command between backticks with its outcome on the same line (as in the checks).
+const COMMIT = /`[0-9a-f]{7,40}`/;
+const EVIDENCE_FILE = /\baudit\/[^/\s`]+\/(?:evidenze|evidence)\//;
+export const hasEvidence = (entry: string) =>
+  COMMIT.test(entry) || EVIDENCE_FILE.test(entry) || entry.split("\n").some((line) => /`[^`]+`/.test(line) && CHECK_OUTCOME.test(line));
+
+/**
+ * The «Fatto» entry of a task (F96-03, GOV-07): the line that names it in bold, «**F1-01**», or starts with «- F1-01:»,
+ * with the lines that continue it up to the next top-level item; null if «Fatto» does not name it.
+ */
+export function doneEntry(done: readonly string[], id: string): string | null {
+  const start = done.findIndex((line) => line.includes(`**${id}**`) || (/^\s*[-*]\s+(\S+?)\s*:/.exec(line)?.[1] === id));
+  if (start === -1) return null;
+  let end = start + 1;
+  while (end < done.length && done[end]!.trim() !== "" && !/^[-*]\s/.test(done[end]!)) end++;
+  return done.slice(start, end).join("\n");
+}
+
 /** The cell separator: a «|» without the backslash, which in GFM keeps it in the cell (`it\\|en`). */
 export const CELL = /(?<!\\)\|/;
 
@@ -253,14 +304,15 @@ function readOpenPhase(root: string, plan: string, phase: Phase): OpenPhase | nu
   }
   const title = /^# (.+)$/m.exec(text)?.[1] ?? phase.id;
   const goal = /^\*\*(?:Obiettivo|Goal)\*\*:\s*(.+)$/m.exec(text)?.[1] ?? "";
-  const done = (section(text, HEADINGS.done) ?? []).join("\n");
+  const done = section(text, HEADINGS.done) ?? [];
   const backlog = table(section(text, HEADINGS.backlog) ?? []);
   // Priority by header, else the third column as before F80; «Stato» and «Reparto» only by header.
   const at = (name: keyof typeof COLUMNS) => backlog.header.findIndex((h) => COLUMNS[name].test(h));
-  const [priorityAt, stateAt, departmentAt] = [at("priority") === -1 ? 2 : at("priority"), at("state"), at("department")];
+  const [priorityAt, stateAt, departmentAt, dependsOnAt] = [at("priority") === -1 ? 2 : at("priority"), at("state"), at("department"), at("dependsOn")];
   const tasks = backlog.rows.map((cells): Task => {
     const id = cells[0] ?? "";
-    const inDone = id !== "" && done.includes(`**${id}**`);
+    const entry = id === "" ? null : doneEntry(done, id);
+    const inDone = entry !== null;
     const state = (stateAt === -1 ? null : taskState(cells[stateAt] ?? "")) ?? (inDone ? "done" : "todo");
     const named = departmentAt === -1 ? [] : assignees(cells[departmentAt] ?? "").map((a) => ASSIGNEE.exec(a)).filter((m) => m !== null);
     return {
@@ -271,6 +323,9 @@ function readOpenPhase(root: string, plan: string, phase: Phase): OpenPhase | nu
       state,
       departments: [...new Set(named.map((m) => m[1]!))],
       agents: named.filter((m) => m[2]).map((m) => m[0]),
+      dependsOn: dependsOnAt === -1 ? null : assignees(cells[dependsOnAt] ?? ""),
+      blockedBy: [],
+      evidence: entry !== null && hasEvidence(entry),
     };
   });
   return { id: phase.id, title, goal, issue: readIssue(text), status: phase.status, tasks, criteria: bullets(section(text, HEADINGS.criteria) ?? []) };
@@ -481,10 +536,18 @@ export function readPlan(root: string, taskId?: string): Omit<Project, "git" | "
   const plan = join(root, "plan");
   const phases = readPhases(root, plan, (text) => (notice = text));
   const open = pickOpenPhase(phases, taskId);
+  const openPhase = open ? readOpenPhase(root, plan, open) : null;
+  if (openPhase) {
+    // The other phase files are read only when a dependency is outside the open phase (F96-05).
+    const own = new Set(openPhase.tasks.map((task) => task.id));
+    const outside = openPhase.tasks.some((task) => task.dependsOn?.some((id) => !own.has(id)));
+    const all = outside ? phases.flatMap((phase) => (phase === open ? openPhase.tasks : (readOpenPhase(root, plan, phase)?.tasks ?? []))) : openPhase.tasks;
+    markBlocked(openPhase.tasks, all);
+  }
   return {
     name: basename(root),
     phases,
-    openPhase: open ? readOpenPhase(root, plan, open) : null,
+    openPhase,
     findings: [...readPhaseFindings(root, plan, phases), ...readAuditFindings(root)],
     notice,
   };
@@ -551,20 +614,25 @@ export interface PlanPhase extends Phase {
  * The whole plan for the panel's Projects views (F80-02): every phase listed in the README with its file. Only the
  * files the README links, inside plan/ (`readPhases` keeps only plain file names); nothing comes from the request.
  */
-export async function readFullPlan(root: string): Promise<PlanPhase[]> {
+export function readAllPhases(root: string): PlanPhase[] {
   const plan = join(root, "plan");
-  const phases = readPhases(root, plan, () => {});
+  const result = readPhases(root, plan, () => {}).map((phase) => ({ ...phase, detail: readOpenPhase(root, plan, phase) }));
+  const all = result.flatMap((phase) => phase.detail?.tasks ?? []);
+  markBlocked(all, all);
+  return result;
+}
+
+/** `readAllPhases` with the GitHub address of the «#12» issues, for the panel. */
+export async function readFullPlan(root: string): Promise<PlanPhase[]> {
   const link = readCodeLink(root);
   let repo: string | null | undefined;
-  const result: PlanPhase[] = [];
-  for (const phase of phases) {
-    const detail = readOpenPhase(root, plan, phase);
+  const result = readAllPhases(root);
+  for (const { detail } of result) {
     if (detail?.issue && !detail.issue.url) {
       // One git call for the whole plan, and only if a phase has a «#12» issue.
       if (repo === undefined) repo = await readGitHubRepo(link && "path" in link ? link.path : root);
       if (repo) detail.issue.url = `${repo}/issues/${detail.issue.label.slice(1)}`;
     }
-    result.push({ ...phase, detail });
   }
   return result;
 }

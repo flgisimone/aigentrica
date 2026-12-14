@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
+import { readAllPhases } from "./project.ts";
 
 const dirs: string[] = [];
 after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -121,7 +122,7 @@ test("state and department columns (F80-01): allowed values, agents of the catal
   ].join("\n");
   const root = project({
     "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
-    "plan/01-uno.md": `# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n${backlog}\n\n## Fatto\n\n- **F1-01** fatta.\n- **F1-05** fatta.\n`,
+    "plan/01-uno.md": `# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n${backlog}\n\n## Fatto\n\n- **F1-01** fatta in \`a1b2c3d\`.\n- **F1-05** fatta.\n`,
   });
   const issues = checkProject(root);
   assert.deepEqual(
@@ -134,12 +135,125 @@ test("state and department columns (F80-01): allowed values, agents of the catal
       ["contradiction", 14, "l'attività F1-05 è in «Fatto», ma il suo stato è «da fare»."],
     ],
   );
-  // A «Fatto» written as prose, without ids in bold, is not compared with the column (F26 of this repository's plan).
+  // A completed phase whose «Fatto» is prose, without ids, is not compared with the column (F26 of this repository's plan).
   const prose = project({
-    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
-    "plan/01-uno.md": "# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| ID | Attività | Priorità | Stato |\n|---|---|---|---|\n| F1-01 | A | P1 | fatto |\n\n## Fatto\n\n- **Sito**: pagine nuove.\n",
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | completata |"),
+    "plan/01-uno.md": `# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| ID | Attività | Priorità | Stato |\n|---|---|---|---|\n| F1-01 | A | P1 | fatto |\n\n## Fatto\n\n- **Sito**: pagine nuove.\n\n${CHECKS}`,
   });
   assert.deepEqual(checkProject(prose), []);
+});
+
+test("«Dipende da» (F96-01): ids of any phase; unknown id, self-dependency and cycle are errors with their line", () => {
+  const phase = (id: string, header: string, rows: string[]) =>
+    `# ${id} — Fase\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| # | Attività | Priorità | ${header} |\n|---|---|---|---|\n${rows.join("\n")}\n`;
+  const root = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n| F2 | [02-due.md](02-due.md) | Due | da fare |"),
+    "plan/01-uno.md": phase("F1", "Dipende da", [
+      "| F1-01 | A | P1 | — |",
+      "| F1-02 | B | P1 | F1-01, F2-01 |",
+      "| F1-03 | C | P2 | F1-03 |",
+      "| F1-04 | D | P2 | F9-01, F1 |",
+      "| F1-05 | E | P2 | F1-06 |",
+      "| F1-06 | F | P2 | F1-07 |",
+      "| F1-07 | G | P2 | F1-05 |",
+    ]),
+    // English header in the second phase; its tasks are ids other phases may depend on.
+    "plan/02-due.md": phase("F2", "Depends on", ["| F2-01 | H | P1 | |", "| F2-02 | I | P1 | F2-02 |"]),
+  });
+  assert.deepEqual(where(checkProject(root)), [
+    "plan/01-uno.md:11: l'attività F1-03 dipende da sé stessa.",
+    "plan/01-uno.md:12: l'attività F1-04 dipende da «F9-01», che non è un'attività del piano.",
+    "plan/01-uno.md:12: l'attività F1-04 dipende da «F1», che non è un'attività del piano.",
+    "plan/02-due.md:10: l'attività F2-02 dipende da sé stessa.",
+    "plan/01-uno.md:15: ciclo di dipendenze: F1-05 → F1-06 → F1-07 → F1-05.",
+  ]);
+  // Without the column a backlog is checked as before, and the ids of every phase still count; a dependency shared by
+  // two paths (a diamond) is not a cycle.
+  const plain = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n| F2 | [02-due.md](02-due.md) | Due | da fare |"),
+    "plan/01-uno.md": PHASE("| F1-01 | A | P1 |"),
+    "plan/02-due.md": phase("F2", "Dipende da", ["| F2-01 | B | P1 | F1-01 |", "| F2-02 | C | P1 | F1-01 |", "| F2-03 | D | P1 | F2-01, F2-02 |"]),
+  });
+  assert.deepEqual(checkProject(plain), []);
+});
+
+test("ready and blocked (F96-02): a task begun before its dependencies is a contradiction, a cancelled dependency a warning", () => {
+  const backlog = [
+    "| # | Attività | Priorità | Stato | Dipende da |",
+    "|---|---|---|---|---|",
+    "| F1-01 | A | P1 | fatta | — |",
+    "| F1-02 | B | P1 | annullata | |",
+    "| F1-03 | C | P1 | da fare | |",
+    "| F1-04 | D | P1 | in corso | F1-01, F1-03 |",
+    "| F1-05 | E | P1 | da fare | F1-02, F1-03 |",
+    "| F1-06 | F | P1 | annullata | F1-03 |",
+    "| F1-07 | G | P1 | in revisione | F1-01 |",
+    "| F1-08 | H | P1 | fatta | F2-01, F1-02 |",
+  ].join("\n");
+  const root = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n| F2 | [02-due.md](02-due.md) | Due | da fare |"),
+    "plan/01-uno.md": `# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n${backlog}\n\n## Fatto\n\n- F1-01: \`a1b2c3d\`.\n- F1-08: \`b2c3d4e\`.\n`,
+    // Without the «Stato» column the state comes from «Fatto», as the panel reads it: F2-01 is not done.
+    "plan/02-due.md": PHASE("| F2-01 | I | P1 |"),
+  });
+  assert.deepEqual(
+    checkProject(root).map((i) => [i.kind, i.line, i.message]),
+    [
+      ["contradiction", 12, "l'attività F1-04 è avviata, ma dipende da attività non fatte: F1-03."],
+      ["warning", 13, "l'attività F1-05 dipende da attività annullate: F1-02. Resta bloccata finché la dipendenza non cambia."],
+      ["contradiction", 16, "l'attività F1-08 è avviata, ma dipende da attività non fatte: F2-01, F1-02."],
+    ],
+  );
+});
+
+test("evidence (F96-03): «Fatto» entries in both forms; a task done in an open phase needs evidence, a completed phase is unchanged", () => {
+  const backlog = [
+    "| # | Task | Priority | Status |",
+    "|---|---|---|---|",
+    "| F1-01 | A | P1 | done |",
+    "| F1-02 | B | P1 | done |",
+    "| F1-03 | C | P1 | done |",
+    "| F1-04 | D | P1 | done |",
+    "| F1-05 | E | P1 | done |",
+    "| F1-06 | F | P1 | to do |",
+  ].join("\n");
+  const done = [
+    "- **F1-01** commit `0123abc`.",
+    "- F1-02: `npm run verify`: 12/12.",
+    "- F1-03: screenshot in audit/2026-12-08-ui/evidence/home.png.",
+    "- F1-04: done, see",
+    "  the commit `fedcba9876` on the next line.",
+    "- F1-05: written, nothing else.",
+    "- F1-06: `npm test` 3/3, but the status says to do.",
+  ].join("\n");
+  const file = (entries: string) => `# F1 — One\n\n**Goal**: do.\n\n## Backlog\n\n${backlog}\n\n## Done\n\n${entries}\n\n${CHECKS}`;
+  const open = project({ "plan/README.md": README("| F1 | [01-one.md](01-one.md) | One | in progress |"), "plan/01-one.md": file(done) });
+  assert.deepEqual(
+    checkProject(open).map((i) => [i.kind, i.line, i.message]),
+    [
+      ["contradiction", 13, "l'attività F1-05 è fatta, ma la sua voce in «Fatto» non ha un'evidenza: un commit (`a1b2c3d`), un comando fra backtick con il suo esito o un file in audit/<id>/evidenze/."],
+      ["contradiction", 14, "l'attività F1-06 è in «Fatto», ma il suo stato è «to do»."],
+    ],
+  );
+  // A completed phase with the entries as «- F1-01:» keeps its outcome: not compared, no evidence asked.
+  const closed = project({
+    "plan/README.md": README("| F1 | [01-one.md](01-one.md) | One | completed |"),
+    "plan/01-one.md": file(done.replace("**F1-01**", "F1-01:")),
+  });
+  assert.deepEqual(checkProject(closed), []);
+});
+
+test("check output (F96-05): the tasks ready and waiting for dependencies, the same the panel shows", () => {
+  const root = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
+    "plan/01-uno.md": "# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| # | Attività | Priorità | Stato | Dipende da |\n|---|---|---|---|---|\n| F1-01 | A | P1 | da fare | |\n| F1-02 | B | P1 | da fare | F1-01 |\n| F1-03 | C | P1 | da fare | F1-01, F1-02 |\n",
+  });
+  assert.equal(
+    checkText(checkProject(root), readAllPhases(root)),
+    "plan/ e audit/: nessun problema di formato.\nPronte (1): F1-01.\n2 attività in attesa di dipendenze:\n- F1-02: in attesa di F1-01\n- F1-03: in attesa di F1-01, F1-02",
+  );
+  // Without the «Dipende da» column the output is as before.
+  assert.equal(checkText([], []), "plan/ e audit/: nessun problema di formato.");
 });
 
 test("malformed audit: broken JSON with the line when Node gives it, missing fields with the id, duplicate ids", () => {
@@ -286,6 +400,29 @@ test("the check command: 0 without problems, 1 with problems, 2 with wrong argum
   const denied = spawnSync(process.execPath, ["--permission", `--allow-fs-read=${join(import.meta.dirname, "..", "..", "..")}`, server, "check", project({}), "--lang", "it"], { encoding: "utf8" });
   assert.equal(denied.status, 2);
   assert.match(denied.stderr, /non si può leggere: accesso negato dal permission model di Node/);
+});
+
+test("the Stop hook (F96-04): one reminder also for a task begun before its dependencies and a task done without evidence", () => {
+  const backlog = [
+    "| # | Attività | Priorità | Stato | Dipende da |",
+    "|---|---|---|---|---|",
+    "| F1-01 | A | P1 | da fare | |",
+    "| F1-02 | B | P1 | in corso | F1-01 |",
+    "| F1-03 | C | P1 | fatta | |",
+    "| F1-04 | D | P1 | annullata | |",
+    "| F1-05 | E | P1 | da fare | F1-04 |",
+  ].join("\n");
+  const root = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
+    "plan/01-uno.md": `# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n${backlog}\n\n## Fatto\n\n- F1-03: scritta.\n`,
+  });
+  const reason: string = JSON.parse(stopDecision(checkProject(root), false)!).reason;
+  // Two contradictions in the reason; the warning on the cancelled dependency of F1-05 is not there.
+  assert.deepEqual(reason.split("\n").slice(1), [
+    "- plan/01-uno.md:11: l'attività F1-03 è fatta, ma la sua voce in «Fatto» non ha un'evidenza: un commit (`a1b2c3d`), un comando fra backtick con il suo esito o un file in audit/<id>/evidenze/.",
+    "- plan/01-uno.md:10: l'attività F1-02 è avviata, ma dipende da attività non fatte: F1-01.",
+  ]);
+  assert.equal(stopDecision(checkProject(root), true), null);
 });
 
 test("the Stop hook (F73-02): blocks once on contradictions, never on format errors or failures, always exit 0", () => {

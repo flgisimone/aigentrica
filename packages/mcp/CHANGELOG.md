@@ -2,6 +2,31 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.0.0 — 2026-12-14
+
+AIgentrica is open source again, under the MIT licence, from a new public repository. 2.0.0 continues from 1.22.0: versions 1.23.0 to 1.39.0 are deprecated.
+
+### Breaking
+- **For users of 1.23.0–1.39.0.** The integrations and everything built on them are not in this version: the tool events, credentials, policies and approvals and the `operation` tool, the adapters, the GitHub, Bitbucket and Jira reads and `init --clone`, the external scanners and test tools, the department views, the panel's writes to `plan/` and to the issues, the timeline, the workflows between departments and the `resume` tool. The `aigentrica.json` files and the tokens saved by those versions are no longer read.
+
+### Added
+- Plan: optional «Depends on» (`Dipende da`) backlog column, with task ids of any phase. `check` reports as errors an id that is not a task of the plan, a task that depends on itself and a cycle; as a contradiction a task in progress, in review or done whose dependencies are not done; as a warning a cancelled dependency. F96.
+- Ready and waiting tasks, computed without models from the same reading: listed in the output of `check` and shown in the panel (Plan, Backlog, Kanban, inspector) as «Ready» or «Waiting for» with the dependencies. F96.
+- Evidence of a task done: in a phase not completed with the «Status» column, its «Done» entry needs a commit, a command with its outcome or a file in `audit/<id>/evidence/`. The panel calls it «declared», not verified. Completed phases keep their outcome. F96.
+- Panel, System: the «Controls» card says who enforces each control and whether it is a technical block or advice; the same table is in the README. F96.
+- Design Studio: the `design` tool (with the panel) saves in `design/<project>/` of the project folder the brief (Product Brief of AIBPD, Design Brief of AIWDA) and the screens' HTML, one file per revision, never overwritten, with `design.json` in a closed schema. The screens come from Google Stitch, configured as an MCP server of your client (AIgentrica never calls it), or from the model. F108.
+- Before a project's first screen from Stitch the server shows a notice in the panel (what goes to Google, human review on a sample, training off, no feedback, sample data only) and records only the text's version and the date. Approving a revision and authorising the implementation with AISA are two separate questions the server asks itself: what is recorded is your answer. F108.
+- Panel: **Project › Prototypes** (`#/prototypes`), projects, screens and revisions read only, with the preview and the comparison of two revisions. The preview runs in a sandboxed frame that cannot read the panel and loads only Tailwind's CDN and Google Fonts, which Stitch's HTML needs. F108.
+- AIWDA library card `stitch-prompt-review`: how to write Stitch prompts with sample data and review the screens. F108.
+
+### Changed
+- Licence: MIT, as up to 1.22.0. The package points again to the repository `flgisimone/aigentrica` and is published from its CI with npm provenance. F119.
+- «Done» entries are recognised as `- F3-02:` too, besides `**F3-02**`; the Stop hook reminds once also for the new contradictions. F96.
+- Panel, Plan: the backlog shows the written state («Blocked» included) instead of only done or to do. F96.
+
+### Fixed
+- **The server no longer runs out of files** (`EMFILE`): with the panel open, the server left open the subagent transcripts it reads to know when they started; in a long session it could no longer open files.
+
 ## 1.22.0 — 2026-12-07
 
 ### Added

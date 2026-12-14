@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@1.22.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.0.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -128,6 +128,9 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F85 | Movimento e palette di Stitch nel pannello: transizione fra le viste, componenti che entrano e rispondono a hover e pressione, token di movimento comuni con il sito, tutto spento con il movimento ridotto; palette dei mockup di Stitch nei due temi con contrasto AA misurato | completata (1.17.0) |
 | F86 | Pannello: Grafo come linea del tempo a carosello (una riga per reparto, un nodo per turno, frecce sempre in avanti), Conversazione come una chat aperta sugli ultimi messaggi con «Nuovi messaggi», ricerca in Conversazione, Attività e Roadmap, conteggio a due cifre nel pulsante dell'attenzione | completata (1.22.0) |
 | F87 | Comportamento del server: più fasi in corso con la precedenza al `task_id` della sessione e l'avviso di `check`, stato «sospesa», lingua scelta all'`init` in `.mcp.json`, pannello alla prima chiamata, messaggio per ripartire dopo `/clear`, titolo «AIgentrica» | completata (1.21.0) |
+| F96 | Governance: colonna «Dipende da» con attività pronte e in attesa in `check` e nel pannello, evidenza dell'attività fatta nelle fasi aperte, Stop hook sulle contraddizioni nuove, controlli dichiarati blocco tecnico o consultivo | completata |
+| F108 | Design Studio: tool `design` con brief e schermate in `design/`, Google Stitch come server MCP del client, avviso prima della prima schermata, approvazioni nel pannello (Progetto › Prototipi) | completata |
+| F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | in corso |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

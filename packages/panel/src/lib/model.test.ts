@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   alerts,
+  readiness,
   attention,
   callsOf,
   chain,
@@ -333,6 +334,9 @@ test("projects (F80): tasks of every phase, progress without cancelled, filters,
     state,
     departments,
     agents,
+    dependsOn: null,
+    blockedBy: [],
+    evidence: false,
   });
   const phase = (id: string, status: string, tasks: ReturnType<typeof task>[] | null): PlanPhase => ({
     id,
@@ -440,4 +444,11 @@ test("search: case and accents ignored, matches marked on the original text (F86
   assert.deepEqual(searchMessages(messages, "graph").map((m) => m.key.split(" ")[0]), ["task"]);
   assert.equal(searchMessages(messages, "aiwda").length, 1, "by department");
   assert.equal(searchMessages(messages, "AISA-05").length, 2, "by agent id: task and report");
+});
+
+test("readiness (F96-05): the same rule as the server, only for a task «to do» in a backlog with the «Dipende da» column", () => {
+  assert.equal(readiness({ state: "todo", dependsOn: null, blockedBy: [] }), null);
+  assert.equal(readiness({ state: "todo", dependsOn: [], blockedBy: [] }), "ready");
+  assert.equal(readiness({ state: "todo", dependsOn: ["F1-01"], blockedBy: ["F1-01"] }), "blocked");
+  assert.equal(readiness({ state: "blocked", dependsOn: ["F1-01"], blockedBy: ["F1-01"] }), null);
 });

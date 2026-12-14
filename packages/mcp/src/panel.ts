@@ -10,6 +10,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { extname, join, relative, sep } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
+import { listDesigns, readRevision } from "./design.ts";
 import { readResults } from "./eval.ts";
 import { MAX_DAYS, MAX_SESSIONS, shownHistoryPath, type History } from "./history.ts";
 import { readAuditFinding, readDecisions, readFullPlan, readProject } from "./project.ts";
@@ -132,6 +133,18 @@ const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Cache-Control": "no-store",
+  "Cross-Origin-Resource-Policy": "same-origin",
+} as const;
+
+/** F108-02: the preview of a design revision, the only page that may load something from outside (user's choice). */
+export const PREVIEW_HEADERS = {
+  "Content-Security-Policy":
+    "default-src 'none'; script-src 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; " +
+    "font-src https://fonts.gstatic.com; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "no-referrer",
   "Cache-Control": "no-store",
   "Cross-Origin-Resource-Policy": "same-origin",
@@ -373,6 +386,22 @@ export async function startPanel(
       const session = history?.session(url.searchParams.get("id") ?? "");
       if (!session) return send(res, 404, T.panel.notFound);
       return send(res, 200, JSON.stringify(session), "application/json; charset=utf-8");
+    }
+    // F108-04: the design projects of design/, read only; nothing from the request.
+    if (req.method === "GET" && url.pathname === "/api/design") {
+      return send(res, 200, JSON.stringify(listDesigns(root)), "application/json; charset=utf-8");
+    }
+    // F108-02 (F108-UX-01): a revision's HTML for the preview's iframe. Its own headers: a CSP sandbox without
+    // allow-same-origin (opaque origin: it cannot read the panel or its API), scripts and styles only from Tailwind's
+    // CDN and Google Fonts, images only inline, nothing else; framed only by the panel. The ids are only compared with
+    // design.json (design.ts), never used as a path.
+    if (req.method === "GET" && url.pathname === "/design/preview") {
+      const q = url.searchParams;
+      const html = readRevision(root, q.get("project") ?? "", q.get("screen") ?? "", Number(q.get("n")));
+      if (html === null) return send(res, 404, T.panel.notFound);
+      res.writeHead(200, { ...PREVIEW_HEADERS, "Content-Type": "text/html; charset=utf-8" });
+      res.end(html);
+      return;
     }
     // Token usage from the project's Claude Code files (F24): read only when the page opens the view.
     if (req.method === "GET" && url.pathname === "/api/usage") {

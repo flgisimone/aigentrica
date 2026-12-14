@@ -152,14 +152,16 @@ test("CHANGELOG.md and CHANGELOG.it.md: the first entry is VERSION, every entry 
   assert.deepEqual(changelogShape("CHANGELOG.it.md"), changelogShape("CHANGELOG.md"));
 });
 
-// F24-08: an agent's text enters the context at every use. Since F25 the threshold is 10 KB (the user's decision of
-// 2026-11-19): the library index adds about 0.8 KB and about 60 bytes per card. Whoever exceeds it changes it with a decision.
-test("agentText: no agent exceeds 10 KB, with the rating offer and the library", () => {
+// F24-08: an agent's text enters the context at every use. Since F25 the threshold was 10 KB (the user's decision of
+// 2026-11-19): the library index adds about 0.8 KB and about 60 bytes per card. Since 2026-12-09 it is 11 KB (#147, the
+// user's decision): AIWDA-01 had reached 10 231 bytes, mostly the common rules and the directors' text, not its role file.
+// Whoever exceeds it changes it with a decision.
+test("agentText: no agent exceeds 11 KB, with the rating offer and the library", () => {
   const big = selectSquad(catalog).flatMap((department) =>
     department.agents.map((agent) => ({ id: agent.id, bytes: Buffer.byteLength(agentText({ department, agent }, undefined, { ratings: true })) })),
   );
   assert.equal(big.length, 56);
-  assert.deepEqual(big.filter((a) => a.bytes > 10_240), []);
+  assert.deepEqual(big.filter((a) => a.bytes > 11_264), []);
 });
 
 // F24-06: the recommended model comes from the catalogue, only for measured roles; the subagents of .claude/agents/

@@ -1,7 +1,6 @@
 // Plan (F66-08, F78-04): the phase in progress with goal, its GitHub issue (F74), progress, its open findings opening in the
 // inspector, backlog, criteria and the agents of the session (D4); all phases with the current one marked.
-import { CheckIcon } from "lucide-react";
-import { DeptTag, Empty, Inline, LoadingRows, PriorityBadge, StatusBadge } from "@/components/common";
+import { DeptTag, Empty, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge, StatusBadge } from "@/components/common";
 import { PhaseFindings } from "@/components/inspector";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
@@ -116,14 +115,11 @@ function OpenPhase({ state }: { state: PanelState }) {
                         </TableCell>
                         <TableCell>{/^P[0-3]$/.test(code) ? <PriorityBadge priority={code} /> : code}</TableCell>
                         <TableCell>
-                          {task.done ? (
-                            <span className="inline-flex items-center gap-1 text-ok">
-                              <CheckIcon aria-hidden className="size-4" />
-                              {t.done}
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground">{t.todo}</span>
-                          )}
+                          <div className="flex flex-col items-start gap-1">
+                            {/* F96-05: the written state, as in Backlog and Kanban, so «Blocked» is not read as «To do». */}
+                            <StateBadge state={task.state} />
+                            <Readiness task={task} inspectHref={inspectHref} />
+                          </div>
                         </TableCell>
                       </TableRow>
                     );

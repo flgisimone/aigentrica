@@ -90,3 +90,7 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F85 | no new concept |
 | F86 | no new concept |
 | F87 | no new concept |
+| F94 | no new concept |
+| F96 | phases |
+| F108 | no new concept |
+| F119 | no new concept |

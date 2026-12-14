@@ -470,6 +470,13 @@ export function evalSeries(results: readonly EvalResult[]): EvalSeries[] {
 /** The states of a backlog task in Kanban order (TASK_STATES of project.ts). */
 export const TASK_STATES = ["todo", "inProgress", "blocked", "inReview", "done", "cancelled"] as const satisfies readonly TaskState[];
 
+/**
+ * GOV-03 (F96-05): «ready» or «blocked» for a task «to do» in a backlog with the «Dipende da» column, else null; the
+ * same rule as `readiness` of project.ts, which the page cannot import (only types come from the server).
+ */
+export const readiness = (task: Pick<Task, "state" | "dependsOn" | "blockedBy">) =>
+  task.state !== "todo" || task.dependsOn === null ? null : task.blockedBy.length === 0 ? "ready" : "blocked";
+
 /** A backlog task with the phase it belongs to. */
 export interface PlanTask extends Task {
   phase: string;

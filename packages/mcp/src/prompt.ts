@@ -4,7 +4,7 @@ import { isExpired, type Agent, type Card, type Department, type Section } from 
 import { T } from "./texts/index.ts";
 
 /** Server version, equal to the one in package.json (prompt.test.ts checks it). */
-export const VERSION = "1.22.0";
+export const VERSION = "2.0.0";
 
 /**
  * A department of the --agents team. It has no `director`: with a filtered department the director may be outside the
@@ -97,7 +97,7 @@ export function today(): string {
 export function libraryIndex({ department, agent }: Found, date: string): string[] {
   if (department.library.length === 0) return [];
   const lines = department.library.map((card) => {
-    // Short line (F25, 10 KB threshold): the library tool gives the source. «*» marks the role's cards.
+    // Short line (F25, 10 KB threshold, 11 KB since #147): the library tool gives the source. «*» marks the role's cards.
     const mine = card.roles.includes(agent.id) ? " *" : "";
     const expired = isExpired(card, date) ? T.prompt.libraryExpired : "";
     return `- ${card.id}${mine}: ${card.title} (${card.version}, ${card.verified}${expired})`;

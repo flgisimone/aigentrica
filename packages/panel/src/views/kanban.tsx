@@ -2,7 +2,7 @@
 // by phase or department (projects_kanban_board of Stitch, adapted). Read-only, as decided in F79: no dragging, no «New
 // task», the page says the state changes in the plan file. Every column is a section with a heading and a list of
 // links, so keyboard and screen readers read the board as lists without a separate view.
-import { Assignees, DeptTag, Empty, Failed, Filter, Inline, LoadingRows, PriorityBadge, StateBadge } from "@/components/common";
+import { Assignees, DeptTag, Empty, Failed, Filter, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Card } from "@/components/ui/card";
@@ -30,6 +30,7 @@ function TaskCard({ task, findings, showPhase }: { task: PlanTask; findings: rea
         {/^P[0-3]$/.test(code) && <PriorityBadge priority={code} />}
         {(task.agents.length > 0 || task.departments.length > 0) && <Assignees task={task} inspectHref={inspectHref} />}
       </div>
+      <Readiness task={task} inspectHref={inspectHref} />
       {cited.length > 0 && (
         <ul className="flex flex-wrap gap-2 text-xs">
           {cited.map((f) => (

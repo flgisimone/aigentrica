@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -217,6 +217,25 @@ test("subagentRuns (F34-06, R3, R4): from the session transcripts, with type, sh
     assert.ok(!JSON.stringify(runs).includes("secret"), "the prompt does not leave");
     assert.deepEqual(await subagentRuns(dir, Date.now() + 60_000), [], "started before the session");
     assert.deepEqual(await subagentRuns(join(dir, "manca"), 0), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("subagentRuns closes the transcripts it reads only in part: the panel polling does not exhaust the descriptors (EMFILE)", { skip: !existsSync("/dev/fd") }, async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-fd-")));
+  try {
+    const sub = join(dir, "sessione-1", "subagents");
+    mkdirSync(sub, { recursive: true });
+    // Longer than a read chunk (64 KiB), so the stream is still open after the first line.
+    const line = `${JSON.stringify({ type: "user", timestamp: new Date().toISOString() })}\n`;
+    writeFileSync(join(sub, "agent-a1.jsonl"), line.repeat(4000));
+    const open = () => readdirSync("/dev/fd").length;
+    await subagentRuns(dir, 0);
+    const before = open();
+    for (let i = 0; i < 30; i++) await subagentRuns(dir, 0);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.ok(open() - before < 5, `${open() - before} descriptors left open`);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

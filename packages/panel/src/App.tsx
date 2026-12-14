@@ -22,6 +22,7 @@ import { Findings } from "@/views/findings";
 import { Kanban } from "@/views/kanban";
 import { Overview } from "@/views/overview";
 import { Plan } from "@/views/plan";
+import { Prototypes } from "@/views/prototypes";
 import { Quality } from "@/views/quality";
 import { Roadmap } from "@/views/roadmap";
 import { System } from "@/views/system";
@@ -38,6 +39,7 @@ const VIEW: Record<View, () => React.JSX.Element> = {
   backlog: Backlog,
   kanban: Kanban,
   findings: Findings,
+  prototypes: Prototypes,
   usage: Usage,
   quality: Quality,
   system: System,

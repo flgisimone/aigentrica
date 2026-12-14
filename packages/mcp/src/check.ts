@@ -9,7 +9,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { cellsOf } from "./cases.ts";
 import { loadCatalog } from "./catalog.ts";
-import { ASSIGNEE, assignees, COLUMNS, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readInside, section, supersededBy, taskState } from "./project.ts";
+import { ASSIGNEE, assignees, blockingDependencies, CHECK_OUTCOME, COLUMNS, doneEntry, hasEvidence, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readAllPhases, readiness, readInside, section, supersededBy, taskState, type PlanPhase, type TaskState } from "./project.ts";
 import { T } from "./texts/index.ts";
 
 export interface Issue {
@@ -30,9 +30,6 @@ const SAFE_FILE = /^[\w.-]+\.md$/;
 // F69-02: where a completed phase records its checks. «Verifica» (F49) and «Esito»/«Outcome» (since F57) are older
 // forms of the same section; the heading may carry a date, «## Esito (2026-12-02)».
 const CHECKS_HEADING = /^## (?:Verifiche|Verifica|Checks|Esito|Outcome)\b/;
-// The outcome of a command: passed or failed, a count «253/253» or «82 test», the Code Reviewer's outcome.
-// ponytail: words in Italian and English only, like the headings; another language needs its own words here.
-const CHECK_OUTCOME = /\b(?:verd[ei]|green|superat[oi]|passat[oi]|passed|pass|fallit[oi]|failed|fail|ok|APPROVE|REQUEST_CHANGES|COMMENT|\d+\s*\/\s*\d+|\d+ (?:test|tests|passed|passati))\b/i;
 
 // A file that does not exist is information (missing plan, phase without a file); one that exists but cannot be read is
 // an error. With the Node permission model (`--permission` without `--allow-fs-read` for the folder) a missing file
@@ -64,7 +61,17 @@ function tableAt(lines: readonly string[], headings: readonly string[]): { heade
 let ids: Set<string> | undefined;
 const agentIds = () => (ids ??= new Set(loadCatalog().flatMap((d) => d.agents.map((a) => a.id))));
 
-function checkPhaseFile(root: string, file: string, phase: { id: string; status: string; line: number }, issues: Issue[]) {
+/** A backlog task with its «Dipende da» cell (F96-01), checked against the whole plan after every phase is read. */
+interface Dependent {
+  id: string;
+  file: string;
+  line: number;
+  dependsOn: string[];
+  /** From «Stato», else from «Fatto» as the panel reads it; null when the «Stato» value is not a state. */
+  state: TaskState | null;
+}
+
+function checkPhaseFile(root: string, file: string, phase: { id: string; status: string; line: number }, issues: Issue[], tasks: Dependent[]) {
   const path = `plan/${file}`;
   let text: string;
   try {
@@ -89,13 +96,19 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   // The priority is found by header: some closed phases have «Repository» or «Ruoli» in its place (F28, F29), and
   // there is no priority to check there.
   const priorityColumn = backlog.header.findIndex((h) => COLUMNS.priority.test(h));
-  const done = (section(text, HEADINGS.done) ?? []).join("\n");
+  const done = section(text, HEADINGS.done) ?? [];
   // F80-01: optional columns, found by header; a backlog without them is checked as before.
   const stateColumn = backlog.header.findIndex((h) => COLUMNS.state.test(h));
   const departmentColumn = backlog.header.findIndex((h) => COLUMNS.department.test(h));
-  // «Stato» is compared with «Fatto» only when «Fatto» names tasks by id in bold: a «Fatto» written as prose (F26 of
-  // AIgentrica's plan) says nothing about each task, and the column alone counts.
-  const doneNamesTasks = backlog.rows.some(({ cells }) => cells[0] && done.includes(`**${cells[0]}**`));
+  const dependsOnColumn = backlog.header.findIndex((h) => COLUMNS.dependsOn.test(h));
+  // «Stato» is compared with «Fatto» only when «Fatto» names tasks by id: a «Fatto» written as prose (F26 of
+  // AIgentrica's plan) says nothing about each task, and the column alone counts. F96-03: a phase not completed with
+  // the column is always compared, and each task done needs evidence in its entry (GOV-06); a completed phase keeps
+  // the outcome it had, with ids in bold only.
+  const completed = COMPLETED.has(phaseState(phase.status));
+  const evidenceRule = stateColumn !== -1 && !completed;
+  const entryOf = (id: string) => (completed ? (done.some((line) => line.includes(`**${id}**`)) ? "" : null) : doneEntry(done, id));
+  const compareDone = evidenceRule || backlog.rows.some(({ cells }) => cells[0] && entryOf(cells[0]) !== null);
   const seen = new Map<string, number>();
   for (const { line, cells } of backlog.rows) {
     const id = cells[0] ?? "";
@@ -108,13 +121,20 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
     if (first) error(T.check.duplicate(id, first), line);
     seen.set(id, line);
     if (priorityColumn !== -1 && !PRIORITY.test(priority)) error(T.check.taskPriority(id), line);
-    const inDone = done.includes(`**${id}**`);
+    const entry = entryOf(id);
+    const inDone = entry !== null;
+    // Every id is collected, also without the column: another phase may depend on this task.
+    const dependsOn = dependsOnColumn === -1 ? [] : assignees(cells[dependsOnColumn] ?? "");
+    // The state of a dependency reads «Fatto» in both forms in every phase, as the panel does: it is a new rule.
+    const fromDone = doneEntry(done, id) !== null ? "done" : "todo";
+    tasks.push({ id, file: path, line, dependsOn, state: stateColumn === -1 ? fromDone : taskState(cells[stateColumn] ?? "") });
     if (stateColumn !== -1) {
       const value = (cells[stateColumn] ?? "").trim();
       const state = taskState(value);
       if (!state) error(T.check.taskState(id, value), line);
       // Contradiction (F80): «Stato» says done and the task is not in «Done», or the other way round.
-      else if (doneNamesTasks && (state === "done") !== inDone) issues.push({ file: path, line, message: T.check.stateDone(id, value, inDone), kind: "contradiction" });
+      else if (compareDone && (state === "done") !== inDone) issues.push({ file: path, line, message: T.check.stateDone(id, value, inDone), kind: "contradiction" });
+      else if (evidenceRule && state === "done" && !hasEvidence(entry ?? "")) issues.push({ file: path, line, message: T.check.noEvidence(id), kind: "contradiction" });
     }
     if (departmentColumn !== -1) {
       for (const value of assignees(cells[departmentColumn] ?? "")) {
@@ -123,8 +143,58 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
       }
     }
     // Contradiction: the phase says it is completed and a P0 task has no outcome in «Done».
-    if (COMPLETED.has(phaseState(phase.status)) && /\bP0\b/.test(priority) && !inDone) {
+    if (completed && /\bP0\b/.test(priority) && !inDone) {
       issues.push({ file: path, line, message: T.check.openP0(id, phase.id, phase.line), kind: "contradiction" });
+    }
+  }
+}
+
+/** The states of a task that has begun: its dependencies must be done first (GOV-04). */
+const STARTED = new Set<TaskState>(["inProgress", "inReview", "done"]);
+
+/**
+ * «Dipende da» (F96-01, GOV-02): every id must be a task of a backlog of the plan, not the task itself, and the
+ * dependencies must not form a cycle. Each cycle is reported once, on the row of the task that closes it. F96-02: a
+ * task begun before its dependencies are done is a contradiction; a cancelled dependency of a task to do is a warning.
+ */
+function checkDependencies(tasks: readonly Dependent[], issues: Issue[]) {
+  const byId = new Map<string, Dependent>();
+  for (const task of tasks) if (!byId.has(task.id)) byId.set(task.id, task);
+  const edges = new Map<string, string[]>();
+  for (const task of tasks) {
+    for (const dep of task.dependsOn) {
+      const error = (message: string) => issues.push({ file: task.file, line: task.line, message, kind: "error" });
+      if (dep === task.id) error(T.check.dependsOnSelf(task.id));
+      else if (!byId.has(dep)) error(T.check.dependsOnUnknown(task.id, dep));
+      else edges.set(task.id, [...(edges.get(task.id) ?? []), dep]);
+    }
+  }
+  // Depth-first search: a dependency still on the path closes a cycle.
+  const finished = new Set<string>();
+  const path: string[] = [];
+  const visit = (id: string) => {
+    path.push(id);
+    for (const dep of edges.get(id) ?? []) {
+      const start = path.indexOf(dep);
+      if (start !== -1) {
+        const task = byId.get(id)!;
+        issues.push({ file: task.file, line: task.line, message: T.check.dependsOnCycle([...path.slice(start), dep].join(" → ")), kind: "error" });
+      } else if (!finished.has(dep)) visit(dep);
+    }
+    path.pop();
+    finished.add(id);
+  };
+  for (const id of edges.keys()) if (!finished.has(id)) visit(id);
+  // GOV-03 and GOV-04 (F96-02), on the known ids only: the unknown ones are already errors.
+  const stateOf = (id: string) => byId.get(id)?.state ?? undefined;
+  for (const task of tasks) {
+    const known = (edges.get(task.id) ?? []).filter((dep, i, all) => all.indexOf(dep) === i);
+    const open = blockingDependencies(known, stateOf);
+    if (open.length === 0 || task.state === null || task.state === "cancelled") continue;
+    if (STARTED.has(task.state)) issues.push({ file: task.file, line: task.line, message: T.check.startedBeforeDependencies(task.id, open.join(", ")), kind: "contradiction" });
+    else {
+      const cancelled = open.filter((dep) => stateOf(dep) === "cancelled");
+      if (cancelled.length > 0) issues.push({ file: task.file, line: task.line, message: T.check.cancelledDependency(task.id, cancelled.join(", ")), kind: "warning" });
     }
   }
 }
@@ -185,6 +255,7 @@ function checkPlan(root: string, issues: Issue[]) {
   const rows = tableAt(lines, HEADINGS.phases)?.rows;
   if (!rows) return issues.push({ file: "plan/README.md", message: T.check.noPhases, kind: "error" });
   const seen = new Map<string, number>();
+  const tasks: Dependent[] = [];
   // F87-02: more phases in progress are allowed, with a warning that names the one the panel shows.
   const inProgress = rows.filter(({ cells }) => cells[0] && isInProgress(cells[3] ?? ""));
   if (inProgress.length > 1) {
@@ -208,8 +279,9 @@ function checkPlan(root: string, issues: Issue[]) {
       error(T.check.badLink(target, id));
       continue;
     }
-    checkPhaseFile(root, target, { id, status, line }, issues);
+    checkPhaseFile(root, target, { id, status, line }, issues, tasks);
   }
+  checkDependencies(tasks, issues);
 }
 
 // The schema of a findings file, on keys already brought to one language (normalize): Italian (rilievi, agente,
@@ -407,7 +479,21 @@ export function checkProject(root: string): Issue[] {
 export const hasProblems = (issues: readonly Issue[]) => issues.some((i) => i.kind !== "warning");
 
 /** The result text for the command and the tool: «no problems» or the reports, errors first, warnings last. */
-export function checkText(issues: readonly Issue[]): string {
+/**
+ * The tasks ready and waiting for dependencies (F96-05, GOV-05), from the same model as the panel (`readAllPhases`), so
+ * the two lists coincide; nothing when no backlog has the «Dipende da» column.
+ */
+function readinessLines(phases: readonly PlanPhase[]): string[] {
+  const tasks = phases.flatMap((phase) => phase.detail?.tasks ?? []);
+  const ready = tasks.filter((task) => readiness(task) === "ready").map((task) => task.id);
+  const waiting = tasks.filter((task) => readiness(task) === "blocked");
+  return [
+    ...(ready.length ? [T.check.ready(ready.length, ready.join(", "))] : []),
+    ...(waiting.length ? [T.check.waiting(waiting.length), ...waiting.map((task) => `- ${T.check.waitingFor(task.id, task.blockedBy.join(", "))}`)] : []),
+  ];
+}
+
+export function checkText(issues: readonly Issue[], phases: readonly PlanPhase[] = []): string {
   const errors = issues.filter((i) => i.kind === "error");
   const contradictions = issues.filter((i) => i.kind === "contradiction");
   const warnings = issues.filter((i) => i.kind === "warning");
@@ -417,6 +503,7 @@ export function checkText(issues: readonly Issue[]): string {
     ...block(T.check.errors(errors.length), errors),
     ...block(T.check.contradictions(contradictions.length), contradictions),
     ...block(T.check.warnings(warnings.length), warnings),
+    ...readinessLines(phases),
   ].join("\n");
 }
 
@@ -440,6 +527,7 @@ const HOOK_MAX = 10;
  * The Stop hook (F73-02): with contradictions in plan/ or audit/ it asks Claude Code not to close the answer, with the
  * reason the model reads. Only once (`stopHookActive`: Claude Code is already going on because of a Stop hook), since a
  * contradiction may not be solvable in that turn. Format errors do not block: `check` by hand and CI report them.
+ * Since F96-04 the contradictions of dependencies and evidence (GOV-04, GOV-06) too; warnings never.
  */
 export function stopDecision(issues: readonly Issue[], stopHookActive: boolean): string | null {
   const contradictions = issues.filter((i) => i.kind === "contradiction");
@@ -488,7 +576,7 @@ export function runCheck(args: string[]): number {
     return 2;
   }
   const issues = checkProject(root);
-  process.stdout.write(`${checkText(issues)}\n`);
+  process.stdout.write(`${checkText(issues, readAllPhases(root))}\n`);
   return hasProblems(issues) ? 1 : 0;
 }
 

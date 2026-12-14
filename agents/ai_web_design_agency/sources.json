@@ -113,6 +113,19 @@
     "checked": "2026-11-19"
   },
   {
+    "id": "google-stitch",
+    "name": "Google Stitch (privacy e MCP)",
+    "nameEn": "Google Stitch (privacy and MCP)",
+    "level": 2,
+    "url": "https://stitch.google.com/docs/mcp/setup",
+    "domains": [
+      "stitch.google.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-09"
+  },
+  {
     "id": "nngroup",
     "name": "Nielsen Norman Group",
     "level": 3,

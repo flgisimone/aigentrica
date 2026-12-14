@@ -2,7 +2,7 @@
 // priority in the address, each option with its count. The id opens the task in the inspector, the phase filters by it.
 import { useState } from "react";
 import { XIcon } from "lucide-react";
-import { Assignees, Empty, Failed, Filter, Inline, LoadingRows, PriorityBadge, StateBadge } from "@/components/common";
+import { Assignees, Empty, Failed, Filter, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -120,7 +120,10 @@ export function Backlog() {
                     </a>
                   </TableCell>
                   <TableCell>
-                    <StateBadge state={task.state} />
+                    <div className="flex flex-col items-start gap-1">
+                      <StateBadge state={task.state} />
+                      <Readiness task={task} inspectHref={inspectHref} />
+                    </div>
                   </TableCell>
                   <TableCell>
                     <Assignees task={task} inspectHref={inspectHref} />

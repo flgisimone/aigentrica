@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject } from "./check.ts";
-import { pickOpenPhase, readCodeLink, readDecisions, readFullPlan, readGit, readGitHubRepo, readPlan, readProject } from "./project.ts";
+import { pickOpenPhase, readAllPhases, readCodeLink, readDecisions, readFullPlan, readGit, readGitHubRepo, readiness, readPlan, readProject, type Task } from "./project.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-project-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-outside-")));
@@ -110,8 +110,8 @@ test("phases, open phase with backlog and criteria, findings from phases and aud
     issue: null,
     status: "aperta",
     tasks: [
-      { id: "F1-01", task: "Scrivere `a`", priority: "P1", done: true, state: "done", departments: [], agents: [] },
-      { id: "F1-02", task: "Scrivere b", priority: "P2", done: false, state: "todo", departments: [], agents: [] },
+      { id: "F1-01", task: "Scrivere `a`", priority: "P1", done: true, state: "done", departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false },
+      { id: "F1-02", task: "Scrivere b", priority: "P2", done: false, state: "todo", departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false },
     ],
     criteria: ["Funziona."],
   });
@@ -132,7 +132,7 @@ test("state and department (F80-01): read from the columns when present, from «
     "plan/README.md",
     "# Plan\n\n## Phases\n\n| Phase | File | Content | Status |\n|---|---|---|---|\n| F0 | [00-old.md](00-old.md) | Old | completed |\n| F1 | [01-new.md](01-new.md) | New | in progress |\n| F2 | [02-none.md](02-none.md) | No file | to do |\n| F3 | [../x.md](../x.md) | Outside | to do |\n",
   );
-  put("plan/00-old.md", "# F0 — Old\n\n**Goal**: g0.\n\n## Backlog\n\n| # | Task | Priority |\n|---|---|---|\n| F0-01 | A | P1 |\n| F0-02 | B | P2 |\n\n## Done\n\n- **F0-01** ok.\n");
+  put("plan/00-old.md", "# F0 — Old\n\n**Goal**: g0.\n\n## Backlog\n\n| # | Task | Priority |\n|---|---|---|\n| F0-01 | A | P1 |\n| F0-02 | B | P2 |\n| F0-03 | C | P3 |\n\n## Done\n\n- **F0-01** ok.\n- F0-03: ok (F96-03, GOV-07).\n");
   put(
     "plan/01-new.md",
     "# F1 — New\n\n**Goal**: g1.\n**Issue**: #7\n\n## Backlog\n\n| # | Task | Status | Department | Priority |\n|---|---|---|---|---|\n| F1-01 | A | blocked | AISA, AIWDA-03 | P0 |\n| F1-02 | B | Done | — | P2 |\n| F1-03 | C | maybe | Software | P3 |\n\n## Acceptance criteria\n\n- c1\n",
@@ -152,6 +152,7 @@ test("state and department (F80-01): read from the columns when present, from «
   assert.deepEqual(old, [
     { id: "F0-01", priority: "P1", state: "done", done: true, departments: [], agents: [] },
     { id: "F0-02", priority: "P2", state: "todo", done: false, departments: [], agents: [] },
+    { id: "F0-03", priority: "P3", state: "done", done: true, departments: [], agents: [] },
   ]);
   // Priority by header even when it is not the third column; an unknown state falls back to «Done», an unknown name is dropped.
   assert.deepEqual(fresh, [
@@ -161,6 +162,36 @@ test("state and department (F80-01): read from the columns when present, from «
   ]);
   assert.deepEqual(phases[1]!.detail!.criteria, ["c1"]);
   assert.equal(phases[1]!.detail!.issue!.label, "#7");
+});
+
+test("ready and waiting (F96-05): computed on the whole plan, by readPlan and readAllPhases alike; evidence declared", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-ready-")));
+  const put = (path: string, text: string) => {
+    mkdirSync(join(dir, path, ".."), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  put("plan/README.md", "# Plan\n\n## Phases\n\n| Phase | File | Content | Status |\n|---|---|---|---|\n| F1 | [01-a.md](01-a.md) | A | completed |\n| F2 | [02-b.md](02-b.md) | B | in progress |\n");
+  put("plan/01-a.md", "# F1 — A\n\n**Goal**: a.\n\n## Backlog\n\n| # | Task | Priority |\n|---|---|---|\n| F1-01 | A | P1 |\n| F1-02 | B | P1 |\n\n## Done\n\n- F1-01: `abc1234`.\n");
+  put(
+    "plan/02-b.md",
+    "# F2 — B\n\n**Goal**: b.\n\n## Backlog\n\n| # | Task | Priority | Status | Depends on |\n|---|---|---|---|---|\n| F2-01 | C | P1 | to do | F1-01 |\n| F2-02 | D | P1 | to do | F1-02, F2-01 |\n| F2-03 | E | P1 | in progress | — |\n| F2-04 | F | P1 | to do | |\n",
+  );
+  const pick = (tasks: readonly Task[] = []) => tasks.map((task) => [task.id, readiness(task), task.blockedBy, task.evidence]);
+  const expected = [
+    ["F2-01", "ready", [], false],
+    ["F2-02", "blocked", ["F1-02", "F2-01"], false],
+    ["F2-03", null, [], false],
+    ["F2-04", "ready", [], false],
+  ];
+  assert.deepEqual(pick(readPlan(dir).openPhase?.tasks), expected);
+  const [first, second] = readAllPhases(dir);
+  assert.deepEqual(pick(second?.detail?.tasks), expected);
+  // Without the column there is no readiness; the evidence is the form of the entry, as check reads it.
+  assert.deepEqual(pick(first?.detail?.tasks), [
+    ["F1-01", null, [], true],
+    ["F1-02", null, [], false],
+  ]);
+  rmSync(dir, { recursive: true });
 });
 
 test("decision log (F81-02): rows by header with their state and replacement, proposals of the open phase", () => {

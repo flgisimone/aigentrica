@@ -66,7 +66,7 @@ function section(lang: Lang, date: string): string {
   const catalog = selectSquad(loadCatalog(lang));
   const out: string[] = [`## ${lang === "it" ? "Italiano" : "Inglese"}`];
 
-  // The heaviest case, like the 10 KB threshold: report and rating in the text, no task.
+  // The heaviest case, like the 11 KB threshold (10 KB until #147): report and rating in the text, no task.
   const agents = catalog.flatMap((department) =>
     department.agents.map((agent) => ({ department, agent, sizes: agentSizes({ department, agent }, undefined, { ratings: true, report: true, date }) })),
   );

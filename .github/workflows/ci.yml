@@ -1,8 +1,9 @@
 # Checks on every push and pull request: npm run verify and npm run verify:e2e (CONVENTIONS §13.5). Since F17 there is
 # no verify:e2e here (the site and its tests are in the aigentrica-site repository): the step is skipped.
 # Since F23 the checks run on Linux, Mac and Windows: the server and the install, add and init commands hold on all three.
-# Since F37 the Mac runs only on main (after the merge, every Monday and by hand): the macOS runner stayed queued for
-# many minutes and blocked the PRs; Linux and Windows run on every push and PR.
+# Since F37 the Mac ran only on main; since 2.0.0 it does not run at all (issue #1): the macOS runner stayed queued and
+# never started. Linux and Windows run on every push and PR.
+# ponytail: Mac is not checked in CI; add macos-latest back to the matrix if a macOS runner becomes reliable.
 # No deploy from here. Steps without their file or script are skipped, so CI holds even before F0.
 # ponytail: with a private repository on free GitHub the merge does not block by itself; it must be green before merging into main.
 name: CI
@@ -32,7 +33,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:

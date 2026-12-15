@@ -9,10 +9,12 @@ import { basename, join, relative } from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { clientWriter, STITCH_URL, type Run } from "./client-config.ts";
 import { saveBrief, storeRevision } from "./design.ts";
 import { openHistory } from "./history.ts";
 import { VERSION } from "./prompt.ts";
 import { keepActivity, pageFiles, parseAnswer, parseRate, planTouchedAfter, startPanel, type RateInput } from "./panel.ts";
+import { T } from "./texts/index.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-")));
 const repo = realpathSync(join(import.meta.dirname, "..", "..", ".."));
@@ -180,6 +182,56 @@ test("new version notice in the state, for the banner (F23)", async () => {
     assert.equal(state.version, VERSION, "the server version for the header (F46-04)");
   } finally {
     await panel.close();
+  }
+});
+
+test("Claude Code configuration (F118-04): scopes only in the state, defences, key never sent back", async () => {
+  const key = "SENTINEL-KEY-0123456789";
+  const servers = { user: { aigentrica: { command: "npx", args: ["-y", "@aigentrica/mcp@2.0.0"] } } as Record<string, unknown>, project: {}, local: {} };
+  const calls: string[][] = [];
+  const run: Run = async (command, args) => {
+    calls.push([command, ...args]);
+    return { status: 0, stdout: key, stderr: key };
+  };
+  const panel = await startPanel(root, undefined, undefined, undefined, [], undefined, { latest: () => "9.9.9", kind: "npx", servers: () => servers, writer: clientWriter(run) });
+  try {
+    const origin = new URL(panel.url).origin;
+    const cookie = await login(panel.url);
+    const json = { Cookie: cookie, Origin: origin, "Content-Type": "application/json" };
+    const client = await call(`${origin}/api/client`, { headers: { Cookie: cookie } });
+    assert.deepEqual(JSON.parse(client.body), { stitch: null, upgrade: { latest: "9.9.9", kind: "npx", scope: "user", writable: true }, notice: T.design.notice.question });
+
+    const post = (path: string, headers: Record<string, string>, body: unknown) => call(`${origin}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+    assert.equal((await post("/api/client/stitch", { ...json, Origin: "http://evil.example" }, { key })).status, 403);
+    assert.equal((await post("/api/client/stitch", { Origin: origin, "Content-Type": "application/json" }, { key })).status, 403);
+    assert.equal((await post("/api/client/stitch", { ...json, "Content-Type": "text/plain" }, { key })).status, 415);
+    assert.equal((await post("/api/client/stitch", json, { key: `${key}\r\nX: 1` })).status, 400);
+    assert.equal(calls.length, 0, "nothing written before the defences pass");
+
+    const added = await post("/api/client/stitch", json, { key });
+    assert.equal(added.status, 200);
+    assert.deepEqual(JSON.parse(added.body), { ok: true, scope: "user" });
+    assert.ok(!added.body.includes(key), "the key is not sent back, nor claude's output");
+    assert.deepEqual(JSON.parse(calls[0]![4]!), { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": key } });
+
+    servers.user.stitch = { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": key } };
+    const state = await call(`${origin}/api/client`, { headers: { Cookie: cookie } });
+    assert.equal(JSON.parse(state.body).stitch, "user");
+    assert.ok(!state.body.includes(key), "the state gives the scope, never the headers");
+    assert.equal((await post("/api/client/stitch", json, { key })).status, 409);
+
+    const upgraded = await post("/api/client/upgrade", json, { version: "6.6.6" });
+    assert.deepEqual(JSON.parse(upgraded.body), { ok: true, scope: "user" });
+    assert.ok(calls.at(-1)![4]!.includes("@aigentrica/mcp@9.9.9"), "the version is the registry's, not the request's");
+  } finally {
+    await panel.close();
+  }
+  const without = await startPanel(root);
+  try {
+    const cookie = await login(without.url);
+    assert.equal((await call(`${new URL(without.url).origin}/api/client`, { headers: { Cookie: cookie } })).status, 404);
+  } finally {
+    await without.close();
   }
 });
 

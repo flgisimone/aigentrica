@@ -6,7 +6,7 @@ import { InspectorSheet } from "@/components/inspector";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
 import { AttentionSheet } from "@/components/sheets";
-import { AppSidebar, SessionBanner, TopBar } from "@/components/shell";
+import { AppSidebar, ProjectBar, SessionBanner, TopBar } from "@/components/shell";
 import { Toaster } from "@/components/toaster";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -69,10 +69,12 @@ function Main() {
     // min-w-0: a wide table scrolls inside its own box instead of widening the page (F66-UI-06).
     <SidebarInset className="min-w-0">
       <TopBar />
-      <main id="content" className="mx-auto w-full max-w-7xl px-4 py-6 md:px-8 md:py-8">
+      {/* With the bottom Project bar (F118-05) the page ends above it. */}
+      <main id="content" className="mx-auto w-full max-w-7xl px-4 py-6 min-[360px]:max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
         <SessionBanner />
         <Current />
       </main>
+      <ProjectBar />
     </SidebarInset>
   );
 }

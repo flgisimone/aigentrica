@@ -17,7 +17,8 @@ export function PaletteButton() {
   return (
     <Button variant="outline" size="sm" onClick={() => setPaletteOpen(true)} className="gap-2 text-muted-foreground">
       <SearchIcon aria-hidden />
-      <span>{t.search}</span>
+      {/* F118-05: with System in the top bar, below 400 px only the icon; the word stays the button's name. */}
+      <span className="max-[399px]:sr-only">{t.search}</span>
       <Kbd aria-hidden className="hidden sm:inline-flex">
         {isMac ? "⌘K" : "Ctrl K"}
       </Kbd>

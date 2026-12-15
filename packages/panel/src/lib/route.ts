@@ -8,18 +8,19 @@ export type View = (typeof VIEWS)[number];
 /**
  * Groups of the sidebar (F76-IA-01, F76-UXW-01): Cowork (F81) between Session and Project, with the conversation and the
  * decision log. Since F80 Roadmap, Backlog and Kanban are views of their own in Project, and the groups open and close
- * as an accordion.
+ * as an accordion. Since F118 System is a button of the top bar, outside the groups.
  */
+export const PROJECT_VIEWS = ["plan", "roadmap", "backlog", "kanban", "findings", "prototypes"] as const satisfies readonly View[];
 export const GROUPS = [
   { id: "session", views: ["overview", "activity", "agents"] },
   { id: "cowork", views: ["conversation", "decisions"] },
-  { id: "project", views: ["plan", "roadmap", "backlog", "kanban", "findings", "prototypes"] },
+  { id: "project", views: PROJECT_VIEWS },
   { id: "insights", views: ["usage", "quality"] },
-  { id: "system", views: ["system"] },
 ] as const satisfies readonly { id: string; views: readonly View[] }[];
 export type Group = (typeof GROUPS)[number]["id"];
 
-export const groupOf = (view: View): Group => GROUPS.find((g) => (g.views as readonly View[]).includes(view))!.id;
+/** The sidebar group of a view; null for System, which is not in the sidebar (F118). */
+export const groupOf = (view: View): Group | null => GROUPS.find((g) => (g.views as readonly View[]).includes(view))?.id ?? null;
 
 // F77 (D1): the directory of the whole catalogue first; «map» is the graph since F77, the address of F52 stays.
 // «#/agents/departments» (until 1.13) leads to the directory with the «used in session» filter.

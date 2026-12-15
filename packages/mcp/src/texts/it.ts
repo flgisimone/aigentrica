@@ -738,7 +738,7 @@ export const it = {
     source: "store: stitch o model.",
     stitchScreen: "store: l'id della schermata in Stitch, per modificarla di nuovo.",
     missing: (field: string) => `Manca ${field} per questa azione.`,
-    noChannel: "Il pannello di AIgentrica non è aperto: le approvazioni del Design Studio si chiedono lì. Aprilo con open_panel e riprova.",
+    noChannel: "Il pannello di AIgentrica non è aperto: le approvazioni dello Studio Design si chiedono lì. Aprilo con open_panel e riprova.",
     noAnswer: "L'utente non ha risposto: nulla è stato registrato.",
     notice: {
       header: "Stitch",
@@ -751,7 +751,7 @@ export const it = {
     },
     review: {
       header: "Revisione",
-      question: (project: string, screen: string, n: number) => `Design Studio, progetto ${project}: approvi la revisione ${n} della schermata «${screen}»? Puoi vederla nel pannello, in AIWDA › Prototipi. Nella nota la motivazione o le modifiche da fare.`,
+      question: (project: string, screen: string, n: number) => `Studio Design, progetto ${project}: approvi la revisione ${n} della schermata «${screen}»? Puoi vederla nel pannello, in Progetto › Studio Design. Nella nota la motivazione o le modifiche da fare.`,
       approve: "Approva",
       approveDescription: "La revisione diventa il riferimento; un'eventuale approvata prima diventa superata.",
       changes: "Chiedi modifiche",
@@ -761,7 +761,7 @@ export const it = {
     },
     authorise: {
       header: "Implementazione",
-      question: (project: string, list: string) => `Design Studio, progetto ${project}: autorizzi l'implementazione con AISA sulle revisioni approvate (${list})? È una decisione distinta dall'approvazione grafica: il design approvato è un riferimento, non l'approvazione del codice.`,
+      question: (project: string, list: string) => `Studio Design, progetto ${project}: autorizzi l'implementazione con AISA sulle revisioni approvate (${list})? È una decisione distinta dall'approvazione grafica: il design approvato è un riferimento, non l'approvazione del codice.`,
       yes: "Autorizza",
       yesDescription: "Registra l'autorizzazione in design.json; AISA può partire.",
       no: "Non ora",

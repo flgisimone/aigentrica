@@ -7,7 +7,71 @@ export const en = {
   panel: "panel",
   skip: "Skip to content",
   nav: "Panel sections",
-  views: { overview: "Operations", activity: "Activity", agents: "Agents", conversation: "Conversation", decisions: "Decisions", plan: "Plan", roadmap: "Roadmap", backlog: "Backlog", kanban: "Kanban", findings: "Findings", prototypes: "Prototypes", quality: "Ratings", usage: "Usage", system: "System" },
+  /** The short label of the Design Studio in the bottom Project bar (F118-05); its name stays the full one. */
+  designShort: "Design",
+  upgrade: {
+    label: (v: string) => `Update to v${v}`,
+    title: (v: string) => `Update AIgentrica to v${v}?`,
+    what: (scope: string, from: string, to: string) =>
+      `In Claude Code's configuration (${scope} scope) the pinned version goes from ${from} to ${to}. The rest of the file does not change. The server in use stays ${from} until you restart Claude Code.`,
+    projectNote: "The project scope is .mcp.json, which is versioned in git: the change will show up in the next commit.",
+    global: "AIgentrica is installed with npm -g: run this command in a terminal, then restart Claude Code.",
+    notPinned: "The command that starts AIgentrica has no pinned version: register it again with this command, then restart Claude Code.",
+    source: "AIgentrica runs from a clone of the repository: update the clone and build it again, then restart Claude Code.",
+    confirm: "Update the configuration",
+    writing: "Updating…",
+    done: (v: string) => `Configuration updated to v${v}. Restart Claude Code to use it.`,
+    failed: (reason: string): string =>
+      reason === "no-claude"
+        ? "The claude command was not found: run this command in a terminal."
+        : reason === "busy"
+          ? "Another change to the configuration is in progress: try again in a moment."
+          : reason === "offline"
+            ? "The session does not answer: the configuration has not changed."
+            : "Claude Code did not accept the change; the previous entry was put back. Run this command in a terminal.",
+    copy: "Copy the command",
+    copied: "Command copied",
+    scopes: { user: "user", project: "project", local: "local" },
+  },
+  /** The Design Studio and Stitch (F118-07, plan/118 §4–6, PRIV-STITCH-01). */
+  studio: {
+    external: "It can use Stitch, an external Google service",
+    collapsed: (name: string) => `${name} · external service`,
+    none: "Stitch is not configured in Claude Code: the model writes the screens.",
+    configured: (scope: string) => `Stitch is configured in Claude Code (${scope} scope). In a project it is used only after the notice, which appears at the first screen.`,
+    inUse: (n: number) => `Stitch is configured and the notice is accepted in ${n} ${plural(n, "project", "projects")}.`,
+    written: "Stitch added to Claude Code's configuration. Restart Claude Code and check with /mcp that it is connected.",
+    use: "Use Stitch",
+    readNotice: "Read the notice",
+    step: (n: number) => `Step ${n} of 2`,
+    noticeTitle: "Stitch notice",
+    noticeOnly: "In each project the notice is accepted at the first screen, when AIgentrica asks in the panel.",
+    skip: "Continue without Stitch",
+    read: "I have read it, continue",
+    keyTitle: "Stitch API key",
+    keyLabel: "Stitch API key",
+    keyHelp: "Create it in Stitch: profile picture → Stitch settings → API key → Create key.",
+    keyPrivacy: "The key goes only into Claude Code's configuration (~/.claude.json, user scope), on your computer. AIgentrica does not keep it, does not send it and does not show it to you again. To remove it: claude mcp remove stitch --scope user.",
+    show: "Show the key",
+    hide: "Hide the key",
+    keyEmpty: "Enter the key.",
+    keyInvalid: "The key has no spaces: letters, digits and symbols, 10 to 512 characters.",
+    back: "Back",
+    write: "Write to the configuration",
+    writing: "Writing…",
+    failed: (reason: string): string =>
+      reason === "exists"
+        ? "Stitch is already in Claude Code's configuration: to change the key use claude mcp."
+        : reason === "busy"
+          ? "Another change to the configuration is in progress: try again in a moment."
+          : reason === "offline"
+            ? "The session does not answer: the configuration has not changed."
+            : reason === "bad-key"
+              ? "Claude Code's configuration has not changed: check the key and enter it again."
+              : "Claude Code's configuration has not changed. Run this command in a terminal, with your key in place of <key>.",
+    manual: 'claude mcp add --transport http stitch https://stitch.googleapis.com/mcp --header "X-Goog-Api-Key: <key>" --scope user',
+  },
+  views: { overview: "Operations", activity: "Activity", agents: "Agents", conversation: "Conversation", decisions: "Decisions", plan: "Plan", roadmap: "Roadmap", backlog: "Backlog", kanban: "Kanban", findings: "Findings", prototypes: "Design Studio", quality: "Ratings", usage: "Usage", system: "System" },
   intro: {
     overview: "Who is working, what is waiting for you, what is wrong.",
     activity: "Calls, reports and questions of the session, the latest first.",
@@ -360,7 +424,7 @@ export const en = {
   },
 
   // Shell and preferences (F76-02, F76-09, F76-13)
-  navGroups: { session: "Session", cowork: "Cowork", project: "Project", insights: "Insights", system: "System" },
+  navGroups: { session: "Session", cowork: "Cowork", project: "Project", insights: "Insights" },
   breadcrumb: "You are here",
   search: "Search",
   searchTitle: "Search the panel",
@@ -503,7 +567,7 @@ export const en = {
     ["A question with ask_user", "Nobody: the model writes the text, which does not bind the operation", "Advice: not an approval"],
   ] as [string, string, string][],
   observe: "The panel observes the session: agents are run by the client's model, so there are no controls here to start or stop them.",
-  // F108-02: AIWDA › Prototypes, the Design Studio read only.
+  // F108-02: the Design Studio read only (Project › Design Studio since F118).
   design: {
     hint: "Screens and revisions of the Design Studio, from the project's design/ folder, read only. You approve in the client, when AIgentrica asks.",
     hosts: "The preview loads styles from cdn.tailwindcss.com and fonts from Google Fonts: the browser contacts them, without the screen's content.",

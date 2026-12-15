@@ -79,6 +79,8 @@
   /* Status colours (F66-UI-04): the department colours are only for departments, always with the acronym. */
   --ok: #34d399;
   --warn: #fbbf24;
+  /* The Design Studio (F118-07): 10.62:1 on --sidebar, 7.89:1 on --secondary; never alone, always with the cloud. */
+  --studio: #f9a8d4;
 
   --aibpd: #f5b544;
   --aica: #ff7a6b;
@@ -116,6 +118,7 @@
 
   --ok: #11703a;
   --warn: #985400;
+  --studio: #a3195b;
 
   --aibpd: #985400;
   --aica: #c0341f;
@@ -160,6 +163,7 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
+  --color-studio: var(--studio);
   --color-dept: var(--dept);
   --color-aibpd: var(--aibpd);
   --color-aica: var(--aica);

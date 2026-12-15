@@ -9,7 +9,69 @@ export const it: Texts = {
   panel: "pannello",
   skip: "Vai al contenuto",
   nav: "Sezioni del pannello",
-  views: { overview: "Operazioni", activity: "Attività", agents: "Agenti", conversation: "Conversazione", decisions: "Decisioni", plan: "Piano", roadmap: "Roadmap", backlog: "Backlog", kanban: "Kanban", findings: "Rilievi", prototypes: "Prototipi", quality: "Valutazioni", usage: "Consumo", system: "Sistema" },
+  designShort: "Design",
+  upgrade: {
+    label: (v) => `Aggiorna a v${v}`,
+    title: (v) => `Aggiornare AIgentrica a v${v}?`,
+    what: (scope, from, to) =>
+      `Nella configurazione di Claude Code (ambito ${scope}) la versione fissata passa da ${from} a ${to}. Il resto del file non cambia. Il server in uso resta ${from} finché non riavvii Claude Code.`,
+    projectNote: "L'ambito progetto è .mcp.json, versionato in git: la modifica comparirà nel prossimo commit.",
+    global: "AIgentrica è installata con npm -g: esegui questo comando in un terminale, poi riavvia Claude Code.",
+    notPinned: "Il comando che avvia AIgentrica non ha una versione fissata: registralo di nuovo con questo comando, poi riavvia Claude Code.",
+    source: "AIgentrica gira da un clone del repository: aggiorna il clone e ricompilalo, poi riavvia Claude Code.",
+    confirm: "Aggiorna la configurazione",
+    writing: "Aggiornamento…",
+    done: (v) => `Configurazione aggiornata a v${v}. Riavvia Claude Code per usarla.`,
+    failed: (reason) =>
+      reason === "no-claude"
+        ? "Il comando claude non è stato trovato: esegui questo comando in un terminale."
+        : reason === "busy"
+          ? "È in corso un'altra modifica della configurazione: riprova tra poco."
+          : reason === "offline"
+            ? "La sessione non risponde: la configurazione non è cambiata."
+            : "Claude Code non ha accettato la modifica; la voce precedente è stata rimessa. Esegui questo comando in un terminale.",
+    copy: "Copia il comando",
+    copied: "Comando copiato",
+    scopes: { user: "utente", project: "progetto", local: "locale" },
+  },
+  studio: {
+    external: "Può usare Stitch, un servizio esterno di Google",
+    collapsed: (name) => `${name} · servizio esterno`,
+    none: "Stitch non è configurato in Claude Code: le schermate le scrive il modello.",
+    configured: (scope) => `Stitch è configurato in Claude Code (ambito ${scope}). In un progetto si usa solo dopo l'avviso, che compare alla prima schermata.`,
+    inUse: (n) => `Stitch è configurato e l'avviso è accettato in ${n} ${plural(n, "progetto", "progetti")}.`,
+    written: "Stitch aggiunto alla configurazione di Claude Code. Riavvia Claude Code e controlla con /mcp che sia connesso.",
+    use: "Usa Stitch",
+    readNotice: "Leggi l'avviso",
+    step: (n) => `Passo ${n} di 2`,
+    noticeTitle: "Avviso su Stitch",
+    noticeOnly: "In ogni progetto l'avviso si accetta alla prima schermata, quando AIgentrica lo chiede nel pannello.",
+    skip: "Continua senza Stitch",
+    read: "Ho letto, continua",
+    keyTitle: "Chiave API di Stitch",
+    keyLabel: "Chiave API di Stitch",
+    keyHelp: "La crei in Stitch: foto del profilo → Stitch settings → API key → Create key.",
+    keyPrivacy: "La chiave va solo nella configurazione di Claude Code (~/.claude.json, ambito utente), sul tuo computer. AIgentrica non la conserva, non la invia e non te la mostra più. Per toglierla: claude mcp remove stitch --scope user.",
+    show: "Mostra la chiave",
+    hide: "Nascondi la chiave",
+    keyEmpty: "Inserisci la chiave.",
+    keyInvalid: "La chiave non ha spazi: lettere, cifre e simboli, da 10 a 512 caratteri.",
+    back: "Indietro",
+    write: "Scrivi nella configurazione",
+    writing: "Scrittura…",
+    failed: (reason) =>
+      reason === "exists"
+        ? "Stitch è già nella configurazione di Claude Code: per cambiare la chiave usa claude mcp."
+        : reason === "busy"
+          ? "È in corso un'altra modifica della configurazione: riprova tra poco."
+          : reason === "offline"
+            ? "La sessione non risponde: la configurazione non è cambiata."
+            : reason === "bad-key"
+              ? "La configurazione di Claude Code non è cambiata: controlla la chiave e inseriscila di nuovo."
+              : "La configurazione di Claude Code non è cambiata. Esegui questo comando in un terminale, con la tua chiave al posto di <chiave>.",
+    manual: 'claude mcp add --transport http stitch https://stitch.googleapis.com/mcp --header "X-Goog-Api-Key: <chiave>" --scope user',
+  },
+  views: { overview: "Operazioni", activity: "Attività", agents: "Agenti", conversation: "Conversazione", decisions: "Decisioni", plan: "Piano", roadmap: "Roadmap", backlog: "Backlog", kanban: "Kanban", findings: "Rilievi", prototypes: "Studio Design", quality: "Valutazioni", usage: "Consumo", system: "Sistema" },
   intro: {
     overview: "Chi lavora, cosa aspetta te, cosa non va.",
     activity: "Chiamate, resoconti e domande della sessione, le più recenti prima.",
@@ -22,7 +84,7 @@ export const it: Texts = {
     backlog: "Tutte le attività di tutte le fasi, da cercare e filtrare.",
     kanban: "Le attività per stato, di una fase o di tutto il progetto.",
     findings: "Cosa resta aperto e quanto è grave.",
-    prototypes: "Le schermate e le revisioni del Design Studio.",
+    prototypes: "Le schermate e le revisioni dello Studio Design.",
     quality: "Come vanno gli agenti: i tuoi voti e le misure.",
     usage: "Quanti token usa il progetto.",
   },
@@ -348,7 +410,7 @@ export const it: Texts = {
     measuresSent: (rows) => `Misure inviate (${rows} risultati), grazie.`,
   },
 
-  navGroups: { session: "Sessione", cowork: "Cowork", project: "Progetto", insights: "Andamento", system: "Sistema" },
+  navGroups: { session: "Sessione", cowork: "Cowork", project: "Progetto", insights: "Andamento" },
   breadcrumb: "Sei qui",
   search: "Cerca",
   searchTitle: "Cerca nel pannello",
@@ -487,9 +549,9 @@ export const it: Texts = {
     ["Una domanda con ask_user", "Nessuno: il testo lo scrive il modello e non lega l'operazione", "Consultivo: non vale come approvazione"],
   ],
   observe: "Il pannello osserva la sessione: gli agenti li esegue il modello del client, quindi qui non ci sono comandi per avviarli o fermarli.",
-  // F108-02: AIWDA › Prototipi, il Design Studio in sola lettura.
+  // F108-02: il Design Studio in sola lettura (Progetto › Studio Design da F118).
   design: {
-    hint: "Schermate e revisioni del Design Studio, dalla cartella design/ del progetto, in sola lettura. Si approva nel client, quando AIgentrica lo chiede.",
+    hint: "Schermate e revisioni dello Studio Design, dalla cartella design/ del progetto, in sola lettura. Si approva nel client, quando AIgentrica lo chiede.",
     hosts: "L'anteprima carica gli stili da cdn.tailwindcss.com e i font da Google Fonts: il browser li contatta, senza il contenuto della schermata.",
     empty: "Nessun progetto di design. Chiedi nel client di progettare delle schermate: AIBPD e AIWDA scrivono il brief, poi le schermate arrivano qui. Stitch è facoltativo.",
     failed: "Impossibile leggere la cartella design/.",

@@ -71,6 +71,12 @@ function realRun(platform: NodeJS.Platform) {
  * in another form (/ slashes): the warning is a help, not a check; to review with the Windows test (F23-10).
  */
 export function registeredScopes(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8"), name = NAME): Scope[] {
+  const servers = clientServers(home, cwd, read);
+  return (["user", "project", "local"] as const).filter((scope) => Object.hasOwn(servers[scope], name));
+}
+
+/** The `mcpServers` of each scope of Claude Code (empty if the file is missing or unreadable); same limits as above. */
+export function clientServers(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8")): Record<Scope, Record<string, unknown>> {
   const json = (path: string): Record<string, unknown> | undefined => {
     try {
       const value: unknown = JSON.parse(read(path));
@@ -79,15 +85,16 @@ export function registeredScopes(home: string, cwd: string, read = (path: string
       return undefined;
     }
   };
-  const has = (config: unknown) => {
-    const servers = (config as { mcpServers?: unknown } | undefined)?.mcpServers;
-    return typeof servers === "object" && servers !== null && Object.hasOwn(servers, name);
+  const servers = (config: unknown): Record<string, unknown> => {
+    const value = (config as { mcpServers?: unknown } | undefined)?.mcpServers;
+    return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   };
   const user = json(join(home, ".claude.json"));
-  const local = (user?.projects as Record<string, unknown> | undefined)?.[cwd];
-  return (["user", "project", "local"] as const).filter((scope) =>
-    scope === "user" ? has(user) : scope === "project" ? has(json(join(cwd, ".mcp.json"))) : has(local),
-  );
+  return {
+    user: servers(user),
+    project: servers(json(join(cwd, ".mcp.json"))),
+    local: servers((user?.projects as Record<string, unknown> | undefined)?.[cwd]),
+  };
 }
 
 const REAL: SetupDeps = {

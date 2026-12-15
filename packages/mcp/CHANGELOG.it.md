@@ -2,6 +2,20 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.3.0 — 2026-12-15
+
+### Nuovo
+- Design Studio legato al piano: l'azione `screens` del tool `design` legge le tabelle «## Schermate» di `plan/` (rotta, fase, dispositivo facoltativo) e scrive le schermate del piano in `design.json` e un prompt per schermata in `brief.md` › Schermate. Si rilancia quando il piano cambia: le schermate già archiviate e non più nel piano restano, segnate fuori piano. F121.
+- `store` con `path`: l'HTML si legge da un file dentro la cartella del progetto (al massimo 1 MB, niente link che portano fuori), così non passa dal contesto del modello; la risposta dà byte e sha256. `html` resta per i client che non possono scrivere file. F121.
+- Azione `import`: con l'elenco di `list_screens` di Stitch, il pannello chiede per ogni schermata non ancora archiviata se è una schermata del piano, fuori piano (con un motivo) o da scartare; le scartate non vengono chieste di nuovo. F121.
+- `brief` con `section`: sostituisce una sezione «##» di `brief.md`, o la aggiunge in fondo, senza riscrivere il resto. F121.
+- `check` avvisa sullo Studio Design: schermate del piano senza revisioni, schermate fuori piano senza motivo, schermate senza revisione approvata dopo l'autorizzazione all'implementazione. Solo avvisi: non fanno fallire `check`. F121.
+
+### Cambiato
+- Con tabelle Schermate nel piano, `store` rifiuta un id fuori elenco salvo che `extra` ne dia il motivo. F121.
+- Pannello, Studio Design: le schermate del piano nel suo ordine, con la rotta e «Da fare» per quelle senza revisioni, poi quelle archiviate fuori piano con il motivo; il numero delle schermate di Stitch scartate. F121.
+- La scheda `stitch-prompt-review` e i testi del tool `design`: dati d'esempio inventati e riconoscibili come tali, colori del Design Brief nei prompt e in revisione, una generazione per volta con `list_screens` dopo un timeout, interfaccia web di Stitch e `import`, `store` con `path`. F121.
+
 ## 2.2.0 — 2026-12-15
 
 ### Incompatibile

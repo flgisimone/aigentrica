@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/toaster";
 import { getJson } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { callKey, toRate, type CatalogEntry, type FindingDetail, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
+import { callKey, type CatalogEntry, type FindingDetail, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
 
 const REFRESH_MS = 10_000;
 
@@ -19,15 +19,13 @@ export interface PanelData {
   refresh: () => Promise<void>;
 }
 
-/** What changed between two states, as short notices: a new agent, a new question, more agents to rate. */
+/** What changed between two states, as short notices: a new agent, a new question. */
 function announce(before: PanelState, now: PanelState) {
   const known = new Set(before.activity.map(callKey));
   const added = now.activity.filter((a) => !known.has(callKey(a)));
   if (added.length > 0) toast(t.newAgent(added[0]!.codeName), true);
   const asked = new Set(before.questions.map((q) => q.id));
   for (const q of now.questions) if (!asked.has(q.id)) toast(t.newQuestion(q.question), true);
-  const rate = toRate(now).length;
-  if (added.length === 0 && rate > toRate(before).length) toast(t.moreToRate(rate), true);
 }
 
 export function usePanel(): PanelData {

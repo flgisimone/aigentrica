@@ -1,66 +1,19 @@
-// Ratings (F66-10, F66-IA-03, F78-06): a summary (D6), agents to rate, those already rated with the code, the history of the
-// eval measurements by case and agent with the last against the one before, and the measurements with their sending; a
-// measurement opens in the inspector. With --no-ratings only the measurements, without forms or sending. No score out of
-// 100 and no average of the ratings: the panel keeps no scores.
+// Quality (F66-10, F78-06): a summary (D6), the history of the eval measurements by case and agent with the last against
+// the one before, and the measurements; a measurement opens in the inspector. Since F120 no ratings and no sending: the
+// measurements stay on this computer. No score out of 100: the panel keeps no scores.
 import { RefreshCwIcon } from "lucide-react";
-import { brandify, DeptTag, Empty, Failed, LoadingRows, Metric } from "@/components/common";
-import { RatedCode } from "@/components/forms";
+import { Empty, Failed, LoadingRows, Metric } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
-import { ShareDialog } from "@/components/share-dialog";
-import { RateList } from "@/components/sheets";
 import { ViewHeader } from "@/components/shell";
 import { Badge } from "@/components/ui/badge";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
-import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useResource } from "@/hooks/use-panel";
 import { date, t, tokens } from "@/lib/i18n";
-import { chain, dept, evalKey, evalSeries, evalShare, isOrchestration, toRate, type EvalResult, type EvalSeries, type PanelState } from "@/lib/model";
-
-function Ratings({ state }: { state: PanelState }) {
-  const { codes } = usePanelContext();
-  const rate = toRate(state);
-  const latest = new Map(chain(state.activity).map((c) => [c.id, c]));
-  const rated = [...latest.values()].filter((c) => state.rating!.rated.includes(c.id));
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.toRate}</CardTitle>
-          <CardDescription>{brandify(t.toRateHint)}</CardDescription>
-        </CardHeader>
-        <CardContent>{rate.length === 0 ? <Empty>{t.noneToRate}</Empty> : <RateList calls={rate} />}</CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.rated}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {rated.length === 0 ? (
-            <Empty>{t.noneRated}</Empty>
-          ) : (
-            <ItemGroup className="gap-2">
-              {rated.map((c) => (
-                <Item key={c.id} role="listitem" variant="outline" className="items-start">
-                  <ItemContent className="gap-2">
-                    <ItemTitle className="flex-wrap">
-                      {c.codeName}
-                      <DeptTag code={dept(c)} />
-                    </ItemTitle>
-                    {codes[c.id] ? <RatedCode code={codes[c.id]!} /> : <ItemDescription>{t.ratedHere}</ItemDescription>}
-                  </ItemContent>
-                </Item>
-              ))}
-            </ItemGroup>
-          )}
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
+import { evalKey, evalSeries, evalShare, isOrchestration, type EvalResult, type EvalSeries } from "@/lib/model";
 
 const verdict = (r: EvalResult) => (r.holds === null ? t.evalNoReference : r.holds ? t.evalHolds : t.evalFails);
 const config = (r: EvalResult) => [r.client, r.model, r.effort].filter(Boolean).join(" · ") || t.evalNotDeclared;
@@ -73,8 +26,8 @@ function VerdictBadge({ r }: { r: EvalResult }) {
 
 const foundText = (r: EvalResult) => t.foundOf(r.found.length, r.found.length + r.missed.length);
 
-/** The numbers of the summary (D6): measurements, cases, the last measurement, agents rated in the session. */
-function Summary({ state, results }: { state: PanelState; results: EvalResult[] | null }) {
+/** The numbers of the summary (D6): measurements, cases, the last measurement. */
+function Summary({ results }: { results: EvalResult[] | null }) {
   const series = results ? evalSeries(results) : [];
   const last = series[0]?.last;
   return (
@@ -82,14 +35,13 @@ function Summary({ state, results }: { state: PanelState; results: EvalResult[] 
       <h2 id="quality-summary" className="sr-only">
         {t.summary}
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Metric label={t.summaryMeasures} value={results ? results.length : "—"} note={results ? t.summaryCases(series.length) : undefined} />
         <Metric
           label={t.summaryLast}
           value={last ? foundText(last) : "—"}
           note={last ? `${date(last.date)} · ${subject(last)} · ${verdict(last)}` : t.evalNone}
         />
-        {state.rating && <Metric label={t.summaryRated} value={state.rating.rated.length} note={t.summaryRatedNote} />}
       </div>
     </section>
   );
@@ -155,7 +107,7 @@ function History({ results }: { results: EvalResult[] }) {
 }
 
 /** F66-UI-06: a table from medium width, a list of compact rows below 640 px. */
-function Measures({ ratings, evals }: { ratings: boolean; evals: ReturnType<typeof useResource<EvalResult[]>> }) {
+function Measures({ evals }: { evals: ReturnType<typeof useResource<EvalResult[]>> }) {
   const { inspectHref } = usePanelContext();
   return (
     <Card className="mt-4">
@@ -232,15 +184,6 @@ function Measures({ ratings, evals }: { ratings: boolean; evals: ReturnType<type
             </div>
           </>
         )}
-        {ratings && (
-          <>
-            <Separator />
-            <div className="flex flex-col items-start gap-2">
-              <p className="text-sm text-muted-foreground">{brandify(t.sendMeasuresHint)}</p>
-              <ShareDialog what="measurements" />
-            </div>
-          </>
-        )}
       </CardContent>
     </Card>
   );
@@ -256,10 +199,9 @@ export function Quality() {
         <LoadingRows rows={4} />
       ) : (
         <>
-          <Summary state={state} results={evals.data} />
-          {state.rating ? <Ratings state={state} /> : <p className="text-sm text-muted-foreground">{t.ratingsOff}</p>}
+          <Summary results={evals.data} />
           {evals.data && evals.data.length > 0 && <History results={evals.data} />}
-          <Measures ratings={Boolean(state.rating)} evals={evals} />
+          <Measures evals={evals} />
         </>
       )}
     </>

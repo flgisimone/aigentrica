@@ -2,8 +2,7 @@
 // The browser does not open: the server runs with an empty PATH, so open/xdg-open are not found (error ignored).
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { createServer, request } from "node:http";
-import type { AddressInfo } from "node:net";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { after, test } from "node:test";
@@ -13,7 +12,7 @@ import { clientWriter, STITCH_URL, type Run } from "./client-config.ts";
 import { saveBrief, storeRevision } from "./design.ts";
 import { openHistory } from "./history.ts";
 import { VERSION } from "./prompt.ts";
-import { keepActivity, pageFiles, parseAnswer, parseRate, planTouchedAfter, startPanel, type RateInput } from "./panel.ts";
+import { keepActivity, pageFiles, parseAnswer, planTouchedAfter, startPanel } from "./panel.ts";
 import { T } from "./texts/index.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-")));
@@ -69,112 +68,8 @@ test("parseAnswer accepts only labels of the question, a single one if the choic
   assert.deepEqual(parseAnswer({ ...question, multiple: true }, { choices: ["B", "B", "A (Consigliata)"] })?.choices, ["B", "A (Consigliata)"]);
 });
 
-test("parseRate: agente usato, voto intero 1–5, commento fino a 1000 caratteri, casella booleana", () => {
-  const used = new Set(["AISA-02"]);
-  assert.deepEqual(parseRate(used, { agentId: "AISA-02", rating: 5, comment: " ok ", publish: true }), { agentId: "AISA-02", rating: 5, comment: "ok", publish: true });
-  assert.deepEqual(parseRate(used, { agentId: "AISA-02", rating: 1 }), { agentId: "AISA-02", rating: 1, comment: "", publish: false });
-  for (const body of [
-    { agentId: "AISA-03", rating: 3 },
-    { agentId: "AISA-02", rating: 0 },
-    { agentId: "AISA-02", rating: 6 },
-    { agentId: "AISA-02", rating: 2.5 },
-    { agentId: "AISA-02", rating: "3" },
-    { agentId: "AISA-02", rating: 3, comment: "x".repeat(1001) },
-    { agentId: "AISA-02", rating: 3, publish: "sì" },
-    null,
-  ]) {
-    assert.equal(parseRate(used, body), null, JSON.stringify(body));
-  }
-});
-
-test("ratings in the panel: state, defences and sending with the server's ratings", async () => {
-  const sent: RateInput[] = [];
-  const shared: string[] = [];
-  const rated = new Set<string>();
-  const shareRow = { key: "a".repeat(64), day: "2026-11-18", agent: "AISA-02", model: "opus" as const, effort: "medium", input: 1, output: 2, cacheRead: 3, cacheWrite: 4 };
-  const evalRow = {
-    key: "b".repeat(64),
-    day: "2026-11-30",
-    case: "aisa-warehouse-manager" as const,
-    agent: "AISA-04",
-    model: "sonnet" as const,
-    effort: "predefinito" as const,
-    client: "claude-code" as const,
-    version: "1.4.0",
-    defects: 6,
-    found: ["B1"],
-    false: 0,
-    extra: 1,
-    acceptable: 0,
-  };
-  const panel = await startPanel(root, {
-    isRated: (id) => rated.has(id),
-    rate: async (input) => {
-      sent.push(input);
-      rated.add(input.agentId);
-      return { ok: true, usageId: "00000000-0000-4000-8000-000000000000" };
-    },
-    previewShare: async () => ({ code: "0123abcd", payload: { mcpVersion: "0.7.0", rows: [shareRow] }, omitted: 0 }),
-    previewEvalShare: () => ({ code: "4567cdef", payload: { mcpVersion: "1.4.0", results: [evalRow] }, omitted: 0 }),
-    confirmShare: async (code) => {
-      shared.push(code);
-      return { ok: true, rows: 1, kind: "totals" };
-    },
-  });
-  const base = new URL(panel.url).origin;
-  try {
-    const cookie = await login(panel.url);
-    const state = async () => JSON.parse((await call(`${base}/api/state`, { headers: { Cookie: cookie } })).body);
-    panel.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Senior Software Architect", department: "AISA", director: false, task: "" });
-    assert.match((await state()).rating.notice, /note-legali#valutazioni/);
-    assert.deepEqual((await state()).rating.rated, []);
-    const json = { Cookie: cookie, Origin: base, "Content-Type": "application/json" };
-    const rate = (headers: Record<string, string>, body: unknown) => call(`${base}/api/rate`, { method: "POST", headers, body: JSON.stringify(body) });
-    const good = { agentId: "AISA-02", rating: 4, comment: "Chiaro", publish: false };
-    assert.equal((await rate({ ...json, Origin: "http://evil.example" }, good)).status, 403);
-    assert.equal((await rate({ ...json, "Content-Type": "text/plain" }, good)).status, 415);
-    assert.equal((await rate(json, { ...good, agentId: "AISA-03" })).status, 400, "agent not used");
-    assert.equal(sent.length, 0);
-    const ok = await rate(json, good);
-    assert.equal(ok.status, 200);
-    assert.equal(JSON.parse(ok.body).usageId, "00000000-0000-4000-8000-000000000000");
-    assert.deepEqual(sent, [good]);
-    assert.deepEqual((await state()).rating.rated, ["AISA-02"]);
-
-    // Token totals (F27): the preview gives rows and code, the confirmation sends only the code.
-    const share = (path: string, headers: Record<string, string>, body: unknown) => call(`${base}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
-    assert.equal((await share("/api/share/preview", { ...json, Origin: "http://evil.example" }, {})).status, 403);
-    const preview = JSON.parse((await share("/api/share/preview", json, {})).body);
-    assert.deepEqual(preview.rows, [shareRow]);
-    const evalPreview = JSON.parse((await share("/api/share/preview", json, { what: "measurements" })).body);
-    assert.deepEqual(evalPreview.rows, [evalRow]);
-    assert.equal(evalPreview.code, "4567cdef");
-    assert.equal(preview.code, "0123abcd");
-    assert.match(preview.notice, /note-legali#consumo/);
-    assert.equal((await share("/api/share", json, { code: "<script>" })).status, 400);
-    assert.equal(shared.length, 0);
-    assert.equal((await share("/api/share", json, { code: "0123abcd" })).status, 200);
-    assert.deepEqual(shared, ["0123abcd"]);
-  } finally {
-    await panel.close();
-  }
-  const without = await startPanel(root);
-  try {
-    const cookie = await login(without.url);
-    const origin = new URL(without.url).origin;
-    const empty = JSON.parse((await call(`${origin}/api/state`, { headers: { Cookie: cookie } })).body);
-    assert.equal(empty.rating, null);
-    assert.equal(empty.update, null);
-    const headers = { Cookie: cookie, Origin: origin, "Content-Type": "application/json" };
-    assert.equal((await call(`${origin}/api/rate`, { method: "POST", headers, body: "{}" })).status, 404, "without ratings the route does not exist");
-    assert.equal((await call(`${origin}/api/share/preview`, { method: "POST", headers, body: "{}" })).status, 404, "né quella dei totali");
-  } finally {
-    await without.close();
-  }
-});
-
 test("new version notice in the state, for the banner (F23)", async () => {
-  const panel = await startPanel(root, undefined, () => "È uscita la versione 9.9.9 di AIgentrica.");
+  const panel = await startPanel(root, () => "È uscita la versione 9.9.9 di AIgentrica.");
   try {
     const cookie = await login(panel.url);
     const state = JSON.parse((await call(`${new URL(panel.url).origin}/api/state`, { headers: { Cookie: cookie } })).body);
@@ -193,7 +88,7 @@ test("Claude Code configuration (F118-04): scopes only in the state, defences, k
     calls.push([command, ...args]);
     return { status: 0, stdout: key, stderr: key };
   };
-  const panel = await startPanel(root, undefined, undefined, undefined, [], undefined, { latest: () => "9.9.9", kind: "npx", servers: () => servers, writer: clientWriter(run) });
+  const panel = await startPanel(root, undefined, undefined, [], undefined, { latest: () => "9.9.9", kind: "npx", servers: () => servers, writer: clientWriter(run) });
   try {
     const origin = new URL(panel.url).origin;
     const cookie = await login(panel.url);
@@ -237,7 +132,7 @@ test("Claude Code configuration (F118-04): scopes only in the state, defences, k
 
 test("Claude Code subagents in the state, apart from the server's agents (F34-06)", async () => {
   const run = { time: "2026-11-22T10:00:00.000Z", type: "design-ux-writer", description: "Testi del modulo", finished: false, recognized: true };
-  const panel = await startPanel(root, undefined, undefined, async () => [run]);
+  const panel = await startPanel(root, undefined, async () => [run]);
   try {
     const cookie = await login(panel.url);
     const state = JSON.parse((await call(`${new URL(panel.url).origin}/api/state`, { headers: { Cookie: cookie } })).body);
@@ -297,7 +192,7 @@ test("session history (F82): events written, earlier sessions read with the cook
   try {
     // A first session: a call, its report, a question and its answer.
     const first = openHistory(root, home, new Date("2026-12-04T10:00:00Z"));
-    const before = await startPanel(root, undefined, undefined, undefined, [], first);
+    const before = await startPanel(root, undefined, undefined, [], first);
     before.record({ ...agent, task: "Disegna" });
     before.report("AISA-02", "Fatto.");
     const asked = before.ask(question, new AbortController().signal);
@@ -310,7 +205,7 @@ test("session history (F82): events written, earlier sessions read with the cook
     await before.close();
 
     // The next session lists the first one and reads it back.
-    const panel = await startPanel(root, undefined, undefined, undefined, [], openHistory(root, home));
+    const panel = await startPanel(root, undefined, undefined, [], openHistory(root, home));
     try {
       const origin = new URL(panel.url).origin;
       assert.equal((await call(`${origin}/api/history`)).status, 403, "no cookie");
@@ -359,7 +254,7 @@ test("plan and task routes (F80-02, F80-07): cookie only, every phase listed, ta
   writeFileSync(join(dir, "plan", "01-uno.md"), "# F1 — Uno\n\n**Obiettivo**: x.\n\n## Backlog\n\n| # | Attività | Priorità |\n|---|---|---|\n| F1-01 | A | P1 |\n");
   const agent = { id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false };
   const history = openHistory(dir, home);
-  const panel = await startPanel(dir, undefined, undefined, undefined, [], history);
+  const panel = await startPanel(dir, undefined, undefined, [], history);
   try {
     const origin = new URL(panel.url).origin;
     panel.record({ ...agent, task: "Prima", taskId: "F1-01" });
@@ -538,19 +433,7 @@ test("difese: token, cookie, Host, Origin, tipo e dimensione del corpo", async (
   }
 });
 
-test("with --panel: open_panel, ask_user with the answer from the page, agents in use and rating up to the endpoint", async () => {
-  // Fake ratings endpoint: it receives what the server would send to the site.
-  const received: Record<string, unknown>[] = [];
-  const endpoint = createServer((req, res) => {
-    let body = "";
-    req.on("data", (chunk: Buffer) => (body += chunk.toString()));
-    req.on("end", () => {
-      received.push(JSON.parse(body));
-      res.writeHead(201).end();
-    });
-  });
-  await new Promise<void>((resolve) => endpoint.listen(0, "127.0.0.1", resolve));
-  const ratingsUrl = `http://127.0.0.1:${(endpoint.address() as AddressInfo).port}/api/ratings`;
+test("with --panel: open_panel, ask_user with the answer from the page, agents in use; no sending route (F120)", async () => {
   // F87-04: a fake browser in PATH (root) that writes down each address it is asked to open.
   const openedLog = join(root, "opened.log");
   for (const name of ["open", "xdg-open"]) writeFileSync(join(root, name), `#!/bin/sh\necho "$1" >> "${openedLog}"\n`, { mode: 0o755 });
@@ -562,13 +445,13 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
       args: [join(import.meta.dirname, "server.ts"), "--lang", "it", "--panel", "--agents", "aisa", "--no-update-check"],
       cwd: repo,
       // HOME without saved configuration (F29): only the flags count, the real home folder stays out.
-      env: { PATH: root, HOME: root, USERPROFILE: root, AIGENTRICA_RATINGS_URL: ratingsUrl },
+      env: { PATH: root, HOME: root, USERPROFILE: root },
       stderr: "pipe",
     }),
   );
   try {
     const { tools } = await client.listTools();
-    assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "ask_user", "check", "design", "eval", "library", "list_agents", "open_panel", "rate_agent", "report", "share_usage", "submit_project"]);
+    assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "ask_user", "check", "design", "eval", "library", "list_agents", "open_panel", "report"]);
     // F87-04: the first AIgentrica call opens the panel once; the next ones do not (the browser is spawned detached).
     const waitOpens = async (n: number) => {
       for (let i = 0; i < 50 && opens() < n; i++) await new Promise((resolve) => setTimeout(resolve, 20));
@@ -622,13 +505,9 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
       "L'utente ha scelto: A (Consigliata).\nNota dell'utente: procedi",
     );
 
-    const vote = JSON.stringify({ agentId: "AISA-02", rating: 5, comment: "Ottimo", publish: true });
-    const voted = await call(`${base}/api/rate`, { method: "POST", headers, body: vote });
-    assert.equal(voted.status, 200);
-    const { usageId } = JSON.parse(voted.body);
-    assert.deepEqual(received, [{ usageId, agentId: "AISA-02", rating: 5, comment: "Ottimo", publish: true, mcpVersion: VERSION }]);
-    const again = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", rating: 1 } });
-    assert.equal(again.isError, true, "already rated from the panel");
+    for (const path of ["/api/rate", "/api/share/preview", "/api/share"]) {
+      assert.equal((await call(`${base}${path}`, { method: "POST", headers, body: "{}" })).status, 404, path);
+    }
 
     // F80-03: task_id is optional, only its format is checked, and it reaches the activity (upper case).
     const wrong = await client.callTool({ name: "agent", arguments: { id: "aisa-02", task_id: "uno" } });
@@ -638,11 +517,10 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
     assert.deepEqual([linked.task, linked.taskId], ["Con attività", "F99-01"]);
   } finally {
     await client.close();
-    endpoint.close();
   }
 });
 
-test("keepActivity: the last calls plus the last of every agent that dropped out, so it stays rateable (F30-09)", () => {
+test("keepActivity: the last calls plus the last of every agent that dropped out, so it stays in the list (F30-09)", () => {
   const calls = (ids: string[]) => ids.map((id, n) => ({ id, n }));
   // From the most recent: three calls of AISA-02, then older AIWDA-08 and AICA-04, with max 3.
   const list = calls(["AISA-02", "AISA-02", "AISA-02", "AIWDA-08", "AISA-02", "AICA-04", "AIWDA-08"]);

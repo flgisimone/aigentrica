@@ -4,7 +4,7 @@ import { isExpired, type Agent, type Card, type Department, type Section } from 
 import { T } from "./texts/index.ts";
 
 /** Server version, equal to the one in package.json (prompt.test.ts checks it). */
-export const VERSION = "2.1.0";
+export const VERSION = "2.2.0";
 
 /**
  * A department of the --agents team. It has no `director`: with a filtered department the director may be outside the
@@ -143,10 +143,10 @@ export type Component = (typeof COMPONENTS)[number];
  * `known` (F41-01): the department's common rules and library index were already sent in this session with another
  * agent; in their place a reference that says how to get them in full (full_rules of the agent tool).
  */
-export type TextOptions = { ratings?: boolean; report?: boolean; date?: string; known?: boolean };
+export type TextOptions = { report?: boolean; date?: string; known?: boolean };
 
 /** An agent's text split by component: each entry has its paragraphs, then joined by agentText. */
-export function agentParts(found: Found, task?: string, { ratings = false, report = false, date = today(), known = false }: TextOptions = {}): [Component, string[]][] {
+export function agentParts(found: Found, task?: string, { report = false, date = today(), known = false }: TextOptions = {}): [Component, string[]][] {
   const { department, agent } = found;
   const advice = modelAdvice(agent);
   const trimmed = task?.trim();
@@ -165,12 +165,8 @@ export function agentParts(found: Found, task?: string, { ratings = false, repor
     ["role", [`## ${T.prompt.role(agent.role)}`, ...block(agent.intro, agent.sections)]],
     ["library", known ? libraryKnown(found) : libraryIndex(found, date)],
     ["task", trimmed ? [`## ${T.prompt.task}`, trimmed] : []],
-    // At the end (F23-03), after the task: it is the last thing the model reads. The rating only if the client has no
-    // elicitation (with elicitation the server asks for it with a form); with the panel, the report first (report tool).
-    [
-      "closing",
-      [...(report ? [`## ${T.prompt.report}`, T.prompt.reportAsk(agent.id)] : []), ...(ratings ? [`## ${T.prompt.rating}`, T.prompt.ratingAsk(agent.id)] : [])],
-    ],
+    // At the end (F23-03), after the task: it is the last thing the model reads. With the panel, the report (report tool).
+    ["closing", report ? [`## ${T.prompt.report}`, T.prompt.reportAsk(agent.id)] : []],
   ];
 }
 

@@ -95,3 +95,4 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F108 | no new concept |
 | F119 | no new concept |
 | F118 | no new concept |
+| F120 | mcp, safety |

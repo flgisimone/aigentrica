@@ -9,7 +9,7 @@ import { usePanelContext } from "@/components/panel-context";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { t } from "@/lib/i18n";
-import { chain, findingKey, latestByAgent, toRate, usedDepartments, type PanelState } from "@/lib/model";
+import { chain, findingKey, latestByAgent, usedDepartments, type PanelState } from "@/lib/model";
 import { href, navigate, VIEWS, type Inspect } from "@/lib/route";
 
 interface Entry {
@@ -49,8 +49,6 @@ function groups(state: PanelState | null, ctx: ReturnType<typeof usePanelContext
     return { value: `finding:${key}`, label: `${f.id} ${f.title}`.trim(), hint: f.priority, run: inspect({ kind: "finding", id: key }) };
   });
   const actions: Entry[] = [{ value: "action:attention", label: t.actions.attention, hint: "", run: () => ctx.setAttentionOpen(true) }];
-  if (toRate(state).length > 0) actions.push({ value: "action:rate", label: t.actions.rate, hint: t.views.quality, run: go(href("quality")) });
-  if (state.rating && !ctx.offline) actions.push({ value: "action:share", label: t.actions.share, hint: "", run: () => ctx.setShareOpen(true) });
   actions.push({ value: "action:system", label: t.actions.system, hint: t.views.system, run: go(href("system")) });
   return [
     { value: t.searchGroups.action!, items: actions },

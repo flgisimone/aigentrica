@@ -3,7 +3,7 @@
 // or a child process would make the tests fail. The last test checks stderr and the folder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { after, before, test } from "node:test";
@@ -37,10 +37,10 @@ test("serverInfo (F87-06): name «aigentrica» for the ids, title with the brand
   assert.deepEqual([client.getServerVersion()?.name, client.getServerVersion()?.title], ["aigentrica", "AIgentrica"]);
 });
 
-test("56 agent prompts with lowercase id and department, optional task argument, plus rate, project and configure", async () => {
+test("56 agent prompts with lowercase id and department, optional task argument, plus configure", async () => {
   const { prompts } = await client.listPrompts();
-  assert.equal(prompts.length, 59);
-  assert.deepEqual(prompts.slice(-3).map((p) => p.name), ["rate", "project", "configure"]);
+  assert.equal(prompts.length, 57);
+  assert.deepEqual(prompts.slice(-1).map((p) => p.name), ["configure"]);
   const altair = prompts.find((p) => p.name === "aisa-02-software");
   assert.equal(altair?.title, "AISA-02 · ALTAIR — Senior Software Architect");
   assert.deepEqual(altair?.arguments?.map((a) => [a.name, a.required ?? false]), [["task", false]]);
@@ -51,26 +51,19 @@ test("a prompt with a task returns the agent text", async () => {
   assert.equal(messages.length, 1);
   const content = messages[0]!.content as { type: string; text: string };
   assert.match(content.text, /^# AISA-02 · ALTAIR — Senior Software Architect\n/);
-  // The test client has no elicitation: at the end, after the task, there is the invitation to rate (F23-03).
-  assert.match(content.text, /## Compito\n\nRivedi i confini\.\n\n## Valutazione\n\n.*rate_agent, id AISA-02.*\n$/);
+  // Without the panel the task is the last thing (F23-03); since F120 no invitation to rate.
+  assert.match(content.text, /## Compito\n\nRivedi i confini\.\n$/);
 });
 
-test("four read-only tools; eval writes only locally; rate_agent, share_usage and submit_project, the only ones that open a connection", async () => {
+test("four read-only tools and eval, which writes only locally; no tool opens a connection (F120)", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "eval", "library", "list_agents", "rate_agent", "share_usage", "submit_project"]);
-  const sending = ["rate_agent", "share_usage", "submit_project"];
-  for (const t of tools.filter((t) => !sending.includes(t.name) && t.name !== "eval")) assert.equal(t.annotations?.readOnlyHint, true, t.name);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "eval", "library", "list_agents"]);
+  for (const t of tools.filter((t) => t.name !== "eval")) assert.equal(t.annotations?.readOnlyHint, true, t.name);
   const evalTool = tools.find((t) => t.name === "eval")!;
   assert.deepEqual([evalTool.annotations?.readOnlyHint, evalTool.annotations?.openWorldHint], [false, false]);
-  for (const name of sending) {
-    const tool = tools.find((t) => t.name === name)!;
-    assert.equal(tool.annotations?.readOnlyHint, false, name);
-    assert.equal(tool.annotations?.openWorldHint, true, name);
-  }
-  assert.match(client.getInstructions() ?? "", /rate_agent/);
-  assert.match(client.getInstructions() ?? "", /share_usage/);
+  for (const name of ["rate_agent", "share_usage", "submit_project"]) assert.ok(!(client.getInstructions() ?? "").includes(name), name);
   // F39-04: what leaves the computer.
-  assert.match(client.getInstructions() ?? "", /I dati restano sul computer: inviano ad AIgentrica solo rate_agent, share_usage e submit_project, dopo l'anteprima e il sì dell'utente; fuori va solo, se attivo, il controllo delle versioni nuove sul registro npm\./);
+  assert.match(client.getInstructions() ?? "", /I dati restano sul computer: ad AIgentrica non parte niente; fuori va solo, se attivo, il controllo delle versioni nuove sul registro npm\./);
   // F35: phases in plan/ and sessions per phase also in projects installed with add. F58-06: the format is in the
   // check description and in the directors' text, the instructions point there.
   assert.match(client.getInstructions() ?? "", /Il lavoro va per fasi in plan\/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan\/ o audit\/\. Durante una fase passa ad agent il task_id dell'attività del backlog \(es\. F3-02\)\. Se plan\/ manca, proponi di crearlo leggendo il codice\./);
@@ -90,12 +83,12 @@ test("four read-only tools; eval writes only locally; rate_agent, share_usage an
   assert.doesNotMatch(text(specialist), resume);
 });
 
-test("server instructions within 4096 characters in both languages, with panel and ratings (F35-R1)", async () => {
+test("server instructions within 4096 characters in both languages, with the panel (F35-R1)", async () => {
   // Claude Code (2.1.330) truncates a stdio server's instructions at 4096 characters, unless CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH:
   // the number is not documented, it comes from the client's code. ponytail: if Claude Code changes it, update it here.
   const { it } = await import("./texts/it.ts");
   const { en } = await import("./texts/en.ts");
-  const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", panel: true, ratings: true };
+  const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", panel: true };
   for (const texts of [it, en]) assert.ok(texts.server.instructions(o).length <= 4096, texts.locale);
 });
 
@@ -120,48 +113,16 @@ test("eval: submit gives the evaluator's task; missing report or unknown agent o
   assert.match(text(other), /AISA-04, AISA-05/);
 });
 
-test("share_usage: without Claude Code files nothing to send; an unknown code is an error", async () => {
-  // The server cannot read the Claude Code folder (--permission only on the clone): no rows.
-  const preview = await client.callTool({ name: "share_usage", arguments: {} });
-  assert.notEqual(preview.isError, true);
-  assert.match(text(preview), /non c'è nulla da inviare/);
-  const unknown = await client.callTool({ name: "share_usage", arguments: { code: "00000000" } });
-  assert.equal(unknown.isError, true);
-  assert.match(text(unknown), /scaduto o già usato/);
-  assert.equal((await client.callTool({ name: "share_usage", arguments: { code: "NO" } })).isError, true);
-  // F61: the measurements of ~/.aigentrica/eval/, which the server cannot read here.
-  const measurements = await client.callTool({ name: "share_usage", arguments: { what: "measurements" } });
-  assert.notEqual(measurements.isError, true);
-  assert.match(text(measurements), /Nessuna misura di eval negli ultimi 12 mesi/);
-  assert.equal((await client.callTool({ name: "share_usage", arguments: { what: "everything" } })).isError, true);
+test("F120: the only outbound request of the package is the npm version check (update.ts)", () => {
+  const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
+  const calling = sources.filter((f) => /\bfetch\b|node:https?["']|\bnet\.connect\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")));
+  // panel.ts listens on 127.0.0.1 (node:http server), update.ts asks the npm registry.
+  assert.deepEqual(calling.sort(), ["panel.ts", "update.ts"]);
+  assert.ok(!/\bfetch\(/.test(readFileSync(join(import.meta.dirname, "panel.ts"), "utf8")), "the panel opens no connection");
+  for (const f of sources) assert.ok(!/https:\/\/aigentrica\.it\/api/.test(readFileSync(join(import.meta.dirname, f), "utf8")), f);
 });
 
-test("rate_agent: preview with code, then sending; without network a clear error and the work goes on", async () => {
-  // The server runs with --permission without --allow-net: the confirmation tries to send and the network is denied.
-  const preview = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", rating: 4, comment: "Utile." } });
-  assert.notEqual(preview.isError, true);
-  assert.match(text(preview), /^Anteprima della valutazione di AISA-02 · ALTAIR — Senior Software Architect, reparto AISA \(AI Software\):/);
-  assert.match(text(preview), /commento: Utile\./);
-  const code = /code "([0-9a-f]{8})"/.exec(text(preview))![1]!;
-  const wrong = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-03", code } });
-  assert.equal(wrong.isError, true);
-  const sent = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", code } });
-  assert.equal(sent.isError, true);
-  assert.match(text(sent), /non è raggiungibile/);
-  const used = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", code } });
-  assert.match(text(used), /scaduto o già usato/);
-  const noVote = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02" } });
-  assert.match(text(noVote), /Serve il voto/);
-  for (const rating of [0, 6, 2.5]) {
-    const bad = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", rating } });
-    assert.equal(bad.isError, true, String(rating));
-  }
-  const long = await client.callTool({ name: "rate_agent", arguments: { id: "aisa-02", rating: 3, comment: "x".repeat(1001) } });
-  assert.equal(long.isError, true);
-  assert.notEqual((await client.callTool({ name: "agent", arguments: { id: "aisa-02" } })).isError, true);
-});
-
-test("--no-ratings: no rate_agent, share_usage or submit_project, no rating or sending offer", async () => {
+test("--no-ratings (until 2.1.0) is still accepted and changes nothing", async () => {
   const quiet = new Client({ name: "test-senza-voti", version: "0" });
   await quiet.connect(
     new StdioClientTransport({
@@ -174,10 +135,7 @@ test("--no-ratings: no rate_agent, share_usage or submit_project, no rating or s
   try {
     const { tools } = await quiet.listTools();
     assert.deepEqual(tools.map((t) => t.name).sort(), ["agent", "check", "eval", "library", "list_agents"]);
-    assert.ok(!(quiet.getInstructions() ?? "").includes("rate_agent"));
-    assert.ok(!(quiet.getInstructions() ?? "").includes("share_usage"));
-    assert.deepEqual((await quiet.listPrompts()).prompts.slice(-1).map((p) => p.name), ["configure"], "without ratings no rate or project");
-    assert.ok(!text(await quiet.callTool({ name: "agent", arguments: { id: "aisa-02" } })).includes("rate_agent"));
+    assert.deepEqual((await quiet.listPrompts()).prompts.slice(-1).map((p) => p.name), ["configure"]);
   } finally {
     await quiet.close();
   }
@@ -272,7 +230,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "cases.ts", "check.ts", "client-config.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "project.ts", "ratings.ts", "share.ts", "showcase.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "cases.ts", "check.ts", "client-config.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "project.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "texts"));
     for (const file of ["index.ts", "it.ts", "en.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
     const catalogSrc = join(import.meta.dirname, "..", "..", "catalog", "src");
@@ -303,9 +261,9 @@ test("--agents: prompts and tools see only the team", async () => {
   await squad.connect(squadTransport);
   try {
     const { prompts } = await squad.listPrompts();
-    assert.equal(prompts.length, 14);
+    assert.equal(prompts.length, 12);
     assert.equal(prompts[0]!.name, "aisa-02-software");
-    assert.ok(prompts.slice(1, -3).every((p) => /^aiwda-\d{2}-design$/.test(p.name)));
+    assert.ok(prompts.slice(1, -1).every((p) => /^aiwda-\d{2}-design$/.test(p.name)));
     assert.match(squad.getInstructions() ?? "", /^AIgentrica: 11 agenti IA in 2 reparti \(AISA, AIWDA\)\./);
     const list = text(await squad.callTool({ name: "list_agents", arguments: {} }));
     assert.equal(list.match(/^- /gm)?.length, 11);

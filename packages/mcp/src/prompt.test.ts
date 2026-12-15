@@ -56,14 +56,8 @@ test("agentText: the agent introduces itself with code name, role and department
   assert.equal(introLine(findAgent(catalog, "AISA-02")!), "AISA-02 · ALTAIR — Senior Software Architect, reparto AISA (AI Software)");
 });
 
-test("agentText: the rating offer is there only with ratings on", () => {
-  const found = findAgent(catalog, "AIWDA-08")!;
-  assert.ok(!agentText(found).includes("rate_agent"));
-  const text = agentText(found, undefined, { ratings: true });
-  assert.match(text, /proponi all'utente di valutarti da 1 a 5 .*\(tool rate_agent, id AIWDA-08\), una volta sola in questa sessione/);
-  // At the end, even after the task (F23-03).
-  assert.ok(text.indexOf("rate_agent") > text.indexOf(`## Ruolo: ${found.agent.role}`));
-  assert.ok(agentText(found, "Rivedi il menu.", { ratings: true }).endsWith("una volta sola in questa sessione; se rifiuta, non insistere.\n"));
+test("agentText: no rating offer (F120: rate_agent removed)", () => {
+  assert.ok(!agentText(findAgent(catalog, "AIWDA-08")!, undefined, { report: true }).includes("rate_agent"));
 });
 
 test("promptName: lowercase id and short department name, one per agent", () => {
@@ -156,9 +150,9 @@ test("CHANGELOG.md and CHANGELOG.it.md: the first entry is VERSION, every entry 
 // 2026-11-19): the library index adds about 0.8 KB and about 60 bytes per card. Since 2026-12-09 it is 11 KB (#147, the
 // user's decision): AIWDA-01 had reached 10 231 bytes, mostly the common rules and the directors' text, not its role file.
 // Whoever exceeds it changes it with a decision.
-test("agentText: no agent exceeds 11 KB, with the rating offer and the library", () => {
+test("agentText: no agent exceeds 11 KB, with the report request and the library", () => {
   const big = selectSquad(catalog).flatMap((department) =>
-    department.agents.map((agent) => ({ id: agent.id, bytes: Buffer.byteLength(agentText({ department, agent }, undefined, { ratings: true })) })),
+    department.agents.map((agent) => ({ id: agent.id, bytes: Buffer.byteLength(agentText({ department, agent }, undefined, { report: true })) })),
   );
   assert.equal(big.length, 56);
   assert.deepEqual(big.filter((a) => a.bytes > 11_264), []);
@@ -187,12 +181,11 @@ test("modelAdvice: recommended model only for measured roles, in the agent text"
   ]);
 });
 
-test("report: with the panel the text asks for the report tool, before the rating", () => {
+test("report: with the panel the text asks for the report tool, at the end", () => {
   const qa = findAgent(catalog, "aisa-08")!;
   assert.doesNotMatch(agentText(qa), /tool report/);
-  const text = agentText(qa, "Prova", { report: true, ratings: true });
-  assert.match(text, /## Resoconto\n\n.*tool report \(id AISA-08\)/);
-  assert.ok(text.indexOf("## Resoconto") < text.indexOf("## Valutazione"));
+  const text = agentText(qa, "Prova", { report: true });
+  assert.match(text, /## Resoconto\n\n.*tool report \(id AISA-08\)[^\n]*\n$/);
 });
 
 test("hierarchy (F34-04): the director coordinates, the specialist reports to the director or, outside the team, to the user", () => {
@@ -253,7 +246,7 @@ test("cardText: source with level and dates, no URL, notice if expired", () => {
 test("agentSizes: the sum of the components is the text length, in Italian and in English", () => {
   const variants = [
     [undefined, {}],
-    ["Compito «è»", { ratings: true, report: true }],
+    ["Compito «è»", { report: true }],
     [undefined, { report: true }],
     ["Compito", { report: true, known: true }],
   ] as const;
@@ -285,7 +278,7 @@ test("known: regole e indice come riferimento, cornice, ruolo, compito e chiusur
       for (const department of selectSquad(loadCatalog(lang))) {
         for (const agent of department.agents) {
           const found = { department, agent };
-          const options = { report: true, ratings: true, date: "2026-11-25" };
+          const options = { report: true, date: "2026-11-25" };
           const full = agentText(found, "Compito", options);
           const known = agentText(found, "Compito", { ...options, known: true });
           const [fullSizes, knownSizes] = [agentSizes(found, "Compito", options), agentSizes(found, "Compito", { ...options, known: true })];

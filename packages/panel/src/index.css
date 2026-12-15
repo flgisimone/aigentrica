@@ -31,7 +31,8 @@
 
   /* Palette of the Stitch mockups (F85-08, decision «Design del pannello (F85)»): Material 3 roles on the shadcn names.
      Contrast of every text and control on the five surfaces in aigentrica-site,
-     audit/2026-12-05-movimento/evidenze/contrasto-stitch.txt. The website keeps its own palette. */
+     audit/2026-12-05-movimento/evidenze/contrasto-stitch.txt. Since F120-08 the website uses the same palette, dark and light
+     (aigentrica-site, src/app/globals.css): a change to the colours goes in both files. */
   --background: #11131b;
   --foreground: #e1e2ed;
   --card: #191b23;
@@ -91,7 +92,7 @@
 }
 
 /* Light theme (F76-13, F85-08): the light roles of Stitch, same names; ok, AISA and AIWDA darkened to stay AA on
-   --secondary (A11Y-F85-01). The website stays dark only. */
+   --secondary (A11Y-F85-01). The website has it too, following the operating system. */
 :root[data-theme="light"] {
   color-scheme: light;
 

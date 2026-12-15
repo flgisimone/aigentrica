@@ -11,7 +11,7 @@ const LABELS: Record<Component, string> = {
   role: "Ruolo",
   library: "Library",
   task: "Compito",
-  closing: "Report and rating",
+  closing: "Report",
 };
 
 /**
@@ -38,7 +38,7 @@ export function flowSizes(catalog: readonly SquadDepartment[], date: string) {
   const seen = new Set<string>();
   return FLOW.map((id) => {
     const found = findAgent(catalog, id)!;
-    // The server's default options with a client that has forms (Claude Code): panel on, rating in the form.
+    // The server's default options: panel on, so the report request at the end.
     const known = seen.has(found.department.code);
     const sizes = agentSizes(found, undefined, { report: true, date, known });
     const before = total(agentSizes(found, undefined, { report: true, date }));
@@ -48,7 +48,7 @@ export function flowSizes(catalog: readonly SquadDepartment[], date: string) {
   });
 }
 
-function instructions(catalog: readonly SquadDepartment[], panel: boolean, ratings: boolean): string {
+function instructions(catalog: readonly SquadDepartment[], panel: boolean): string {
   const all: Found[] = catalog.flatMap((department) => department.agents.map((agent) => ({ department, agent })));
   return T.server.instructions({
     agents: all.length,
@@ -57,7 +57,6 @@ function instructions(catalog: readonly SquadDepartment[], panel: boolean, ratin
     example: promptName(all[0]!),
     exampleId: all[0]!.agent.id,
     panel,
-    ratings,
   });
 }
 
@@ -66,12 +65,12 @@ function section(lang: Lang, date: string): string {
   const catalog = selectSquad(loadCatalog(lang));
   const out: string[] = [`## ${lang === "it" ? "Italiano" : "Inglese"}`];
 
-  // The heaviest case, like the 11 KB threshold (10 KB until #147): report and rating in the text, no task.
+  // The heaviest case, like the 11 KB threshold (10 KB until #147): report in the text, no task.
   const agents = catalog.flatMap((department) =>
-    department.agents.map((agent) => ({ department, agent, sizes: agentSizes({ department, agent }, undefined, { ratings: true, report: true, date }) })),
+    department.agents.map((agent) => ({ department, agent, sizes: agentSizes({ department, agent }, undefined, { report: true, date }) })),
   );
   out.push(
-    "### Per agent (bytes; report and rating included, without task)",
+    "### Per agent (bytes; report included, without task)",
     table(
       ["Agent", "Total", "~tokens", ...COMPONENTS.map((c) => LABELS[c])],
       agents.map(({ agent, sizes }) => [agent.id, total(sizes), tokens(total(sizes)), ...COMPONENTS.map((c) => sizes[c])]),
@@ -98,9 +97,9 @@ function section(lang: Lang, date: string): string {
   // The 0.13.0 instructions are no longer in the code: the number comes from the F40 baseline (it 2658, en 2590 bytes).
   const instr0 = lang === "it" ? 2658 : 2590;
   const list = Buffer.byteLength(agentList(catalog));
-  const instr = Buffer.byteLength(instructions(catalog, true, true));
+  const instr = Buffer.byteLength(instructions(catalog, true));
   out.push(
-    "### orchestration-newsletter flow (panel on, rating with the form, without task)",
+    "### orchestration-newsletter flow (panel on, without task)",
     table(
       ["Text", "Bytes", "~tokens", ...COMPONENTS.map((c) => LABELS[c]), "Repeated"],
       [
@@ -133,14 +132,14 @@ function section(lang: Lang, date: string): string {
     ),
   );
 
-  const chars = (panel: boolean, ratings: boolean) => instructions(catalog, panel, ratings).length;
+  const chars = (panel: boolean) => instructions(catalog, panel).length;
   out.push(
     "### Other server texts",
     table(
       ["Text", "Bytes", "~tokens", "Note"],
       [
-        ["Instructions, panel and ratings", instr, tokens(instr), `${chars(true, true)} characters out of 4096`],
-        ["Instructions, without panel or ratings", Buffer.byteLength(instructions(catalog, false, false)), tokens(Buffer.byteLength(instructions(catalog, false, false))), `${chars(false, false)} characters out of 4096`],
+        ["Instructions, with the panel", instr, tokens(instr), `${chars(true)} characters out of 4096`],
+        ["Instructions, without the panel", Buffer.byteLength(instructions(catalog, false)), tokens(Buffer.byteLength(instructions(catalog, false))), `${chars(false)} characters out of 4096`],
         ["list_agents, the whole catalogue", list, tokens(list), `${catalog.length} departments`],
         ...catalog.map((d) => {
           const bytes = Buffer.byteLength(agentList(catalog, d.code));

@@ -94,7 +94,6 @@ export function System() {
                 {state ? (state.history.on ? `${t.historyOnShort(state.history.days, state.history.sessions)} · ` : t.historyOffShort) : "—"}
                 {state?.history.on && <span className="font-mono">{state.history.path}</span>}
               </Row>
-              <Row label={t.ratingsLabel}>{state ? (state.rating ? t.ratingsOn : t.ratingsOffShort) : "—"}</Row>
               {state && (
                 <Row label={state.project.code ? t.planFolder : t.thisFolder}>
                   <span className="font-mono">{state.project.name}</span>

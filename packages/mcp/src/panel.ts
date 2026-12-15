@@ -16,8 +16,6 @@ import { readResults } from "./eval.ts";
 import { MAX_DAYS, MAX_SESSIONS, shownHistoryPath, type History } from "./history.ts";
 import { readAuditFinding, readDecisions, readFullPlan, readProject } from "./project.ts";
 import { VERSION } from "./prompt.ts";
-import { MAX_COMMENT, notice, type SendResult } from "./ratings.ts";
-import { evalShareNotice, shareNotice, type EvalSharePayload, type SharePayload, type ShareResult } from "./share.ts";
 import type { Scope } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
 import type { InstallKind } from "./update.ts";
@@ -80,24 +78,6 @@ export interface CatalogEntry {
   director: boolean;
   model: string;
   team: boolean;
-}
-
-/** Ratings as the panel sees them (F20): the MCP server passes them, the panel opens no connections by itself. */
-export interface PanelRatings {
-  isRated(agentId: string): boolean;
-  /** Sends a rating confirmed in the page. */
-  rate(input: RateInput): Promise<SendResult>;
-  /** Token totals (F27): fixes the rows and gives the code; the confirmation in the page sends them. */
-  previewShare(): Promise<{ code: string; payload: SharePayload; omitted: number }>;
-  previewEvalShare(): { code: string; payload: EvalSharePayload; omitted: number };
-  confirmShare(code: string): Promise<ShareResult>;
-}
-
-export interface RateInput {
-  agentId: string;
-  rating: number;
-  comment: string;
-  publish: boolean;
 }
 
 export interface Panel {
@@ -232,16 +212,6 @@ export function parseAnswer(question: QuestionInput, body: unknown): Answer | nu
   return { choices: picked, note: note.trim() };
 }
 
-/** Checks a rating from the page: agent among those used, integer score 1–5, short comment, boolean checkbox. */
-export function parseRate(used: ReadonlySet<string>, body: unknown): RateInput | null {
-  if (typeof body !== "object" || body === null) return null;
-  const { agentId, rating, comment = "", publish = false } = body as Record<string, unknown>;
-  if (typeof agentId !== "string" || !used.has(agentId)) return null;
-  if (typeof rating !== "number" || !Number.isInteger(rating) || rating < 1 || rating > 5) return null;
-  if (typeof comment !== "string" || comment.length > MAX_COMMENT || typeof publish !== "boolean") return null;
-  return { agentId, rating, comment: comment.trim(), publish };
-}
-
 /** Opens the URL in the default browser; if it fails (e.g. remote session) the URL stays in the tool's answer. */
 export function openBrowser(url: string): void {
   const [command, args] =
@@ -291,7 +261,6 @@ export interface PanelClient {
  */
 export async function startPanel(
   root: string,
-  ratings?: PanelRatings,
   update: () => string | undefined = () => undefined,
   subagents: () => Promise<SubagentRun[]> = async () => [],
   catalog: readonly CatalogEntry[] = [],
@@ -355,14 +324,12 @@ export async function startPanel(
       const list = (kind: string) => issues.filter((i) => i.kind === kind).map(formatIssue);
       const project = { ...(await readProject(root, sessionTask())), problems: list("error"), contradictions: list("contradiction") };
       const questions = [...pending.values()].map((p) => p.question);
-      const rated = ratings ? [...new Set(activity.map((a) => a.id))].filter((id) => ratings.isRated(id)) : [];
-      const rating = ratings ? { notice: notice(), maxComment: MAX_COMMENT, rated } : null;
       const runs = await subagents();
       // activity keeps the last calls to agent, never emptied: empty means no agent since the server started.
       const planAt = planChangedAt(root);
       const noAgent = activity.length === 0 && planAt > startedAt;
       // F46-04: the server version, for the page header.
-      return send(res, 200, JSON.stringify({ project, questions, answered, activity, subagents: runs, rating, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt }), "application/json; charset=utf-8");
+      return send(res, 200, JSON.stringify({ project, questions, answered, activity, subagents: runs, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt }), "application/json; charset=utf-8");
     }
     // F77-01: the catalogue for the directory, fixed while the server runs.
     if (req.method === "GET" && url.pathname === "/api/catalog") {
@@ -440,45 +407,6 @@ export async function startPanel(
       viewers.add(res);
       req.on("close", () => viewers.delete(res));
       return;
-    }
-    if (req.method === "POST" && url.pathname === "/api/rate" && ratings) {
-      if (req.headers.origin !== origin) return send(res, 403, T.panel.badOrigin);
-      if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-      let body: unknown;
-      try {
-        body = JSON.parse(await readBody(req));
-      } catch {
-        return send(res, 400, T.panel.badRequest);
-      }
-      const input = parseRate(new Set(activity.map((a) => a.id)), body);
-      if (!input) return send(res, 400, T.panel.badRating);
-      // Sending from the page is the user's confirmation: the page shows the notice next to the button.
-      const result = await ratings.rate(input);
-      changed();
-      return send(res, result.ok ? 200 : 502, JSON.stringify(result), "application/json; charset=utf-8");
-    }
-    // Token totals (F27): the preview fixes the rows in the server; the confirmation sends only the code, so exactly
-    // what the page showed is sent.
-    if (req.method === "POST" && (url.pathname === "/api/share/preview" || url.pathname === "/api/share") && ratings) {
-      if (req.headers.origin !== origin) return send(res, 403, T.panel.badOrigin);
-      if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-      let body: { code?: unknown; what?: unknown };
-      try {
-        body = JSON.parse(await readBody(req));
-      } catch {
-        return send(res, 400, T.panel.badRequest);
-      }
-      if (url.pathname === "/api/share/preview" && body?.what === "measurements") {
-        const { code, payload, omitted } = ratings.previewEvalShare();
-        return send(res, 200, JSON.stringify({ code, rows: payload.results, omitted, version: payload.mcpVersion, notice: evalShareNotice() }), "application/json; charset=utf-8");
-      }
-      if (url.pathname === "/api/share/preview") {
-        const { code, payload, omitted } = await ratings.previewShare();
-        return send(res, 200, JSON.stringify({ code, rows: payload.rows, omitted, version: payload.mcpVersion, notice: shareNotice() }), "application/json; charset=utf-8");
-      }
-      if (typeof body?.code !== "string" || !/^[0-9a-f]{8}$/.test(body.code)) return send(res, 400, T.panel.badCode);
-      const result = await ratings.confirmShare(body.code);
-      return send(res, result.ok ? 200 : 502, JSON.stringify(result), "application/json; charset=utf-8");
     }
     // F118-04: the writes, after the confirmation in the page; same defences as the other POSTs (SEC-CFG-01). The version
     // is the registry's, never the request's; the key is the only field and is never sent back (SEC-CFG-02, SEC-CFG-06).

@@ -7,19 +7,13 @@ import { toast } from "@/components/toaster";
 import { usePanel, type PanelData } from "@/hooks/use-panel";
 import { post } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { type Question, type SendResult } from "@/lib/model";
+import { type Question } from "@/lib/model";
 import { motionReduced } from "@/lib/prefs";
 import { parseHash, parseInspect, withInspect, type Inspect, type Route } from "@/lib/route";
 
 export interface AnswerDraft {
   choices: string[];
   note: string;
-}
-
-export interface RateDraft {
-  rating: number;
-  comment: string;
-  publish: boolean;
 }
 
 /** A question no longer pending: answered (with the text sent) or withdrawn by the session (with the note written). */
@@ -43,18 +37,10 @@ interface Ctx extends PanelData {
   closeInspect: () => void;
   paletteOpen: boolean;
   setPaletteOpen: (open: boolean) => void;
-  /** The «Share the token totals» Dialog of the top bar, also opened from the palette. */
-  shareOpen: boolean;
-  setShareOpen: (open: boolean) => void;
   answers: Record<string, AnswerDraft>;
   setAnswer: (id: string, draft: AnswerDraft) => void;
   sendAnswer: (question: Question) => Promise<string | null>;
   closed: Closed[];
-  rates: Record<string, RateDraft>;
-  setRate: (id: string, draft: RateDraft) => void;
-  /** The codes of the ratings sent from this page, to copy (F66-IA-05). */
-  codes: Record<string, string>;
-  sendRate: (agentId: string, codeName: string) => Promise<string | null>;
   /** Forms are disabled while the session is not connected (F66-UX-05). */
   offline: boolean;
 }
@@ -68,7 +54,6 @@ export function usePanelContext(): Ctx {
 }
 
 const EMPTY_ANSWER: AnswerDraft = { choices: [], note: "" };
-export const EMPTY_RATE: RateDraft = { rating: 0, comment: "", publish: false };
 export const answerOf = (ctx: Ctx, id: string) => ctx.answers[id] ?? EMPTY_ANSWER;
 
 export function PanelProvider({ children }: { children: ReactNode }) {
@@ -77,10 +62,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const [seenUntil, setSeenUntil] = useState(() => new Date().toISOString());
   const [attentionOpen, setAttentionOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [shareOpen, setShareOpen] = useState(false);
   const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
-  const [rates, setRates] = useState<Record<string, RateDraft>>({});
-  const [codes, setCodes] = useState<Record<string, string>>({});
   const [closed, setClosed] = useState<Closed[]>([]);
   const [known, setKnown] = useState<Question[] | null>(null);
 
@@ -137,18 +119,6 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     return null;
   };
 
-  const sendRate = async (agentId: string, codeName: string): Promise<string | null> => {
-    const draft = rates[agentId] ?? EMPTY_RATE;
-    if (draft.rating < 1) return t.pickScore;
-    const reply = await post("/api/rate", { agentId, rating: draft.rating, comment: draft.comment, publish: draft.publish });
-    const result = reply.json as SendResult | null;
-    if (!result?.ok) return result?.message ?? (reply.status === 0 ? t.noResponse : reply.text || t.badRating);
-    setCodes((c) => ({ ...c, [agentId]: result.usageId }));
-    toast(t.ratingSent(codeName));
-    void data.refresh();
-    return null;
-  };
-
   const value: Ctx = {
     ...data,
     route,
@@ -160,16 +130,10 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     closeInspect: () => location.replace(withInspect(route, null)),
     paletteOpen,
     setPaletteOpen,
-    shareOpen,
-    setShareOpen,
     answers,
     setAnswer: (id, draft) => setAnswers((a) => ({ ...a, [id]: draft })),
     sendAnswer,
     closed,
-    rates,
-    setRate: (id, draft) => setRates((r) => ({ ...r, [id]: draft })),
-    codes,
-    sendRate,
     offline: data.link !== "live",
   };
   return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>;

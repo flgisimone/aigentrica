@@ -3,13 +3,10 @@
 // library, which gives the department library cards; the source URLs stay in sources.json, never to the model).
 // With --agents (e.g. --agents aisa,aiwda-08) prompts and tools see only the team; without it, all agents.
 // It reads the agents/ files at startup and records no data. Since F29 it reads and, only after the form, writes the
-// configuration in ~/.aigentrica/config.json (config.ts): the choices without flags come from there; the rate and
-// configure commands are prompts and the configuration form appears at the first call if the file is missing. Two kinds
-// of connection: sending a rating (F20, ratings.ts) or, since F27, the token totals (share.ts), only after the user's
-// confirmation, and since F23 the version check on the npm registry at startup (update.ts). --no-ratings removes the
-// sending tools, the form and the reminders; --no-update-check the check.
-// Since F23 the server asks for the rating with the MCP elicitation form, if the client supports it: when another agent
-// is loaded (for the previous one) and after 30 minutes of use, once per agent.
+// configuration in ~/.aigentrica/config.json (config.ts): the choices without flags come from there; the configure
+// command is a prompt and the configuration form appears at the first call if the file is missing. Since F120 the only
+// connection is the version check on the npm registry at startup (update.ts, F23), off with --no-update-check: the
+// rating, token totals, measurements and project sending (F20, F27, F29, F61) were removed.
 // Since F29 it opens by default (before only with --panel, F14; --no-panel turns it off) the local panel on 127.0.0.1 (panel.ts), which reads plan/, audit/ and the git status
 // of the current folder and adds the open_panel and ask_user tools. Since F82 the panel's events (calls, reports,
 // questions and answers) also go to the local session history (history.ts), on by default, off with --no-history; only
@@ -24,8 +21,8 @@ import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
 import { clientWriter, runAsync } from "./client-config.ts";
 import { clientServers } from "./setup.ts";
-import { EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, readResultFiles, shareResults, startRun, submitRun } from "./eval.ts";
-import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir, type Department, type DepartmentCode } from "./catalog.ts";
+import { EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
+import { AGENTS_DIR, loadCatalog, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -34,12 +31,9 @@ import { authorise, beginReview, decideReview, DesignError, DEVICES, MAX_BRIEF_B
 import { canUseHistory, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
-import { agentList, agentSummary, agentText, cardText, codeName, findAgent, introLine, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
-import { createRatings, formMessage, MAX_COMMENT, parseForm, previewText, ratingForm, RATINGS_URL, REMINDER_AFTER_MS, type RatingInput, type Ratings } from "./ratings.ts";
-import { createShare, EVAL_SHARE_URL, evalPreviewText, SHARE_URL, sharePreviewText, type Share } from "./share.ts";
-import { createShowcase, parseProjectFields, projectForm, PROJECTS_URL, projectFormMessage, projectPreviewText, sentText, type Showcase } from "./showcase.ts";
+import { agentList, agentSummary, agentText, cardText, codeName, findAgent, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
-import { claudeProjectDir, readUsage, shareRows, subagentRuns, type Usage } from "./usage.ts";
+import { claudeProjectDir, subagentRuns } from "./usage.ts";
 import { fetchLatest, installKind, isNewer, REGISTRY_URL, updateMessage } from "./update.ts";
 
 // An error at startup stops the server with a single line on stderr, which the client shows in its logs. The message may
@@ -120,6 +114,7 @@ try {
       agents: { type: "string" },
       panel: { type: "boolean" },
       "no-panel": { type: "boolean" },
+      // ponytail: accepted and ignored since F120 (2.2.0), so a client configuration written before still starts; to remove at 3.0.
       "no-ratings": { type: "boolean" },
       "no-update-check": { type: "boolean" },
       "no-history": { type: "boolean" },
@@ -133,7 +128,6 @@ try {
   if (values.agents !== undefined) flags.agents = values.agents;
   if (values.panel) flags.panel = true;
   if (values["no-panel"]) flags.panel = false;
-  if (values["no-ratings"]) flags.ratings = false;
   if (values["no-update-check"]) flags.updateCheck = false;
   if (values["no-history"]) flags.history = false;
 } catch (error) {
@@ -169,7 +163,7 @@ if (configUsable) {
 }
 const settings: Config = { ...DEFAULTS, ...saved, ...flags };
 const spec = flags.agents ?? (settings.agents || undefined);
-const { panel: withPanel, ratings: withRatings, updateCheck: withUpdateCheck } = settings;
+const { panel: withPanel, updateCheck: withUpdateCheck } = settings;
 
 let catalog: SquadDepartment[];
 try {
@@ -180,46 +174,14 @@ try {
 const all = catalog.flatMap((department) => department.agents.map((agent) => ({ department, agent })));
 const codes = catalog.map((d) => d.code) as [DepartmentCode, ...DepartmentCode[]];
 
-// AIGENTRICA_RATINGS_URL and AIGENTRICA_REGISTRY_URL serve only the tests (fake endpoints) and apply only on 127.0.0.1:
-// a project's .mcp.json cannot divert the connections to another server. In use the fixed URLs remain.
+// AIGENTRICA_REGISTRY_URL serves only the tests (fake endpoint) and applies only on 127.0.0.1: a project's .mcp.json
+// cannot divert the connection to another server. In use the fixed URL remains.
 const local = (name: string, fixed: string) => {
   const url = process.env[name];
   return url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url) ? url : fixed;
 };
-const ratings: Ratings | undefined = withRatings ? createRatings({ version: VERSION, url: local("AIGENTRICA_RATINGS_URL", RATINGS_URL) }) : undefined;
-const share: Share | undefined = withRatings
-  ? createShare({ version: VERSION, url: local("AIGENTRICA_USAGE_URL", SHARE_URL), evalUrl: local("AIGENTRICA_EVAL_URL", EVAL_SHARE_URL) })
-  : undefined;
-const showcase: Showcase | undefined = withRatings ? createShowcase({ version: VERSION, url: local("AIGENTRICA_PROJECTS_URL", PROJECTS_URL) }) : undefined;
-// Departments and agents of the whole catalogue, not only of the team: a project may have used others.
-const known = { departments: new Set(full.map((d) => d.code)), agents: new Set(full.flatMap((d) => d.agents.map((a) => a.id))) };
-
-/**
- * The project's total rows, fixed in a draft with the code to send them (tool and panel). The folder is read only
- * here: with the Node permission model without read access to the project zero rows remain.
- */
-async function draftShare(share: Share) {
-  let records: Usage[] = [];
-  let agentIds = new Map<string, string>();
-  try {
-    records = (await readUsage(claudeProjectDir(realpathSync(process.cwd())))).records;
-    // Subagent names are the same in both languages (F59): one folder is enough.
-    agentIds = subagentIds(full, subagentsDir("en"));
-  } catch {
-    // Reading not allowed: nothing to send.
-  }
-  const { rows, omitted } = shareRows(records, agentIds, new Date().toISOString().slice(0, 10));
-  return { ...share.draft(rows), omitted };
-}
-
-/** The eval measurements of ~/.aigentrica/eval/ (F61), fixed in a draft like the totals. */
-function draftEvalShare(share: Share) {
-  const { rows, omitted } = shareResults(readResultFiles(), new Date().toISOString().slice(0, 10));
-  return { ...share.draftEval(rows), omitted };
-}
-
 // Sentences for the model queued after the answer of the next AIgentrica tool: the new version notice (once) and the
-// outcome of a rating form shown outside a call.
+// outcome of a configuration form shown by a prompt.
 const notes: string[] = [];
 let update: string | undefined;
 let latest: string | undefined;
@@ -240,13 +202,6 @@ const panelAllowed = !permission || (permission.has("net") && permission.has("ch
 let panel: Panel | undefined;
 if (withPanel && (panelAllowed || flags.panel)) {
   try {
-    const panelRatings = ratings && share && {
-      isRated: ratings.isRated,
-      rate: (input: RatingInput) => ratings.send(ratings.build(input)),
-      previewShare: () => draftShare(share),
-      previewEvalShare: () => draftEvalShare(share),
-      confirmShare: (code: string) => share.confirm(code),
-    };
     const root = realpathSync(process.cwd());
     const started = Date.now();
     const team = new Set(all.map(({ agent }) => agent.id));
@@ -268,7 +223,7 @@ if (withPanel && (panelAllowed || flags.panel)) {
     } catch {
       // Pruning failed (disk, permissions): the session goes on without history.
     }
-    panel = await startPanel(root, panelRatings, () => update, () => subagentRuns(claudeProjectDir(root), started), directory, history, {
+    panel = await startPanel(root, () => update, () => subagentRuns(claudeProjectDir(root), started), directory, history, {
       latest: () => latest,
       kind: installKind(import.meta.filename),
       servers: () => clientServers(homedir(), process.cwd()),
@@ -280,20 +235,9 @@ if (withPanel && (panelAllowed || flags.panel)) {
   }
 }
 
-let current: string | undefined;
 
-/**
- * An agent was loaded: it records it in the panel (id, code name, role, department and the start of the task) and, if
- * another one was in use before, asks for that one's rating, as it has finished. Returns the form's outcome.
- */
-async function used({ department, agent }: Found, task: string | undefined, taskId?: string): Promise<string | undefined> {
-  const previous = current;
-  current = agent.id;
-  if (ratings && !ratings.isRated(agent.id) && canAsk()) {
-    // The 30-minute timer (unref: it does not keep the process alive). Only at the agent's first load.
-    if (!timers.has(agent.id)) timers.set(agent.id, setTimeout(() => void askLater(agent.id), REMINDER_AFTER_MS).unref());
-  }
-  ratings?.loaded(agent.id);
+/** An agent was loaded: it records it in the panel (id, code name, role, department and the start of the task). */
+function used({ department, agent }: Found, task: string | undefined, taskId?: string): void {
   panel?.record({
     id: agent.id,
     codeName: codeName(agent),
@@ -304,17 +248,8 @@ async function used({ department, agent }: Found, task: string | undefined, task
     task: (task ?? "").trim(),
     ...(taskId ? { taskId: taskId.toUpperCase() } : {}),
   });
-  if (!previous || previous === agent.id) return undefined;
-  try {
-    return await askRating(previous);
-  } catch {
-    // The client did not show the form (error or timeout): the agent loads anyway, the reminder stays.
-    ratings?.unclaimAsk(previous);
-    return undefined;
-  }
 }
 
-const timers = new Map<string, NodeJS.Timeout>();
 const FORM_TIMEOUT_MS = 5 * 60_000;
 
 // A client may declare forms and close them without showing them: Claude Code's VS Code extension runs in «print
@@ -323,7 +258,7 @@ const FORM_TIMEOUT_MS = 5 * 60_000;
 const UNSEEN_MS = 300;
 let formsShown = true;
 
-/** Does the client show forms (MCP elicitation)? Without them, the F20 flow stays: rate_agent offered by the model. */
+/** Does the client show forms (MCP elicitation)? Without them, configure explains how to edit the file. */
 function canAsk(): boolean {
   return formsShown && Boolean(server.server.getClientCapabilities()?.elicitation?.form);
 }
@@ -337,36 +272,6 @@ async function elicit(params: Parameters<typeof server.server.elicitInput>[0]) {
     throw new Error("form closed by the client without showing it");
   }
   return result;
-}
-
-/**
- * Shows the rating form for an agent, once; returns the sentence for the model with the outcome. With `asked` (the
- * rate command) it shows it also for an agent not loaded or for which it already appeared.
- */
-async function askRating(agentId: string, asked = false): Promise<string | undefined> {
-  const found = findAgent(catalog, agentId);
-  if (!ratings || !found || !canAsk()) return undefined;
-  if (asked) {
-    ratings.loaded(agentId);
-    ratings.claimAsk(agentId);
-  } else if (!ratings.claimAsk(agentId)) return undefined;
-  const name = codeName(found.agent);
-  const result = await elicit({ message: formMessage(introLine(found)), requestedSchema: ratingForm() });
-  if (result.action !== "accept") return undefined;
-  const input = parseForm(agentId, result.content);
-  if (!input) return T.server.ratingInvalid(name);
-  const sent = await ratings.send(ratings.build(input));
-  return sent.ok ? T.server.ratingSent(name, sent.usageId) : T.server.ratingFailed(name, sent.message);
-}
-
-/** The 30-minute form, outside a call. If the client does not accept it, the queued reminder stays (remind). */
-async function askLater(agentId: string) {
-  try {
-    const note = await askRating(agentId);
-    if (note) notes.push(note);
-  } catch {
-    ratings?.unclaimAsk(agentId);
-  }
 }
 
 // The configuration form at the first call of the session: only if the file is missing (or invalid), if it can be saved
@@ -433,7 +338,6 @@ const server = new McpServer(
       example: promptName(all[0]!),
       exampleId: all[0]!.agent.id,
       panel: Boolean(panel),
-      ratings: Boolean(ratings),
       code: codeAtStart(),
     }),
   },
@@ -457,24 +361,15 @@ function showPanelOnce(): void {
   if (!panel.hasViewers()) openBrowser(panel.url);
 }
 
-/**
- * Queued after a tool's answer: the pending sentences (new version, outcome of a form) and the F20 reminder (agents in
- * use for 30 minutes and not rated, once per agent) for clients without forms.
- */
+/** Queued after a tool's answer: the pending sentences (new version, outcome of a form). */
 function remind<T extends ToolResult>(result: T, ...extra: (string | undefined)[]): T {
   showPanelOnce();
   const lines = [...extra.filter((line) => line !== undefined), ...notes.splice(0)];
-  const due = ratings?.due() ?? [];
-  if (due.length > 0) {
-    const names = due.map((id) => findAgent(catalog, id)).filter((f) => f !== undefined).map((f) => codeName(f.agent));
-    lines.push(T.server.reminder(names));
-  }
   if (lines.length === 0) return result;
   return { ...result, content: [...result.content, ...lines.map((text) => ({ type: "text" as const, text }))] };
 }
 
-/** The rating offer in the agent text serves only clients without forms. */
-const textOptions = () => ({ ratings: Boolean(ratings) && !canAsk(), report: Boolean(panel) });
+const textOptions = () => ({ report: Boolean(panel) });
 
 // F41-01: the departments for which this session already received whole common rules and library index. A stdio
 // server lives as long as the session; subagents and contexts after /compact ask for them with full_rules.
@@ -494,7 +389,9 @@ for (const found of all) {
     { title, description: agentSummary(found), argsSchema: { task: TASK } },
     async ({ task }) => {
       // A prompt has no tool answer: the forms' outcome goes to the next one.
-      for (const note of [await firstCall(), await used(found, task)]) if (note) notes.push(note);
+      const note = await firstCall();
+      if (note) notes.push(note);
+      used(found, task);
       return {
         description: title,
         // A prompt is invoked by hand, one at a time: always the whole text (F41).
@@ -504,104 +401,8 @@ for (const found of all) {
   );
 }
 
-/** The answer of a command (rate, project, configure): a message for the model. */
+/** The answer of the configure command: a message for the model. */
 const said = (title: string, text: string) => ({ description: title, messages: [{ role: "user" as const, content: { type: "text" as const, text } }] });
-
-if (ratings) {
-  const t = T.server.rate;
-  server.registerPrompt(
-    "rate",
-    {
-      title: t.title,
-      description: t.description,
-      argsSchema: { agent: z.string().max(20).optional().describe(t.agent) },
-    },
-    async ({ agent }) => {
-      const id = agent?.trim() || current;
-      if (!id) return said(t.title, t.noneUsed);
-      const found = ID.test(id) ? findAgent(catalog, id) : undefined;
-      if (!found) return said(t.title, t.notInSquad);
-      const name = codeName(found.agent);
-      if (ratings.isRated(found.agent.id)) return said(t.title, t.alreadyRated(name));
-      const manual = t.manual(name, found.agent.id);
-      if (!canAsk()) return said(t.title, manual);
-      try {
-        const note = await askRating(found.agent.id, true);
-        return said(t.title, note ?? t.closed(name));
-      } catch {
-        ratings.unclaimAsk(found.agent.id);
-        return said(t.title, manual);
-      }
-    },
-  );
-}
-
-if (showcase) registerShowcase(showcase);
-
-/** The project command and the submit_project tool (F29-08): submit a project without a GitHub account, or withdraw it. */
-function registerShowcase(showcase: Showcase) {
-  const t = T.server.project;
-  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  server.registerPrompt(
-    "project",
-    {
-      title: t.title,
-      description: t.description,
-      argsSchema: { remove: z.string().max(40).optional().describe(t.remove) },
-    },
-    async ({ remove }) => {
-      if (remove !== undefined) {
-        if (!UUID.test(remove.trim())) return said(t.title, t.badCode);
-        const result = await showcase.withdraw(remove.trim().toLowerCase());
-        return said(t.title, result.ok ? t.withdrawn : t.tellUser(result.message));
-      }
-      if (!canAsk()) return said(t.title, t.manual);
-      let result;
-      try {
-        result = await elicit({ message: projectFormMessage(), requestedSchema: projectForm() });
-      } catch {
-        return said(t.title, t.manual);
-      }
-      if (result.action !== "accept") return said(t.title, t.closed);
-      const fields = parseProjectFields(result.content ?? {}, known);
-      if (typeof fields === "string") return said(t.title, t.badFields(fields));
-      const sent = await showcase.send(showcase.build(fields));
-      return said(t.title, sent.ok ? sentText(fields.name, sent.code) : t.failed(sent.message));
-    },
-  );
-
-  const u = T.server.submit;
-  server.registerTool(
-    "submit_project",
-    {
-      title: u.title,
-      description: u.description,
-      inputSchema: {
-        name: z.string().max(200).optional().describe(u.name),
-        url: z.string().max(300).optional().describe(u.url),
-        description: z.string().max(1000).optional().describe(u.projectDescription),
-        departments: z.string().max(100).optional().describe(u.departments),
-        agents: z.string().max(200).optional().describe(u.agents),
-        author: z.string().max(100).optional().describe(u.author),
-        consent: z.boolean().optional().describe(u.consent),
-        license: z.boolean().optional().describe(u.license),
-        code: z.string().regex(/^[0-9a-f]{8}$/).optional().describe(u.code),
-      },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    },
-    async ({ code, ...input }) => {
-      if (code) {
-        const result = await showcase.confirm(code);
-        if (!result.ok) return { isError: true, content: [{ type: "text", text: result.message }] };
-        return { content: [{ type: "text", text: sentText(result.name, result.code) }] };
-      }
-      const fields = parseProjectFields(input, known);
-      if (typeof fields === "string") return { isError: true, content: [{ type: "text", text: u.invalid(fields) }] };
-      const draft = showcase.draft(fields);
-      return { content: [{ type: "text", text: projectPreviewText(draft.code, draft.payload) }] };
-    },
-  );
-}
 
 {
   const t = T.server.configure;
@@ -649,8 +450,8 @@ server.registerTool(
     const found = findAgent(catalog, id);
     if (!found) return { isError: true, content: [{ type: "text", text: T.server.agent.notFound }] };
     const setup = await firstCall();
-    const note = await used(found, task, task_id);
-    return remind({ content: [{ type: "text", text: agentText(found, task, agentOptions(found, full_rules ?? false)) }] }, setup, note);
+    used(found, task, task_id);
+    return remind({ content: [{ type: "text", text: agentText(found, task, agentOptions(found, full_rules ?? false)) }] }, setup);
   },
 );
 
@@ -750,69 +551,6 @@ server.registerTool(
     }
   },
 );
-
-if (ratings) registerRatingTool(ratings);
-if (share) registerShareTool(share);
-
-function registerShareTool(share: Share) {
-  server.registerTool(
-    "share_usage",
-    {
-      title: T.server.share.title,
-      description: T.server.share.description,
-      inputSchema: {
-        code: z.string().regex(/^[0-9a-f]{8}$/).optional().describe(T.server.share.code),
-        what: z.enum(["totals", "measurements"]).optional().describe(T.server.share.what),
-      },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-    },
-    async ({ code, what }) => {
-      if (code) {
-        const result = await share.confirm(code);
-        if (!result.ok) return { isError: true, content: [{ type: "text", text: result.message }] };
-        return { content: [{ type: "text", text: (result.kind === "totals" ? T.server.share.sent : T.server.share.sentEval)(result.rows) }] };
-      }
-      if (what === "measurements") {
-        const draft = draftEvalShare(share);
-        return { content: [{ type: "text", text: evalPreviewText(draft.code, draft.payload, draft.omitted) }] };
-      }
-      const draft = await draftShare(share);
-      return { content: [{ type: "text", text: sharePreviewText(draft.code, draft.payload, draft.omitted) }] };
-    },
-  );
-}
-
-function registerRatingTool(ratings: Ratings) {
-  server.registerTool(
-    "rate_agent",
-    {
-      title: T.server.rateAgent.title,
-      description: T.server.rateAgent.description,
-      inputSchema: {
-        id: AGENT_ID,
-        rating: z.number().int().min(1).max(5).optional().describe(T.server.rateAgent.rating),
-        comment: z.string().max(MAX_COMMENT).optional().describe(T.server.rateAgent.comment),
-        publish: z.boolean().optional().describe(T.server.rateAgent.publish),
-        code: z.string().regex(/^[0-9a-f]{8}$/).optional().describe(T.server.rateAgent.code),
-      },
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
-    },
-    async ({ id, rating, comment, publish, code }) => {
-      const found = findAgent(catalog, id);
-      const fail = (text: string): ToolResult => ({ isError: true, content: [{ type: "text", text }] });
-      if (!found) return fail(T.server.agent.notFound);
-      if (ratings.isRated(found.agent.id)) return fail(T.server.rateAgent.alreadyRated(codeName(found.agent)));
-      if (code) {
-        const result = await ratings.confirm(code, found.agent.id);
-        if (!result.ok) return fail(result.message);
-        return { content: [{ type: "text", text: T.server.rateAgent.sent(codeName(found.agent), result.usageId) }] };
-      }
-      if (rating === undefined) return fail(T.server.rateAgent.needRating);
-      const draft = ratings.draft({ agentId: found.agent.id, rating, comment, publish });
-      return { content: [{ type: "text", text: previewText(introLine(found), draft.code, draft.rating) }] };
-    },
-  );
-}
 
 if (panel) registerPanelTools(panel);
 

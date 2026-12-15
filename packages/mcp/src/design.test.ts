@@ -11,6 +11,9 @@ import {
   briefColours,
   decideReview,
   DesignError,
+  ignoreStitch,
+  importable,
+  offPlanId,
   listDesigns,
   NOTICE_VERSION,
   readDesign,
@@ -370,4 +373,27 @@ test("F121-06: the authorisation names the approved revisions with warnings and 
   }
   const revisions = readyToAuthorise(root, "shop");
   assert.deepEqual(authoriseNotes(readDesign(root, "shop")!, revisions), { warned: ["home"], offPlan: ["promo"] });
+});
+
+test("F121-07: import offers only the Stitch screens neither stored nor discarded; off-plan ids from the title", () => {
+  const root = fresh();
+  saveBrief(root, "shop", "Shop", "# Brief\n");
+  recordNotice(root, "shop", true);
+  storeRevision(root, "shop", { screen: "home", html: html("x"), source: "stitch", stitchScreen: "s1" });
+  ignoreStitch(root, "shop", ["s2"]);
+  ignoreStitch(root, "shop", ["s2", "s3"]);
+  const design = readDesign(root, "shop")!;
+  assert.deepEqual(design.ignored, ["s2", "s3"]);
+  const list = [
+    { id: "s1", title: "Home" },
+    { id: "s2", title: "Promo" },
+    { id: "s4", title: "Order summary" },
+    { id: "s4", title: "Order summary" },
+    { id: "s5", title: "Home" },
+  ];
+  assert.deepEqual(importable(design, list).map((s) => s.id), ["s4", "s5"]);
+  const taken = new Set(["home", "home-2"]);
+  assert.equal(offPlanId("Order summary", taken), "order-summary");
+  assert.equal(offPlanId("Home", taken), "home-3");
+  assert.equal(offPlanId("¿?", new Set()), "home");
 });

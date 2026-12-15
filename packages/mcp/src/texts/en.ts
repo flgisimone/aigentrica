@@ -494,9 +494,9 @@ export const en: Texts = {
   design: {
     title: "Design Studio: briefs, screens and approvals",
     description:
-      "Stores the Design Studio's work in design/<project>/ of the project folder (next to plan/), versioned in git. Actions: brief (writes brief.md with AIBPD's Product Brief and AIWDA's Design Brief, or one section of it with section; creates the project), screens (reads the «## Screens» tables of plan/, writes the planned screens in design.json and one prompt per screen in brief.md › Screens; run it again when the plan changes), notice (shows the user the notice about Stitch and records the answer: it comes before the project's first call to Stitch), store (stores a screen's HTML as a new revision, never overwritten, from path (preferred: download Stitch's HTML to a file without reading it) or html; source stitch only after the notice was accepted; with a list of screens from the plan, an id outside it only with extra), review (asks the user to approve, ask for changes or reject a screen's last revision), authorise (asks the user, separately, to authorise the implementation with AISA: only with an approved revision for every screen). The server asks the questions, in the panel: the outcome is the user's answer. " +
+      "Stores the Design Studio's work in design/<project>/ of the project folder (next to plan/), versioned in git. Actions: brief (writes brief.md with AIBPD's Product Brief and AIWDA's Design Brief, or one section of it with section; creates the project), screens (reads the «## Screens» tables of plan/, writes the planned screens in design.json and one prompt per screen in brief.md › Screens; run it again when the plan changes), notice (shows the user the notice about Stitch and records the answer: it comes before the project's first call to Stitch), store (stores a screen's HTML as a new revision, never overwritten, from path (preferred: download Stitch's HTML to a file without reading it) or html; source stitch only after the notice was accepted; with a list of screens from the plan, an id outside it only with extra), review (asks the user to approve, ask for changes or reject a screen's last revision), authorise (asks the user, separately, to authorise the implementation with AISA: only with an approved revision for every screen), import (with Stitch's list_screens: asks the user, in the panel, where each screen not yet stored goes). The server asks the questions, in the panel: the outcome is the user's answer. " +
       "Stitch is an MCP server of your client: AIgentrica does not call it. Sample data only in prompts and screens, never real names, emails, numbers, code or texts; do not use Stitch's feedback. How to write the prompts and review the screens: card stitch-prompt-review of AIWDA's library.",
-    action: "brief, screens, notice, store, review or authorise.",
+    action: "brief, screens, notice, store, review, authorise or import.",
     project: "Id of the design project: lower case, digits and hyphens (e.g. checkout).",
     name: "brief: name of the project; store: name of the screen.",
     text: "brief: the whole text of brief.md (Markdown), or of the section only, with section.",
@@ -508,6 +508,7 @@ export const en: Texts = {
     extra: "store: why a screen outside the plan's list is stored; without it, such a screen is refused.",
     source: "store: stitch or model.",
     stitchScreen: "store: the screen's id in Stitch, to edit it again.",
+    importScreens: "import: Stitch's screens from list_screens, with id and title.",
     missing: (field: string) => `${field} is missing for this action.`,
     noChannel: "AIgentrica's panel is not open: the Design Studio's approvals are asked there. Open it with open_panel and try again.",
     noAnswer: "The user did not answer: nothing was recorded.",
@@ -575,6 +576,21 @@ export const en: Texts = {
       }`,
     moreWarnings: (n: number) => `…and ${n} more.`,
     warningType: { iban: "IBAN", card: "card number", "tax-code": "tax code", vat: "VAT number", email: "email", phone: "phone", colour: "colour" } as Record<string, string>,
+    import: {
+      header: (k: number, n: number) => `Import from Stitch (${k} of ${n})`,
+      question: (title: string, id: string) => `The Stitch screen «${title}» (${id}) is not in the Design Studio yet. Which screen of the plan is it? You can see it in Stitch.`,
+      offPlan: "Off plan",
+      offPlanDescription: "Stored with the reason you write in the note.",
+      discard: "Discard",
+      discardDescription: "Not imported and not asked again.",
+      noteNeeded: "Write the reason in the note to store it off plan.",
+      steps: (lines: string) => `To import: download each screen's HTML to a file, without reading it, then store with path and stitch_screen:\n${lines}`,
+      line: (stitch: string, screen: string, reason?: string) => `- ${stitch} → ${screen}${reason ? `, extra «${reason}»` : ""}`,
+      discarded: (n: number) => `Discarded: ${n}.`,
+      pending: (list: string) => `Off plan without a reason, left pending: ${list}. Run import again to decide.`,
+      stopped: "The user did not answer: the other screens were not recorded. Run import again.",
+      nothing: "Nothing new to import: every Stitch screen is already stored or discarded.",
+    },
     decided: { approved: "Revision approved.", changes: "The user asks for changes: make a new revision.", rejected: "Revision rejected." } as Record<string, string>,
     note: (text: string) => `The user's note: ${text}`,
     authorised: (list: string) => `Implementation authorised on the revisions ${list}. Now AISA, with these revisions as the reference.`,

@@ -14,6 +14,8 @@ import { MAX_WARNINGS, SAMPLE_TYPES, sampleWarnings, type SampleWarning } from "
 /** The version of the notice text (F108-03): a new text asks for the acknowledgment again (F108-PRIV-01). */
 export const NOTICE_VERSION = 1;
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
+/** A screen's id in Stitch. */
+export const STITCH_ID = /^[\w-]{1,200}$/;
 /** The same limit as every file read in the project (project.ts). */
 export const MAX_HTML_BYTES = 1_000_000;
 export const MAX_BRIEF_BYTES = 100_000;
@@ -32,7 +34,7 @@ const REVISION = z.strictObject({
   createdAt: ISO,
   source: z.enum(SOURCES),
   /** The screen's id in Stitch, to edit it again; never a URL. */
-  stitchScreen: z.string().regex(/^[\w-]{1,200}$/).optional(),
+  stitchScreen: z.string().regex(STITCH_ID).optional(),
   state: z.enum(STATES),
   reason: TEXT(2000).optional(),
   decidedAt: ISO.optional(),
@@ -86,6 +88,11 @@ export const DESIGN_SCHEMA = z
       .refine((list) => new Set(list.map((p) => p.id)).size === list.length)
       .optional(),
     screens: z.record(z.string().regex(SLUG), SCREEN),
+    /** The Stitch screens the user discarded at an import (F121-07): never asked again. */
+    ignored: z
+      .array(z.string().regex(STITCH_ID))
+      .refine((list) => new Set(list).size === list.length)
+      .optional(),
     /** The authorisation to implement (F108-UX-02), separate from the approvals: the approved revision of each screen. */
     implementation: z.strictObject({ authorisedAt: ISO, revisions: z.record(z.string().regex(SLUG), z.number().int().min(1)) }).optional(),
   })
@@ -397,6 +404,37 @@ function readHtmlFile(root: string, path: string): Buffer {
   } finally {
     closeSync(fd);
   }
+}
+
+/**
+ * F121-07: the Stitch screens of `list_screens` not yet in the Design Studio: neither stored (a revision's stitchScreen)
+ * nor discarded, without repeats, in Stitch's order.
+ */
+export function importable(design: Design, screens: { id: string; title: string }[]): { id: string; title: string }[] {
+  const known = new Set([...(design.ignored ?? []), ...Object.values(design.screens).flatMap((s) => s.revisions.flatMap((r) => (r.stitchScreen ? [r.stitchScreen] : [])))]);
+  const found: { id: string; title: string }[] = [];
+  for (const s of screens) {
+    if (known.has(s.id)) continue;
+    known.add(s.id);
+    found.push(s);
+  }
+  return found;
+}
+
+/** F121-07: the id of a screen stored off plan, from its Stitch title as for routes, not one already taken. */
+export function offPlanId(title: string, taken: Set<string>): string {
+  const base = routeId(title);
+  let id = base;
+  for (let k = 2; taken.has(id); k++) id = `${base.slice(0, 60).replace(/-+$/, "")}-${k}`;
+  return id;
+}
+
+/** F121-07: the Stitch screens the user discarded, added to `ignored`. */
+export function ignoreStitch(root: string, project: string, ids: string[]): Design {
+  const design = existing(root, project);
+  design.ignored = [...new Set([...(design.ignored ?? []), ...ids])];
+  writeDesign(root, project, design);
+  return design;
 }
 
 /** The planned screens still without a revision: the ids store suggests when it refuses one off the list. */

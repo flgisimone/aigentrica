@@ -27,7 +27,7 @@ import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, mi
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { authorise, authoriseNotes, beginReview, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
+import { authorise, authoriseNotes, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
 import { canUseHistory, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
@@ -681,7 +681,7 @@ function registerDesign(panel: Panel, wait: number) {
       title: d.title,
       description: d.description,
       inputSchema: {
-        action: z.enum(["brief", "screens", "notice", "store", "review", "authorise"]).describe(d.action),
+        action: z.enum(["brief", "screens", "notice", "store", "review", "authorise", "import"]).describe(d.action),
         project: z.string().regex(SLUG).describe(d.project),
         name: z.string().max(120).optional().describe(d.name),
         text: z.string().max(MAX_BRIEF_BYTES).optional().describe(d.text),
@@ -692,11 +692,16 @@ function registerDesign(panel: Panel, wait: number) {
         path: z.string().min(1).max(1000).optional().describe(d.path),
         extra: z.string().max(500).optional().describe(d.extra),
         source: z.enum(SOURCES).optional().describe(d.source),
-        stitch_screen: z.string().regex(/^[\w-]{1,200}$/).optional().describe(d.stitchScreen),
+        stitch_screen: z.string().regex(STITCH_ID).optional().describe(d.stitchScreen),
+        screens: z
+          .array(z.strictObject({ id: z.string().regex(STITCH_ID), title: z.string().max(200) }))
+          .max(200)
+          .optional()
+          .describe(d.importScreens),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ action, project, name, text: brief, section, screen, device, html, path, extra: reason, source, stitch_screen }, extra) => {
+    async ({ action, project, name, text: brief, section, screen, device, html, path, extra: reason, source, stitch_screen, screens: stitchScreens }, extra) => {
       try {
         const root = realpathSync(process.cwd());
         if (action === "brief") {
@@ -776,6 +781,59 @@ function registerDesign(panel: Panel, wait: number) {
           if (!answer) return text(d.noAnswer);
           decideReview(root, project, screen, n, answer.value, answer.note);
           return remind(text([d.decided[answer.value], answer.note ? d.note(answer.note) : ""].filter(Boolean).join("\n")));
+        }
+        if (action === "import") {
+          if (!stitchScreens) return text(d.missing("screens"), true);
+          const design = readDesign(root, project);
+          if (!design) throw new DesignError("no-project", project);
+          if (design.stitch === false) throw new DesignError("without-stitch", project);
+          if (!noticeAccepted(design)) throw new DesignError("no-notice", project);
+          const todo = importable(design, stitchScreens);
+          const i = d.import;
+          if (!todo.length) return remind(text(i.nothing));
+          // The plan's screens still without a revision; one picked in this sequence is not offered again.
+          // `ponytail:` without tables in the plan the only choices are off plan and discard; a plain «import» if asked.
+          const free = (design.planned ?? []).filter((p) => !design.screens[p.id]?.revisions.length);
+          const taken = new Set([...(design.planned ?? []).map((p) => p.id), ...Object.keys(design.screens)]);
+          const chosen: { stitch: string; screen: string; reason?: string }[] = [];
+          const discarded: string[] = [];
+          const pending: string[] = [];
+          let stopped = false;
+          // ":" is not in a slug: these values never match a screen's id.
+          const OFF = ":off";
+          const DISCARD = ":discard";
+          for (const [k, s] of todo.entries()) {
+            const options = [
+              ...free.filter((p) => !chosen.some((c) => c.screen === p.id)).map((p) => ({ label: p.id, description: `${p.route} · ${p.device}`, value: p.id })),
+              { label: i.offPlan, description: i.offPlanDescription, value: OFF },
+              { label: i.discard, description: i.discardDescription, value: DISCARD },
+            ];
+            const header = i.header(k + 1, todo.length);
+            const question = i.question(s.title, s.id);
+            let answer = await choose(header, question, options, extra.signal);
+            // Off plan without a reason: asked once more, then left pending.
+            if (answer?.value === OFF && !answer.note) answer = await choose(header, `${question}\n\n${i.noteNeeded}`, options, extra.signal);
+            if (!answer) {
+              stopped = true;
+              break;
+            }
+            if (answer.value === DISCARD) discarded.push(s.id);
+            else if (answer.value !== OFF) chosen.push({ stitch: s.id, screen: answer.value });
+            else if (!answer.note) pending.push(s.id);
+            else {
+              const id = offPlanId(s.title, taken);
+              taken.add(id);
+              chosen.push({ stitch: s.id, screen: id, reason: answer.note.slice(0, 500) });
+            }
+          }
+          if (discarded.length) ignoreStitch(root, project, discarded);
+          const lines = [
+            chosen.length ? i.steps(chosen.map((c) => i.line(c.stitch, c.screen, c.reason)).join("\n")) : "",
+            discarded.length ? i.discarded(discarded.length) : "",
+            pending.length ? i.pending(pending.join(", ")) : "",
+            stopped ? i.stopped : "",
+          ];
+          return remind(text(lines.filter(Boolean).join("\n")));
         }
         const revisions = readyToAuthorise(root, project);
         const list = Object.entries(revisions).map(([key, n]) => `${key} ${n}`).join(", ");

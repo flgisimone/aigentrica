@@ -499,9 +499,9 @@ export const it = {
   design: {
     title: "Design Studio: brief, schermate e approvazioni",
     description:
-      "Archivia il lavoro del Design Studio in design/<progetto>/ della cartella del progetto (accanto a plan/), versionato in git. Azioni: brief (scrive brief.md con Product Brief di AIBPD e Design Brief di AIWDA, o una sua sezione con section; crea il progetto), screens (legge le tabelle «## Schermate» di plan/, scrive le schermate del piano in design.json e un prompt per schermata in brief.md › Schermate; rilancialo quando il piano cambia), notice (mostra all'utente l'avviso su Stitch e registra la risposta: va fatta prima della prima chiamata a Stitch del progetto), store (archivia l'HTML di una schermata come nuova revisione, mai sovrascritta, da path (da preferire: scarica l'HTML di Stitch in un file senza leggerlo) o da html; source stitch solo dopo l'avviso accettato; con un elenco di schermate dal piano, un id fuori elenco solo con extra), review (chiede all'utente di approvare, chiedere modifiche o rifiutare l'ultima revisione di una schermata), authorise (chiede all'utente, separatamente, di autorizzare l'implementazione con AISA: solo con una revisione approvata per ogni schermata). Le domande le fa il server, nel pannello: l'esito è la risposta dell'utente. " +
+      "Archivia il lavoro del Design Studio in design/<progetto>/ della cartella del progetto (accanto a plan/), versionato in git. Azioni: brief (scrive brief.md con Product Brief di AIBPD e Design Brief di AIWDA, o una sua sezione con section; crea il progetto), screens (legge le tabelle «## Schermate» di plan/, scrive le schermate del piano in design.json e un prompt per schermata in brief.md › Schermate; rilancialo quando il piano cambia), notice (mostra all'utente l'avviso su Stitch e registra la risposta: va fatta prima della prima chiamata a Stitch del progetto), store (archivia l'HTML di una schermata come nuova revisione, mai sovrascritta, da path (da preferire: scarica l'HTML di Stitch in un file senza leggerlo) o da html; source stitch solo dopo l'avviso accettato; con un elenco di schermate dal piano, un id fuori elenco solo con extra), review (chiede all'utente di approvare, chiedere modifiche o rifiutare l'ultima revisione di una schermata), authorise (chiede all'utente, separatamente, di autorizzare l'implementazione con AISA: solo con una revisione approvata per ogni schermata), import (con list_screens di Stitch: chiede all'utente, nel pannello, dove va ogni schermata non ancora archiviata). Le domande le fa il server, nel pannello: l'esito è la risposta dell'utente. " +
       "Stitch è un server MCP del tuo client: AIgentrica non lo chiama. Nei prompt e nelle schermate solo dati d'esempio, mai nomi, email, numeri, codice o testi veri; non usare il feedback di Stitch. Come scrivere i prompt e rivedere le schermate: scheda stitch-prompt-review della biblioteca di AIWDA.",
-    action: "brief, screens, notice, store, review o authorise.",
+    action: "brief, screens, notice, store, review, authorise o import.",
     project: "Id del progetto di design: minuscole, cifre e trattini (es. checkout).",
     name: "brief: nome del progetto; store: nome della schermata.",
     text: "brief: il testo intero di brief.md (Markdown), o della sola sezione, con section.",
@@ -513,6 +513,7 @@ export const it = {
     extra: "store: perché si archivia una schermata fuori dall'elenco del piano; senza, la schermata è rifiutata.",
     source: "store: stitch o model.",
     stitchScreen: "store: l'id della schermata in Stitch, per modificarla di nuovo.",
+    importScreens: "import: le schermate di Stitch da list_screens, con id e titolo.",
     missing: (field: string) => `Manca ${field} per questa azione.`,
     noChannel: "Il pannello di AIgentrica non è aperto: le approvazioni dello Studio Design si chiedono lì. Aprilo con open_panel e riprova.",
     noAnswer: "L'utente non ha risposto: nulla è stato registrato.",
@@ -580,6 +581,21 @@ export const it = {
       }`,
     moreWarnings: (n: number) => `…e altri ${n}.`,
     warningType: { iban: "IBAN", card: "numero di carta", "tax-code": "codice fiscale", vat: "partita IVA", email: "email", phone: "telefono", colour: "colore" } as Record<string, string>,
+    import: {
+      header: (k: number, n: number) => `Importa da Stitch (${k} di ${n})`,
+      question: (title: string, id: string) => `La schermata di Stitch «${title}» (${id}) non è ancora nello Studio Design. A quale schermata del piano corrisponde? Puoi vederla in Stitch.`,
+      offPlan: "Fuori piano",
+      offPlanDescription: "Archiviata con il motivo che scrivi nella nota.",
+      discard: "Scarta",
+      discardDescription: "Non importata e non più chiesta.",
+      noteNeeded: "Scrivi il motivo nella nota per archiviarla fuori piano.",
+      steps: (lines: string) => `Da importare: scarica l'HTML di ogni schermata in un file, senza leggerlo, poi store con path e stitch_screen:\n${lines}`,
+      line: (stitch: string, screen: string, reason?: string) => `- ${stitch} → ${screen}${reason ? `, extra «${reason}»` : ""}`,
+      discarded: (n: number) => `Scartate: ${n}.`,
+      pending: (list: string) => `Fuori piano senza motivo, rimaste in sospeso: ${list}. Rilancia import per decidere.`,
+      stopped: "L'utente non ha risposto: le altre schermate non sono state registrate. Rilancia import.",
+      nothing: "Niente di nuovo da importare: ogni schermata di Stitch è già archiviata o scartata.",
+    },
     decided: { approved: "Revisione approvata.", changes: "L'utente chiede modifiche: fai una nuova revisione.", rejected: "Revisione rifiutata." } as Record<string, string>,
     note: (text: string) => `Nota dell'utente: ${text}`,
     authorised: (list: string) => `Implementazione autorizzata sulle revisioni ${list}. Ora AISA, con queste revisioni come riferimento.`,

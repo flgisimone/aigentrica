@@ -27,7 +27,7 @@ import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, mi
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { authorise, authoriseNotes, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
+import { authorise, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
 import { canUseHistory, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
@@ -719,7 +719,8 @@ function registerDesign(panel: Panel, wait: number) {
           const { design, first, added, removed } = savePlanned(root, project, found.planned);
           const lines = found.skipped.map((s) => d.skippedLine(s.file, s.line, d.skipped[s.reason]!));
           if (!found.planned) return remind(text([d.noPlan, ...lines].join("\n")));
-          const colours = briefColours(readBrief(root, project)).join(", ");
+          // The colours of the Design Brief, not those of the previous prompts.
+          const colours = briefColours(replaceSection(readBrief(root, project), d.screensSection, "")).join(", ");
           saveBriefSection(root, project, d.screensSection, found.planned.map((p) => d.screenPrompt(p, design.name, colours)).join("\n\n"));
           return remind(
             text(
@@ -752,27 +753,14 @@ function registerDesign(panel: Panel, wait: number) {
           if (!source) return text(d.missing("source"), true);
           const stored = storeRevision(root, project, { screen, name, device, html, path, source, stitchScreen: stitch_screen, extra: reason });
           const off = stored.design.screens[screen]?.extra;
-          const { warnings, more } = stored;
-          const lines = [
-            d.stored(project, screen, stored.n, stored.bytes, stored.sha256),
-            stored.design.planned ? (off ? d.offPlan(off) : "") : d.noPlan,
-            stored.colours ? "" : d.noColours,
-            warnings.length ? d.warningsHeader(warnings.length + more) : "",
-            ...warnings.map((w) => `- ${d.warning(w)}`),
-            more ? d.moreWarnings(more) : "",
-          ];
+          const lines = [d.stored(project, screen, stored.n, stored.bytes, stored.sha256), stored.design.planned ? (off ? d.offPlan(off) : "") : d.noPlan];
           return remind(text(lines.filter(Boolean).join("\n")));
         }
         if (action === "review") {
           if (!screen) return text(d.missing("screen"), true);
           const n = beginReview(root, project, screen);
           const r = d.review;
-          // F121-06: the warnings recorded on the revision, as a line before the options.
-          const revision = readDesign(root, project)?.screens[screen]?.revisions[n - 1];
-          const count = (revision?.warnings?.length ?? 0) + (revision?.moreWarnings ?? 0);
-          const types = [...new Set(revision?.warnings?.map((w) => d.warningType[w.type]))].join(", ");
-          const question = [r.question(project, screen, n), count ? r.warnings(count, types) : ""].filter(Boolean).join("\n\n");
-          const answer = await choose(r.header, question, [
+          const answer = await choose(r.header, r.question(project, screen, n), [
             { label: r.approve, description: r.approveDescription, value: "approved" },
             { label: r.changes, description: r.changesDescription, value: "changes" },
             { label: r.reject, description: r.rejectDescription, value: "rejected" },
@@ -838,9 +826,7 @@ function registerDesign(panel: Panel, wait: number) {
         const revisions = readyToAuthorise(root, project);
         const list = Object.entries(revisions).map(([key, n]) => `${key} ${n}`).join(", ");
         const a = d.authorise;
-        const notes = authoriseNotes(readDesign(root, project)!, revisions);
-        const question = [a.question(project, list), notes.warned.length ? a.warned(notes.warned.join(", ")) : "", notes.offPlan.length ? a.offPlan(notes.offPlan.join(", ")) : ""];
-        const answer = await choose(a.header, question.filter(Boolean).join("\n\n"), [
+        const answer = await choose(a.header, a.question(project, list), [
           { label: a.yes, description: a.yesDescription, value: "yes" },
           { label: a.no, description: a.noDescription, value: "no" },
         ], extra.signal);

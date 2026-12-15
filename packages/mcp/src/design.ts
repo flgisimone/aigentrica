@@ -9,7 +9,6 @@ import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, read
 import { join, resolve, sep } from "node:path";
 import { z } from "zod";
 import { readInside, table } from "./project.ts";
-import { MAX_WARNINGS, SAMPLE_TYPES, sampleWarnings, type SampleWarning } from "./samples.ts";
 
 /** The version of the notice text (F108-03): a new text asks for the acknowledgment again (F108-PRIV-01). */
 export const NOTICE_VERSION = 1;
@@ -38,20 +37,6 @@ const REVISION = z.strictObject({
   state: z.enum(STATES),
   reason: TEXT(2000).optional(),
   decidedAt: ISO.optional(),
-  /** F121-06: the checks' warnings, type and line only (PRIV-121-01), at most MAX_WARNINGS, and how many more. */
-  warnings: z
-    .array(
-      z.strictObject({
-        type: z.enum(SAMPLE_TYPES),
-        line: z.number().int().min(1),
-        found: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
-        expected: z.string().regex(/^#[0-9a-f]{6}$/).optional(),
-      }),
-    )
-    .min(1)
-    .max(MAX_WARNINGS)
-    .optional(),
-  moreWarnings: z.number().int().min(1).optional(),
 });
 const SCREEN = z.strictObject({
   name: TEXT(120).pipe(z.string().min(1)),
@@ -334,13 +319,9 @@ export function readPlanScreens(root: string): PlanScreens {
   return { planned: files.length ? planned : null, files, skipped };
 }
 
-/**
- * The hexadecimal colours of the Design Brief: every #rgb or #rrggbb of brief.md, lower case, without repeats, outside
- * the Screens section (its prompts repeat the colours of an earlier brief), whatever the language it was written in.
- */
+/** The hexadecimal colours of the Design Brief: every #rgb or #rrggbb of brief.md, lower case, without repeats. */
 export function briefColours(brief: string): string[] {
-  const text = SCREENS_HEADINGS.reduce((b, title) => (b.split("\n").some((l) => l.trim() === `## ${title}`) ? replaceSection(b, title, "") : b), brief);
-  return [...new Set([...text.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((m) => m[0].toLowerCase()))];
+  return [...new Set([...brief.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((m) => m[0].toLowerCase()))];
 }
 
 /**
@@ -444,11 +425,7 @@ export const plannedToDo = (design: Design) => (design.planned ?? []).filter((p)
  * Step 4 and 6: a new revision, never overwriting one. The earlier revisions still «generated» or «in_review» become
  * «superseded»; an approved one stays approved until another is approved (F108-UX-04).
  */
-export function storeRevision(
-  root: string,
-  project: string,
-  input: RevisionInput,
-): { design: Design; n: number; bytes: number; sha256: string; warnings: SampleWarning[]; more: number; colours: boolean } {
+export function storeRevision(root: string, project: string, input: RevisionInput): { design: Design; n: number; bytes: number; sha256: string } {
   const design = existing(root, project);
   if (input.source === "stitch" && design.stitch === false) throw new DesignError("without-stitch", project);
   if (input.source === "stitch" && !noticeAccepted(design)) throw new DesignError("no-notice", project);
@@ -482,21 +459,10 @@ export function storeRevision(
     closeSync(fd);
   }
   for (const r of screen.revisions) if (r.state === "generated" || r.state === "in_review") r.state = "superseded";
-  // F121-06: the checks warn, they never refuse: the revision is stored and marked.
-  const colours = briefColours(readBrief(root, project));
-  const { warnings, more } = sampleWarnings(content.toString("utf8"), colours);
-  screen.revisions.push({
-    n,
-    createdAt: now(),
-    source: input.source,
-    ...(input.stitchScreen ? { stitchScreen: input.stitchScreen } : {}),
-    state: "generated",
-    ...(warnings.length ? { warnings } : {}),
-    ...(more ? { moreWarnings: more } : {}),
-  });
+  screen.revisions.push({ n, createdAt: now(), source: input.source, ...(input.stitchScreen ? { stitchScreen: input.stitchScreen } : {}), state: "generated" });
   design.screens[key] = screen;
   writeDesign(root, project, design);
-  return { design, n, bytes: content.length, sha256: createHash("sha256").update(content).digest("hex"), warnings, more, colours: colours.length > 0 };
+  return { design, n, bytes: content.length, sha256: createHash("sha256").update(content).digest("hex") };
 }
 
 function lastRevision(design: Design, screen: string) {
@@ -542,19 +508,6 @@ export function approvedRevisions(design: Design): { revisions: Record<string, n
     else missing.push(key);
   }
   return { revisions, missing };
-}
-
-/**
- * F121-06, what the authorisation question names: the screens whose approved revision has warnings, and those off
- * plan (stored with a reason, or no longer in the plan's list).
- */
-export function authoriseNotes(design: Design, revisions: Record<string, number>): { warned: string[]; offPlan: string[] } {
-  const warned = Object.entries(revisions).filter(([key, n]) => design.screens[key]?.revisions[n - 1]?.warnings).map(([key]) => key);
-  const planned = design.planned && new Set(design.planned.map((p) => p.id));
-  const offPlan = Object.entries(design.screens)
-    .filter(([key, s]) => s.extra || (planned && !planned.has(key)))
-    .map(([key]) => key);
-  return { warned, offPlan };
 }
 
 /** Step 7: checks that every screen has an approved revision, before the question (F108-UX-02). */

@@ -381,7 +381,6 @@ export const it = {
     designOffPlan: (id: string) => `${id} non è più nel piano e non ha un motivo.`,
     designNoRevision: (id: string, route: string) => `la schermata del piano ${id} (${route}) non ha revisioni.`,
     designNotApproved: (id: string) => `${id} non ha una revisione approvata, ma l'implementazione è stata autorizzata.`,
-    designDataWarnings: (id: string, n: number) => `la revisione ${n} di ${id} ha avvisi sui dati d'esempio e non è approvata.`,
     cancelledDependency: (id: string, deps: string) => `l'attività ${id} dipende da attività annullate: ${deps}. Resta bloccata finché la dipendenza non cambia.`,
     noEvidence: (id: string) =>
       `l'attività ${id} è fatta, ma la sua voce in «Fatto» non ha un'evidenza: un commit (\`a1b2c3d\`), un comando fra backtick con il suo esito o un file in audit/<id>/evidenze/.`,
@@ -539,7 +538,6 @@ export const it = {
       changesDescription: "La revisione torna da rivedere; scrivi le modifiche nella nota.",
       reject: "Rifiuta",
       rejectDescription: "La revisione resta rifiutata, con la motivazione della nota.",
-      warnings: (n: number, types: string) => `Attenzione: questa revisione ha ${n} ${n === 1 ? "avviso" : "avvisi"} (${types}); li vedi nel pannello.`,
     },
     authorise: {
       header: "Implementazione",
@@ -548,14 +546,12 @@ export const it = {
       yesDescription: "Registra l'autorizzazione in design.json; AISA può partire.",
       no: "Non ora",
       noDescription: "Nulla cambia; le revisioni restano approvate.",
-      warned: (list: string) => `Schermate con avvisi: ${list}.`,
-      offPlan: (list: string) => `Fuori piano: ${list}.`,
     },
     briefSaved: (project: string) => `Brief salvato in design/${project}/brief.md.`,
     sectionSaved: (project: string, title: string) => `Sezione «${title}» salvata in design/${project}/brief.md; il resto non cambia.`,
     screensSection: "Schermate",
     screenPrompt: (p: { id: string; route: string; device: string; phase: string; description: string }, project: string, colours: string) =>
-      `### ${p.id}\n\n${p.route} · ${p.device} · ${p.phase}\n\n> ${project}, schermata ${p.route} (${p.device})${p.description ? `: ${p.description}` : ""}. Solo i colori del Design Brief${colours ? `: ${colours}` : ""}. Solo dati d'esempio: nomi ed email su example.com, numeri di carta e IBAN di prova. Solo questa schermata: niente campi, passi o schermate in più.`,
+      `### ${p.id}\n\n${p.route} · ${p.device} · ${p.phase}\n\n> ${project}, schermata ${p.route} (${p.device})${p.description ? `: ${p.description}` : ""}. Solo i colori del Design Brief${colours ? `: ${colours}` : ""}. Solo dati d'esempio, mai dati veri. Solo questa schermata: niente campi, passi o schermate in più.`,
     screensRead: (n: number, files: string) => `${n} schermate dal piano (${files}): salvate in design.json, con un prompt ciascuna in brief.md › Schermate.`,
     screenLine: (id: string, route: string, device: string, phase: string) => `- ${id}: ${route} · ${device} (${phase})`,
     added: (list: string) => `Nuove nel piano: ${list}.`,
@@ -568,23 +564,6 @@ export const it = {
       `Revisione ${n} archiviata in design/${project}/screens/${screen}/${n}.html (${bytes} byte, sha256 ${sha256}). Per farla approvare: action review.`,
     offPlan: (reason: string) => `Archiviata fuori piano: «${reason}».`,
     noPlan: "Nessuna tabella «## Schermate» in plan/: store accetta qualsiasi id, senza controllo sul piano.",
-    noColours: "Il Design Brief non ha colori esadecimali: colori non controllati.",
-    warningsHeader: (n: number) =>
-      `${n} ${n === 1 ? "avviso, segnato" : "avvisi, segnati"} sulla revisione. Correggili in una nuova revisione, o falli presenti all'utente in review. Se un valore è un dato vero, non committare il file: dillo all'utente.`,
-    warning: (w: { type: string; line: number; found?: string; expected?: string }) =>
-      `riga ${w.line}: ${
-        ({
-          iban: "un IBAN con cifre di controllo valide; usane uno chiaramente fittizio.",
-          card: "un numero di carta che passa il controllo di Luhn e non è un numero di prova dei gateway.",
-          "tax-code": "un codice fiscale con il carattere di controllo giusto.",
-          vat: "una partita IVA valida.",
-          email: "un'email fuori da example.com, example.org, example.net e dai domini .test, .example, .invalid.",
-          phone: "un numero di telefono in formato completo.",
-          colour: `il colore ${w.found} non è nel Design Brief: il più vicino è ${w.expected}.`,
-        } as Record<string, string>)[w.type]
-      }`,
-    moreWarnings: (n: number) => `…e altri ${n}.`,
-    warningType: { iban: "IBAN", card: "numero di carta", "tax-code": "codice fiscale", vat: "partita IVA", email: "email", phone: "telefono", colour: "colore" } as Record<string, string>,
     import: {
       header: (k: number, n: number) => `Importa da Stitch (${k} di ${n})`,
       question: (title: string, id: string) => `La schermata di Stitch «${title}» (${id}) non è ancora nello Studio Design. A quale schermata del piano corrisponde? Puoi vederla in Stitch.`,

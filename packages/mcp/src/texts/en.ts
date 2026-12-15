@@ -376,7 +376,6 @@ export const en: Texts = {
     designOffPlan: (id: string) => `${id} is no longer in the plan and has no reason.`,
     designNoRevision: (id: string, route: string) => `the plan's screen ${id} (${route}) has no revision.`,
     designNotApproved: (id: string) => `${id} has no approved revision, but the implementation was authorised.`,
-    designDataWarnings: (id: string, n: number) => `revision ${n} of ${id} has warnings on sample data and is not approved.`,
     cancelledDependency: (id: string, deps: string) => `task ${id} depends on cancelled tasks: ${deps}. It stays blocked until the dependency changes.`,
     noEvidence: (id: string) =>
       `task ${id} is done, but its entry in «Done» has no evidence: a commit (\`a1b2c3d\`), a command between backticks with its outcome or a file in audit/<id>/evidence/.`,
@@ -534,7 +533,6 @@ export const en: Texts = {
       changesDescription: "The revision goes back to be revised; write the changes in the note.",
       reject: "Reject",
       rejectDescription: "The revision stays rejected, with the note as the reason.",
-      warnings: (n: number, types: string) => `Note: this revision has ${n} ${n === 1 ? "warning" : "warnings"} (${types}); you can see them in the panel.`,
     },
     authorise: {
       header: "Implementation",
@@ -543,14 +541,12 @@ export const en: Texts = {
       yesDescription: "Records the authorisation in design.json; AISA can start.",
       no: "Not now",
       noDescription: "Nothing changes; the revisions stay approved.",
-      warned: (list: string) => `Screens with warnings: ${list}.`,
-      offPlan: (list: string) => `Off plan: ${list}.`,
     },
     briefSaved: (project: string) => `Brief saved in design/${project}/brief.md.`,
     sectionSaved: (project: string, title: string) => `Section «${title}» saved in design/${project}/brief.md; the rest is unchanged.`,
     screensSection: "Screens",
     screenPrompt: (p: { id: string; route: string; device: string; phase: string; description: string }, project: string, colours: string) =>
-      `### ${p.id}\n\n${p.route} · ${p.device} · ${p.phase}\n\n> ${project}, screen ${p.route} (${p.device})${p.description ? `: ${p.description}` : ""}. Colours of the Design Brief only${colours ? `: ${colours}` : ""}. Sample data only: names and emails at example.com, test card and IBAN numbers. Only this screen: no extra fields, steps or screens.`,
+      `### ${p.id}\n\n${p.route} · ${p.device} · ${p.phase}\n\n> ${project}, screen ${p.route} (${p.device})${p.description ? `: ${p.description}` : ""}. Colours of the Design Brief only${colours ? `: ${colours}` : ""}. Sample data only, never real data. Only this screen: no extra fields, steps or screens.`,
     screensRead: (n: number, files: string) => `${n} screens from the plan (${files}): saved in design.json, with a prompt each in brief.md › Screens.`,
     screenLine: (id: string, route: string, device: string, phase: string) => `- ${id}: ${route} · ${device} (${phase})`,
     added: (list: string) => `New in the plan: ${list}.`,
@@ -563,23 +559,6 @@ export const en: Texts = {
       `Revision ${n} stored in design/${project}/screens/${screen}/${n}.html (${bytes} bytes, sha256 ${sha256}). To have it approved: action review.`,
     offPlan: (reason: string) => `Stored off plan: «${reason}».`,
     noPlan: "No «## Screens» table in plan/: store accepts any id, without a check against the plan.",
-    noColours: "The Design Brief has no hexadecimal colours: colours not checked.",
-    warningsHeader: (n: number) =>
-      `${n} ${n === 1 ? "warning" : "warnings"}, recorded on the revision. Fix them in a new revision, or point them out to the user at the review. If a value is real data, do not commit the file: tell the user.`,
-    warning: (w: { type: string; line: number; found?: string; expected?: string }) =>
-      `line ${w.line}: ${
-        ({
-          iban: "an IBAN with valid check digits; use one that is clearly fictitious.",
-          card: "a card number that passes the Luhn check and is not a gateway's test number.",
-          "tax-code": "an Italian tax code (codice fiscale) with the right check character.",
-          vat: "a valid Italian VAT number (partita IVA).",
-          email: "an email outside example.com, example.org, example.net and the .test, .example, .invalid domains.",
-          phone: "a phone number in full format.",
-          colour: `colour ${w.found} is not in the Design Brief: the nearest is ${w.expected}.`,
-        } as Record<string, string>)[w.type]
-      }`,
-    moreWarnings: (n: number) => `…and ${n} more.`,
-    warningType: { iban: "IBAN", card: "card number", "tax-code": "tax code", vat: "VAT number", email: "email", phone: "phone", colour: "colour" } as Record<string, string>,
     import: {
       header: (k: number, n: number) => `Import from Stitch (${k} of ${n})`,
       question: (title: string, id: string) => `The Stitch screen «${title}» (${id}) is not in the Design Studio yet. Which screen of the plan is it? You can see it in Stitch.`,

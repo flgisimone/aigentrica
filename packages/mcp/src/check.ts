@@ -485,11 +485,6 @@ function checkDesign(root: string, issues: Issue[]) {
     }
     // The planned screens never stored are already reported above.
     if (design.implementation) for (const key of approvedRevisions(design).missing) if (design.screens[key]) warn(T.check.designNotApproved(key));
-    for (const [key, screen] of screens) {
-      for (const r of screen.revisions) {
-        if ((r.state === "generated" || r.state === "in_review") && r.warnings?.some((w) => w.type !== "colour")) warn(T.check.designDataWarnings(key, r.n));
-      }
-    }
   }
 }
 

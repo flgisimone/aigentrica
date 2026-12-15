@@ -482,10 +482,9 @@ test("F121-09: design/ against the plan, only warnings; a folder without design.
   const issues = checkProject(root).filter((i) => i.file.startsWith("design/"));
   assert.ok(issues.every((i) => i.kind === "warning" && i.file === "design/shop/design.json"));
   const text = issues.map((i) => i.message);
-  assert.equal(text.length, 5, text.join("\n"));
+  assert.equal(text.length, 4, text.join("\n"));
   assert.ok(text.some((m) => m.startsWith("promo ") && !m.includes("authoris") && !m.includes("autorizz")));
   assert.ok(text.some((m) => m.includes("cart (/cart)")));
   assert.ok(text.some((m) => m.startsWith("pay ")));
   assert.ok(text.some((m) => m.startsWith("promo ") && (m.includes("authoris") || m.includes("autorizz"))));
-  assert.ok(text.some((m) => /1 (of|di) pay/.test(m)));
 });

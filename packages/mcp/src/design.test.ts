@@ -6,7 +6,6 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import {
   authorise,
-  authoriseNotes,
   beginReview,
   briefColours,
   decideReview,
@@ -336,43 +335,6 @@ test("F121-08: a section of brief.md is replaced or added, the rest stays as it 
   saveBrief(root, "shop", "Shop", brief);
   saveBriefSection(root, "shop", "Type", "Inter.");
   assert.equal(readFileSync(join(root, "design/shop/brief.md"), "utf8"), brief);
-});
-
-test("F121-06: store marks the revision with the warnings, type and line only; the brief's Screens section does not count", () => {
-  const root = fresh();
-  saveBrief(root, "shop", "Shop", "## Palette\n\nPrimary #1f5fd1.\n\n## Schermate\n\n> colours #1058ca\n");
-  recordNotice(root, "shop", true);
-  const page = '<script>tailwind.config = { colors: { primary: "#1058ca" } }</script>\n<p>anna@posta.it</p>';
-  const stored = storeRevision(root, "shop", { screen: "home", html: page, source: "stitch" });
-  assert.equal(stored.colours, true);
-  assert.deepEqual(stored.warnings, [
-    { type: "colour", line: 1, found: "#1058ca", expected: "#1f5fd1" },
-    { type: "email", line: 2 },
-  ]);
-  const revision = readDesign(root, "shop")!.screens.home!.revisions[0]!;
-  assert.deepEqual(revision.warnings, stored.warnings);
-  assert.equal(revision.moreWarnings, undefined);
-  assert.ok(!readFileSync(join(root, "design/shop/design.json"), "utf8").includes("posta"));
-  // Clean data: no warnings on the revision; the brief without colours checks none.
-  storeRevision(root, "shop", { screen: "home", html: html("anna@example.com"), source: "stitch" });
-  assert.equal(readDesign(root, "shop")!.screens.home!.revisions[1]!.warnings, undefined);
-  saveBrief(root, "shop", undefined, "# Brief\n");
-  assert.equal(storeRevision(root, "shop", { screen: "home", html: page, source: "stitch" }).colours, false);
-});
-
-test("F121-06: the authorisation names the approved revisions with warnings and the screens off plan", () => {
-  const root = fresh();
-  saveBrief(root, "shop", "Shop", "# Brief\n");
-  recordNotice(root, "shop", true);
-  savePlanned(root, "shop", [{ id: "home", route: "/", phase: "F1", device: "desktop", description: "" }]);
-  storeRevision(root, "shop", { screen: "home", html: html("anna@posta.it"), source: "stitch" });
-  storeRevision(root, "shop", { screen: "promo", html: html("x"), source: "stitch", extra: "asked by the user" });
-  for (const screen of ["home", "promo"]) {
-    beginReview(root, "shop", screen);
-    decideReview(root, "shop", screen, 1, "approved", "");
-  }
-  const revisions = readyToAuthorise(root, "shop");
-  assert.deepEqual(authoriseNotes(readDesign(root, "shop")!, revisions), { warned: ["home"], offPlan: ["promo"] });
 });
 
 test("F121-07: import offers only the Stitch screens neither stored nor discarded; off-plan ids from the title", () => {

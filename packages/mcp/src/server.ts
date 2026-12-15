@@ -27,7 +27,7 @@ import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, mi
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { authorise, beginReview, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readDesign, readyToAuthorise, recordNotice, saveBrief, SLUG, SOURCES, storeRevision } from "./design.ts";
+import { authorise, beginReview, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
 import { canUseHistory, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
@@ -681,25 +681,55 @@ function registerDesign(panel: Panel, wait: number) {
       title: d.title,
       description: d.description,
       inputSchema: {
-        action: z.enum(["brief", "notice", "store", "review", "authorise"]).describe(d.action),
+        action: z.enum(["brief", "screens", "notice", "store", "review", "authorise"]).describe(d.action),
         project: z.string().regex(SLUG).describe(d.project),
         name: z.string().max(120).optional().describe(d.name),
         text: z.string().max(MAX_BRIEF_BYTES).optional().describe(d.text),
+        section: z.string().min(1).max(120).regex(/^[^\n#]+$/).optional().describe(d.section),
         screen: z.string().regex(SLUG).optional().describe(d.screen),
         device: z.enum(DEVICES).optional().describe(d.device),
         html: z.string().max(MAX_HTML_BYTES).optional().describe(d.html),
+        path: z.string().min(1).max(1000).optional().describe(d.path),
+        extra: z.string().max(500).optional().describe(d.extra),
         source: z.enum(SOURCES).optional().describe(d.source),
         stitch_screen: z.string().regex(/^[\w-]{1,200}$/).optional().describe(d.stitchScreen),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ action, project, name, text: brief, screen, device, html, source, stitch_screen }, extra) => {
+    async ({ action, project, name, text: brief, section, screen, device, html, path, extra: reason, source, stitch_screen }, extra) => {
       try {
         const root = realpathSync(process.cwd());
         if (action === "brief") {
           if (brief === undefined) return text(d.missing("text"), true);
+          if (section) {
+            saveBriefSection(root, project, section, brief);
+            return remind(text(d.sectionSaved(project, section.trim())));
+          }
           saveBrief(root, project, name, brief);
           return remind(text(d.briefSaved(project)));
+        }
+        if (action === "screens") {
+          if (!readDesign(root, project)) throw new DesignError("no-project", project);
+          const found = readPlanScreens(root);
+          const { design, first, added, removed } = savePlanned(root, project, found.planned);
+          const lines = found.skipped.map((s) => d.skippedLine(s.file, s.line, d.skipped[s.reason]!));
+          if (!found.planned) return remind(text([d.noPlan, ...lines].join("\n")));
+          // The colours of the Design Brief, not those of the previous prompts.
+          const colours = briefColours(replaceSection(readBrief(root, project), d.screensSection, "")).join(", ");
+          saveBriefSection(root, project, d.screensSection, found.planned.map((p) => d.screenPrompt(p, design.name, colours)).join("\n\n"));
+          return remind(
+            text(
+              [
+                d.screensRead(found.planned.length, found.files.join(", ")),
+                ...found.planned.map((p) => d.screenLine(p.id, p.route, p.device, p.phase)),
+                !first && added.length ? d.added(added.join(", ")) : "",
+                removed.length ? d.removed(removed.join(", ")) : "",
+                ...lines,
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            ),
+          );
         }
         if (action === "notice") {
           if (!readDesign(root, project)) throw new DesignError("no-project", project);
@@ -714,10 +744,12 @@ function registerDesign(panel: Panel, wait: number) {
         }
         if (action === "store") {
           if (!screen) return text(d.missing("screen"), true);
-          if (html === undefined) return text(d.missing("html"), true);
+          if (html === undefined && path === undefined) return text(d.missing("path, html"), true);
           if (!source) return text(d.missing("source"), true);
-          const { n } = storeRevision(root, project, { screen, name, device, html, source, stitchScreen: stitch_screen });
-          return remind(text(d.stored(project, screen, n)));
+          const stored = storeRevision(root, project, { screen, name, device, html, path, source, stitchScreen: stitch_screen, extra: reason });
+          const off = stored.design.screens[screen]?.extra;
+          const lines = [d.stored(project, screen, stored.n, stored.bytes, stored.sha256), stored.design.planned ? (off ? d.offPlan(off) : "") : d.noPlan];
+          return remind(text(lines.filter(Boolean).join("\n")));
         }
         if (action === "review") {
           if (!screen) return text(d.missing("screen"), true);
@@ -745,7 +777,7 @@ function registerDesign(panel: Panel, wait: number) {
         authorise(root, project, revisions);
         return remind(text(d.authorised(list)));
       } catch (error) {
-        if (error instanceof DesignError) return text(d.errors[error.code](error.detail), true);
+        if (error instanceof DesignError) return text(d.errors[error.code](error.detail, error.list.join(", ")), true);
         return text(d.errors["invalid-file"](`design/${project}`), true);
       }
     },

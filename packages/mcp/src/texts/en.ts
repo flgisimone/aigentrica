@@ -746,7 +746,7 @@ export const en: Texts = {
     },
     review: {
       header: "Review",
-      question: (project: string, screen: string, n: number) => `Design Studio, project ${project}: do you approve revision ${n} of the screen «${screen}»? You can see it in the panel, in AIWDA › Prototypes. In the note, the reason or the changes to make.`,
+      question: (project: string, screen: string, n: number) => `Design Studio, project ${project}: do you approve revision ${n} of the screen «${screen}»? You can see it in the panel, in Project › Design Studio. In the note, the reason or the changes to make.`,
       approve: "Approve",
       approveDescription: "The revision becomes the reference; one approved before becomes superseded.",
       changes: "Ask for changes",

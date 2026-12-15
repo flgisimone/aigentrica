@@ -2,6 +2,20 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.1.0 — 2026-12-15
+
+### Nuovo
+- Pannello: **Aggiorna a vX** sotto la versione quando sul registro npm ce n'è una più nuova. Dopo la tua conferma il server fissa la nuova versione nella configurazione di Claude Code, nell'ambito in cui AIgentrica è registrato, con `claude mcp`; il resto del file non cambia e, se la nuova voce non si scrive, torna quella di prima. Con un'installazione globale il pannello dà il comando da copiare. F118.
+- Pannello, Studio Design: una riga in cima dice se Stitch non è configurato, se è configurato con l'avviso non ancora accettato, o se è in uso. **Usa Stitch** mostra prima l'avviso, poi chiede la chiave API e aggiunge Stitch a Claude Code in ambito utente con `claude mcp`: la chiave non torna mai alla pagina, non finisce nei log né in `design/`. F118.
+- Pannello: sugli schermi stretti (da 360 px fino ai tablet) una barra in basso con le sei viste di Progetto. F118.
+
+### Cambiato
+- Pannello: Sistema passa dalla barra laterale all'header, accanto al tema; `#/system` e la voce nella ricerca restano. F118.
+- Pannello: Progetto › Prototipi diventa **Studio Design**, con un colore proprio e un segno a nuvola per il servizio esterno; `#/prototypes` resta. F118.
+
+### Corretto
+- Pannello: l'header sta in 320 px senza scorrimento orizzontale; la pagina ha un solo landmark `main`. F118.
+
 ## 2.0.0 — 2026-12-14
 
 AIgentrica torna open source, con licenza MIT, da un nuovo repository pubblico. La 2.0.0 prosegue dalla 1.22.0: le versioni dalla 1.23.0 alla 1.39.0 sono deprecate.

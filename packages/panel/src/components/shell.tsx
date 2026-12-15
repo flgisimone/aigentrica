@@ -1,11 +1,13 @@
-// The shell (F66-04, F76-02): sidebar in groups (Session, Cowork since F81, Project, Insights, System), collapsible to
-// icons with the name in a tooltip, with project, phase in progress, folders and connection at the bottom; a top bar with
-// where you are, search (palette), language, theme, «Share the token totals» and attention, the same on the phone, where
-// the sidebar opens in a Sheet. A banner when the session is closed (F66-UX-05).
+// The shell (F66-04, F76-02): sidebar in groups (Session, Cowork since F81, Project, Insights), collapsible to icons with
+// the name in a tooltip, with project, phase in progress, folders and connection at the bottom; a top bar with where you
+// are, search (palette), language, theme, System (F118), «Share the token totals» and attention, the same on the phone,
+// where the sidebar opens in a Sheet and, from 360 px, the Project views are also in a bar at the bottom (F118-05).
+// A banner when the session is closed (F66-UX-05).
 import {
   ActivityIcon,
   BarChart3Icon,
   ClipboardListIcon,
+  CloudIcon,
   KanbanIcon,
   LayoutTemplateIcon,
   LayoutDashboardIcon,
@@ -30,9 +32,11 @@ import { PaletteButton } from "@/components/palette-button";
 import { usePanelContext } from "@/components/panel-context";
 import { ShareDialog } from "@/components/share-dialog";
 import { AttentionButton } from "@/components/sheets";
+import { UpgradeButton } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Sidebar,
   SidebarContent,
@@ -51,7 +55,7 @@ import { currentLang, t, time } from "@/lib/i18n";
 import { countByPriority, toRate, type PanelState } from "@/lib/model";
 import { resolvedTheme, setPrefs, usePrefs } from "@/lib/prefs";
 import type { GitState } from "../../../mcp/src/project.ts";
-import { GROUPS, groupOf, href, type View } from "@/lib/route";
+import { GROUPS, groupOf, href, PROJECT_VIEWS, type View } from "@/lib/route";
 
 const ICONS: Record<View, LucideIcon> = {
   overview: LayoutDashboardIcon,
@@ -151,24 +155,31 @@ function Connection({ compact = false }: { compact?: boolean }) {
 
 function NavItems({ views }: { views: readonly View[] }) {
   const { route, state } = usePanelContext();
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile, state: sidebar } = useSidebar();
   return (
     <SidebarMenu>
       {views.map((view) => {
                 const Icon = ICONS[view];
                 const n = badge(view, state);
                 const name = n > 0 ? t.badgeLabel(t.views[view], n) : t.views[view];
+                // F118-07: the Design Studio has its own colour and a cloud for «external service» (1.4.1: never the colour
+                // alone), said in the name for screen readers and in a tooltip, also with the sidebar open.
+                const studio = view === "prototypes";
                 return (
                   <SidebarMenuItem key={view}>
                     <SidebarMenuButton
                       isActive={route.view === view}
-                      className="data-active:text-brand"
-                      tooltip={name}
+                      className={studio ? "text-studio hover:text-studio! data-active:text-studio" : "data-active:text-brand"}
+                      tooltip={studio ? { children: sidebar === "collapsed" ? t.studio.collapsed(name) : t.studio.external, hidden: false } : name}
                       render={<a href={href(view)} aria-current={route.view === view ? "page" : undefined} aria-label={n > 0 ? name : undefined} />}
                       onClick={() => setOpenMobile(false)}
                     >
                       <Icon aria-hidden />
-                      <span>{t.views[view]}</span>
+                      <span>
+                        {t.views[view]}
+                        {studio && <span className="sr-only">, {t.studio.external}</span>}
+                      </span>
+                      {studio && <CloudIcon aria-hidden className="size-3!" />}
                     </SidebarMenuButton>
                     {n > 0 && (
                       <SidebarMenuBadge aria-hidden className="rounded-full bg-warn/15 font-mono text-warn">
@@ -192,7 +203,7 @@ function Nav() {
   const { closedGroups } = usePrefs();
   const current = groupOf(route.view);
   useEffect(() => {
-    if (closedGroups.includes(current)) setPrefs({ closedGroups: closedGroups.filter((g) => g !== current) });
+    if (current && closedGroups.includes(current)) setPrefs({ closedGroups: closedGroups.filter((g) => g !== current) });
   }, [current, closedGroups]);
   if (sidebar === "collapsed" && !isMobile) {
     return GROUPS.map((group) => (
@@ -243,6 +254,7 @@ export function AppSidebar() {
           </span>
         </a>
         {state && <span className="font-mono text-mono-sm text-muted-foreground group-data-[collapsible=icon]:hidden">v{state.version}</span>}
+        {state && <UpgradeButton version={state.version} />}
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label={t.nav}>
@@ -279,29 +291,103 @@ export function ThemeButton() {
   );
 }
 
-/** The top bar (F76-02): menu, where you are, then search, language, theme, sending and attention. */
+/** System (F118-05): a button of the top bar, active while its view is open; «#/system» and the palette still lead there. */
+export function SystemButton() {
+  const { route } = usePanelContext();
+  const active = route.view === "system";
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className={active ? "bg-accent text-brand" : undefined}
+            render={<a href={href("system")} aria-current={active ? "page" : undefined} aria-label={t.views.system} />}
+          />
+        }
+      >
+        <Settings2Icon aria-hidden />
+      </TooltipTrigger>
+      <TooltipContent>{t.views.system}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * The Project views at the bottom (F118-05), only where the sidebar is in the menu (below md) and from 360 px: six items
+ * of at least 56×48 px (2.5.8 asks for 24×24). Below 360 px no bar, the views stay in the menu. CSS only, no script.
+ * Same badge and names as the sidebar; the Design Studio has a short label, its name stays the full one (2.5.3).
+ */
+export function ProjectBar() {
+  const { route, state } = usePanelContext();
+  return (
+    <nav
+      aria-label={t.navGroups.project}
+      className="fixed inset-x-0 bottom-0 z-20 hidden border-t bg-sidebar pb-[env(safe-area-inset-bottom)] min-[360px]:flex md:hidden"
+    >
+      {PROJECT_VIEWS.map((view) => {
+        const Icon = ICONS[view];
+        const n = badge(view, state);
+        const active = route.view === view;
+        const label = view === "prototypes" ? t.designShort : t.views[view];
+        const name = n > 0 ? t.badgeLabel(t.views[view], n) : t.views[view];
+        return (
+          <a
+            key={view}
+            href={href(view)}
+            aria-current={active ? "page" : undefined}
+            aria-label={name !== label ? name : undefined}
+            className={`relative flex h-14 min-w-14 flex-1 flex-col items-center justify-center gap-0.5 text-label-sm no-underline transition-colors duration-[var(--duration-state)] ${
+              active ? "text-brand before:absolute before:top-0 before:h-0.5 before:w-8 before:rounded-full before:bg-brand" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span className="relative">
+              <Icon aria-hidden className="size-5" />
+              {n > 0 && (
+                <span aria-hidden className="absolute -top-1.5 -right-2.5 min-w-4 rounded-full bg-warn/15 px-1 text-center font-mono text-[10px] leading-4 text-warn">
+                  {n}
+                </span>
+              )}
+            </span>
+            <span>{label}</span>
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** The top bar (F76-02): menu, where you are, then search, language, theme, System, sending and attention.
+ * Below 360 px (F118-R1) the brand hides (it is in the menu) and the spacing shrinks, so the header fits 320 px (WCAG 1.4.10). */
 export function TopBar() {
   const { route, state, shareOpen, setShareOpen } = usePanelContext();
+  const group = groupOf(route.view);
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b bg-background/95 px-3 backdrop-blur sm:gap-2 md:px-6">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b bg-background/95 px-3 backdrop-blur max-[359px]:px-2 sm:gap-2 md:px-6">
       <SidebarTrigger className="size-9 shrink-0" />
-      <a href={href("overview")} className="flex items-center gap-2 font-semibold no-underline md:hidden" data-slot="brand" aria-label="AIgentrica">
+      <a href={href("overview")} className="flex items-center gap-2 font-semibold no-underline max-[359px]:hidden md:hidden" data-slot="brand" aria-label="AIgentrica">
         <BrandMark className="size-6" />
       </a>
       <nav aria-label={t.breadcrumb} className="hidden min-w-0 flex-1 md:block">
         <ol className="flex items-center gap-2 text-body-md text-muted-foreground">
-          <li>{t.navGroups[groupOf(route.view)]}</li>
-          <li aria-hidden>/</li>
+          {group && (
+            <>
+              <li>{t.navGroups[group]}</li>
+              <li aria-hidden>/</li>
+            </>
+          )}
           <li aria-current="page" className="truncate font-medium text-foreground">
             {t.views[route.view]}
           </li>
         </ol>
       </nav>
-      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-1 max-[359px]:gap-0.5 sm:gap-2">
         <Connection compact />
         <PaletteButton />
         <LanguageButton />
         <ThemeButton />
+        <SystemButton />
         {state?.rating && <ShareDialog what="totals" compact open={shareOpen} onOpenChange={setShareOpen} />}
         <AttentionButton compact />
       </div>

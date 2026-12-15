@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.0.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.1.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -131,6 +131,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F96 | Governance: colonna «Dipende da» con attività pronte e in attesa in `check` e nel pannello, evidenza dell'attività fatta nelle fasi aperte, Stop hook sulle contraddizioni nuove, controlli dichiarati blocco tecnico o consultivo | completata |
 | F108 | Design Studio: tool `design` con brief e schermate in `design/`, Google Stitch come server MCP del client, avviso prima della prima schermata, approvazioni nel pannello (Progetto › Prototipi) | completata |
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
+| F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

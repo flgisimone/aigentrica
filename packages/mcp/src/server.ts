@@ -19,8 +19,11 @@
 // Since F60 the eval tool (eval.ts) measures an agent on a test case of examples/: it writes only a temporary copy of the
 // project and the result in ~/.aigentrica/eval/, without models and without network.
 import { realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
+import { clientWriter, runAsync } from "./client-config.ts";
+import { clientServers } from "./setup.ts";
 import { EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, readResultFiles, shareResults, startRun, submitRun } from "./eval.ts";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
@@ -219,9 +222,11 @@ function draftEvalShare(share: Share) {
 // outcome of a rating form shown outside a call.
 const notes: string[] = [];
 let update: string | undefined;
+let latest: string | undefined;
 if (withUpdateCheck) {
   void fetchLatest(local("AIGENTRICA_REGISTRY_URL", REGISTRY_URL)).then((version) => {
     if (!version || !isNewer(version, VERSION)) return;
+    latest = version;
     update = updateMessage(VERSION, version, installKind(import.meta.filename));
     notes.push(T.server.updateNote(update));
   });
@@ -263,7 +268,12 @@ if (withPanel && (panelAllowed || flags.panel)) {
     } catch {
       // Pruning failed (disk, permissions): the session goes on without history.
     }
-    panel = await startPanel(root, panelRatings, () => update, () => subagentRuns(claudeProjectDir(root), started), directory, history);
+    panel = await startPanel(root, panelRatings, () => update, () => subagentRuns(claudeProjectDir(root), started), directory, history, {
+      latest: () => latest,
+      kind: installKind(import.meta.filename),
+      servers: () => clientServers(homedir(), process.cwd()),
+      writer: clientWriter(runAsync()),
+    });
   } catch (error) {
     if (flags.panel) fail(T.server.panelFailed(reason(error)));
     process.stderr.write(`aigentrica: ${T.server.panelSkipped(reason(error).replace(/\p{Cc}/gu, " "))}\n`);

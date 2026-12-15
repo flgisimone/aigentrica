@@ -6,6 +6,7 @@
 // observed event ties a Stitch call to a screen yet (F108-UX-03 forbids guessing them); add them when one does.
 import type { Design, DesignView, RevisionState } from "../../../mcp/src/design.ts";
 import { Empty, Failed, LoadingRows } from "@/components/common";
+import { StitchStatus } from "@/components/stitch";
 import { usePanelContext } from "@/components/panel-context";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -256,8 +257,11 @@ export function Prototypes() {
   const list = designs.data ?? [];
   const wanted = route.params.get("project");
   const selected = list.find((v) => v.id === wanted) ?? list[0];
+  const accepted = list.filter((v) => "design" in v && v.design.notice).length;
   return (
     <div className="flex flex-col gap-8">
+      {/* After the list is read, so the count of the notices accepted is never a wrong 0 (F118-07). */}
+      {designs.data && <StitchStatus accepted={accepted} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <p className="max-w-prose text-body-md text-muted-foreground">{t.design.hint}</p>
         <Button variant="outline" size="sm" onClick={designs.reload} disabled={designs.loading}>

@@ -226,7 +226,8 @@ test("route since F76: new views, the addresses of 1.12, groups and the inspecto
   assert.equal(parseHash("#/system").view, "system");
   for (const old of ["", "#/", "#/agents/map", "#/plan", "#/findings", "#/quality", "#/usage"]) assert.notEqual(parseHash(old).view, undefined);
   assert.equal(parseHash("#/agents/map").sub, "map", "1.12 addresses keep their sub-view");
-  assert.deepEqual(GROUPS.flatMap((g) => g.views).sort(), [...VIEWS].sort(), "every view in exactly one group");
+  assert.deepEqual(GROUPS.flatMap((g) => g.views).sort(), VIEWS.filter((v) => v !== "system").sort(), "every view but System in exactly one group");
+  assert.equal(groupOf("system"), null, "System is a button of the top bar (F118-05)");
   assert.equal(groupOf("overview"), "session");
   assert.equal(groupOf("findings"), "project");
   assert.deepEqual(parseInspect("agent:AISA-02"), { kind: "agent", id: "AISA-02" });

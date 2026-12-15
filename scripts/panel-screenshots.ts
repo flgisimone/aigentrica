@@ -419,7 +419,7 @@ async function checkMotion(page: Page, base: string) {
 
 /**
  * F86-06: the Conversation opens on its latest messages, the search filters with its count and marks, «Show in
- * conversation» leaves the search with the focus on the message, and the top bar does not overflow at 360 px. Throws on the first failure, like checkMotion.
+ * conversation» leaves the search with the focus on the message, and the top bar does not overflow at 320 px (360 until F118-R1). Throws on the first failure, like checkMotion.
  */
 async function checkConversation(page: Page, base: string) {
   const fail = (what: string) => {
@@ -439,13 +439,13 @@ async function checkConversation(page: Page, base: string) {
   await page.waitForTimeout(800);
   const jumped = await page.evaluate(() => ({ slot: document.activeElement?.getAttribute("data-slot"), search: location.hash.includes("q=") }));
   if (jumped.slot !== "message" || jumped.search) fail(`«Mostra nella conversazione» non porta al messaggio (${JSON.stringify(jumped)})`);
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(`${base}/#/`);
   await page.waitForTimeout(1000);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  if (overflow > 0) fail(`a 360 px la pagina scorre in orizzontale di ${overflow} px`);
+  if (overflow > 0) fail(`a 320 px la pagina scorre in orizzontale di ${overflow} px`);
   await page.setViewportSize({ width: 1280, height: 800 });
-  console.log("Conversazione e ricerca: apertura in fondo, conteggio, evidenziazione e header a 360 px verificati");
+  console.log("Conversazione e ricerca: apertura in fondo, conteggio, evidenziazione e header a 320 px verificati");
 }
 
 if (values.serve === "it" || values.serve === "en") {

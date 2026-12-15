@@ -1,4 +1,4 @@
-// F29: saved configuration (config.ts) and the rate and configure commands, with a real MCP client. Every server runs
+// F29: saved configuration (config.ts) and the configure command, with a real MCP client. Every server runs
 // with a fake home folder (HOME, USERPROFILE): the user's real configuration is neither read nor touched.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -65,6 +65,8 @@ test("parseConfig: solo version 1, chiavi note e tipi giusti", () => {
     assert.equal(parseConfig(raw), undefined, raw);
   }
   assert.equal(parseConfig(`{"version":1,"agents":"${" ".repeat(5000)}"}`), undefined, "oltre 4 KB");
+  // F120: «ratings» of a file saved until 2.1.0 is accepted and dropped.
+  assert.deepEqual(parseConfig('{"version":1,"panel":false,"ratings":false}'), { ...DEFAULTS, panel: false });
 });
 
 test("writeConfig: folder and file for the user only, no temporary file left behind; readConfig reads it back", () => {
@@ -82,9 +84,9 @@ test("writeConfig: folder and file for the user only, no temporary file left beh
 });
 
 test("configForm toglie i campi fissati dai flag; parseConfigForm rifiuta i tipi sbagliati", () => {
-  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set()).properties), ["lang", "agents", "panel", "ratings", "updateCheck", "history"]);
-  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set(["lang", "agents", "panel"])).properties), ["ratings", "updateCheck", "history"]);
-  assert.deepEqual(parseConfigForm(DEFAULTS, { agents: " aisa ", ratings: false }), { ...DEFAULTS, agents: "aisa", ratings: false });
+  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set()).properties), ["lang", "agents", "panel", "updateCheck", "history"]);
+  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set(["lang", "agents", "panel"])).properties), ["updateCheck", "history"]);
+  assert.deepEqual(parseConfigForm(DEFAULTS, { agents: " aisa ", history: false }), { ...DEFAULTS, agents: "aisa", history: false });
   assert.equal(parseConfigForm(DEFAULTS, { panel: "true" }), undefined);
 });
 
@@ -93,7 +95,7 @@ test("first form: it appears once, saves the choices, the next session uses them
   const shown: Form[] = [];
   const first = await start(home, [], (form) => {
     shown.push(form);
-    return { action: "accept", content: { agents: "aisa", panel: false, ratings: true, updateCheck: false } };
+    return { action: "accept", content: { agents: "aisa", panel: false, updateCheck: false } };
   });
   const list = await first.client.callTool({ name: "list_agents", arguments: {} });
   assert.equal(shown.length, 1);
@@ -102,7 +104,7 @@ test("first form: it appears once, saves the choices, the next session uses them
   await first.client.callTool({ name: "agent", arguments: { id: "AISA-02" } });
   assert.equal(shown.length, 1, "una volta per sessione");
   assert.equal(await agentPrompts(first.client), 56, "nothing changes in the same session");
-  assert.deepEqual(JSON.parse(readFileSync(configPath(home), "utf8")), { version: 1, lang: "", agents: "aisa", panel: false, ratings: true, updateCheck: false, history: true });
+  assert.deepEqual(JSON.parse(readFileSync(configPath(home), "utf8")), { version: 1, lang: "", agents: "aisa", panel: false, updateCheck: false, history: true });
 
   const second = await start(home, [], (form) => {
     shown.push(form);
@@ -137,8 +139,7 @@ test("forms closed by the client without showing them (VS Code): no file, then t
   assert.equal(shown, 1);
   // The session history (F82) may write in ~/.aigentrica/history/: the configuration file must not exist.
   assert.equal(existsSync(configPath(home)), false, "no defaults saved without the user seeing the form");
-  assert.match(texts(first)[0]!, /rate_agent, id AISA-02/, "the agent text goes back to offering rate_agent");
-  assert.match(promptText(await client.getPrompt({ name: "rate" })), /Chiedigli il voto.*rate_agent con id AISA-02/);
+  assert.ok(!texts(first)[0]!.includes("rate_agent"));
   assert.match(promptText(await client.getPrompt({ name: "configure" })), /non mostra i moduli/);
   assert.equal(shown, 1, "after the first, no other form in the session");
 });
@@ -161,7 +162,7 @@ test("invalid team in the form: no file; invalid file: ignored with one line on 
   await again.client.callTool({ name: "list_agents", arguments: {} });
   assert.match(again.stderr(), /^aigentrica: ~\/\.aigentrica\/config\.json ignorato \(squadra non valida\)\n/);
   assert.ok(!again.stderr().includes("xyz"), "without the file content");
-  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "ratings", "history"], "--panel and --no-update-check do not appear in the form");
+  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "history"], "--panel and --no-update-check do not appear in the form");
   assert.deepEqual(readConfig(configPath(home)), { config: DEFAULTS });
 });
 
@@ -179,38 +180,15 @@ test("configure: the form with the saved values; closed it changes nothing; with
   assert.match(promptText(closed), /chiuso il modulo della configurazione: non cambia nulla/);
   assert.equal(shown[0]!.requestedSchema.properties.agents?.default, "");
   assert.equal(shown[0]!.requestedSchema.properties.panel?.default, false, "the saved value, not the default");
-  assert.ok(!("ratings" in shown[0]!.requestedSchema.properties), "fissato da --no-ratings");
+  assert.ok(!("ratings" in shown[0]!.requestedSchema.properties), "--no-ratings is accepted and ignored (F120)");
   answer = { action: "accept", content: { panel: true } };
   assert.match(promptText(await client.getPrompt({ name: "configure" })), /salvata/);
-  assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, ratings: false } });
+  assert.deepEqual(readConfig(configPath(home)), { config: DEFAULTS });
   await client.callTool({ name: "list_agents", arguments: {} });
   assert.equal(shown.length, 2, "after configure the first form does not appear");
 
   const plain = await start(newHome());
-  assert.match(promptText(await plain.client.getPrompt({ name: "configure" })), /non mostra i moduli\. Configurazione attuale: \{"version":1,"lang":"","agents":"","panel":true,"ratings":true,"updateCheck":true,"history":true\}/);
-});
-
-test("rate: the form for the last agent or the given one; without forms rate_agent; clear errors", async () => {
-  const home = newHome();
-  writeConfig(configPath(home), DEFAULTS);
-  const shown: Form[] = [];
-  const { client } = await start(home, [], (form) => {
-    shown.push(form);
-    return { action: "decline" };
-  });
-  assert.match(promptText(await client.getPrompt({ name: "rate" })), /non ne è stato usato nessuno/);
-  await client.callTool({ name: "agent", arguments: { id: "AISA-02" } });
-  assert.match(promptText(await client.getPrompt({ name: "rate" })), /chiuso il modulo di valutazione di AISA-02 · ALTAIR/);
-  assert.match(shown[0]!.message, /^Valuta AISA-02 · ALTAIR/);
-  await client.getPrompt({ name: "rate", arguments: { agent: "aiwda-03" } });
-  assert.match(shown[1]!.message, /^Valuta AIWDA-03 /, "also an agent that was not loaded");
-  await client.getPrompt({ name: "rate", arguments: { agent: "AISA-02" } });
-  assert.equal(shown.length, 3, "on request also after a form already closed");
-  assert.match(promptText(await client.getPrompt({ name: "rate", arguments: { agent: "AISA-99" } })), /non è fra gli agenti/);
-
-  const plain = await start(newHome());
-  await plain.client.callTool({ name: "agent", arguments: { id: "AICA-03" } });
-  assert.match(promptText(await plain.client.getPrompt({ name: "rate" })), /Chiedigli il voto.*rate_agent con id AICA-03/);
+  assert.match(promptText(await plain.client.getPrompt({ name: "configure" })), /non mostra i moduli\. Configurazione attuale: \{"version":1,"lang":"","agents":"","panel":true,"updateCheck":true,"history":true\}/);
 });
 
 test("rename (F54): ~/.agentrica/config.json copied to ~/.aigentrica, only once, and read by the server", async () => {
@@ -219,13 +197,13 @@ test("rename (F54): ~/.agentrica/config.json copied to ~/.aigentrica, only once,
   mkdirSync(join(home, ".agentrica"));
   writeFileSync(legacy, JSON.stringify({ version: 1, panel: false, ratings: false }));
   migrateLegacyConfig(home);
-  assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, panel: false, ratings: false } });
+  assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, panel: false } });
   if (process.platform !== "win32") assert.equal(statSync(configPath(home)).mode & 0o777, 0o600);
   assert.ok(readFileSync(legacy, "utf8").includes('"panel":false'), "the old file stays");
 
   writeFileSync(legacy, JSON.stringify({ version: 1, agents: "aisa" }));
   migrateLegacyConfig(home);
-  assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, panel: false, ratings: false } }, "the new one is not overwritten");
+  assert.deepEqual(readConfig(configPath(home)), { config: { ...DEFAULTS, panel: false } }, "the new one is not overwritten");
 
   const fresh = newHome();
   mkdirSync(join(fresh, ".agentrica"));

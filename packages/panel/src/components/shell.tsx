@@ -3,34 +3,11 @@
 // are, search (palette), language, theme, System (F118), «Share the token totals» and attention, the same on the phone,
 // where the sidebar opens in a Sheet and, from 360 px, the Project views are also in a bar at the bottom (F118-05).
 // A banner when the session is closed (F66-UX-05).
-import {
-  ActivityIcon,
-  BarChart3Icon,
-  ClipboardListIcon,
-  CloudIcon,
-  KanbanIcon,
-  LayoutTemplateIcon,
-  LayoutDashboardIcon,
-  ListChecksIcon,
-  ListTodoIcon,
-  LoaderIcon,
-  MessagesSquareIcon,
-  MilestoneIcon,
-  MoonIcon,
-  ScaleIcon,
-  Settings2Icon,
-  StarIcon,
-  SunIcon,
-  UsersIcon,
-  WifiIcon,
-  WifiOffIcon,
-  type LucideIcon,
-} from "lucide-react";
+import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark, Inline, Wordmark } from "@/components/common";
 import { PaletteButton } from "@/components/palette-button";
 import { usePanelContext } from "@/components/panel-context";
-import { ShareDialog } from "@/components/share-dialog";
 import { AttentionButton } from "@/components/sheets";
 import { UpgradeButton } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -52,7 +29,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { currentLang, t, time } from "@/lib/i18n";
-import { countByPriority, toRate, type PanelState } from "@/lib/model";
+import { countByPriority, type PanelState } from "@/lib/model";
 import { resolvedTheme, setPrefs, usePrefs } from "@/lib/prefs";
 import type { GitState } from "../../../mcp/src/project.ts";
 import { GROUPS, groupOf, href, PROJECT_VIEWS, type View } from "@/lib/route";
@@ -70,7 +47,7 @@ const ICONS: Record<View, LucideIcon> = {
   findings: ListChecksIcon,
   prototypes: LayoutTemplateIcon,
   usage: BarChart3Icon,
-  quality: StarIcon,
+  quality: GaugeIcon,
   system: Settings2Icon,
 };
 
@@ -78,7 +55,6 @@ const ICONS: Record<View, LucideIcon> = {
 function badge(view: View, state: PanelState | null): number {
   if (!state) return 0;
   if (view === "overview") return state.questions.length;
-  if (view === "quality") return toRate(state).length;
   if (view === "findings") {
     const c = countByPriority(state.project.findings);
     return c.P0! + c.P1!;
@@ -358,10 +334,10 @@ export function ProjectBar() {
   );
 }
 
-/** The top bar (F76-02): menu, where you are, then search, language, theme, System, sending and attention.
+/** The top bar (F76-02): menu, where you are, then search, language, theme, System and attention.
  * Below 360 px (F118-R1) the brand hides (it is in the menu) and the spacing shrinks, so the header fits 320 px (WCAG 1.4.10). */
 export function TopBar() {
-  const { route, state, shareOpen, setShareOpen } = usePanelContext();
+  const { route } = usePanelContext();
   const group = groupOf(route.view);
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b bg-background/95 px-3 backdrop-blur max-[359px]:px-2 sm:gap-2 md:px-6">
@@ -388,7 +364,6 @@ export function TopBar() {
         <LanguageButton />
         <ThemeButton />
         <SystemButton />
-        {state?.rating && <ShareDialog what="totals" compact open={shareOpen} onOpenChange={setShareOpen} />}
         <AttentionButton compact />
       </div>
     </header>

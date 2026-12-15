@@ -1,4 +1,4 @@
-// Pure logic of the panel page (F66-14): agent status, groups, map, ratings to give, findings, usage, address.
+// Pure logic of the panel page (F66-14): agent status, groups, map, findings, usage, address.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -32,7 +32,6 @@ import {
   sessionMetrics,
   shortSession,
   splitPriority,
-  toRate,
   type Activity,
   type CatalogEntry,
   type EvalResult,
@@ -66,7 +65,6 @@ const state = (extra: Partial<PanelState> = {}): PanelState => ({
   answered: [],
   activity,
   subagents: [],
-  rating: { notice: "", maxComment: 1000, rated: [] },
   update: null,
   noAgent: false,
   version: "1.9.0",
@@ -158,19 +156,11 @@ test("graph: one row per department, one node per turn of an agent, arrows only 
   assert.deepEqual(graph([]), { columns: 0, nodes: [], edges: [], handoffs: [] });
 });
 
-test("toRate: not rated, with a report or no longer active; nothing with ratings off (F66-UX-03)", () => {
-  assert.deepEqual(toRate(state()).map((c) => c.id), ["AISA-01", "AISA-02", "AIWDA-03"]);
-  assert.deepEqual(toRate(state({ rating: { notice: "", maxComment: 1000, rated: ["AISA-02"] } })).map((c) => c.id), ["AISA-01", "AIWDA-03"]);
-  assert.deepEqual(toRate(state({ rating: null })), []);
-  const reported = [call("AISA-05", 4, { report: "done" })];
-  assert.deepEqual(toRate(state({ activity: reported })).map((c) => c.id), ["AISA-05"]);
-});
-
-test("alerts and attention count questions, ratings to give and notices (F66-IA-08)", () => {
+test("alerts and attention count questions and notices (F66-IA-08)", () => {
   const s = state({ questions: [question], update: "9.9.9", project: { ...state().project, problems: ["a:1"], contradictions: [] } });
   assert.deepEqual(alerts(s).map((a) => a.kind), ["update", "error"]);
-  assert.deepEqual(attention(s), { questions: 1, ratings: 3, alerts: 2, total: 6 });
-  assert.equal(attention(state({ rating: null, activity: [] })).total, 0);
+  assert.deepEqual(attention(s), { questions: 1, alerts: 2, total: 3 });
+  assert.equal(attention(state({ activity: [] })).total, 0);
 });
 
 test("phases, priorities and findings: completed status, reason, filters, groups (F66-IA-06)", () => {

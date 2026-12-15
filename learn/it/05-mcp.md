@@ -23,7 +23,7 @@ La specifica cambia nel tempo. Al 2026-11-19 la revisione corrente è la 2026-07
 AIgentrica è un server MCP locale, solo stdio, scritto con l'SDK ufficiale, in [packages/mcp/src/server.ts](../../packages/mcp/src/server.ts). Offre un prompt per agente e alcuni tool:
 
 - `list_agents` elenca gli agenti, `agent` restituisce il testo di un ruolo con il tuo compito, `library` le schede della biblioteca di un reparto, `check` controlla la forma dei file del piano;
-- `rate_agent`, `share_usage` e `submit_project` mandano qualcosa al sito di AIgentrica, e solo dopo un'anteprima e il tuo sì;
+- `eval` misura un agente su un caso di prova e tiene il risultato sul tuo computer; dalla fase F120 nessun tool manda niente al sito di AIgentrica;
 - con il pannello locale (fase F14), `ask_user` mostra una scelta nella pagina, `open_panel` ne dà l'indirizzo, `report` salva il resoconto di un agente.
 
 Il README del pacchetto, [packages/mcp/README.md](../../packages/mcp/README.md), ha la tabella di cosa resta sul computer e cosa esce, tool per tool.

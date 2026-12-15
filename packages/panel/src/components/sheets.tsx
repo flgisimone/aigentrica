@@ -2,17 +2,16 @@
 // its content reads the shared state, the open flag lives in the page context. The agent detail is the inspector (F76-03).
 import { BellIcon } from "lucide-react";
 import { brandify, CopyButton } from "@/components/common";
-import { AgentName, ClosedQuestions, QuestionForm, RateForm } from "@/components/forms";
+import { ClosedQuestions, QuestionForm } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { t } from "@/lib/i18n";
-import { alerts, attention, toRate, type Alert, type Call } from "@/lib/model";
-import { href } from "@/lib/route";
+import { alerts, attention, type Alert } from "@/lib/model";
 
 /** The button that opens the attention Sheet, with the count (F66-IA-02, F66-IA-08). Compact, it is a 32 px icon at
  * zero and grows with the count, «99+» beyond 99 (F86-05, UI-08); the aria-label always says the real count. */
@@ -95,9 +94,8 @@ export function QuestionList() {
 export function AttentionSheet() {
   const ctx = usePanelContext();
   const { state } = ctx;
-  const rate = state ? toRate(state) : [];
   const notices = state ? alerts(state) : [];
-  const nothing = state && state.questions.length === 0 && rate.length === 0 && notices.length === 0 && ctx.closed.length === 0;
+  const nothing = state && state.questions.length === 0 && notices.length === 0 && ctx.closed.length === 0;
   return (
     <Sheet open={ctx.attentionOpen} onOpenChange={ctx.setAttentionOpen}>
       <SheetContent side="right" className="w-full gap-0 sm:max-w-lg">
@@ -116,18 +114,6 @@ export function AttentionSheet() {
                 <QuestionList />
               </section>
             )}
-            {rate.length > 0 && (
-              <section className="flex flex-col gap-3" aria-labelledby="att-r">
-                <h3 id="att-r" className="font-medium">
-                  {t.ratingsHead(rate.length)}
-                </h3>
-                <RateList calls={rate} />
-                {/* A plain <a> with the link style: Button with render would give it role="button" (#109). */}
-                <a href={href("quality")} onClick={() => ctx.setAttentionOpen(false)} className={cn(buttonVariants({ variant: "link" }), "self-start px-0")}>
-                  {t.openRatings}
-                </a>
-              </section>
-            )}
             {notices.length > 0 && (
               <section className="flex flex-col gap-3" aria-labelledby="att-a">
                 <h3 id="att-a" className="font-medium">
@@ -144,23 +130,5 @@ export function AttentionSheet() {
         </ScrollArea>
       </SheetContent>
     </Sheet>
-  );
-}
-
-/** Agents to rate, one collapsible form each. */
-export function RateList({ calls }: { calls: Call[] }) {
-  return (
-    <Accordion className="rounded-lg border px-3">
-      {calls.map((c) => (
-        <AccordionItem key={c.id} value={c.id}>
-          <AccordionTrigger>
-            <AgentName agent={c} />
-          </AccordionTrigger>
-          <AccordionContent>
-            <RateForm agent={c} />
-          </AccordionContent>
-        </AccordionItem>
-      ))}
-    </Accordion>
   );
 }

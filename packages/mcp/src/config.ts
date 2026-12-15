@@ -14,18 +14,17 @@ export interface Config {
   /** The team, like --agents; empty or missing: all agents. */
   agents: string;
   panel: boolean;
-  ratings: boolean;
   updateCheck: boolean;
   /** The local session history (F82), on by default: the panel says where it is and how to turn it off. */
   history: boolean;
 }
 export type ConfigKey = keyof Config;
 
-// Since F29 everything on at the first installation (the user's choice, 2026-11-21): panel, ratings, notice.
-export const DEFAULTS: Config = { lang: "", agents: "", panel: true, ratings: true, updateCheck: true, history: true };
+// Since F29 everything on at the first installation (the user's choice, 2026-11-21): panel, notice, history.
+export const DEFAULTS: Config = { lang: "", agents: "", panel: true, updateCheck: true, history: true };
 export const MAX_CONFIG_BYTES = 4096;
 export const MAX_AGENTS = 500;
-export const KEYS = ["lang", "agents", "panel", "ratings", "updateCheck", "history"] as const satisfies readonly ConfigKey[];
+export const KEYS = ["lang", "agents", "panel", "updateCheck", "history"] as const satisfies readonly ConfigKey[];
 
 export const configPath = (home = homedir()) => join(home, ".aigentrica", "config.json");
 /** The path to show the user, with ~ in place of the home folder. */
@@ -70,7 +69,8 @@ export function parseConfig(raw: string): Config | undefined {
     return undefined;
   }
   if (typeof data !== "object" || data === null || Array.isArray(data)) return undefined;
-  const { version, ...rest } = data as Record<string, unknown>;
+  // ponytail: «ratings» (until 2.1.0) is still accepted and dropped, so a file saved before F120 stays valid; to remove at 3.0.
+  const { version, ratings: _ratings, ...rest } = data as Record<string, unknown>;
   if (version !== 1 || Object.keys(rest).some((key) => !(KEYS as readonly string[]).includes(key))) return undefined;
   const config = { ...DEFAULTS };
   for (const key of KEYS) {
@@ -116,7 +116,6 @@ export function configForm(base: Config, fixed: ReadonlySet<ConfigKey>) {
     lang: { type: "string" as const, title: f.lang, description: f.langHelp, enum: ["it", "en"], enumNames: f.langNames, default: base.lang || lang },
     agents: { type: "string" as const, title: f.agents, description: f.agentsHelp, maxLength: MAX_AGENTS, default: base.agents },
     panel: { type: "boolean" as const, title: f.panel, description: f.panelHelp, default: base.panel },
-    ratings: { type: "boolean" as const, title: f.ratings, description: f.ratingsHelp, default: base.ratings },
     updateCheck: { type: "boolean" as const, title: f.updateCheck, description: f.updateCheckHelp, default: base.updateCheck },
     history: { type: "boolean" as const, title: f.history, description: f.historyHelp, default: base.history },
   };

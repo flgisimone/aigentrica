@@ -2,12 +2,11 @@
 // agent, model and session in tables (F66-UI-07: value in its own column, bar beside it), and the sharing of the totals.
 // Only measured tokens: no money, since Claude Code's files carry no reliable prices (decision of the F78 opening).
 import { RefreshCwIcon } from "lucide-react";
-import { brandify, Empty, Failed } from "@/components/common";
+import { Empty, Failed } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
-import { ShareDialog } from "@/components/share-dialog";
 import { ViewHeader } from "@/components/shell";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -139,7 +138,7 @@ function Breakdown({ report, group }: { report: UsageReport; group: UsageGroup }
 }
 
 export function Usage() {
-  const { state, route } = usePanelContext();
+  const { route } = usePanelContext();
   const usage = useResource<UsageReport>("/api/usage", true);
   const group = pick(route.params.get("group"), USAGE_GROUPS);
   const report = usage.data;
@@ -189,11 +188,6 @@ export function Usage() {
           <Card className="mt-6">
             <CardHeader>
               <CardTitle>{t.detail}</CardTitle>
-              {state?.rating && (
-                <CardAction>
-                  <ShareDialog what="totals" />
-                </CardAction>
-              )}
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <Tabs value={group} onValueChange={(value) => navigate(href("usage", "", { group: String(value) }))}>
@@ -206,7 +200,6 @@ export function Usage() {
                 </TabsList>
               </Tabs>
               <Breakdown report={report} group={group} />
-              {state?.rating && <p className="text-xs text-muted-foreground">{brandify(t.shareTotalsHint)}</p>}
             </CardContent>
           </Card>
         </>

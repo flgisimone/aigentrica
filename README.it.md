@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.1.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.2.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -36,7 +36,7 @@ aigentrica/
 ├── packages/mcp/        # il server MCP degli agenti (stdio), pacchetto npm @aigentrica/mcp con l'export ./catalog: vedi packages/mcp/README.it.md
 ├── learn/               # le lezioni di «Impara» e il glossario, in italiano e inglese
 ├── starter/             # il modello di progetto che init copia
-├── scripts/             # comandi da terminale: stats, ratings, agent-text, study (rilevatore della biblioteca)
+├── scripts/             # comandi da terminale: stats, agent-text, study (rilevatore della biblioteca)
 ├── .claude/agents/      # gli stessi ruoli come subagent di Claude Code, per lavorare a questo repository
 └── AGENTS.md, CONVENTIONS.md, CLAUDE.md, LIBRARY.md   # regole di lavoro e formato della biblioteca
 ```

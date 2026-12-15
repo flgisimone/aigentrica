@@ -11,8 +11,6 @@
 // are not the user's, and a fake `open` in the PATH stops the server from opening the browser.
 // ponytail: the fake command is an sh script, so the script runs on macOS and Linux; on Windows an open.cmd is needed.
 import { execFileSync } from "node:child_process";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
@@ -222,22 +220,8 @@ function writeMeasures(home: string) {
   }
 }
 
-/**
- * A fake AIgentrica site on 127.0.0.1 that refuses everything (F66-14): ratings and sending from the test panel never reach
- * aigentrica.it, and the page shows how it handles a refusal.
- */
-async function fakeSite(): Promise<{ url: string; close: () => void }> {
-  const server = createServer((_req, res) => {
-    res.writeHead(503, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: "fake site: refused" }));
-  });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/`, close: () => server.close() };
-}
-
 async function shoot(lang: Lang, browser: Browser | null) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-shots-")));
-  const site = await fakeSite();
   try {
     const home = join(tmp, "home");
     const bin = join(tmp, "bin");
@@ -250,8 +234,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
       writeFileSync(join(bin, name), "#!/bin/sh\nexit 0\n");
       chmodSync(join(bin, name), 0o755);
     }
-    const fake = Object.fromEntries(["RATINGS", "USAGE", "EVAL", "PROJECTS"].map((name) => [`AIGENTRICA_${name}_URL`, `${site.url}${name.toLowerCase()}`]));
-    const env = { ...process.env, ...fake, HOME: home, CLAUDE_CONFIG_DIR: join(tmp, "claude"), PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` } as Record<string, string>;
+    const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: join(tmp, "claude"), PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` } as Record<string, string>;
     execFileSync(process.execPath, [server, "init", "--name", f.name, "--lang", lang], { cwd: project, env, stdio: "ignore" });
     rmSync(join(project, "plan"), { recursive: true, force: true });
     for (const [path, text] of Object.entries(f.files)) {
@@ -290,7 +273,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
       // The question stays open: the client waits for it until it closes, and the page shows it in Session.
       void client.callTool({ name: "ask_user", arguments: f.question }, undefined, { timeout: 600_000 }).catch(() => {});
 
-      // The attention button counts the open question, the agents to rate and the notices: when it counts something, the
+      // The attention button counts the open question and the notices: when it counts something, the
       // data has arrived. Since F76 the button of the top bar shows only the number: its name says the rest.
       const attention = page.locator(`button[aria-label$="${lang === "it" ? "aspettano te" : "need you"}"]`);
       const ready = attention;
@@ -357,7 +340,6 @@ async function shoot(lang: Lang, browser: Browser | null) {
       await client.close();
     }
   } finally {
-    site.close();
     rmSync(tmp, { recursive: true, force: true });
   }
 }

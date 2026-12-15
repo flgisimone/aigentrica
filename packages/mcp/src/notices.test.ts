@@ -1,5 +1,5 @@
-// F23 with a real MCP client: the rating form (elicitation) when the agent changes and the new version notice, with
-// the ratings endpoint and the npm registry faked on 127.0.0.1.
+// F23 with a real MCP client: the new version notice, with the npm registry faked on 127.0.0.1; since F120 no rating
+// form when the agent changes.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -62,58 +62,16 @@ const texts = (result: Record<string, unknown>) => (result.content as { text: st
 const agent = (client: Client, id: string) => client.callTool({ name: "agent", arguments: { id } });
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test("form when the agent changes: for the previous one, once, submitted counts as confirmation, one refusal is enough", async () => {
-  const ratings = await fakeEndpoint(201, "{}");
-  const shown: { message: string; requestedSchema: { properties: Record<string, unknown> } }[] = [];
-  let answer: ElicitResult = { action: "accept", content: { rating: "5", comment: "Chiaro.", publish: false } };
-  const client = await start({ AIGENTRICA_RATINGS_URL: `${ratings.url}api/ratings` }, ["--no-update-check"], (params) => {
-    shown.push(params as (typeof shown)[number]);
-    return answer;
-  });
-
-  const first = await agent(client, "AISA-02");
-  assert.equal(shown.length, 0);
-  assert.ok(!texts(first)[0]!.includes("rate_agent"), "with forms the agent text does not offer rate_agent");
-
-  const second = await agent(client, "AISA-03");
-  assert.equal(shown.length, 1);
-  assert.match(shown[0]!.message, /^Valuta AISA-02 · ALTAIR — Senior Software Architect/);
-  assert.match(shown[0]!.message, /Parte solo ciò che vedi qui/);
-  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["rating", "comment", "publish"]);
-  assert.equal(ratings.requests.length, 1);
-  assert.deepEqual(
-    (({ agentId, rating, comment, publish }) => ({ agentId, rating, comment, publish }))(JSON.parse(ratings.requests[0]!)),
-    { agentId: "AISA-02", rating: 5, comment: "Chiaro.", publish: false },
-  );
-  assert.match(texts(second)[0]!, /^# AISA-03 /);
-  assert.match(texts(second)[1]!, /valutato AISA-02 · ALTAIR con il modulo: inviata, codice [0-9a-f-]{36}/);
-
-  answer = { action: "decline" };
-  const third = await agent(client, "AISA-02");
-  assert.equal(shown.length, 2);
-  assert.match(shown[1]!.message, /^Valuta AISA-03 /);
-  assert.equal(texts(third).length, 1, "a refusal adds nothing");
-
-  await agent(client, "AISA-03");
-  await agent(client, "AISA-02");
-  assert.equal(shown.length, 2, "AISA-02 valutato, AISA-03 rifiutato: niente altri moduli");
-  assert.equal(ratings.requests.length, 1);
-});
-
-test("form with data outside the schema: nothing sent", async () => {
-  const ratings = await fakeEndpoint(201, "{}");
-  const client = await start({ AIGENTRICA_RATINGS_URL: `${ratings.url}api/ratings` }, ["--no-update-check"], () => ({ action: "accept", content: { rating: "9" } }));
-  await agent(client, "AICA-01");
-  await agent(client, "AICA-02");
-  assert.equal(ratings.requests.length, 0);
-});
-
-test("--no-ratings: niente moduli", async () => {
-  let shown = 0;
-  const client = await start({}, ["--no-ratings", "--no-update-check"], () => (shown++, { action: "decline" }));
-  await agent(client, "AISA-02");
-  await agent(client, "AISA-03");
-  assert.equal(shown, 0);
+test("F120: no rating form when the agent changes, and --no-ratings is still accepted", async () => {
+  for (const args of [[], ["--no-ratings"]]) {
+    let shown = 0;
+    const client = await start({}, ["--no-update-check", ...args], () => (shown++, { action: "decline" }));
+    const first = await agent(client, "AISA-02");
+    await agent(client, "AISA-03");
+    await agent(client, "AISA-02");
+    assert.equal(shown, 0);
+    assert.ok(!texts(first).join("\n").includes("rate_agent"));
+  }
 });
 
 test("new version on the registry: the notice with the command, once, in the first tool after the check", async () => {

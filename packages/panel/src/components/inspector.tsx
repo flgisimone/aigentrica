@@ -5,13 +5,12 @@
 import { useRef } from "react";
 import { Assignees, CopyButton, DeptTag, Failed, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge, StatusBadge } from "@/components/common";
 import { MessageList } from "@/components/conversation";
-import { QuestionForm, RateForm } from "@/components/forms";
+import { QuestionForm } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { date, t, time, tokens } from "@/lib/i18n";
@@ -182,15 +181,6 @@ function agentView(state: PanelState, target: Inspect, catalog: readonly Catalog
           </TabsContent>
         </Tabs>
         {entry && <CatalogFields entry={entry} catalog={catalog!} />}
-        {state.rating && (
-          <>
-            <Separator />
-            <section className="flex flex-col gap-3">
-              <h3 className="text-headline-sm font-semibold">{t.rate}</h3>
-              <RateForm agent={main} />
-            </section>
-          </>
-        )}
       </>
     ),
   };

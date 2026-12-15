@@ -2,8 +2,10 @@
 // revisions, with the preview and the comparison of two revisions. The preview is an iframe on the server's own route,
 // sandboxed without allow-same-origin and with its own CSP (F108-UX-01): it cannot read the page or its API. Approving
 // happens in the client, when the server asks (design tool); the page shows the outcome. The selection is in the
-// address (?project=&screen=&rev=&tab=&compare=&device=). `ponytail:` «generating» and «failed» are not shown: no
-// observed event ties a Stitch call to a screen yet (F108-UX-03 forbids guessing them); add them when one does.
+// address (?project=&screen=&rev=&tab=&compare=&device=). Since F121-10 the screens table follows the plan: its screens,
+// those still to do included, then those stored off plan with the reason, and the count of the Stitch screens discarded
+// at an import. `ponytail:` «generating» and «failed» are not shown: no observed event ties a Stitch call to a screen
+// yet (F108-UX-03 forbids guessing them); add them when one does.
 import type { Design, DesignView, RevisionState } from "../../../mcp/src/design.ts";
 import { Empty, Failed, LoadingRows } from "@/components/common";
 import { StitchStatus } from "@/components/stitch";
@@ -55,12 +57,39 @@ function ProjectBadge({ design }: { design: Design }) {
   );
 }
 
-/** The project's state from its screens: draft without screens, approved when every screen has an approved revision. */
+/**
+ * One row of the screens table (F121-10): the plan's screens in its order, stored or still to do, then the stored
+ * screens outside the plan. Off plan: stored with a reason (extra), or no longer in a plan that has Screens tables.
+ */
+type Row = { id: string; name: string; route?: string; device: Device; screen?: Screen | undefined; offPlan?: { reason?: string | undefined } | undefined };
+
+function rows(design: Design): Row[] {
+  const planned = design.planned ?? [];
+  const inPlan = new Set(planned.map((p) => p.id));
+  return [
+    ...planned.map((p) => {
+      const screen = design.screens[p.id];
+      return { id: p.id, name: screen?.name ?? p.id, route: p.route, device: screen?.device ?? p.device, screen };
+    }),
+    ...Object.entries(design.screens)
+      .filter(([id]) => !inPlan.has(id))
+      .map(([id, screen]) => ({
+        id,
+        name: screen.name,
+        device: screen.device,
+        screen,
+        offPlan: screen.extra || design.planned ? { reason: screen.extra } : undefined,
+      })),
+  ];
+}
+
+/** The project's state from its screens: draft without any stored, approved when every screen, plan's included, has an approved revision. */
 function projectState(design: Design): "draft" | "generated" | "in_review" | "approved" {
-  const screens = Object.values(design.screens);
-  if (screens.length === 0) return "draft";
-  if (screens.some((s) => s.revisions.some((r) => r.state === "in_review"))) return "in_review";
-  if (screens.every((s) => s.revisions.some((r) => r.state === "approved"))) return "approved";
+  const list = rows(design);
+  const stored = Object.values(design.screens);
+  if (stored.length === 0) return "draft";
+  if (stored.some((s) => s.revisions.some((r) => r.state === "in_review"))) return "in_review";
+  if (list.every((row) => row.screen?.revisions.some((r) => r.state === "approved"))) return "approved";
   return "generated";
 }
 
@@ -188,8 +217,8 @@ function ProjectDetail({ view }: { view: Extract<DesignView, { design: Design }>
   const { route } = usePanelContext();
   const params = Object.fromEntries(route.params);
   const { design } = view;
-  const entries = Object.entries(design.screens);
-  const screenId = entries.some(([key]) => key === params.screen) ? params.screen! : entries[0]?.[0];
+  const entries = rows(design);
+  const selected = entries.find((row) => row.id === params.screen) ?? entries[0];
   return (
     <section aria-labelledby="design-project" className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
@@ -211,6 +240,11 @@ function ProjectDetail({ view }: { view: Extract<DesignView, { design: Design }>
           </AccordionItem>
         </Accordion>
       )}
+      {!design.planned && (
+        <Alert>
+          <AlertDescription>{t.design.noPlan}</AlertDescription>
+        </Alert>
+      )}
       {entries.length === 0 ? (
         <Empty>{t.design.onlyBrief}</Empty>
       ) : (
@@ -219,32 +253,52 @@ function ProjectDetail({ view }: { view: Extract<DesignView, { design: Design }>
             <TableHeader>
               <TableRow>
                 <TableHead>{t.design.columns.name}</TableHead>
+                <TableHead>{t.design.columns.route}</TableHead>
                 <TableHead>{t.design.columns.device}</TableHead>
                 <TableHead>{t.design.columns.revision}</TableHead>
                 <TableHead>{t.design.columns.state}</TableHead>
+                <TableHead>{t.design.columns.notes}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {entries.map(([key, screen]) => {
-                const current = currentRevision(screen);
+              {entries.map((row) => {
+                const current = row.screen && currentRevision(row.screen);
+                const isSelected = row === selected;
                 return (
-                  <TableRow key={key} data-state={key === screenId ? "selected" : undefined}>
+                  <TableRow key={row.id} data-state={isSelected ? "selected" : undefined}>
                     <TableCell>
-                      <a href={href("prototypes", "", { project: view.id, screen: key })} aria-current={key === screenId ? "true" : undefined} className="font-medium underline-offset-4 hover:underline">
-                        {screen.name}
+                      <a href={href("prototypes", "", { project: view.id, screen: row.id })} aria-current={isSelected ? "true" : undefined} className="font-medium underline-offset-4 hover:underline">
+                        {row.name}
                       </a>
                     </TableCell>
-                    <TableCell>{t.design.devices[screen.device]}</TableCell>
-                    <TableCell>{t.design.revision(current.n)}</TableCell>
-                    <TableCell>
-                      <StateBadge state={current.state} />
+                    <TableCell className="font-mono text-body-sm">{row.route ?? ""}</TableCell>
+                    <TableCell>{t.design.devices[row.device]}</TableCell>
+                    <TableCell>{current ? t.design.revision(current.n) : ""}</TableCell>
+                    <TableCell>{current ? <StateBadge state={current.state} /> : <Badge variant="outline">{t.design.toDo}</Badge>}</TableCell>
+                    {/* The reason is visible text, not a tooltip; the colour only adds to the words (WCAG 1.4.1, 1.3.1). */}
+                    <TableCell className="max-w-md whitespace-normal">
+                      {row.offPlan && (
+                        <Badge variant="outline" className="h-auto whitespace-normal rounded-md border-warn/40 bg-warn/10 text-left text-warn">
+                          {t.design.offPlan(row.offPlan.reason)}
+                        </Badge>
+                      )}
                     </TableCell>
                   </TableRow>
                 );
               })}
             </TableBody>
           </Table>
-          {screenId && <ScreenDetail key={`${view.id}/${screenId}`} id={view.id} screenId={screenId} screen={design.screens[screenId]!} />}
+          {design.ignored?.length ? <p className="text-body-sm text-muted-foreground">{t.design.ignored(design.ignored.length)}</p> : null}
+          {selected?.screen ? (
+            <ScreenDetail key={`${view.id}/${selected.id}`} id={view.id} screenId={selected.id} screen={selected.screen} />
+          ) : selected ? (
+            <section aria-labelledby="design-screen" className="flex flex-col gap-4">
+              <h3 id="design-screen" className="text-title-lg font-semibold">
+                <span className="font-mono">{selected.id}</span>
+              </h3>
+              <Empty>{t.design.screenToDo}</Empty>
+            </section>
+          ) : null}
         </>
       )}
     </section>
@@ -293,7 +347,7 @@ export function Prototypes() {
                       {"design" in v && <ProjectBadge design={v.design} />}
                     </CardTitle>
                     <CardDescription>
-                      {"design" in v ? `${t.design.screensCount(Object.keys(v.design.screens).length)} · ${t.design.updated(date(v.design.updatedAt))}` : t.design.invalidShort}
+                      {"design" in v ? `${t.design.screensCount(rows(v.design).length)} · ${t.design.updated(date(v.design.updatedAt))}` : t.design.invalidShort}
                     </CardDescription>
                   </CardHeader>
                 </Card>

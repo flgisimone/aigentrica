@@ -9,6 +9,7 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, relative, sep } from "node:path";
+import { aigentricaEntry, stitchScope, type ConfigResult, type clientWriter } from "./client-config.ts";
 import { checkProject, formatIssue } from "./check.ts";
 import { listDesigns, readRevision } from "./design.ts";
 import { readResults } from "./eval.ts";
@@ -17,7 +18,9 @@ import { readAuditFinding, readDecisions, readFullPlan, readProject } from "./pr
 import { VERSION } from "./prompt.ts";
 import { MAX_COMMENT, notice, type SendResult } from "./ratings.ts";
 import { evalShareNotice, shareNotice, type EvalSharePayload, type SharePayload, type ShareResult } from "./share.ts";
+import type { Scope } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
+import type { InstallKind } from "./update.ts";
 import { usageReport, type SubagentRun } from "./usage.ts";
 
 export interface Choice {
@@ -272,6 +275,16 @@ export function planChangedAt(root: string): number {
   }
 }
 
+/** F118-04: what the panel needs to change Claude Code's configuration; absent in the tests that do not use it. */
+export interface PanelClient {
+  /** The registry's newer version, once known. */
+  latest: () => string | undefined;
+  kind: InstallKind;
+  /** The `mcpServers` of each scope, read again at every request. */
+  servers: () => Record<Scope, Record<string, unknown>>;
+  writer: ReturnType<typeof clientWriter>;
+}
+
 /**
  * `update` gives the new version notice (F23), if any: the panel shows it in a banner. `subagents` gives the Claude
  * Code subagents started in this session (F34-06), which the page shows apart from the agents loaded by the server.
@@ -283,6 +296,7 @@ export async function startPanel(
   subagents: () => Promise<SubagentRun[]> = async () => [],
   catalog: readonly CatalogEntry[] = [],
   history?: History,
+  client?: PanelClient,
 ): Promise<Panel> {
   const token = randomBytes(32).toString("hex");
   const pages = pageFiles(join(import.meta.dirname, "page"));
@@ -391,6 +405,15 @@ export async function startPanel(
     if (req.method === "GET" && url.pathname === "/api/design") {
       return send(res, 200, JSON.stringify(listDesigns(root)), "application/json; charset=utf-8");
     }
+    // F118-04: Stitch and the version of Claude Code's configuration; scopes only, never an entry's fields (SEC-CFG-06).
+    // F118-07: with the Stitch notice of F108-03, the same text as the design tool's, in the server's language.
+    if (req.method === "GET" && url.pathname === "/api/client" && client) {
+      const servers = client.servers();
+      const latest = client.latest();
+      const found = aigentricaEntry(servers);
+      const upgrade = latest ? { latest, kind: client.kind, scope: found?.scope ?? null, writable: client.kind === "npx" && found?.pinned === true } : null;
+      return send(res, 200, JSON.stringify({ stitch: stitchScope(servers), upgrade, notice: T.design.notice.question }), "application/json; charset=utf-8");
+    }
     // F108-02 (F108-UX-01): a revision's HTML for the preview's iframe. Its own headers: a CSP sandbox without
     // allow-same-origin (opaque origin: it cannot read the panel or its API), scripts and styles only from Tailwind's
     // CDN and Google Fonts, images only inline, nothing else; framed only by the panel. The ids are only compared with
@@ -456,6 +479,26 @@ export async function startPanel(
       if (typeof body?.code !== "string" || !/^[0-9a-f]{8}$/.test(body.code)) return send(res, 400, T.panel.badCode);
       const result = await ratings.confirmShare(body.code);
       return send(res, result.ok ? 200 : 502, JSON.stringify(result), "application/json; charset=utf-8");
+    }
+    // F118-04: the writes, after the confirmation in the page; same defences as the other POSTs (SEC-CFG-01). The version
+    // is the registry's, never the request's; the key is the only field and is never sent back (SEC-CFG-02, SEC-CFG-06).
+    if (req.method === "POST" && (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") && client) {
+      if (req.headers.origin !== origin) return send(res, 403, T.panel.badOrigin);
+      if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
+      let body: { key?: unknown };
+      try {
+        body = JSON.parse(await readBody(req));
+      } catch {
+        return send(res, 400, T.panel.badRequest);
+      }
+      let result: ConfigResult;
+      if (url.pathname === "/api/client/stitch") result = await client.writer.stitch(client.servers(), body?.key);
+      else {
+        const latest = client.latest();
+        result = latest && client.kind === "npx" ? await client.writer.upgrade(client.servers(), latest) : { ok: false, reason: "no-update" };
+      }
+      const status = result.ok ? 200 : result.reason === "bad-key" ? 400 : result.reason === "busy" || result.reason === "exists" ? 409 : 422;
+      return send(res, status, JSON.stringify(result), "application/json; charset=utf-8");
     }
     if (req.method === "POST" && url.pathname === "/api/answer") {
       if (req.headers.origin !== origin) return send(res, 403, T.panel.badOrigin);

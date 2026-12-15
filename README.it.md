@@ -131,6 +131,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F96 | Governance: colonna «Dipende da» con attività pronte e in attesa in `check` e nel pannello, evidenza dell'attività fatta nelle fasi aperte, Stop hook sulle contraddizioni nuove, controlli dichiarati blocco tecnico o consultivo | completata |
 | F108 | Design Studio: tool `design` con brief e schermate in `design/`, Google Stitch come server MCP del client, avviso prima della prima schermata, approvazioni nel pannello (Progetto › Prototipi) | completata |
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
+| F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 
 Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
 

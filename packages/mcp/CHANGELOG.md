@@ -2,6 +2,20 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.1.0 — 2026-12-15
+
+### Added
+- Panel: **Update to vX** under the version when the npm registry has a newer one. After your confirmation the server pins the new version in Claude Code's configuration, in the scope where AIgentrica is registered, with `claude mcp`; the rest of the file does not change and, if the new entry cannot be written, the old one goes back. With a global installation the panel gives the command to copy. F118.
+- Panel, Design Studio: a line at the top says whether Stitch is not configured, configured with the notice not yet accepted, or in use. **Use Stitch** shows the notice first, then asks for the API key and adds Stitch to Claude Code at user scope with `claude mcp`: the key is never sent back to the page, logged or written in `design/`. F118.
+- Panel: on narrow screens (from 360 px up to tablets) a bottom bar with the six Project views. F118.
+
+### Changed
+- Panel: System moves from the sidebar to the header, next to the theme; `#/system` and the search entry stay. F118.
+- Panel: Project › Prototypes is now **Design Studio**, with its own colour and a cloud mark for the external service; `#/prototypes` stays. F118.
+
+### Fixed
+- Panel: the header fits 320 px without horizontal scrolling; the page has a single `main` landmark. F118.
+
 ## 2.0.0 — 2026-12-14
 
 AIgentrica is open source again, under the MIT licence, from a new public repository. 2.0.0 continues from 1.22.0: versions 1.23.0 to 1.39.0 are deprecated.

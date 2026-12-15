@@ -2,6 +2,16 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.2.0 — 2026-12-15
+
+### Breaking
+- **Nothing is sent to AIgentrica any more.** The `rate_agent`, `share_usage` and `submit_project` tools, the `rate` and `project` commands, the rating form and reminders, and the panel's «Rate», «Share the totals» and «Send the measurements» are removed. The only outbound request left is the version check on the npm registry, off with `--no-update-check`. F120.
+
+### Changed
+- `eval` keeps working and its results stay in `~/.aigentrica/eval/`. F120.
+- Panel: the Ratings view becomes **Measurements**, with the `eval` measurements only; `#/quality` stays. F120.
+- The configuration form no longer has «Agent ratings». A `config.json` saved with `ratings`, and the `--no-ratings` option of the server and of `install` and `add`, are still accepted and change nothing, so an existing setup keeps starting. F120.
+
 ## 2.1.0 — 2026-12-15
 
 ### Added

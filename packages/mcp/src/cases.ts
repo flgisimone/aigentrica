@@ -15,35 +15,6 @@ export const ORCHESTRATION_CASE = "orchestration-newsletter";
 
 export const EXAMPLES_DIR = join(import.meta.dirname, "..", "..", "..", "examples");
 
-// F61: the closed lists of the measurements sent to the site. A declared value is mapped onto them on the computer
-// (eval.ts, shareResults): free text never leaves it and becomes «altro». Order matters: the first match wins.
-export const EVAL_MODELS = ["opus", "sonnet", "haiku", "fable", "gpt", "gemini", "altro"] as const;
-export const EVAL_EFFORTS = ["low", "medium", "high", "xhigh", "max", "predefinito", "altro"] as const;
-export const EVAL_CLIENTS = ["claude-code", "claude-desktop", "cursor", "codex", "copilot", "altro"] as const;
-/** Results per submission, the most recent of the last 12 months. */
-export const MAX_EVAL_RESULTS = 100;
-
-/** A measurement as it is sent to the site: only these fields (F61, PRIV-F61-01). */
-export interface EvalShareRow {
-  /** SHA-256 of the result's file name (date and time, case, agent): a second sending replaces the row. */
-  key: string;
-  day: string;
-  case: CaseName;
-  agent: string;
-  model: (typeof EVAL_MODELS)[number];
-  effort: (typeof EVAL_EFFORTS)[number];
-  client: (typeof EVAL_CLIENTS)[number];
-  /** Package version of the run. */
-  version: string;
-  /** Number of expected defects of the agent in the case. */
-  defects: number;
-  /** Ids of the defects found. */
-  found: string[];
-  false: number;
-  extra: number;
-  acceptable: number;
-}
-
 export interface Defect {
   id: string;
   text: string;

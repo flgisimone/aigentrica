@@ -132,6 +132,7 @@ export function runSetup(mode: "add" | "install", args: string[], deps: SetupDep
         agents: { type: "string" },
         panel: { type: "boolean" },
         "no-panel": { type: "boolean" },
+        // ponytail: accepted and dropped since F120 (2.2.0), like the server does; to remove at 3.0.
         "no-ratings": { type: "boolean" },
         "no-update-check": { type: "boolean" },
         // ponytail: --from installs from an npm pack .tgz, to try install before the release (F23-10).
@@ -153,7 +154,6 @@ export function runSetup(mode: "add" | "install", args: string[], deps: SetupDep
     if (values.panel && values["no-panel"]) throw new Error(T.server.panelBoth);
     if (values.panel) flags.push("--panel");
     if (values["no-panel"]) flags.push("--no-panel");
-    if (values["no-ratings"]) flags.push("--no-ratings");
     if (values["no-update-check"]) flags.push("--no-update-check");
     from = values.from;
   } catch (error) {

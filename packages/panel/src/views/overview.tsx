@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { useResource } from "@/hooks/use-panel";
 import { t, time, tokens } from "@/lib/i18n";
-import { alerts, chain, dept, findingKey, latestByAgent, recentTokens, sessionMetrics, toRate, type PanelState, type UsageReport } from "@/lib/model";
+import { alerts, chain, dept, findingKey, latestByAgent, recentTokens, sessionMetrics, type PanelState, type UsageReport } from "@/lib/model";
 import { href } from "@/lib/route";
 
 const RECENT = 8;
@@ -68,13 +68,12 @@ function Status({ state }: { state: PanelState }) {
   );
 }
 
-/** F76-07: questions, ratings to give, notices, contradictions and P0 findings, each with its action. */
+/** F76-07: questions, notices, contradictions and P0 findings, each with its action. */
 function Attention({ state }: { state: PanelState }) {
   const { closed, inspectHref } = usePanelContext();
-  const rate = toRate(state);
   const notices = alerts(state);
   const p0 = state.project.findings.filter((f) => f.priority === "P0");
-  if (state.questions.length === 0 && closed.length === 0 && rate.length === 0 && notices.length === 0 && p0.length === 0) {
+  if (state.questions.length === 0 && closed.length === 0 && notices.length === 0 && p0.length === 0) {
     return <p className="text-body-md text-muted-foreground">{t.attentionEmpty}</p>;
   }
   return (
@@ -83,14 +82,6 @@ function Attention({ state }: { state: PanelState }) {
         {t.attention}
       </h2>
       <QuestionList />
-      {rate.length > 0 && (
-        <p className="flex flex-wrap items-center gap-3 text-body-md">
-          {t.moreToRate(rate.length)}
-          <a href={href("quality")} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            {t.rateNow}
-          </a>
-        </p>
-      )}
       {p0.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-headline-sm font-semibold">{t.p0Head(p0.length)}</h3>

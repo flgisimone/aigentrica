@@ -40,7 +40,7 @@ test("add: npx su Mac e Linux, cmd /c npx su Windows, ambito user, registrazione
 test("add: --project and --local, server flags forwarded; first registration without «al posto»", () => {
   const { deps, calls, output } = fake("darwin", { "claude mcp remove": { status: 1 } });
   assert.equal(runSetup("add", ["--project", "--agents", "aisa,aiwda-08", "--panel", "--no-ratings", "--no-update-check"], deps), 0);
-  assert.deepEqual(calls[1], ["claude", "mcp", "add", "--scope", "project", "aigentrica", "--", "npx", "-y", PKG, "--agents", "aisa,aiwda-08", "--panel", "--no-ratings", "--no-update-check"]);
+  assert.deepEqual(calls[1], ["claude", "mcp", "add", "--scope", "project", "aigentrica", "--", "npx", "-y", PKG, "--agents", "aisa,aiwda-08", "--panel", "--no-update-check"]);
   assert.ok(!output().includes("al posto"));
   const local = fake("linux");
   assert.equal(runSetup("add", ["--local"], local.deps), 0);

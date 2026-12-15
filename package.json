@@ -10,7 +10,6 @@
     "lint": "eslint",
     "test": "node --test packages/catalog/src/*.test.ts packages/mcp/src/*.test.ts packages/panel/src/lib/*.test.ts scripts/*.test.ts",
     "stats": "node scripts/stats.ts",
-    "ratings": "node scripts/ratings.ts",
     "study": "node scripts/study.ts",
     "build:panel": "npm run build -w @aigentrica/panel",
     "verify": "npm run build:panel && npm run typecheck && npm run lint && npm test",
@@ -20,7 +19,6 @@
     "panel-screenshots": "node scripts/panel-screenshots.ts"
   },
   "devDependencies": {
-    "@neondatabase/serverless": "1.2.0",
     "@types/node": "26.6.6",
     "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",

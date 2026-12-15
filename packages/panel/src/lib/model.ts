@@ -5,12 +5,10 @@ import type { PastQuestion, PastSession, SessionSummary } from "../../../mcp/src
 import type { PastQuestion as HistoryQuestion, TaskCall } from "../../../mcp/src/history.ts";
 import type { Activity, Answer, AnsweredQuestion, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
 import type { Challenge, Decision, DecisionLog, Finding, FindingDetail, Phase, PlanPhase, Project, Task, TaskState } from "../../../mcp/src/project.ts";
-import type { SendResult } from "../../../mcp/src/ratings.ts";
-import type { ShareResult } from "../../../mcp/src/share.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
 export type { PastQuestion, PastSession, SessionSummary };
-export type { Activity, Answer, AnsweredQuestion, CatalogEntry, Decision, DecisionLog, Challenge, EvalResult, Finding, FindingDetail, Phase, PlanPhase, Question, SendResult, ShareResult, SubagentRun, Task, TaskCall, TaskState, Totals, UsageReport };
+export type { Activity, Answer, AnsweredQuestion, CatalogEntry, Decision, DecisionLog, Challenge, EvalResult, Finding, FindingDetail, Phase, PlanPhase, Question, SubagentRun, Task, TaskCall, TaskState, Totals, UsageReport };
 export type { HistoryQuestion };
 
 /** GET /api/state, as panel.ts writes it. */
@@ -22,8 +20,6 @@ export interface PanelState {
   /** The calls to `agent`, the most recent first. */
   activity: Activity[];
   subagents: SubagentRun[];
-  /** null with --no-ratings. */
-  rating: { notice: string; maxComment: number; rated: string[] } | null;
   update: string | null;
   noAgent: boolean;
   version: string;
@@ -179,21 +175,6 @@ export function graph(calls: readonly Call[], hideReported = false): { columns: 
   return { columns: nodes.length, nodes, edges, handoffs };
 }
 
-/**
- * F66-UX-03: the agents to rate are the used ones not yet rated, with a report or no longer the active one; one entry per
- * agent, its last call. Nothing with ratings off.
- */
-export function toRate(state: Pick<PanelState, "activity" | "rating" | "questions">): Call[] {
-  if (!state.rating) return [];
-  const calls = chain(state.activity, state.questions);
-  const latest = new Map<string, Call>();
-  for (const c of calls) latest.set(c.id, c);
-  const active = calls[calls.length - 1];
-  return [...latest.values()].filter((c) => !state.rating!.rated.includes(c.id) && (c.report || c !== active));
-}
-
-export const isRated = (state: Pick<PanelState, "rating">, id: string) => Boolean(state.rating?.rated.includes(id));
-
 /** Notices (F46-02): new version, plan/ without agents, plan to create, code folder, format errors, contradictions. */
 export type AlertKind = "update" | "agent" | "notice" | "code" | "error" | "contradiction";
 export interface Alert {
@@ -214,12 +195,11 @@ export function alerts({ project, update, noAgent }: Pick<PanelState, "project" 
   return list.filter((a): a is Alert => Boolean(a));
 }
 
-/** F66-IA-08: what asks for attention: open questions, agents to rate, notices. */
-export function attention(state: PanelState): { questions: number; ratings: number; alerts: number; total: number } {
+/** F66-IA-08: what asks for attention: open questions and notices. */
+export function attention(state: PanelState): { questions: number; alerts: number; total: number } {
   const questions = state.questions.length;
-  const ratings = toRate(state).length;
   const count = alerts(state).length;
-  return { questions, ratings, alerts: count, total: questions + ratings + count };
+  return { questions, alerts: count, total: questions + count };
 }
 
 /** A phase status counts by its first word: «completata (0.10.0)» is completed (F46-UX-01). */

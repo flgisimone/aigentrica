@@ -6,7 +6,6 @@
 // counts. The case card in Markdown is the only source of tasks and defects; the measured references are in
 // examples/cases/references.json. Results in ~/.aigentrica/eval/, one JSON per run, which the panel reads.
 // Used by the `eval` MCP tool and the `aigentrica-mcp eval` command.
-import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, join, sep } from "node:path";
@@ -14,17 +13,11 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
   AGENT_HEADING,
-  caseDefects,
-  caseKey,
   EVAL_CASES,
-  EVAL_CLIENTS,
-  EVAL_EFFORTS,
-  EVAL_MODELS,
   EXAMPLES_DIR,
   isCaseName,
   loadCase,
   loadReferences,
-  MAX_EVAL_RESULTS,
   ORCHESTRATION_CASE,
   sections,
   threshold,
@@ -32,7 +25,6 @@ import {
   type CaseName,
   type Defect,
   type EvalCase,
-  type EvalShareRow,
   type Reference,
 } from "./cases.ts";
 import { loadCatalog } from "./catalog.ts";
@@ -390,59 +382,6 @@ export function readResultFiles(home = homedir()): { name: string; result: EvalR
 }
 
 export const readResults = (home = homedir()): EvalResult[] => readResultFiles(home).map((f) => f.result);
-
-/** A declared value on a closed list (F61, PRIV-F61-01): the first entry the lowercase text contains, otherwise «altro». */
-function closed<const L extends readonly string[]>(list: L, value: string | null): L[number] {
-  const text = (value ?? "").toLowerCase().replace(/[\s_]+/g, "-");
-  return list.find((entry) => entry !== "altro" && text.includes(entry)) ?? "altro";
-}
-
-/** Effort as in F27: one of the list as it is, empty or «default» → predefinito, the rest → altro. */
-function closedEffort(value: string | null): (typeof EVAL_EFFORTS)[number] {
-  const text = (value ?? "").trim().toLowerCase();
-  if (text === "" || text === "default") return "predefinito";
-  return (EVAL_EFFORTS as readonly string[]).includes(text) ? (text as (typeof EVAL_EFFORTS)[number]) : "altro";
-}
-
-const SHARE_MONTHS = 12;
-
-/**
- * The measurements to send (F61): the results of the last 12 months up to `today` (YYYY-MM-DD) of a case and an
- * agent the package still has, the most recent first, at most MAX_EVAL_RESULTS (`omitted` says how many stay out).
- * Only the EvalShareRow fields: declared client, model and effort on the closed lists, no tokens, no time, no paths.
- * The key is the SHA-256 of the file name alone, never of the folder (PRIV-F61-03).
- */
-export function shareResults(files: readonly { name: string; result: EvalResult }[], today: string, root = EXAMPLES_DIR): { rows: EvalShareRow[]; omitted: number } {
-  const from = new Date(`${today}T00:00:00Z`);
-  from.setUTCMonth(from.getUTCMonth() - SHARE_MONTHS);
-  const since = from.toISOString().slice(0, 10);
-  const defects = caseDefects(root);
-  const rows = files.flatMap(({ name, result: r }): EvalShareRow[] => {
-    const day = r.date.slice(0, 10);
-    const ids = defects.get(caseKey(r.case, r.agent));
-    // ponytail: a result of a case card that changed since the run (other defects) stays out, the site would reject it.
-    const same = ids !== undefined && ids.length === r.found.length + r.missed.length && [...r.found, ...r.missed].every((id) => ids.includes(id));
-    if (!isCaseName(r.case) || !same || day < since || day > today) return [];
-    return [
-      {
-        key: createHash("sha256").update(basename(name)).digest("hex"),
-        day,
-        case: r.case,
-        agent: r.agent,
-        model: closed(EVAL_MODELS, r.model),
-        effort: closedEffort(r.effort),
-        client: closed(EVAL_CLIENTS, r.client),
-        version: r.version,
-        defects: ids.length,
-        found: r.found,
-        false: r.false,
-        extra: r.extra,
-        acceptable: r.acceptable,
-      },
-    ];
-  });
-  return { rows: rows.slice(0, MAX_EVAL_RESULTS), omitted: Math.max(0, rows.length - MAX_EVAL_RESULTS) };
-}
 
 const usage = () => (process.stderr.write(`${T.eval.usage}\n`), 2);
 

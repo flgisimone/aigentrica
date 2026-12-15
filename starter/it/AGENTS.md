@@ -80,7 +80,7 @@ Gli agenti si caricano dal server MCP di AIgentrica, che li mostra nel pannello 
 2. `agent` con l'id del **direttore** del reparto (`-01`) e il compito: dice quali specialisti servono e in che ordine.
 3. `agent` con l'id di ogni specialista, **uno alla volta**: ciascuno parte dal risultato del precedente, e non si caricano due agenti nella stessa risposta.
 4. Il direttore consolida i risultati e li presenta all'utente. Fra reparti vale l'ordine di «Come si usano».
-5. Le scelte dell'utente si chiedono con `ask_user`, che le mostra nel pannello (`open_panel` dà l'indirizzo). Se il testo di un agente propone la valutazione, si usa `rate_agent`.
+5. Le scelte dell'utente si chiedono con `ask_user`, che le mostra nel pannello (`open_panel` dà l'indirizzo).
 
 Per gli agenti di AIgentrica non si usa il tool `Agent` di Claude Code (subagent): il pannello mostra gli agenti caricati dal server, e i subagent solo in una sezione a parte. I subagent in `.claude/agents/` ci sono solo se il progetto è stato creato con `init --subagents`; si avviano solo quando l'utente li chiede o per un audit in parallelo, e ciascuno carica il suo agente dal server.
 

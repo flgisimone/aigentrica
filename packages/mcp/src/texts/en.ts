@@ -3,12 +3,6 @@ import type { Texts } from "./it.ts";
 import type { EvalResult } from "../eval.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-const UNREACHABLE = "Sending failed: AIgentrica cannot be reached (no network, timeout or network not allowed). Try again later.";
-const EXPIRED = "Code expired or already used: prepare the preview again.";
-const serviceError = (status: number) => `Sending failed (service error ${status}). Try again later.`;
-const CODE_STEP = "The preview code, only after the user says yes (second step).";
-const confirmStep = (tool: string, code: string) =>
-  `Show this preview to the user and ask whether to send it. Only after they say yes, call ${tool} again with code "${code}" (valid for 10 minutes, once). If they say no, do nothing.`;
 const AGENT_NOT_FOUND = "Agent not found: use list_agents to see the ids.";
 
 /** F87-05: with every /clear suggested, the message to resume; in the server instructions and the directors' text. */
@@ -32,10 +26,6 @@ export const en: Texts = {
     updateNote: (message: string) => `Notice for the user, to pass on once: ${message}`,
     panelFailed: (reason: string) => `panel not started: ${reason}`,
     panelSkipped: (reason: string) => `panel not started (${reason}), the server continues without it`,
-    ratingInvalid: (name: string) => `The rating of ${name} was not sent: the form had invalid data.`,
-    ratingSent: (name: string, code: string) =>
-      `The user rated ${name} with the form: sent, code ${code}. Tell them: with this code they can ask for it to be deleted or for the comment not to be published (AIgentrica legal notes).`,
-    ratingFailed: (name: string, message: string) => `The rating of ${name} was not sent: ${message}`,
     configClosed: "The user closed the configuration form: nothing changes.",
     configInvalid: "Configuration not saved: the form had invalid data.",
     configBadSquad: (reason: string) => `Configuration not saved: ${reason}. Tell the user: they can try again with AIgentrica's configure command.`,
@@ -43,7 +33,7 @@ export const en: Texts = {
     configSaved: (path: string) => `AIgentrica configuration saved in ${path}: it applies from the next session. Tell the user in one line.`,
     configDefaultsSaved: (path: string) =>
       `The user closed the configuration form: the default values were saved in ${path}, so the form will not appear again. They can be changed with AIgentrica's configure command.`,
-    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: boolean; ratings: boolean; code?: string | undefined }) =>
+    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: boolean; code?: string | undefined }) =>
       `AIgentrica: ${plural(o.agents, "AI agent", "AI agents")} in ${plural(o.departments, "department", "departments")} (${o.codes}). ` +
       "All work on the user's project (features, changes, stack choices, phases, audits) goes through AIgentrica's agents, even if the user does not name them; without agents only if the user asks for it. " +
       "To choose an agent use list_agents; to work as that agent load its instructions with agent. " +
@@ -61,15 +51,9 @@ export const en: Texts = {
       "Work goes by phases in plan/; the directors and check give the format, use check after writing in plan/ or audit/. During a phase pass agent the backlog task_id (e.g. F3-02). If plan/ is missing, offer to create it by reading the code. " +
       "Planning is a session of its own: only plan/, user confirmation, then suggest /clear without developing. One phase per session; at its close suggest /clear. " + RESUME +
       // F39-04: what leaves the computer, for those working under a «nothing leaves» rule.
-      " Data stays on the computer: " +
-      (o.ratings ? "only rate_agent, share_usage and submit_project send to AIgentrica, after the preview and the user's yes; " : "") +
-      "the only other outbound request, if on, is the check for new versions on the npm registry." +
+      " Data stays on the computer: nothing is sent to AIgentrica; the only outbound request, if on, is the check for new versions on the npm registry." +
       (o.panel
         ? " The local panel is on: for choices that belong to the user use ask_user, which shows the question in the page; open_panel gives the page URL. The panel shows the agents loaded with agent, in order; Claude Code subagents only in a separate section. When an agent finishes its task, send its report with report."
-        : "") +
-      (o.ratings
-        ? " If an agent's text asks you to offer a rating, do it with rate_agent (once per agent per session); nothing is sent without the user's yes to the preview." +
-          " At the end of the session, together with the rating and only once, you can offer to send the project's token totals with share_usage; if the user declines, do not insist."
         : "") +
       // F65-03: the session is in the support folder, the code in a repository of its own.
       (o.code
@@ -78,68 +62,17 @@ export const en: Texts = {
     task: "The task to give the agent in the current project.",
     agentIdFormat: "Id format: CODE-NN, e.g. AISA-02.",
     agentId: "Agent id, e.g. AISA-02.",
-    reminder: (names: string[]) =>
-      `Reminder for the model: ${names.join(", ")} ${names.length === 1 ? "has" : "have"} been in use for more than 30 minutes. At a natural point in the work, offer the user to rate ${names.length === 1 ? "it" : "them"} with rate_agent; if they decline, do not ask again.`,
-
-    rate: {
-      title: "Rate an AIgentrica agent",
-      description: "Opens the rating form for the agent in use or for the one given.",
-      agent: "Agent id, e.g. AISA-02. Without it: the last agent in use.",
-      noneUsed: "The user wants to rate an AIgentrica agent, but none has been used in this session. Ask them which one (an id like AISA-02) and then use rate_agent.",
-      notInSquad: "The user wants to rate an agent, but the id is not among the agents of this squad. Ask them which one (list_agents gives the ids) and then use rate_agent.",
-      alreadyRated: (name: string) => `${name} has already been rated in this session: tell the user.`,
-      manual: (name: string, id: string) =>
-        `The user wants to rate ${name}. Ask them for a score from 1 to 5, an optional comment and whether it may be published on the site, ` +
-        `then use rate_agent with id ${id}: show them the preview and send only after they say yes.`,
-      closed: (name: string) => `The user closed the rating form for ${name}: do nothing else.`,
-    },
-
-    project: {
-      title: "Show your project on the AIgentrica site",
-      description: "Submits a project made with AIgentrica for the projects page of the site, without a GitHub account; with remove it withdraws it.",
-      remove: "The code of the submission to withdraw.",
-      badCode:
-        "The text after the project command is the code of a submission to withdraw, and this is not one (it needs a UUID like 3f2a…-…). Tell the user: to submit a project, run the project command with no arguments; to withdraw one, use the code received when it was sent.",
-      withdrawn:
-        "Withdrawal request recorded: if the code is right, the submission no longer appears; if it was already on the site, it is removed with the next update, within 30 days. Tell the user.",
-      tellUser: (message: string) => `${message} Tell the user.`,
-      manual:
-        "The user wants to submit a project of theirs made with AIgentrica for the site. Ask them for name, https link, description (280 characters, no links), " +
-        "departments used, agents used and display name (optional), and whether they give consent and license (texts in the submit_project description). " +
-        "Then use submit_project: show them the preview and send only after they say yes.",
-      closed: "The user closed the project form: nothing is sent.",
-      badFields: (reason: string) => `The submission was not sent: ${reason}. Tell the user: they can try again with AIgentrica's project command.`,
-      failed: (message: string) => `The submission was not sent: ${message}`,
-    },
-
-    submit: {
-      title: "Submit a project for the AIgentrica site",
-      description:
-        "Submits a project made with AIgentrica for the projects page of the site, if the user asks (also without a GitHub account). " +
-        "In two steps: 1) with the fields it returns the preview and a code; 2) show the preview to the user and only after they say yes call the tool again with that code. " +
-        "consent and license are true only if the user accepted them in their own words: consent to publishing the form data and permission to show name and description.",
-      name: "Project name, at most 60 characters.",
-      url: "Public https:// link to the project.",
-      projectDescription: "What it does and how it used the agents, at most 280 characters, no links.",
-      departments: "Codes of the departments used, separated by commas, e.g. AISA, AIWDA.",
-      agents: "Ids of the agents used, separated by commas, optional, at most 10.",
-      author: "Display name, optional, at most 40 characters.",
-      consent: "The user's consent to publishing the submission data.",
-      license: "The user's permission to show name and description.",
-      code: CODE_STEP,
-      invalid: (reason: string) => `Invalid submission: ${reason}.`,
-    },
 
     configure: {
       title: "Configure AIgentrica",
-      description: (path: string) => `Chooses language, squad, panel, ratings, new version notice and session history; the choices are saved in ${path}.`,
-      flagsNote: "The server command options (--lang, --agents, --panel, --no-panel, --no-ratings, --no-update-check, --no-history) take precedence over the file.",
+      description: (path: string) => `Chooses language, squad, panel, new version notice and session history; the choices are saved in ${path}.`,
+      flagsNote: "The server command options (--lang, --agents, --panel, --no-panel, --no-update-check, --no-history) take precedence over the file.",
       noPermission: (path: string) =>
-        `The server runs with the Node permission model without access to ${path}: the configuration cannot be saved. Tell the user: they can use the server command options (--lang, --agents, --no-panel, --no-ratings, --no-update-check, --no-history).`,
+        `The server runs with the Node permission model without access to ${path}: the configuration cannot be saved. Tell the user: they can use the server command options (--lang, --agents, --no-panel, --no-update-check, --no-history).`,
       allFixed: (path: string) => `All choices are set by the server command options: the file ${path} does not count. Tell the user.`,
       noForms: (config: string, path: string, flagsNote: string) =>
         `The user wants to configure AIgentrica, but this client does not show forms. Current configuration: ${config}. ` +
-        `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, ratings, updateCheck, history: true or false) and write the JSON in ${path}, ` +
+        `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, updateCheck, history: true or false) and write the JSON in ${path}, ` +
         `with the same keys and version 1. It applies from the next session. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `The form did not appear. The user can write ${path} by hand or use the server command options. ${flagsNote}`,
     },
@@ -171,37 +104,6 @@ export const en: Texts = {
       cards: "The ids of the cards to read, at most 10.",
       empty: (code: string) => `The ${code} department has no cards yet.`,
       unknown: (code: string, unknown: string, available: string) => `Cards not found in the ${code} department: ${unknown}. Available: ${available}.`,
-    },
-
-    share: {
-      title: "Send token totals to AIgentrica",
-      description:
-        "Sends AIgentrica, anonymously, this project's token totals for the last 30 days (by day, agent, model and effort), " +
-        "which the site adds to those of other users; with what «measurements» it sends instead the eval measurements saved on the computer (case, agent, model, effort and client from closed lists, defects found), " +
-        "which the site compares across models. In two steps: 1) without code it returns the preview of what is sent and a code; " +
-        "2) show the preview to the user, ask whether to send it and only after they say yes call the tool again with that code. Never send without the user's yes.",
-      code: CODE_STEP,
-      what: "totals (default) for the token totals, measurements for the eval measurements (first step).",
-      sent: (rows: number) => `Totals sent to AIgentrica (${rows} rows), thank you. Tell the user.`,
-      sentEval: (rows: number) => `Measurements sent to AIgentrica (${rows} results), thank you. Tell the user.`,
-    },
-
-    rateAgent: {
-      title: "Rate an AIgentrica agent",
-      description:
-        "Sends AIgentrica the rating of an agent (score 1–5, optional comment), anonymously, in two steps. " +
-        "1) Without code: returns the preview of what is sent and a code. 2) Show the preview to the user, ask whether to send it " +
-        "and only after they say yes call the tool again with that code. Never send without the user's yes; do not put code, " +
-        "files or project data in the comment, only the user's words.",
-      rating: "Score from 1 to 5 (first step).",
-      comment: "What went well or what to improve, in the user's words (first step).",
-      publish: "true if the user allows the comment to be published on the site; default false (first step).",
-      code: CODE_STEP,
-      alreadyRated: (name: string) => `${name} has already been rated in this session.`,
-      sent: (name: string, code: string) =>
-        `Rating of ${name} sent, thank you. Rating code: ${code}. ` +
-        "Tell the user: with this code they can ask for it to be deleted or for the comment not to be published (AIgentrica legal notes).",
-      needRating: "A score from 1 to 5 is needed to prepare the preview.",
     },
 
     check: {
@@ -302,131 +204,6 @@ export const en: Texts = {
     report: "Report",
     reportAsk: (id: string) =>
       `When you have finished the task, send the report to the panel with the report tool (id ${id}): what you did, files touched, decisions and open findings, briefly.`,
-    rating: "Rating",
-    ratingAsk: (id: string) =>
-      `When you have finished the task, offer the user to rate you from 1 to 5 with an optional comment (rate_agent tool, id ${id}), only once in this session; if they decline, do not insist.`,
-  },
-
-  ratings: {
-    notice: (privacy: string) =>
-      "Only what you see here is sent: no task, code or project files. " +
-      `Do not write names, personal data or parts of the project in the comment. Privacy notice: ${privacy}`,
-    wrongAgent: "Code not valid for this agent: prepare the preview again.",
-    expired: EXPIRED,
-    alreadyRated: (id: string) => `${id} has already been rated in this session.`,
-    unreachable: UNREACHABLE,
-    tooMany: "You have already rated this agent today from this network.",
-    rejected: "Rating rejected: invalid data.",
-    serviceError,
-    preview: (o: { name: string; rating: number; comment: string; publish: boolean; version: string; notice: string; code: string }) =>
-      [
-        `Preview of the rating of ${o.name}:`,
-        `- score: ${o.rating}/5`,
-        `- comment: ${o.comment || "(none)"}`,
-        `- publish the comment on the site: ${o.publish ? "yes" : "no"}`,
-        `- version: ${o.version}`,
-        "",
-        o.notice,
-        "",
-        confirmStep("rate_agent", o.code),
-      ].join("\n"),
-    form: {
-      rating: "Score",
-      ratingNames: ["5 · excellent", "4 · good", "3 · so-so", "2 · poor", "1 · very poor"],
-      comment: "Comment (optional)",
-      commentHelp: "What went well or what to improve",
-      publish: "Publish the comment on the AIgentrica site",
-    },
-    formMessage: (name: string, notice: string) =>
-      `Rate ${name}. Submit the form to send the rating to AIgentrica, anonymously; decline and we will not ask again for this agent. ${notice}`,
-  },
-
-  share: {
-    notice: (privacy: string) =>
-      "Only these numbers are sent: no texts, file names, paths, project or session ids; subagents that are not AIgentrica's become «other». " +
-      `The site shows only sums of all submissions. Privacy notice: ${privacy}`,
-    expired: EXPIRED,
-    noRows: "No rows to send.",
-    unreachable: UNREACHABLE,
-    tooMany: "Today's submission limit reached from this network. Try again tomorrow.",
-    rejected: "Totals rejected: invalid data.",
-    serviceError,
-    row: (o: { day: string; agent: string; model: string; effort: string; input: string; output: string; cacheRead: string; cacheWrite: string }) =>
-      `${o.day} · ${o.agent} · ${o.model} · ${o.effort}: input ${o.input}, output ${o.output}, cache read ${o.cacheRead}, cache write ${o.cacheWrite}`,
-    nothing: "No token usage in the last 30 days for this project: there is nothing to send.",
-    previewHead: (rows: number, version: string) => `Preview of the token totals to send to AIgentrica (${rows} rows, last 30 days, version ${version}):`,
-    omitted: (n: number) => `(${n} older rows are left out: at most 300 per submission)`,
-    confirm: (code: string) => confirmStep("share_usage", code),
-    evalNotice: (privacy: string) =>
-      "Only these fields are sent: no report text, tokens, time, paths or file names; the declared client, model and effort become entries of closed lists (the rest «altro»). " +
-      `The site shows only medians, with at least 3 results per configuration. Privacy notice: ${privacy}`,
-    evalRejected: "Measurements rejected: invalid data (a case or an agent the site does not know, or a different version of the cards).",
-    evalRow: (r: { day: string; case: string; agent: string; model: string; effort: string; client: string; version: string; defects: number; found: readonly string[]; false: number; extra: number; acceptable: number }) =>
-      `${r.day} · ${r.case} · ${r.agent} · ${r.model}, ${r.effort}, ${r.client} · version ${r.version}: found ${r.found.length} of ${r.defects}${r.found.length ? ` (${r.found.join(", ")})` : ""}, false ${r.false}, valid extras ${r.extra}, acceptable ${r.acceptable}`,
-    evalNothing: "No eval measurements in the last 12 months on this computer: there is nothing to send.",
-    evalPreviewHead: (rows: number, version: string) => `Preview of the measurements to send to AIgentrica (${rows} results, last 12 months, version ${version}):`,
-    evalOmitted: (n: number) => `(${n} older results are left out: at most 100 per submission)`,
-  },
-
-  showcase: {
-    consent:
-      "I agree that AIgentrica may publish on its site the data in this form (display name, name, link, description, departments, agents, version) and the approval date, until I ask for them to be removed.",
-    license: "I grant AIgentrica, free of charge, permission to show the project's name and description on the site until I ask for them to be removed, and I declare that I am entitled to do so.",
-    defaultAuthor: "AIgentrica user",
-    noAuthor: "none (the site writes «AIgentrica user» or, in Italian, «Utente di AIgentrica»)",
-    needConsent: "consent and license are required",
-    badName: (max: number) => `name missing, longer than ${max} characters or with links and the symbols < > [ ] \``,
-    badUrl: "the link must be a full https:// address, without port or credentials, at most 200 characters",
-    badDescription: (max: number) => `description missing, longer than ${max} characters or with links and the symbols < > [ ] \``,
-    badDepartments: "departments missing or unknown (codes like AISA, AIWDA)",
-    badAgents: (max: number) => `unknown agents or more than ${max} (ids like AISA-02)`,
-    badAuthor: (max: number) => `display name longer than ${max} characters or with links and symbols`,
-    unreachable: UNREACHABLE,
-    withdrawUnreachable: "Withdrawal failed: AIgentrica cannot be reached (no network, timeout or network not allowed). Try again later.",
-    expired: EXPIRED,
-    tooMany: "Today's submission limit reached from this network. Try again tomorrow.",
-    rejected: "Submission rejected: invalid data.",
-    serviceError,
-    withdrawn: "Withdrawal request recorded.",
-    withdrawError: (status: number) => `Withdrawal failed (service error ${status}). Try again later.`,
-    notice: (privacy: string) =>
-      "The project appears on the site only after the owner approves it; the description and results remain yours and we do not verify them. " +
-      `Only what you see is sent, with the package version; no email or account. Privacy notice: ${privacy}`,
-    form: {
-      name: "Project name",
-      url: "Link",
-      urlHelp: "A public https:// address: repository, site or project page.",
-      description: "Description",
-      descriptionHelp: "What the project does and how you used the agents. Plain text, no links.",
-      departments: "Departments used",
-      departmentsHelp: "Codes separated by commas: AIBPD, AICA, AIPCA, AISA, AIWDA.",
-      agents: "Agents used (optional)",
-      agentsHelp: "Ids separated by commas, e.g. AISA-02, AIWDA-08; at most 10.",
-      author: "Display name (optional)",
-      authorHelp: (fallback: string) => `Empty: «${fallback}».`,
-      consent: "Consent",
-      license: "License",
-    },
-    formMessage: (notice: string) => `Show your project on the AIgentrica site. ${notice}`,
-    preview: (o: { code: string; name: string; url: string; description: string; departments: string; agents: string; author: string; version: string; consent: string; license: string; notice: string }) =>
-      [
-        "Preview of the project submission:",
-        `- name: ${o.name}`,
-        `- link: ${o.url}`,
-        `- description: ${o.description}`,
-        `- departments: ${o.departments}`,
-        `- agents: ${o.agents || "(none)"}`,
-        `- display name: ${o.author}`,
-        `- version: ${o.version}`,
-        `- consent and license: yes («${o.consent}» «${o.license}»)`,
-        "",
-        o.notice,
-        "",
-        confirmStep("submit_project", o.code),
-      ].join("\n"),
-    sent: (name: string, code: string, privacy: string) =>
-      `Submission of the project «${name}» sent to AIgentrica: it will appear on the site after approval. Submission code: ${code}. ` +
-      `Tell the user and ask them to keep it: it is the only way to withdraw it, with AIgentrica's project command and the remove argument (${privacy}).`,
   },
 
   update: {
@@ -448,8 +225,6 @@ export const en: Texts = {
       agentsHelp: "Agent ids and department codes separated by commas, e.g. aisa,aiwda-08. Empty: all agents.",
       panel: "Local panel",
       panelHelp: "A page on this computer with phases, findings, agents in use and the choices to make.",
-      ratings: "Agent ratings",
-      ratingsHelp: "The server asks you now and then for a score on the agents. Nothing is sent without your confirmation.",
       updateCheck: "New version notice",
       updateCheckHelp: "At startup the server checks the npm registry for a newer version.",
       history: "Session history",
@@ -553,8 +328,6 @@ export const en: Texts = {
     badOrigin: "Invalid origin.",
     needJson: "JSON required.",
     badRequest: "Invalid request.",
-    badRating: "Invalid rating.",
-    badCode: "Invalid code.",
     notPending: "The question is no longer pending.",
     badAnswer: "Invalid answer.",
     notFound: "Not found.",

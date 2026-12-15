@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
+import { authorise, beginReview, decideReview, recordNotice, saveBrief, savePlanned, storeRevision } from "./design.ts";
 import { readAllPhases } from "./project.ts";
 
 const dirs: string[] = [];
@@ -461,4 +462,30 @@ test("the Stop hook (F73-02): blocks once on contradictions, never on format err
   assert.equal(reason.split("\n").length, 12);
   assert.match(reason, /e altre 2: npx @aigentrica\/mcp check/);
   assert.equal(stopDecision([{ file: "plan/README.md", message: "x", kind: "error" }], false), null);
+});
+
+test("F121-09: design/ against the plan, only warnings; a folder without design.json is not reported", () => {
+  const root = project({ "design/assets/logo.txt": "not a design project" });
+  saveBrief(root, "shop", "Shop", "# Brief\n");
+  recordNotice(root, "shop", true);
+  const row = (id: string) => ({ id, route: `/${id}`, phase: "F1", device: "desktop" as const, description: "" });
+  savePlanned(root, "shop", [row("home"), row("pay"), row("cart")]);
+  storeRevision(root, "shop", { screen: "home", html: "<p>x</p>", source: "stitch" });
+  storeRevision(root, "shop", { screen: "pay", html: "<p>anna@posta.it</p>", source: "stitch" });
+  beginReview(root, "shop", "home");
+  decideReview(root, "shop", "home", 1, "approved", "");
+  authorise(root, "shop", { home: 1 });
+  // promo was in the plan once: stored, then the plan changed.
+  savePlanned(root, "shop", [row("home"), row("promo"), row("pay"), row("cart")]);
+  storeRevision(root, "shop", { screen: "promo", html: "<p>x</p>", source: "stitch" });
+  savePlanned(root, "shop", [row("home"), row("pay"), row("cart")]);
+  const issues = checkProject(root).filter((i) => i.file.startsWith("design/"));
+  assert.ok(issues.every((i) => i.kind === "warning" && i.file === "design/shop/design.json"));
+  const text = issues.map((i) => i.message);
+  assert.equal(text.length, 5, text.join("\n"));
+  assert.ok(text.some((m) => m.startsWith("promo ") && !m.includes("authoris") && !m.includes("autorizz")));
+  assert.ok(text.some((m) => m.includes("cart (/cart)")));
+  assert.ok(text.some((m) => m.startsWith("pay ")));
+  assert.ok(text.some((m) => m.startsWith("promo ") && (m.includes("authoris") || m.includes("autorizz"))));
+  assert.ok(text.some((m) => /1 (of|di) pay/.test(m)));
 });

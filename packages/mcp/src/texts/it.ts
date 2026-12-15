@@ -378,6 +378,10 @@ export const it = {
     dependsOnSelf: (id: string) => `l'attività ${id} dipende da sé stessa.`,
     dependsOnCycle: (path: string) => `ciclo di dipendenze: ${path}.`,
     startedBeforeDependencies: (id: string, deps: string) => `l'attività ${id} è avviata, ma dipende da attività non fatte: ${deps}.`,
+    designOffPlan: (id: string) => `${id} non è più nel piano e non ha un motivo.`,
+    designNoRevision: (id: string, route: string) => `la schermata del piano ${id} (${route}) non ha revisioni.`,
+    designNotApproved: (id: string) => `${id} non ha una revisione approvata, ma l'implementazione è stata autorizzata.`,
+    designDataWarnings: (id: string, n: number) => `la revisione ${n} di ${id} ha avvisi sui dati d'esempio e non è approvata.`,
     cancelledDependency: (id: string, deps: string) => `l'attività ${id} dipende da attività annullate: ${deps}. Resta bloccata finché la dipendenza non cambia.`,
     noEvidence: (id: string) =>
       `l'attività ${id} è fatta, ma la sua voce in «Fatto» non ha un'evidenza: un commit (\`a1b2c3d\`), un comando fra backtick con il suo esito o un file in audit/<id>/evidenze/.`,

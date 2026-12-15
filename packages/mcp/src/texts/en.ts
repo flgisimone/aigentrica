@@ -373,6 +373,10 @@ export const en: Texts = {
     dependsOnSelf: (id: string) => `task ${id} depends on itself.`,
     dependsOnCycle: (path: string) => `dependency cycle: ${path}.`,
     startedBeforeDependencies: (id: string, deps: string) => `task ${id} has begun, but it depends on tasks not done: ${deps}.`,
+    designOffPlan: (id: string) => `${id} is no longer in the plan and has no reason.`,
+    designNoRevision: (id: string, route: string) => `the plan's screen ${id} (${route}) has no revision.`,
+    designNotApproved: (id: string) => `${id} has no approved revision, but the implementation was authorised.`,
+    designDataWarnings: (id: string, n: number) => `revision ${n} of ${id} has warnings on sample data and is not approved.`,
     cancelledDependency: (id: string, deps: string) => `task ${id} depends on cancelled tasks: ${deps}. It stays blocked until the dependency changes.`,
     noEvidence: (id: string) =>
       `task ${id} is done, but its entry in «Done» has no evidence: a commit (\`a1b2c3d\`), a command between backticks with its outcome or a file in audit/<id>/evidence/.`,

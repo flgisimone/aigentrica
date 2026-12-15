@@ -534,6 +534,7 @@ export const it = {
       changesDescription: "La revisione torna da rivedere; scrivi le modifiche nella nota.",
       reject: "Rifiuta",
       rejectDescription: "La revisione resta rifiutata, con la motivazione della nota.",
+      warnings: (n: number, types: string) => `Attenzione: questa revisione ha ${n} ${n === 1 ? "avviso" : "avvisi"} (${types}); li vedi nel pannello.`,
     },
     authorise: {
       header: "Implementazione",
@@ -542,6 +543,8 @@ export const it = {
       yesDescription: "Registra l'autorizzazione in design.json; AISA può partire.",
       no: "Non ora",
       noDescription: "Nulla cambia; le revisioni restano approvate.",
+      warned: (list: string) => `Schermate con avvisi: ${list}.`,
+      offPlan: (list: string) => `Fuori piano: ${list}.`,
     },
     briefSaved: (project: string) => `Brief salvato in design/${project}/brief.md.`,
     sectionSaved: (project: string, title: string) => `Sezione «${title}» salvata in design/${project}/brief.md; il resto non cambia.`,
@@ -560,6 +563,23 @@ export const it = {
       `Revisione ${n} archiviata in design/${project}/screens/${screen}/${n}.html (${bytes} byte, sha256 ${sha256}). Per farla approvare: action review.`,
     offPlan: (reason: string) => `Archiviata fuori piano: «${reason}».`,
     noPlan: "Nessuna tabella «## Schermate» in plan/: store accetta qualsiasi id, senza controllo sul piano.",
+    noColours: "Il Design Brief non ha colori esadecimali: colori non controllati.",
+    warningsHeader: (n: number) =>
+      `${n} ${n === 1 ? "avviso, segnato" : "avvisi, segnati"} sulla revisione. Correggili in una nuova revisione, o falli presenti all'utente in review. Se un valore è un dato vero, non committare il file: dillo all'utente.`,
+    warning: (w: { type: string; line: number; found?: string; expected?: string }) =>
+      `riga ${w.line}: ${
+        ({
+          iban: "un IBAN con cifre di controllo valide; usane uno chiaramente fittizio.",
+          card: "un numero di carta che passa il controllo di Luhn e non è un numero di prova dei gateway.",
+          "tax-code": "un codice fiscale con il carattere di controllo giusto.",
+          vat: "una partita IVA valida.",
+          email: "un'email fuori da example.com, example.org, example.net e dai domini .test, .example, .invalid.",
+          phone: "un numero di telefono in formato completo.",
+          colour: `il colore ${w.found} non è nel Design Brief: il più vicino è ${w.expected}.`,
+        } as Record<string, string>)[w.type]
+      }`,
+    moreWarnings: (n: number) => `…e altri ${n}.`,
+    warningType: { iban: "IBAN", card: "numero di carta", "tax-code": "codice fiscale", vat: "partita IVA", email: "email", phone: "telefono", colour: "colore" } as Record<string, string>,
     decided: { approved: "Revisione approvata.", changes: "L'utente chiede modifiche: fai una nuova revisione.", rejected: "Revisione rifiutata." } as Record<string, string>,
     note: (text: string) => `Nota dell'utente: ${text}`,
     authorised: (list: string) => `Implementazione autorizzata sulle revisioni ${list}. Ora AISA, con queste revisioni come riferimento.`,

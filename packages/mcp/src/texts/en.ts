@@ -529,6 +529,7 @@ export const en: Texts = {
       changesDescription: "The revision goes back to be revised; write the changes in the note.",
       reject: "Reject",
       rejectDescription: "The revision stays rejected, with the note as the reason.",
+      warnings: (n: number, types: string) => `Note: this revision has ${n} ${n === 1 ? "warning" : "warnings"} (${types}); you can see them in the panel.`,
     },
     authorise: {
       header: "Implementation",
@@ -537,6 +538,8 @@ export const en: Texts = {
       yesDescription: "Records the authorisation in design.json; AISA can start.",
       no: "Not now",
       noDescription: "Nothing changes; the revisions stay approved.",
+      warned: (list: string) => `Screens with warnings: ${list}.`,
+      offPlan: (list: string) => `Off plan: ${list}.`,
     },
     briefSaved: (project: string) => `Brief saved in design/${project}/brief.md.`,
     sectionSaved: (project: string, title: string) => `Section «${title}» saved in design/${project}/brief.md; the rest is unchanged.`,
@@ -555,6 +558,23 @@ export const en: Texts = {
       `Revision ${n} stored in design/${project}/screens/${screen}/${n}.html (${bytes} bytes, sha256 ${sha256}). To have it approved: action review.`,
     offPlan: (reason: string) => `Stored off plan: «${reason}».`,
     noPlan: "No «## Screens» table in plan/: store accepts any id, without a check against the plan.",
+    noColours: "The Design Brief has no hexadecimal colours: colours not checked.",
+    warningsHeader: (n: number) =>
+      `${n} ${n === 1 ? "warning" : "warnings"}, recorded on the revision. Fix them in a new revision, or point them out to the user at the review. If a value is real data, do not commit the file: tell the user.`,
+    warning: (w: { type: string; line: number; found?: string; expected?: string }) =>
+      `line ${w.line}: ${
+        ({
+          iban: "an IBAN with valid check digits; use one that is clearly fictitious.",
+          card: "a card number that passes the Luhn check and is not a gateway's test number.",
+          "tax-code": "an Italian tax code (codice fiscale) with the right check character.",
+          vat: "a valid Italian VAT number (partita IVA).",
+          email: "an email outside example.com, example.org, example.net and the .test, .example, .invalid domains.",
+          phone: "a phone number in full format.",
+          colour: `colour ${w.found} is not in the Design Brief: the nearest is ${w.expected}.`,
+        } as Record<string, string>)[w.type]
+      }`,
+    moreWarnings: (n: number) => `…and ${n} more.`,
+    warningType: { iban: "IBAN", card: "card number", "tax-code": "tax code", vat: "VAT number", email: "email", phone: "phone", colour: "colour" } as Record<string, string>,
     decided: { approved: "Revision approved.", changes: "The user asks for changes: make a new revision.", rejected: "Revision rejected." } as Record<string, string>,
     note: (text: string) => `The user's note: ${text}`,
     authorised: (list: string) => `Implementation authorised on the revisions ${list}. Now AISA, with these revisions as the reference.`,

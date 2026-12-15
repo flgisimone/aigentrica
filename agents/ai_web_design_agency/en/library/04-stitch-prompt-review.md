@@ -7,8 +7,11 @@ Stitch is a Google service that generates interface screens from text. It is use
 
 ## How it applies
 - Stitch is called by the model in the client, never by AIgentrica. Before the first call of a design project the design tool shows the notice (action notice): without the acknowledgment, screens from Stitch are refused.
-- Sample data only, in prompts and screens: invented names, emails and figures recognisable as such, no real code, texts, logos or third-party brands. Never use the feedback thumbs. Leave training off.
-- One screen per prompt, with: purpose of the screen, user and task, content with sample data, layout, device, tokens of the project's design system, from the Design Brief.
+- Sample data only, in prompts and screens, invented and recognisable as such: emails and sites on the domains reserved for examples (example.com, example.org, .test); for codes and numbers that have official test values, those values, otherwise placeholders that are clearly not valid. No real code, texts, logos or third-party brands. Never use the feedback thumbs. Leave training off.
+- One screen per prompt, with: purpose of the screen, user and task, content with sample data, layout, device, tokens of the project's design system from the Design Brief, with the colours as hexadecimal values. When the plan has Screens tables, start from the screen's prompt in brief.md › Screens (action screens).
+- One generation at a time in a Stitch project: not from the MCP while the user generates in the same project. After a timeout the screen may still arrive: check with list_screens before asking again.
+- Who uses Stitch's web interface gives each screen the plan's id in its title and does not follow the suggestions to create the next screen; the screens made there come into the Design Studio with the action import.
+- The HTML of get_screen is downloaded to a file in the project folder without reading it and stored with path; html only when a file cannot be written.
 - Changes with edit_screens on the screen's id, one request at a time; every result becomes a new revision with the design tool (action store), never a replaced file.
-- Review of a revision before asking for the approval (action review): adherence to the Design Brief, hierarchy, consistency with the design system, WCAG 2.2 AA (contrast, labels, visible focus, order), texts; the outcome with its reason, which the user can change.
+- Review of a revision before asking for the approval (action review): adherence to the Design Brief, hierarchy, consistency with the design system, colours of the HTML against those of the Design Brief, WCAG 2.2 AA (contrast, labels, visible focus, order), texts; the outcome with its reason, which the user can change.
 - Without Stitch the flow does not change: the model writes the HTML and stores it with source model.

@@ -130,6 +130,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F87 | Comportamento del server: più fasi in corso con la precedenza al `task_id` della sessione e l'avviso di `check`, stato «sospesa», lingua scelta all'`init` in `.mcp.json`, pannello alla prima chiamata, messaggio per ripartire dopo `/clear`, titolo «AIgentrica» | completata (1.21.0) |
 | F96 | Governance: colonna «Dipende da» con attività pronte e in attesa in `check` e nel pannello, evidenza dell'attività fatta nelle fasi aperte, Stop hook sulle contraddizioni nuove, controlli dichiarati blocco tecnico o consultivo | completata |
 | F108 | Design Studio: tool `design` con brief e schermate in `design/`, Google Stitch come server MCP del client, avviso prima della prima schermata, approvazioni nel pannello (Progetto › Prototipi) | completata |
+| F120 | Sito più corto con la home sul pannello e la palette del pannello; il pacchetto non invia più niente ad AIgentrica (tolti `rate_agent`, `share_usage` e `submit_project`), `@aigentrica/mcp` 2.2.0 | completata (2.2.0) |
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
 | F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 

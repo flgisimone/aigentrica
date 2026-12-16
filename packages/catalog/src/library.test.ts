@@ -15,6 +15,7 @@ const SOURCE: Source = {
   update: "page",
   access: "free",
   checked: "2026-11-19",
+  roles: ["AICA-03"],
 };
 const ROLES = "AICA";
 const CARD = [
@@ -45,6 +46,25 @@ test("the libraries of the five departments: valid cards, level 1 or 2 sources, 
       assert.ok(card.roles.every((r) => ids.has(r)), card.path);
       assert.ok(card.roles.some((r) => r.startsWith(`${department.code}-`)), card.path);
       assert.ok(all.some((s) => s.id === card.source.id && (s.level === 1 || s.level === 2)), card.path);
+    }
+  }
+});
+
+// Hosts where third parties publish, and URL shorteners (F123-04, AICA-09): never a source domain. A github.io page
+// only as its exact host, never github.io itself; github.com links are limited to the source's repository (study-lib).
+const FORBIDDEN = ["github.io", "githubusercontent.com", "gitlab.io", "medium.com", "substack.com", "dev.to", "hashnode.dev", "blogspot.com", "wordpress.com", "notion.site", "netlify.app", "vercel.app", "pages.dev", "youtube.com", "x.com", "twitter.com", "linkedin.com", "facebook.com", "reddit.com", "npmjs.com", "pypi.org", "bit.ly", "t.co", "tinyurl.com", "goo.gl", "ow.ly", "buff.ly", "lnkd.in", "is.gd"];
+
+test("sources (F125-04): every agent of the 56 has a source of its own or linked, no forbidden domain", () => {
+  const dir = findAgentsDir(import.meta.dirname);
+  const sources = DEPARTMENTS.flatMap((d) => loadSources(dir, d));
+  const followed = new Set(sources.flatMap((s) => s.roles));
+  const agents = loadCatalog(dir).flatMap((d) => d.agents.map((a) => a.id));
+  assert.equal(agents.length, 56);
+  assert.deepEqual(agents.filter((a) => !followed.has(a)), [], "agents without a source");
+  for (const source of sources) {
+    for (const domain of source.domains) {
+      assert.ok(!FORBIDDEN.includes(domain), `${source.id}: forbidden domain ${domain}`);
+      if (domain.endsWith(".github.io")) assert.equal(domain.split(".").length, 3, `${source.id}: ${domain}`);
     }
   }
 });
@@ -100,7 +120,7 @@ test("urlProblems: https only within the allowed domains, no credentials or secr
 
 test("sourceProblems: fields, levels, access, feeds and unique ids", () => {
   assert.deepEqual(sourceProblems([SOURCE]), []);
-  assert.deepEqual(sourceProblems([{ id: "iso-27001", name: "ISO/IEC 27001", level: "cited", domains: ["iso.org"], update: "page", access: "paid", checked: "2026-11-19" }]), []);
+  assert.deepEqual(sourceProblems([{ id: "iso-27001", name: "ISO/IEC 27001", level: "cited", domains: ["iso.org"], update: "page", access: "paid", checked: "2026-11-19", roles: ["AICA-10"] }]), []);
   const github = { ...SOURCE, id: "node", url: "https://nodejs.org/", domains: ["nodejs.org", "api.github.com"], update: "github", feed: "https://api.github.com/repos/nodejs/node/releases" };
   assert.deepEqual(sourceProblems([github]), []);
   assert.deepEqual(sourceProblems([{ ...SOURCE, roles: ["AICA-03", "AISA-09"] }]), [], "roles of several departments (F125)");
@@ -121,6 +141,7 @@ test("sourceProblems: fields, levels, access, feeds and unique ids", () => {
     [[{ ...SOURCE, domains: ["https://owasp.org"] }], /domains/],
     [[{ ...SOURCE, checked: "yesterday" }], /checked/],
     [[{ ...SOURCE, update: "api" }], /invalid update/],
+    [[{ ...SOURCE, roles: undefined }], /non-empty list/],
     [[{ ...SOURCE, roles: [] }], /non-empty list/],
     [[{ ...SOURCE, roles: "AICA-03" }], /non-empty list/],
     [[{ ...SOURCE, roles: ["aica-03"] }], /ACRONYM-NN/],

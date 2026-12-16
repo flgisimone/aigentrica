@@ -28,11 +28,8 @@ export interface Source {
   access: "free" | "paid";
   /** Last check of the source (YYYY-MM-DD): the detector reports only later news. */
   checked: string;
-  /**
-   * Agents that follow the source (F125), of any department; their existence is checked by loadCatalog.
-   * ponytail: optional until F125-04 fills the five sources.json, then required.
-   */
-  roles?: string[];
+  /** Agents that follow the source (F125), of any department; their existence is checked by loadCatalog. */
+  roles: string[];
 }
 
 export interface Card {
@@ -136,7 +133,7 @@ export function sourceProblems(data: unknown): string[] {
     if (entry.access !== "free" && entry.access !== "paid") problems.push(`${at}: invalid access`);
     if (entry.access === "paid" && entry.level !== "cited") problems.push(`${at}: a paid source is only cited`);
     if (!isDate(entry.checked)) problems.push(`${at}: invalid «checked» date`);
-    if (entry.roles !== undefined) for (const p of roleProblems(entry.roles)) problems.push(`${at}: ${p}`);
+    for (const p of roleProblems(entry.roles)) problems.push(`${at}: ${p}`);
     const domains = entry.domains;
     if (!Array.isArray(domains) || domains.length === 0 || !domains.every((d) => typeof d === "string" && HOST.test(d))) {
       problems.push(`${at}: invalid domains`);

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Card, Source } from "../packages/catalog/src/library.ts";
 import { addDays, cleanLink, cleanTitle, dueCards, githubRepo, HttpError, isRetryable, MAX_BODY, MAX_ITEMS, MAX_TITLE, newItems, parseFeed, parseReleases, redirectTarget, report, requestHeaders, sinceFor, toDay } from "./study-lib.ts";
 
-const SOURCE: Source = { id: "test", name: "Test source", level: 1, url: "https://example.org/", domains: ["example.org", "github.com"], update: "rss", feed: "https://example.org/rss", access: "free", checked: "2026-11-01" };
+const SOURCE: Source = { id: "test", name: "Test source", level: 1, url: "https://example.org/", domains: ["example.org", "github.com"], update: "rss", feed: "https://example.org/rss", access: "free", checked: "2026-11-01", roles: ["AISA-01"] };
 const card = (id: string, verified: string, review: string): Card => ({
   id, number: 1, title: `Card ${id}`, department: "AISA", source: { id: "test", name: "Test source", level: 1 }, version: "1", verified, review, roles: ["AISA-02"], notion: "n", application: "a", path: `p/${id}`,
 });
@@ -126,7 +126,6 @@ test("report (F125): one department, roles per source, nothing new, cleaned reas
   assert.match(text, /### Sources not read\n\n- test: HTTP 503 admin\n/);
   assert.ok(!text.includes("Nothing new"));
   assert.match(report({ department: "AIWDA — AI Web Design", news: [], due: [], failed: [] }, "2026-11-19"), /^AIWDA — AI Web Design\. .*\n\nNothing new/s);
-  assert.match(report({ ...finding, news: [{ ...finding.news[0]!, source: SOURCE }] }, "2026-11-19"), /after 2026-11-01\n/, "without roles, no roles");
   const huge = { ...finding, news: Array.from({ length: 600 }, () => finding.news[0]!) };
   assert.ok(report(huge, "2026-11-19").length < MAX_BODY + 200);
 });

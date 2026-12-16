@@ -108,7 +108,7 @@ function catalogRoleProblems(agentsDir: string, catalog: readonly Department[]):
   for (const d of catalog) {
     const info = DEPARTMENTS.find((i) => i.code === d.code)!;
     for (const source of loadSources(agentsDir, info)) {
-      const missing = unknown(source.roles ?? []);
+      const missing = unknown(source.roles);
       if (missing) problems.push(`agents/${info.folder}/${SOURCES}: source ${source.id}: roles that do not exist: ${missing}`);
       const owner = sources.get(source.id);
       if (owner) problems.push(`agents/${info.folder}/${SOURCES}: source id «${source.id}» already used by ${owner}`);

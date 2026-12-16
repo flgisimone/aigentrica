@@ -5,7 +5,7 @@ import { addDays, cleanLink, cleanTitle, dueCards, MAX_BODY, MAX_ITEMS, MAX_TITL
 
 const SOURCE: Source = { id: "test", name: "Test source", level: 1, url: "https://example.org/", domains: ["example.org", "github.com"], update: "rss", feed: "https://example.org/rss", access: "free", checked: "2026-11-01" };
 const card = (id: string, verified: string, review: string): Card => ({
-  id, number: 1, title: `Card ${id}`, source: { id: "test", name: "Test source", level: 1 }, version: "1", verified, review, roles: ["AISA-02"], notion: "n", application: "a", path: `p/${id}`,
+  id, number: 1, title: `Card ${id}`, department: "AISA", source: { id: "test", name: "Test source", level: 1 }, version: "1", verified, review, roles: ["AISA-02"], notion: "n", application: "a", path: `p/${id}`,
 });
 
 test("cleanTitle: entities, tags, Markdown, mentions, invisible characters and length", () => {

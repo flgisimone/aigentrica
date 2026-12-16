@@ -3,7 +3,7 @@
 // sources.json holds the URLs and never goes to the model: they serve the source checks and the news detector.
 // Format and study cycle: LIBRARY.md.
 import { contentProblems } from "./content.ts";
-import type { Lang } from "./departments.ts";
+import type { DepartmentCode, Lang } from "./departments.ts";
 import { parseRole } from "./markdown.ts";
 
 /** 1 primary sources, 2 official documentation, 3 signal only, «cited» paid: title and version only. */
@@ -28,6 +28,11 @@ export interface Source {
   access: "free" | "paid";
   /** Last check of the source (YYYY-MM-DD): the detector reports only later news. */
   checked: string;
+  /**
+   * Agents that follow the source (F125), of any department; their existence is checked by loadCatalog.
+   * ponytail: optional until F125-04 fills the five sources.json, then required.
+   */
+  roles?: string[];
 }
 
 export interface Card {
@@ -42,7 +47,12 @@ export interface Card {
   verified: string;
   /** YYYY-MM-DD: after this date the card must be rechecked on the source. */
   review: string;
-  /** Ids of the department's agents concerned, e.g. «AICA-04». */
+  /** The department that owns the card. */
+  department: DepartmentCode;
+  /**
+   * Agents concerned, e.g. «AICA-04»: at least one of the owner department; agents of other departments receive the
+   * card as «linked» (F125). Their existence is checked by loadCatalog, which sees the whole catalogue.
+   */
   roles: string[];
   notion: string;
   application: string;
@@ -52,6 +62,7 @@ export interface Card {
 
 export const CARD_FILE = /^(\d{2})-([a-z0-9-]+)\.md$/;
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+const AGENT_ID = /^[A-Z]+-\d{2}$/;
 const HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
 // Parameter names that carry credentials: a source URL never needs them.
 const SECRET_PARAM = /token|key|secret|pass|auth|sig|session|code/i;
@@ -90,6 +101,14 @@ export function urlProblems(value: unknown, domains: readonly string[]): string[
   return problems;
 }
 
+/** The problems of a list of agent ids (a source's or a card's roles): ACRONYM-NN form, not empty, no repeats. */
+export function roleProblems(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length === 0) return ["roles must be a non-empty list"];
+  const problems = value.filter((r) => typeof r !== "string" || !AGENT_ID.test(r)).map((r) => `role «${r}» not in the ACRONYM-NN form`);
+  if (new Set(value).size !== value.length) problems.push("repeated roles");
+  return problems;
+}
+
 /** The problems of a sources.json already parsed as JSON; empty if it is valid. */
 export function sourceProblems(data: unknown): string[] {
   if (!Array.isArray(data)) return ["sources.json must be a list"];
@@ -98,7 +117,7 @@ export function sourceProblems(data: unknown): string[] {
   data.forEach((entry: Record<string, unknown> | null, index) => {
     const at = `source ${typeof entry?.id === "string" ? entry.id : index + 1}`;
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return void problems.push(`${at}: not an object`);
-    const known = new Set(["id", "name", "nameEn", "level", "url", "domains", "update", "feed", "access", "checked"]);
+    const known = new Set(["id", "name", "nameEn", "level", "url", "domains", "update", "feed", "access", "checked", "roles"]);
     for (const key of Object.keys(entry)) if (!known.has(key)) problems.push(`${at}: unknown field «${key}»`);
     if (typeof entry.id !== "string" || !ID.test(entry.id)) problems.push(`${at}: invalid id`);
     else if (ids.has(entry.id)) problems.push(`${at}: repeated id`);
@@ -117,6 +136,7 @@ export function sourceProblems(data: unknown): string[] {
     if (entry.access !== "free" && entry.access !== "paid") problems.push(`${at}: invalid access`);
     if (entry.access === "paid" && entry.level !== "cited") problems.push(`${at}: a paid source is only cited`);
     if (!isDate(entry.checked)) problems.push(`${at}: invalid «checked» date`);
+    if (entry.roles !== undefined) for (const p of roleProblems(entry.roles)) problems.push(`${at}: ${p}`);
     const domains = entry.domains;
     if (!Array.isArray(domains) || domains.length === 0 || !domains.every((d) => typeof d === "string" && HOST.test(d))) {
       problems.push(`${at}: invalid domains`);
@@ -157,9 +177,10 @@ export function parseSources(text: string, where: string): Source[] {
 
 /**
  * Reads a card: title, metadata line (Source · Version · Verified on · Recheck by · Roles), «## Notion» and
- * «## How it applies», with the labels of `lang`. `roles` are the department's ids; the source must be level 1 or 2.
+ * «## How it applies», with the labels of `lang`. The source must be level 1 or 2; the roles must include at least one
+ * agent of `department`, the owner.
  */
-export function parseCard(text: string, file: string, path: string, sources: readonly Source[], roles: ReadonlySet<string>, lang: Lang = "it"): Card {
+export function parseCard(text: string, file: string, path: string, sources: readonly Source[], department: DepartmentCode, lang: Lang = "it"): Card {
   const { fields: FIELDS, notion: NOTION, application: APPLICATION } = LABELS[lang];
   const [SOURCE, VERSION, VERIFIED, REVIEW, ROLES] = FIELDS;
   const match = CARD_FILE.exec(file);
@@ -185,8 +206,9 @@ export function parseCard(text: string, file: string, path: string, sources: rea
   if (!isDate(verified) || !isDate(review)) fail("dates in the form YYYY-MM-DD");
   if (review <= verified) fail(`«${REVIEW}» must come after «${VERIFIED}»`);
   const cardRoles = fields.get(ROLES)!.split(",").map((r) => r.trim());
-  const unknown = cardRoles.filter((r) => !roles.has(r));
-  if (unknown.length > 0) fail(`roles not of the department: ${unknown.join(", ")}`);
+  const invalid = roleProblems(cardRoles);
+  if (invalid.length > 0) fail(invalid.join("; "));
+  if (!cardRoles.some((r) => r.startsWith(`${department}-`))) fail(`no role of ${department}, the department that owns the card`);
   if (sections.length !== 2 || sections[0]!.heading !== NOTION || sections[1]!.heading !== APPLICATION) {
     fail(`sections «## ${NOTION}» and «## ${APPLICATION}», in this order`);
   }
@@ -195,6 +217,7 @@ export function parseCard(text: string, file: string, path: string, sources: rea
     id: match[2]!,
     number: Number(match[1]),
     title,
+    department,
     source: { id: source!.id, name: (lang === "en" && source!.nameEn) || source!.name, level: source!.level as 1 | 2 },
     version: fields.get(VERSION)!,
     verified,

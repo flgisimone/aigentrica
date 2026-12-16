@@ -46,6 +46,8 @@ export interface Department extends Omit<DepartmentInfo, "stars" | "models" | "s
   director: Agent;
   /** Library cards (F25), in number order; empty if the department has no library/. */
   library: Card[];
+  /** Cards of other departments whose roles name agents of this one (F125), in department and number order. */
+  linked: Card[];
 }
 
 // README sections the catalogue reads, per language.
@@ -80,11 +82,42 @@ export function findAgentsDir(from: string = process.cwd()): string {
  */
 export function loadCatalog(agentsDir: string = findAgentsDir(), lang: Lang = "it"): Department[] {
   const catalog = DEPARTMENTS.map((info) => loadDepartment(agentsDir, info, lang));
+  const roleErrors = catalogRoleProblems(agentsDir, catalog);
+  if (roleErrors.length > 0) throw new Error(`library roles: ${roleErrors.join("; ")}`);
+  for (const d of catalog) {
+    d.linked = catalog.filter((o) => o !== d).flatMap((o) => o.library.filter((c) => c.roles.some((r) => r.startsWith(`${d.code}-`))));
+  }
   if (lang === "en") {
     const problems = twinProblems(DEPARTMENTS.map((info) => loadDepartment(agentsDir, info, "it")), catalog);
     if (problems.length > 0) throw new Error(`English files differ from the Italian ones: ${problems.join("; ")}`);
   }
   return catalog;
+}
+
+/**
+ * The library checks that need the whole catalogue (F125): the roles of cards and sources name existing agents, of any
+ * department, and card ids are unique across departments, so a linked card is found by its id alone.
+ */
+function catalogRoleProblems(agentsDir: string, catalog: readonly Department[]): string[] {
+  const agents = new Set(catalog.flatMap((d) => d.agents.map((a) => a.id)));
+  const unknown = (roles: readonly string[]) => roles.filter((r) => !agents.has(r)).join(", ");
+  const problems: string[] = [];
+  const cards = new Map<string, string>();
+  for (const d of catalog) {
+    const info = DEPARTMENTS.find((i) => i.code === d.code)!;
+    for (const source of loadSources(agentsDir, info)) {
+      const missing = unknown(source.roles ?? []);
+      if (missing) problems.push(`agents/${info.folder}/${SOURCES}: source ${source.id}: roles that do not exist: ${missing}`);
+    }
+    for (const card of d.library) {
+      const missing = unknown(card.roles);
+      if (missing) problems.push(`${card.path}: roles that do not exist: ${missing}`);
+      const other = cards.get(card.id);
+      if (other) problems.push(`${card.path}: card id «${card.id}» already used by ${other}`);
+      else cards.set(card.id, card.path);
+    }
+  }
+  return problems;
 }
 
 /** The structural differences between the Italian and English catalogues; empty if every file has the right twin. */
@@ -153,7 +186,7 @@ function loadDepartment(agentsDir: string, info: DepartmentInfo, lang: Lang): De
   };
   const { intro, sections } = parseRole(read("00-common-rules.md"));
 
-  const library = loadLibrary(agentsDir, base, info, new Set(agents.map((a) => a.id)), lang);
+  const library = loadLibrary(agentsDir, base, info, lang);
 
   const { stars: _stars, models: _models, summary, ...rest } = info;
   return {
@@ -167,6 +200,7 @@ function loadDepartment(agentsDir: string, info: DepartmentInfo, lang: Lang): De
     agents,
     director: agents[0]!,
     library,
+    linked: [], // filled by loadCatalog, which sees the other departments
   };
 }
 
@@ -180,13 +214,13 @@ export function loadSources(agentsDir: string, info: DepartmentInfo): Source[] {
   return parseSources(readFileSync(path, "utf8"), `agents/${info.folder}/${SOURCES}`);
 }
 
-function loadLibrary(agentsDir: string, base: string, info: DepartmentInfo, roles: ReadonlySet<string>, lang: Lang): Card[] {
+function loadLibrary(agentsDir: string, base: string, info: DepartmentInfo, lang: Lang): Card[] {
   const dir = join(agentsDir, base, LIBRARY);
   if (!existsSync(dir)) return [];
   // One sources.json per department, at the department root: sources do not change with the language.
   const sources = loadSources(agentsDir, info);
   const files = readdirSync(dir).filter((file) => file.endsWith(".md")).sort();
-  const cards = files.map((file) => parseCard(readFileSync(join(dir, file), "utf8"), file, `agents/${base}/${LIBRARY}/${file}`, sources, roles, lang));
+  const cards = files.map((file) => parseCard(readFileSync(join(dir, file), "utf8"), file, `agents/${base}/${LIBRARY}/${file}`, sources, info.code, lang));
   cards.forEach((card, index) => {
     if (card.number !== index + 1) throw new Error(`${info.code}: card numbering not continuous at ${card.path}`);
   });

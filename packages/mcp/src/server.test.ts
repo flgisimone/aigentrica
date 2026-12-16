@@ -172,7 +172,12 @@ test("library: the department cards with source and date, never URLs; clear erro
   // AICA was already sent with AICA-01 in the previous test: full_rules gives the whole index.
   const agent = text(await client.callTool({ name: "agent", arguments: { id: "AICA-03", full_rules: true } }));
   assert.match(agent, /## Biblioteca del reparto\n\n.*tool library \(id AICA-03/);
-  assert.match(agent, /^- owasp-top-10-2025 \*: OWASP Top 10:2025 \(2025, \d{4}-\d{2}-\d{2}/m);
+  assert.match(agent, /^- owasp-top-10-2025: OWASP Top 10:2025 \(2025, \d{4}-\d{2}-\d{2}/m);
+  assert.match(agent, /^- 1 altra scheda: la elenca il tool library \(id AICA-03\) senza cards\.$/m);
+  const index = await client.callTool({ name: "library", arguments: { id: "AICA-03" } });
+  assert.notEqual(index.isError, true);
+  assert.match(text(index), /^- owasp-top-10-2025 \*: /m);
+  assert.match(text(index), /^- nist-csf-2: /m);
   const ok = await client.callTool({ name: "library", arguments: { id: "aica-03", cards: ["owasp-top-10-2025", "cvss-4"] } });
   assert.notEqual(ok.isError, true);
   assert.match(text(ok), /^# OWASP Top 10:2025\n\nFonte: OWASP Top 10 \(livello 1\), versione 2025\. Verificata il /);
@@ -184,7 +189,7 @@ test("library: the department cards with source and date, never URLs; clear erro
   assert.match(text(other), /Schede non trovate nel reparto AISA: owasp-top-10-2025\. Disponibili: mcp-2026-07-28, /);
   const agentMissing = await client.callTool({ name: "library", arguments: { id: "AISA-99", cards: ["x"] } });
   assert.match(text(agentMissing), /Agente non trovato/);
-  for (const cards of [[], ["../fonti"], ["A"], Array(11).fill("cvss-4")]) {
+  for (const cards of [["../fonti"], ["A"], Array(11).fill("cvss-4")]) {
     const bad = await client.callTool({ name: "library", arguments: { id: "AICA-03", cards } });
     assert.equal(bad.isError, true, JSON.stringify(cards));
   }
@@ -200,7 +205,7 @@ test("common rules once per department (F41): whole with the first agent, then a
   const second = text(await client.callTool({ name: "agent", arguments: { id: "AIWDA-08", task: "Rivedi il form." } }));
   assert.match(second, reference);
   assert.doesNotMatch(second, rules);
-  assert.match(second, /## Biblioteca del reparto\n\nVale l'indice della biblioteca ricevuto con le regole comuni\. .*tool library \(id AIWDA-08\)/);
+  assert.match(second, /## Biblioteca del reparto\n\nValgono le regole della biblioteca ricevute con le regole comuni\. .*tool library \(id AIWDA-08\)/);
   assert.doesNotMatch(second, /^- .+: .+\(.+\)$/m);
   // The role file and the task stay whole.
   assert.match(second, /## Ruolo: .+\n\n### .+[\s\S]+## Compito\n\nRivedi il form\./);

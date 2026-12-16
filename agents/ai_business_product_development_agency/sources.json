@@ -10,7 +10,14 @@
     "update": "rss",
     "feed": "https://www.istat.it/feed/",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-02",
+      "AIBPD-01",
+      "AIBPD-03",
+      "AIBPD-06",
+      "AIBPD-07"
+    ]
   },
   {
     "id": "eurostat",
@@ -22,7 +29,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-02",
+      "AIBPD-01",
+      "AIBPD-03",
+      "AIBPD-06",
+      "AIBPD-07"
+    ]
   },
   {
     "id": "ocse",
@@ -35,7 +49,11 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-22"
+    "checked": "2026-11-22",
+    "roles": [
+      "AIBPD-02",
+      "AIBPD-06"
+    ]
   },
   {
     "id": "banca-italia",
@@ -48,7 +66,10 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-06"
+    ]
   },
   {
     "id": "agenzia-entrate",
@@ -61,33 +82,12 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
-  },
-  {
-    "id": "normattiva",
-    "name": "Normattiva (Codice del consumo)",
-    "nameEn": "Normattiva (Italian Consumer Code)",
-    "level": 1,
-    "url": "https://www.normattiva.it/",
-    "domains": [
-      "normattiva.it"
-    ],
-    "update": "page",
-    "access": "free",
-    "checked": "2026-11-19"
-  },
-  {
-    "id": "eur-lex",
-    "name": "EUR-Lex (diritto dei consumatori dell'Unione)",
-    "nameEn": "EUR-Lex (EU consumer law)",
-    "level": 1,
-    "url": "https://eur-lex.europa.eu/",
-    "domains": [
-      "eur-lex.europa.eu"
-    ],
-    "update": "page",
-    "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-06",
+      "AIBPD-07",
+      "AIBPD-09"
+    ]
   },
   {
     "id": "agcm",
@@ -101,7 +101,14 @@
     "update": "rss",
     "feed": "https://www.agcm.it/rss/atom-feed",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-07",
+      "AIBPD-04",
+      "AIBPD-08",
+      "AIBPD-09",
+      "AIBPD-11"
+    ]
   },
   {
     "id": "agcom",
@@ -114,7 +121,10 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-08"
+    ]
   },
   {
     "id": "commissione-ue",
@@ -127,7 +137,15 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-01",
+      "AIBPD-02",
+      "AIBPD-03",
+      "AIBPD-04",
+      "AIBPD-08",
+      "AIBPD-10"
+    ]
   },
   {
     "id": "registro-imprese",
@@ -140,7 +158,10 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-10"
+    ]
   },
   {
     "id": "sec-edgar",
@@ -153,7 +174,10 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-10"
+    ]
   },
   {
     "id": "statista",
@@ -165,7 +189,10 @@
     ],
     "update": "page",
     "access": "paid",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIBPD-02"
+    ]
   },
   {
     "id": "gartner",
@@ -177,6 +204,190 @@
     ],
     "update": "page",
     "access": "paid",
-    "checked": "2026-11-22"
+    "checked": "2026-11-22",
+    "roles": [
+      "AIBPD-02",
+      "AIBPD-03"
+    ]
+  },
+  {
+    "id": "bce",
+    "name": "Banca centrale europea, comunicati",
+    "nameEn": "European Central Bank, press releases",
+    "level": 1,
+    "url": "https://www.ecb.europa.eu/",
+    "domains": [
+      "www.ecb.europa.eu"
+    ],
+    "update": "rss",
+    "feed": "https://www.ecb.europa.eu/rss/press.html",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-06"
+    ]
+  },
+  {
+    "id": "iva-oss",
+    "name": "IVA, sportello unico UE (OSS)",
+    "nameEn": "VAT One Stop Shop (EU)",
+    "level": 1,
+    "url": "https://vat-one-stop-shop.ec.europa.eu/",
+    "domains": [
+      "vat-one-stop-shop.ec.europa.eu"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-06",
+      "AIBPD-07",
+      "AIBPD-09"
+    ]
+  },
+  {
+    "id": "digital-decade",
+    "name": "Decennio digitale e DESI",
+    "nameEn": "Digital Decade and DESI",
+    "level": 1,
+    "url": "https://digital-strategy.ec.europa.eu/en/policies/desi",
+    "domains": [
+      "digital-strategy.ec.europa.eu"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-01",
+      "AIBPD-02",
+      "AIBPD-10"
+    ]
+  },
+  {
+    "id": "ai-index",
+    "name": "Stanford AI Index",
+    "level": 3,
+    "url": "https://hai.stanford.edu/ai-index",
+    "domains": [
+      "hai.stanford.edu"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-02",
+      "AIBPD-03"
+    ]
+  },
+  {
+    "id": "scrum-guide",
+    "name": "Scrum Guide",
+    "level": 1,
+    "url": "https://scrumguides.org/",
+    "domains": [
+      "scrumguides.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-04",
+      "AIBPD-12"
+    ]
+  },
+  {
+    "id": "kanban-guide",
+    "name": "Kanban Guide",
+    "level": 1,
+    "url": "https://kanbanguides.org/",
+    "domains": [
+      "kanbanguides.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-04",
+      "AIBPD-12"
+    ]
+  },
+  {
+    "id": "oic",
+    "name": "Principi contabili OIC",
+    "nameEn": "OIC accounting standards",
+    "level": 1,
+    "url": "https://www.fondazioneoic.eu/",
+    "domains": [
+      "www.fondazioneoic.eu"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-06"
+    ]
+  },
+  {
+    "id": "eu-funding-tenders",
+    "name": "Portale UE Funding & Tenders",
+    "nameEn": "EU Funding & Tenders portal",
+    "level": 1,
+    "url": "https://ec.europa.eu/info/funding-tenders/opportunities/portal/",
+    "domains": [
+      "ec.europa.eu"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-10"
+    ]
+  },
+  {
+    "id": "invitalia",
+    "name": "Invitalia, incentivi",
+    "nameEn": "Invitalia, incentives",
+    "level": 1,
+    "url": "https://www.invitalia.it/",
+    "domains": [
+      "www.invitalia.it"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-10"
+    ]
+  },
+  {
+    "id": "mimit",
+    "name": "Ministero delle Imprese e del Made in Italy, incentivi",
+    "nameEn": "Italian Ministry of Enterprises and Made in Italy, incentives",
+    "level": 1,
+    "url": "https://www.mimit.gov.it/",
+    "domains": [
+      "www.mimit.gov.it"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-10"
+    ]
+  },
+  {
+    "id": "iiba-babok",
+    "name": "IIBA BABOK Guide",
+    "level": "cited",
+    "url": "https://www.iiba.org/",
+    "domains": [
+      "www.iiba.org"
+    ],
+    "update": "page",
+    "access": "paid",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIBPD-05"
+    ]
   }
 ]

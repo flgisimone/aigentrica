@@ -31,6 +31,8 @@ Una cosa che sembrava un risparmio e non lo era: in F12 l'opzione `--agents` lim
 
 A volte il risparmio migliore è un contenuto che non entra. Dalla fase F121 lo Studio Design archivia una schermata da un file: il modello scarica l'HTML da Stitch e passa solo il percorso, così decine di kilobyte di markup non attraversano il contesto. La risposta dà la dimensione e un'impronta del file, che bastano per controllarlo: vedi [packages/mcp/src/design.ts](../../packages/mcp/src/design.ts).
 
+Un elenco cresce, quindi si taglia prima che trabocchi. Fino alla fase F125 ogni agente riceveva l'indice di tutte le schede della biblioteca del suo reparto: al ritmo previsto di due schede nuove a settimana, l'indice del software avrebbe superato il suo limite di 3 KB entro due trimestri. Dalla F125 l'agente riceve solo le schede del suo ruolo, più una riga che dice quante altre ce ne sono e che `library` le elenca. Il testo di oggi è cambiato da −355 a +76 byte per agente; il guadagno è che resta uguale mentre la biblioteca cresce. Vedi `libraryIndex` in [packages/mcp/src/prompt.ts](../../packages/mcp/src/prompt.ts).
+
 Anche il modo di lavorare su questo repository tiene a bada il contesto: in [AGENTS.md](../../AGENTS.md), sezione «Efficienza», ci sono una sessione per fase, letture mirate invece di file interi e uno strumento locale, tokensave, che restituisce solo il codice che serve.
 
 ## Prova

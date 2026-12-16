@@ -31,6 +31,8 @@ Something that looked like a saving and was not: in F12 the `--agents` option li
 
 Sometimes the best saving is content that never enters. Since phase F121 the Design Studio stores a screen from a file: the model downloads the HTML from Stitch and passes only its path, so tens of kilobytes of markup do not go through the context. The answer gives the size and a fingerprint of the file, which is enough to check it: see [packages/mcp/src/design.ts](../../packages/mcp/src/design.ts).
 
+A list grows, so it is cut before it overflows. Up to phase F125 every agent received the index of all its department's library cards: at the planned pace of two new cards a week, the software index would have passed its 3 KB limit within two quarters. Since F125 the agent receives only the cards of its role, plus one line saying how many others exist and that `library` lists them. Today's text changed by −355 to +76 bytes per agent; the gain is that it stays the same as the library grows. See `libraryIndex` in [packages/mcp/src/prompt.ts](../../packages/mcp/src/prompt.ts).
+
 The way of working on this repository keeps the context in check too: in [AGENTS.md](../../AGENTS.md), section «Efficienza» (efficiency), there are one session per phase, targeted reads instead of whole files and a local tool, tokensave, that returns only the code needed.
 
 ## Try it

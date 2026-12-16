@@ -10,7 +10,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-02",
+      "AISA-04",
+      "AISA-05",
+      "AISA-06",
+      "AISA-12"
+    ]
   },
   {
     "id": "whatwg",
@@ -22,7 +29,12 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-05",
+      "AISA-06",
+      "AISA-11"
+    ]
   },
   {
     "id": "w3c-tr",
@@ -34,7 +46,13 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-05",
+      "AISA-06",
+      "AISA-11",
+      "AICA-05"
+    ]
   },
   {
     "id": "ietf-rfc",
@@ -48,7 +66,13 @@
     "update": "rss",
     "feed": "https://www.rfc-editor.org/rfcrss.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-02",
+      "AISA-04",
+      "AISA-09",
+      "AICA-05"
+    ]
   },
   {
     "id": "mcp-spec",
@@ -64,7 +88,12 @@
     "update": "github",
     "feed": "https://api.github.com/repos/modelcontextprotocol/modelcontextprotocol/releases",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-01",
+      "AISA-02",
+      "AISA-04"
+    ]
   },
   {
     "id": "nodejs",
@@ -78,7 +107,16 @@
     "update": "rss",
     "feed": "https://nodejs.org/en/feed/blog.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-01",
+      "AISA-02",
+      "AISA-04",
+      "AISA-06",
+      "AISA-08",
+      "AISA-10",
+      "AISA-11"
+    ]
   },
   {
     "id": "typescript",
@@ -88,14 +126,22 @@
     "url": "https://www.typescriptlang.org/docs/",
     "domains": [
       "typescriptlang.org",
-      "microsoft.com",
       "api.github.com",
       "github.com"
     ],
     "update": "github",
     "feed": "https://api.github.com/repos/microsoft/TypeScript/releases",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-01",
+      "AISA-02",
+      "AISA-04",
+      "AISA-05",
+      "AISA-06",
+      "AISA-08",
+      "AISA-12"
+    ]
   },
   {
     "id": "react",
@@ -109,7 +155,11 @@
     "update": "rss",
     "feed": "https://react.dev/rss.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-05",
+      "AISA-06"
+    ]
   },
   {
     "id": "nextjs",
@@ -118,11 +168,18 @@
     "level": 2,
     "url": "https://nextjs.org/docs",
     "domains": [
-      "nextjs.org"
+      "nextjs.org",
+      "api.github.com",
+      "github.com"
     ],
-    "update": "page",
+    "update": "github",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AISA-06"
+    ],
+    "feed": "https://api.github.com/repos/vercel/next.js/releases"
   },
   {
     "id": "npm",
@@ -131,14 +188,18 @@
     "level": 2,
     "url": "https://docs.npmjs.com/",
     "domains": [
-      "npmjs.com",
+      "docs.npmjs.com",
       "api.github.com",
       "github.com"
     ],
     "update": "github",
     "feed": "https://api.github.com/repos/npm/cli/releases",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-10",
+      "AICA-09"
+    ]
   },
   {
     "id": "playwright",
@@ -154,7 +215,10 @@
     "update": "github",
     "feed": "https://api.github.com/repos/microsoft/playwright/releases",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-08"
+    ]
   },
   {
     "id": "tailwind",
@@ -170,7 +234,12 @@
     "update": "github",
     "feed": "https://api.github.com/repos/tailwindlabs/tailwindcss/releases",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-05",
+      "AIWDA-05",
+      "AIWDA-06"
+    ]
   },
   {
     "id": "shadcn-ui",
@@ -184,7 +253,12 @@
     "update": "rss",
     "feed": "https://ui.shadcn.com/rss.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-05",
+      "AIWDA-05",
+      "AIWDA-06"
+    ]
   },
   {
     "id": "semver",
@@ -196,7 +270,12 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-02",
+      "AISA-10",
+      "AISA-12"
+    ]
   },
   {
     "id": "mdn",
@@ -204,11 +283,18 @@
     "level": 2,
     "url": "https://developer.mozilla.org/",
     "domains": [
-      "mozilla.org"
+      "developer.mozilla.org"
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-05",
+      "AISA-06",
+      "AISA-11",
+      "AICA-05",
+      "AIWDA-08"
+    ]
   },
   {
     "id": "vercel-docs",
@@ -222,7 +308,12 @@
     "update": "rss",
     "feed": "https://vercel.com/atom",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-10",
+      "AICA-04",
+      "AIPCA-07"
+    ]
   },
   {
     "id": "neon-docs",
@@ -236,7 +327,13 @@
     "update": "rss",
     "feed": "https://neon.com/docs/changelog/rss.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-07",
+      "AISA-10",
+      "AICA-04",
+      "AIPCA-07"
+    ]
   },
   {
     "id": "web-dev",
@@ -249,6 +346,1193 @@
     "update": "rss",
     "feed": "https://web.dev/static/blog/feed.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AISA-05",
+      "AISA-11",
+      "AIWDA-05"
+    ]
+  },
+  {
+    "id": "openapi",
+    "name": "OpenAPI Specification",
+    "level": 1,
+    "url": "https://spec.openapis.org/oas/latest.html",
+    "domains": [
+      "openapis.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/OAI/OpenAPI-Specification/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-03",
+      "AISA-04"
+    ]
+  },
+  {
+    "id": "sveltekit",
+    "name": "SvelteKit, release",
+    "nameEn": "SvelteKit, releases",
+    "level": 2,
+    "url": "https://svelte.dev/docs/kit",
+    "domains": [
+      "svelte.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/sveltejs/kit/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AISA-06"
+    ]
+  },
+  {
+    "id": "nuxt",
+    "name": "Nuxt, release",
+    "nameEn": "Nuxt, releases",
+    "level": 2,
+    "url": "https://nuxt.com/docs",
+    "domains": [
+      "nuxt.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/nuxt/nuxt/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AISA-06"
+    ]
+  },
+  {
+    "id": "react-router",
+    "name": "React Router, release",
+    "nameEn": "React Router, releases",
+    "level": 2,
+    "url": "https://reactrouter.com/",
+    "domains": [
+      "reactrouter.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/remix-run/react-router/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AISA-06"
+    ]
+  },
+  {
+    "id": "eslint",
+    "name": "ESLint, release",
+    "nameEn": "ESLint, releases",
+    "level": 2,
+    "url": "https://eslint.org/docs/latest/",
+    "domains": [
+      "eslint.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/eslint/eslint/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-08",
+      "AISA-12"
+    ]
+  },
+  {
+    "id": "c4-model",
+    "name": "C4 model",
+    "level": 2,
+    "url": "https://c4model.com/",
+    "domains": [
+      "c4model.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-02"
+    ]
+  },
+  {
+    "id": "adr",
+    "name": "Architectural Decision Records (ADR)",
+    "level": 2,
+    "url": "https://adr.github.io/",
+    "domains": [
+      "adr.github.io"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-02"
+    ]
+  },
+  {
+    "id": "twelve-factor",
+    "name": "The Twelve-Factor App",
+    "level": 2,
+    "url": "https://12factor.net/",
+    "domains": [
+      "12factor.net"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-02",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "gherkin",
+    "name": "Gherkin, riferimento",
+    "nameEn": "Gherkin, reference",
+    "level": 2,
+    "url": "https://cucumber.io/docs/gherkin/reference",
+    "domains": [
+      "cucumber.io"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-03",
+      "AISA-08",
+      "AIBPD-05"
+    ]
+  },
+  {
+    "id": "bpmn",
+    "name": "BPMN 2.0.2 (OMG)",
+    "level": 1,
+    "url": "https://www.omg.org/spec/BPMN/2.0.2/",
+    "domains": [
+      "omg.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-03",
+      "AIBPD-05"
+    ]
+  },
+  {
+    "id": "iso-29148",
+    "name": "ISO/IEC/IEEE 29148, ingegneria dei requisiti",
+    "nameEn": "ISO/IEC/IEEE 29148, requirements engineering",
+    "level": "cited",
+    "url": "https://www.iso.org/standard/72089.html",
+    "domains": [
+      "iso.org"
+    ],
+    "update": "page",
+    "access": "paid",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-03",
+      "AIBPD-05"
+    ]
+  },
+  {
+    "id": "express",
+    "name": "Express, release",
+    "nameEn": "Express, releases",
+    "level": 2,
+    "url": "https://expressjs.com/",
+    "domains": [
+      "expressjs.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/expressjs/express/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-04",
+      "AISA-06"
+    ]
+  },
+  {
+    "id": "fastify",
+    "name": "Fastify, release",
+    "nameEn": "Fastify, releases",
+    "level": 2,
+    "url": "https://fastify.dev/docs/latest/",
+    "domains": [
+      "fastify.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/fastify/fastify/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-04",
+      "AISA-06"
+    ]
+  },
+  {
+    "id": "zod",
+    "name": "Zod, release",
+    "nameEn": "Zod, releases",
+    "level": 2,
+    "url": "https://zod.dev/",
+    "domains": [
+      "zod.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/colinhacks/zod/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-04",
+      "AISA-06"
+    ]
+  },
+  {
+    "id": "fastapi",
+    "name": "FastAPI, release",
+    "nameEn": "FastAPI, releases",
+    "level": 2,
+    "url": "https://fastapi.tiangolo.com/",
+    "domains": [
+      "fastapi.tiangolo.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/fastapi/fastapi/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-04",
+      "AISA-06"
+    ]
+  },
+  {
+    "id": "python",
+    "name": "Python, blog degli sviluppatori",
+    "nameEn": "Python, developers' blog",
+    "level": 2,
+    "url": "https://www.python.org/downloads/",
+    "domains": [
+      "www.python.org",
+      "blog.python.org"
+    ],
+    "update": "rss",
+    "feed": "https://blog.python.org/feeds/posts/default",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-04",
+      "AISA-06",
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "python-peps",
+    "name": "Python, PEP",
+    "nameEn": "Python, PEPs",
+    "level": 1,
+    "url": "https://peps.python.org/",
+    "domains": [
+      "peps.python.org"
+    ],
+    "update": "rss",
+    "feed": "https://peps.python.org/peps.rss",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-04"
+    ]
+  },
+  {
+    "id": "angular",
+    "name": "Angular, release",
+    "nameEn": "Angular, releases",
+    "level": 2,
+    "url": "https://angular.dev/",
+    "domains": [
+      "angular.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/angular/angular/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05"
+    ]
+  },
+  {
+    "id": "vue",
+    "name": "Vue, release",
+    "nameEn": "Vue, releases",
+    "level": 2,
+    "url": "https://vuejs.org/",
+    "domains": [
+      "vuejs.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/vuejs/core/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05"
+    ]
+  },
+  {
+    "id": "svelte",
+    "name": "Svelte, release",
+    "nameEn": "Svelte, releases",
+    "level": 2,
+    "url": "https://svelte.dev/docs/svelte",
+    "domains": [
+      "svelte.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/sveltejs/svelte/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05"
+    ]
+  },
+  {
+    "id": "vite",
+    "name": "Vite, release",
+    "nameEn": "Vite, releases",
+    "level": 2,
+    "url": "https://vite.dev/",
+    "domains": [
+      "vite.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/vitejs/vite/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AISA-06",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "radix-primitives",
+    "name": "Radix Primitives, release",
+    "nameEn": "Radix Primitives, releases",
+    "level": 2,
+    "url": "https://www.radix-ui.com/primitives/docs/overview/releases",
+    "domains": [
+      "radix-ui.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AIWDA-06"
+    ]
+  },
+  {
+    "id": "base-ui",
+    "name": "Base UI, release",
+    "nameEn": "Base UI, releases",
+    "level": 2,
+    "url": "https://base-ui.com/",
+    "domains": [
+      "base-ui.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/mui/base-ui/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AIWDA-06"
+    ]
+  },
+  {
+    "id": "d3",
+    "name": "D3, release",
+    "nameEn": "D3, releases",
+    "level": 2,
+    "url": "https://d3js.org/",
+    "domains": [
+      "d3js.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/d3/d3/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AIWDA-07"
+    ]
+  },
+  {
+    "id": "vega-lite",
+    "name": "Vega-Lite, release",
+    "nameEn": "Vega-Lite, releases",
+    "level": 2,
+    "url": "https://vega.github.io/vega-lite/",
+    "domains": [
+      "vega.github.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/vega/vega-lite/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AIWDA-07"
+    ]
+  },
+  {
+    "id": "observable-plot",
+    "name": "Observable Plot, release",
+    "nameEn": "Observable Plot, releases",
+    "level": 2,
+    "url": "https://github.com/observablehq/plot",
+    "domains": [
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/observablehq/plot/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AIWDA-07"
+    ]
+  },
+  {
+    "id": "echarts",
+    "name": "Apache ECharts, release",
+    "nameEn": "Apache ECharts, releases",
+    "level": 2,
+    "url": "https://echarts.apache.org/",
+    "domains": [
+      "echarts.apache.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/apache/echarts/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AIWDA-07"
+    ]
+  },
+  {
+    "id": "recharts",
+    "name": "Recharts, release",
+    "nameEn": "Recharts, releases",
+    "level": 2,
+    "url": "https://recharts.org/",
+    "domains": [
+      "recharts.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/recharts/recharts/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-05",
+      "AIWDA-07"
+    ]
+  },
+  {
+    "id": "trpc",
+    "name": "tRPC, release",
+    "nameEn": "tRPC, releases",
+    "level": 2,
+    "url": "https://trpc.io/docs",
+    "domains": [
+      "trpc.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/trpc/trpc/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-06"
+    ]
+  },
+  {
+    "id": "postgresql",
+    "name": "PostgreSQL, notizie e release",
+    "nameEn": "PostgreSQL, news and releases",
+    "level": 2,
+    "url": "https://www.postgresql.org/docs/release/",
+    "domains": [
+      "www.postgresql.org"
+    ],
+    "update": "rss",
+    "feed": "https://www.postgresql.org/news.rss",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "sqlite",
+    "name": "SQLite, cronologia delle release",
+    "nameEn": "SQLite, release history",
+    "level": 2,
+    "url": "https://sqlite.org/changes.html",
+    "domains": [
+      "sqlite.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "mysql",
+    "name": "MySQL, tag delle release",
+    "nameEn": "MySQL, release tags",
+    "level": 2,
+    "url": "https://github.com/mysql/mysql-server",
+    "domains": [
+      "github.com"
+    ],
+    "update": "rss",
+    "feed": "https://github.com/mysql/mysql-server/tags.atom",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "mongodb",
+    "name": "MongoDB, note di rilascio",
+    "nameEn": "MongoDB, release notes",
+    "level": 2,
+    "url": "https://www.mongodb.com/docs/manual/release-notes/",
+    "domains": [
+      "www.mongodb.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "redis",
+    "name": "Redis, release",
+    "nameEn": "Redis, releases",
+    "level": 2,
+    "url": "https://redis.io/docs/latest/",
+    "domains": [
+      "redis.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/redis/redis/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "prisma",
+    "name": "Prisma, release",
+    "nameEn": "Prisma, releases",
+    "level": 2,
+    "url": "https://www.prisma.io/docs",
+    "domains": [
+      "prisma.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/prisma/prisma/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-06",
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "drizzle",
+    "name": "Drizzle ORM, release",
+    "nameEn": "Drizzle ORM, releases",
+    "level": 2,
+    "url": "https://orm.drizzle.team/docs/overview",
+    "domains": [
+      "orm.drizzle.team",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/drizzle-team/drizzle-orm/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-06",
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "typeorm",
+    "name": "TypeORM, release",
+    "nameEn": "TypeORM, releases",
+    "level": 2,
+    "url": "https://typeorm.io/",
+    "domains": [
+      "typeorm.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/typeorm/typeorm/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "kysely",
+    "name": "Kysely, release",
+    "nameEn": "Kysely, releases",
+    "level": 2,
+    "url": "https://kysely.dev/",
+    "domains": [
+      "kysely.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/kysely-org/kysely/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "sqlalchemy",
+    "name": "SQLAlchemy, release",
+    "nameEn": "SQLAlchemy, releases",
+    "level": 2,
+    "url": "https://www.sqlalchemy.org/",
+    "domains": [
+      "sqlalchemy.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/sqlalchemy/sqlalchemy/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-07"
+    ]
+  },
+  {
+    "id": "vitest",
+    "name": "Vitest, release",
+    "nameEn": "Vitest, releases",
+    "level": 2,
+    "url": "https://vitest.dev/",
+    "domains": [
+      "vitest.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/vitest-dev/vitest/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "jest",
+    "name": "Jest, release",
+    "nameEn": "Jest, releases",
+    "level": 2,
+    "url": "https://jestjs.io/",
+    "domains": [
+      "jestjs.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/jestjs/jest/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "testing-library",
+    "name": "React Testing Library, release",
+    "nameEn": "React Testing Library, releases",
+    "level": 2,
+    "url": "https://testing-library.com/docs/",
+    "domains": [
+      "testing-library.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/testing-library/react-testing-library/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "cypress",
+    "name": "Cypress, release",
+    "nameEn": "Cypress, releases",
+    "level": 2,
+    "url": "https://docs.cypress.io/",
+    "domains": [
+      "docs.cypress.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/cypress-io/cypress/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "msw",
+    "name": "Mock Service Worker, release",
+    "nameEn": "Mock Service Worker, releases",
+    "level": 2,
+    "url": "https://mswjs.io/docs/",
+    "domains": [
+      "mswjs.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/mswjs/msw/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "pytest",
+    "name": "pytest, release",
+    "nameEn": "pytest, releases",
+    "level": 2,
+    "url": "https://docs.pytest.org/",
+    "domains": [
+      "docs.pytest.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/pytest-dev/pytest/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "owasp-llm-top10",
+    "name": "OWASP Top 10 for LLM Applications",
+    "level": 1,
+    "url": "https://genai.owasp.org/llm-top-10/",
+    "domains": [
+      "genai.owasp.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-09",
+      "AICA-03"
+    ]
+  },
+  {
+    "id": "semgrep",
+    "name": "Semgrep, release",
+    "nameEn": "Semgrep, releases",
+    "level": 2,
+    "url": "https://semgrep.dev/docs/",
+    "domains": [
+      "semgrep.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/semgrep/semgrep/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-09",
+      "AICA-03"
+    ]
+  },
+  {
+    "id": "codeql",
+    "name": "CodeQL CLI, release",
+    "nameEn": "CodeQL CLI, releases",
+    "level": 2,
+    "url": "https://codeql.github.com/docs/",
+    "domains": [
+      "codeql.github.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/github/codeql-cli-binaries/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-09",
+      "AICA-03"
+    ]
+  },
+  {
+    "id": "github-actions",
+    "name": "GitHub Actions, changelog",
+    "level": 2,
+    "url": "https://docs.github.com/en/actions",
+    "domains": [
+      "docs.github.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-10",
+      "AICA-04"
+    ]
+  },
+  {
+    "id": "docker-engine",
+    "name": "Docker Engine (Moby), release",
+    "nameEn": "Docker Engine (Moby), releases",
+    "level": 2,
+    "url": "https://docs.docker.com/engine/",
+    "domains": [
+      "docs.docker.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/moby/moby/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-10",
+      "AICA-04"
+    ]
+  },
+  {
+    "id": "docker-compose",
+    "name": "Docker Compose, release",
+    "nameEn": "Docker Compose, releases",
+    "level": 2,
+    "url": "https://docs.docker.com/compose/",
+    "domains": [
+      "docs.docker.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/docker/compose/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "kubernetes",
+    "name": "Kubernetes, release",
+    "nameEn": "Kubernetes, releases",
+    "level": 2,
+    "url": "https://kubernetes.io/docs/",
+    "domains": [
+      "kubernetes.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/kubernetes/kubernetes/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-10",
+      "AICA-04"
+    ]
+  },
+  {
+    "id": "terraform",
+    "name": "Terraform, release",
+    "nameEn": "Terraform, releases",
+    "level": 2,
+    "url": "https://developer.hashicorp.com/terraform/docs",
+    "domains": [
+      "developer.hashicorp.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/hashicorp/terraform/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-10",
+      "AICA-04"
+    ]
+  },
+  {
+    "id": "opentofu",
+    "name": "OpenTofu, release",
+    "nameEn": "OpenTofu, releases",
+    "level": 2,
+    "url": "https://opentofu.org/docs/",
+    "domains": [
+      "opentofu.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/opentofu/opentofu/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-10",
+      "AICA-04"
+    ]
+  },
+  {
+    "id": "opentelemetry-spec",
+    "name": "OpenTelemetry, specifica",
+    "nameEn": "OpenTelemetry, specification",
+    "level": 1,
+    "url": "https://opentelemetry.io/docs/specs/otel/",
+    "domains": [
+      "opentelemetry.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/open-telemetry/opentelemetry-specification/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-10",
+      "AISA-11",
+      "AICA-07"
+    ]
+  },
+  {
+    "id": "opentelemetry-js",
+    "name": "OpenTelemetry JS, release",
+    "nameEn": "OpenTelemetry JS, releases",
+    "level": 2,
+    "url": "https://opentelemetry.io/docs/languages/js/",
+    "domains": [
+      "opentelemetry.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/open-telemetry/opentelemetry-js/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-10",
+      "AISA-11"
+    ]
+  },
+  {
+    "id": "web-vitals",
+    "name": "web-vitals, release",
+    "nameEn": "web-vitals, releases",
+    "level": 2,
+    "url": "https://github.com/GoogleChrome/web-vitals",
+    "domains": [
+      "github.com"
+    ],
+    "update": "rss",
+    "feed": "https://github.com/GoogleChrome/web-vitals/tags.atom",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-11",
+      "AISA-05"
+    ]
+  },
+  {
+    "id": "lighthouse",
+    "name": "Lighthouse, release",
+    "nameEn": "Lighthouse, releases",
+    "level": 2,
+    "url": "https://developer.chrome.com/docs/lighthouse",
+    "domains": [
+      "developer.chrome.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/GoogleChrome/lighthouse/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-11"
+    ]
+  },
+  {
+    "id": "k6",
+    "name": "Grafana k6, release",
+    "nameEn": "Grafana k6, releases",
+    "level": 2,
+    "url": "https://grafana.com/docs/k6/latest/",
+    "domains": [
+      "grafana.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/grafana/k6/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-11"
+    ]
+  },
+  {
+    "id": "prettier",
+    "name": "Prettier, release",
+    "nameEn": "Prettier, releases",
+    "level": 2,
+    "url": "https://prettier.io/docs/",
+    "domains": [
+      "prettier.io",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/prettier/prettier/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-12",
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "biome",
+    "name": "Biome, release",
+    "nameEn": "Biome, releases",
+    "level": 2,
+    "url": "https://biomejs.dev/",
+    "domains": [
+      "biomejs.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/biomejs/biome/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-12",
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "conventional-commits",
+    "name": "Conventional Commits",
+    "level": 2,
+    "url": "https://www.conventionalcommits.org/",
+    "domains": [
+      "conventionalcommits.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-12",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "google-eng-practices",
+    "name": "Google Engineering Practices, revisione del codice",
+    "nameEn": "Google Engineering Practices, code review",
+    "level": 3,
+    "url": "https://google.github.io/eng-practices/review/",
+    "domains": [
+      "google.github.io"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AISA-12"
+    ]
   }
 ]

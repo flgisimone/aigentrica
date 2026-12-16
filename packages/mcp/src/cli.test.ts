@@ -41,7 +41,7 @@ test("agent: the same text as the tool, with full rules, task at the end and wit
   assert.match(missing.stderr, /Agente non trovato/);
 });
 
-test("library: the requested cards; unknown card or department without cards give 1, wrong arguments 2", () => {
+test("library: the requested cards or, without cards, the index; unknown card gives 1, wrong arguments 2", () => {
   const card = loadCatalog("it").find((d) => d.code === "AICA")!.library[0]!;
   const ok = run("library", "aica-02", card.id);
   assert.equal(ok.status, 0, ok.stderr);
@@ -50,7 +50,10 @@ test("library: the requested cards; unknown card or department without cards giv
   const unknown = run("library", "aica-02", "xyz");
   assert.equal(unknown.status, 1);
   assert.match(unknown.stderr, /xyz/);
-  for (const args of [["library", "aica-02"], ["agent"], ["agent", "aisa-12", "extra"], ["list", "aisa", "aica"], ["list", "--task", "x"]]) {
+  const index = run("library", "aica-02");
+  assert.equal(index.status, 0, index.stderr);
+  assert.match(index.stdout, new RegExp(`^- ${card.id}`, "m"));
+  for (const args of [["library"], ["agent"], ["agent", "aisa-12", "extra"], ["list", "aisa", "aica"], ["list", "--task", "x"]]) {
     const wrong = run(...args);
     assert.equal(wrong.status, 2, args.join(" "));
     assert.match(wrong.stderr, /^Uso: aigentrica-mcp list/);

@@ -9,6 +9,8 @@
 //   (`${STITCH_API_KEY}` in the header) instead of the key.
 // - ponytail: no event in the panel activity or in the history (closed schema, F82): the write is the user's click.
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { win32 } from "node:path";
 import { cmdLine, type RunResult, type Scope } from "./setup.ts";
 
 export const STITCH_URL = "https://stitch.googleapis.com/mcp";
@@ -52,7 +54,35 @@ export function aigentricaEntry(servers: Record<Scope, Record<string, unknown>>)
   return null;
 }
 
-/** `claude` without a shell, with a time limit (SEC-CFG-09); on Windows the same cmd.exe fallback as `install`. */
+/**
+ * F129: npm installs `claude` on Windows as a claude.cmd shim (cmd-shim), which Node starts only through cmd.exe, and a
+ * cmd.exe line cannot carry a JSON entry (" and %). The shim's last line names the real program next to it: that one
+ * starts without a shell, so neither the entry nor the key reach a cmd.exe line (SEC-CFG-06). A .js goes to this Node.
+ * ponytail: only npm's shim format (`"%dp0%\<file>" %*`, older `%~dp0`); any other .cmd keeps the cmd.exe fallback.
+ */
+export function shimTarget(command: string, args: string[], env: NodeJS.ProcessEnv = process.env, read = (path: string) => readFileSync(path, "utf8")): { command: string; args: string[] } | undefined {
+  if (!/^[A-Za-z0-9._-]+$/.test(command)) return undefined;
+  const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
+  for (const dir of (pathKey ? (env[pathKey] ?? "") : "").split(";")) {
+    // Only absolute folders: a relative one (".") would read a claude.cmd from the user's project.
+    if (!win32.isAbsolute(dir)) continue;
+    let text: string;
+    try {
+      text = read(win32.join(dir, `${command}.cmd`));
+    } catch {
+      continue;
+    }
+    const target = /"%~?dp0%?\\([^"\r\n]+)"\s+%\*/.exec(text)?.[1];
+    if (!target) return undefined;
+    const file = win32.join(dir, target);
+    if (/\.[cm]?js$/i.test(file)) return { command: process.execPath, args: [file, ...args] };
+    if (/\.exe$/i.test(file)) return { command: file, args };
+    return undefined;
+  }
+  return undefined;
+}
+
+/** `claude` without a shell, with a time limit (SEC-CFG-09); on Windows the npm shim's program, else the cmd.exe fallback of `install`. */
 export function runAsync(platform: NodeJS.Platform = process.platform): Run {
   const once = (command: string, args: string[], verbatim = false) =>
     new Promise<RunResult>((resolve) => {
@@ -68,7 +98,9 @@ export function runAsync(platform: NodeJS.Platform = process.platform): Run {
   return async (command, args) => {
     const direct = await once(command, args);
     if (!(direct.missing && platform === "win32")) return direct;
-    // ponytail: cmdLine refuses " and %, which every JSON entry has: with claude.cmd on Windows the page shows the command.
+    const shim = shimTarget(command, args);
+    if (shim) return once(shim.command, shim.args);
+    // cmdLine refuses " and %, which every JSON entry has: with a .cmd that is not npm's shim the page shows the command.
     const line = cmdLine(command, args);
     if (!line) return { status: null, stdout: "", stderr: "", missing: true };
     const viaCmd = await once("cmd.exe", ["/d", "/s", "/c", line], true);

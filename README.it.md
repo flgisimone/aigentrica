@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.5.1 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.6.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -134,6 +134,8 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F121 | Design Studio: schermate dal piano, archivio da file, controlli sui dati d'esempio e sui colori del Design Brief, import dall'interfaccia web di Stitch | completata (2.3.0) |
 | F122 | Riaprire il pannello senza chiedere a Claude: comando `panel`, porta stabile per progetto, file dell'indirizzo per sessione, PWA locale, avviso alla chiusura, agenti dell'ultima sessione | completata (2.4.0) |
 | F125 | Biblioteca per ruolo: fonti e schede con i ruoli, ogni agente riceve solo l'indice delle schede del suo ruolo (proprie e collegate di altri reparti), rilevatore con una issue per reparto, 191 fonti, regole di ritmo e domini in `LIBRARY.md` | completata (2.5.1) |
+| F128 | Link di ripresa dal pannello: «Riprendi in Claude Code» nella vista Piano, messaggio dal piano in un link `claude-cli://open` per la cartella del progetto, confermato in Claude Code | completata (2.6.0) |
+| F126 | Lezione «Lavorare senza terminale»: app desktop di Claude, Remote Control con quello che conserva Anthropic, pannello accanto e link di ripresa | completata (2.6.0) |
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
 | F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 

@@ -1,0 +1,45 @@
+# Working without a terminal
+
+Slug: working-without-a-terminal · Description: How to use Claude Code without VS Code or a terminal, with Claude's desktop app and Remote Control, and where AIgentrica's panel stays.
+
+## In short
+You do not need a terminal to work with Claude Code. Claude's desktop app has a Code tab that opens a session in a folder on your computer. With [Remote Control](glossary.md#remote-control) you follow the same session from the browser or the phone. AIgentrica's panel stays on the computer: you open it next to the app, not from the phone. To move to a new session, the panel gives you a link with the resume message already written.
+
+## The idea
+Claude Code is a [harness](glossary.md#harness): the software that runs the [agent](glossary.md#agent) on your computer. You usually open it in a terminal or in VS Code, but Anthropic also offers it with a graphical window. The pages cited here were read on 16 December 2026.
+
+**The desktop app.** In the Code tab of Claude's desktop app you pick a folder and work as in the terminal, with the same permission modes. It runs on macOS, on Windows and, in beta, on Linux ([Desktop](https://code.claude.com/docs/en/desktop)). It uses the same settings as the command line: if the project has AIgentrica, the app loads its [MCP server](glossary.md#mcp-server) and the panel.
+
+**Remote Control.** In the Code tab type `/remote-control`, or `/rc`, and the session connects to claude.ai/code and to the Claude app for iOS and Android. The browser and the phone are a window on that session: the files, the tools and the MCP servers stay on your computer. You answer Claude's questions and confirm permissions even away from your desk. It works with the Pro, Max, Ultra, Team and Enterprise plans, not with an API key; in Team and Enterprise an administrator turns it on first ([Remote Control](https://code.claude.com/docs/en/remote-control)).
+
+It has two limits. The computer must stay on and the Claude Code process must keep running: if you close the desktop app, the session goes offline until you open it again. Some commands, such as `/plugin` and `/resume`, work only from the computer.
+
+**What stays with Anthropic.** While Remote Control is connected, the session transcript (your messages, Claude's responses, the tool activity) is stored on Anthropic's servers, to keep the devices in step. Then it follows the data rules of your plan: for Pro, Max and Ultra 30 days, or 5 years if you allow your data to be used to improve the models; for Team, Enterprise and API 30 days ([Data usage](https://code.claude.com/docs/en/data-usage)). The pages give no period specific to Remote Control. The code runs on your computer, not at Anthropic. If the project holds other people's [personal data](glossary.md#personal-data), keep that in mind before turning it on.
+
+**The links.** Claude Code also opens from a link. `claude-cli://open` opens a new session in the terminal, in the folder and with the text the link carries ([Deep links](https://code.claude.com/docs/en/deep-links)); `claude://code/new` does the same in the desktop app ([Open Claude Desktop with a link](https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link), 30 June 2026). In both cases the text is only written in the box: it is sent when you press Enter. A link cannot open a session already running on the computer.
+
+## In AIgentrica
+AIgentrica's panel is a local page: it listens only on `127.0.0.1`, the address of your own computer. You cannot reach it from the phone, not even with Remote Control: there you answer Claude, not the panel. When an agent asks you a choice with `ask_user` and you do not answer in the panel, Claude asks you the question in the chat.
+
+On the computer, instead, you open it next to the desktop app or the terminal, as always. Since phase F128 the plan view has the «Resume in Claude Code» button. It composes the resume message from the plan: the phase in progress, its file and the first task to do. Then it puts it in a `claude-cli://open` link with the project folder. The code is in [resume.ts](../../packages/panel/src/lib/resume.ts).
+
+The link asks for two confirmations. Claude Code asks you to confirm the folder, and the message waits for your Enter. The panel does not write in your place and starts no process: it prepares the text you used to copy and paste after `/clear`. If the link opens nothing, Claude Code has not registered it yet: copy the message with the button next to it and paste it in a new session. The link for the desktop app is in the code but stays hidden until it has been tried.
+
+The link was tried with Claude Code 2.1.349 on macOS: Claude Code opens in the project folder, asks you to confirm it and shows the message without sending it.
+
+The panel does not become a chat: the work stays in Claude Code, which has the agent's loop, the permissions and your login. The lesson on [harness and method](11-harness.md) explains why.
+
+## Try it
+1. Open Claude's desktop app, Code tab, in the folder of a project with AIgentrica.
+2. Ask Claude to open the panel with `open_panel` and keep it next to the app.
+3. Type `/rc` and open the session from the phone, with the Claude app. Send a message and watch it appear on the computer.
+4. When a phase is in progress, press «Resume in Claude Code» in the panel: confirm the folder and read the message before pressing Enter.
+
+You do not have AIgentrica in the project yet? [Install it](/installa).
+
+## Terms
+- [Remote Control](glossary.md#remote-control)
+- [Harness](glossary.md#harness)
+- [Agent](glossary.md#agent)
+- [MCP server](glossary.md#mcp-server)
+- [Personal data](glossary.md#personal-data)

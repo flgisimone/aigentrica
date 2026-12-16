@@ -100,3 +100,7 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F122 | safety |
 | F123 | context |
 | F125 | context |
+| F124 | senza-terminale |
+| F127 | senza-terminale |
+| F128 | senza-terminale |
+| F126 | senza-terminale |

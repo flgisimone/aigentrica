@@ -2,7 +2,7 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
-## 2.3.0 — 2026-12-15
+## 2.3.0 — 2026-12-16
 
 ### Nuovo
 - Design Studio legato al piano: l'azione `screens` del tool `design` legge le tabelle «## Schermate» di `plan/` (rotta, fase, dispositivo facoltativo) e scrive le schermate del piano in `design.json` e un prompt per schermata in `brief.md` › Schermate. Si rilancia quando il piano cambia: le schermate già archiviate e non più nel piano restano, segnate fuori piano. F121.

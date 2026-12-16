@@ -2,7 +2,7 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
-## 2.3.0 — 2026-12-15
+## 2.3.0 — 2026-12-16
 
 ### Added
 - Design Studio tied to the plan: the `design` tool's `screens` action reads the «## Screens» tables of `plan/` (route, phase, optional device) and writes the planned screens in `design.json` and one prompt per screen in `brief.md` › Screens. Run it again when the plan changes: screens already stored and no longer in the plan stay, marked off plan. F121.

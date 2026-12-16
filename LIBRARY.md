@@ -62,12 +62,12 @@ A new source is proposed in a separate PR, with the reason and the level; it goe
 
 ## Study cycle
 
-1. **Detector.** Every Monday the GitHub Action `.github/workflows/study.yml` runs `npm run study` and updates a single issue. The detector uses no models: it reads the feeds of the sources with `update` `rss` or `github`, with a timeout and a size limit, and writes:
-   - the **news** of each source after the most recent date between its `checked` and the `Verified on` of the cards citing it;
+1. **Detector.** Every Monday the GitHub Action `.github/workflows/study.yml` runs `npm run study` and updates one issue per department, «Library news to study — <acronym>» (since F125). The detector uses no models: it reads the feeds of the sources with `update` `rss` or `github`, with a timeout, one retry after a 5xx, 429 or timeout and a size limit, for 8 minutes at most; the GitHub release lists are read with the workflow token, sent only to `api.github.com`. It writes:
+   - the **news** of each source, with its roles, after the most recent date between its `checked` and the `Verified on` of the cards citing it;
    - the **cards to recheck**: expired or expiring within thirty days;
-   - the **sources not read**, with the reason (a moved feed or a site that blocks automated clients).
+   - the **sources not read**, with the reason (a moved feed, a site that blocks automated clients, or the 8-minute limit).
 
-   Titles and links are cleaned (no Markdown, HTML, mentions; links only within the source's domains). Locally: `npm run study`, with `-- --today YYYY-MM-DD` to try another date.
+   Titles and links are cleaned (no Markdown, HTML, mentions; links only within the source's domains, and github.com links only within the source's repository). Locally: `npm run study`, with `-- --today YYYY-MM-DD` to try another date and `-- --out DIR` to write one file per department.
 2. **Study session.** In Claude Code, on a `study/YYYY-MM-DD` branch from `develop`, with the roles of the department concerned (for example AISA-02 for a new version, AIPCA-03 for a law). For each item of the issue:
    - read the source, not just the title of the news;
    - if something changes for the roles, write or update a card, in both languages, with the new dates;

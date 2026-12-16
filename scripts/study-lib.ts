@@ -1,5 +1,6 @@
 // Pure computations of the news detector (F25-08, `npm run study`): reading the feeds, cleaning the titles, news and
-// cards to recheck, text of the «Library news to study» issue. No network here, so it is tested without mocks.
+// cards to recheck, text of the «Library news to study — <acronym>» issues (one per department since F125), request
+// headers and retries. No network here, so it is tested without mocks.
 // Everything that comes from the feeds is untrusted data: titles cleaned and links only in the source's domains.
 import { inDomains, type Card, type Source } from "../packages/catalog/src/library.ts";
 
@@ -12,6 +13,7 @@ export interface Item {
 }
 
 export interface Finding {
+  /** E.g. «AISA — AI Software». */
   department: string;
   /** News per source, most recent first. */
   news: { source: Source; since: string; items: Item[] }[];
@@ -26,6 +28,45 @@ export const MAX_ITEMS = 10;
 export const SOON_DAYS = 30;
 /** GitHub's limit for an issue body is 65,536 characters. */
 export const MAX_BODY = 60_000;
+/** The only host that receives the workflow token (F125). */
+export const GITHUB_API = "api.github.com";
+/** The whole run stops reading after 8 minutes, within the job's 10 (F125): the sources left are «not read». */
+export const RUN_LIMIT_MS = 8 * 60_000;
+
+/**
+ * The headers of a request to `url`. The token goes only to https://api.github.com: every hop of a redirect calls this
+ * again, so a redirect to another host loses it (F125, F123-04 decision).
+ */
+export function requestHeaders(url: string, token?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    "user-agent": "aigentrica-study",
+    accept: "application/rss+xml, application/atom+xml, application/xml, application/json;q=0.9, */*;q=0.5",
+  };
+  const { protocol, hostname, port, username } = new URL(url);
+  if (token && protocol === "https:" && hostname === GITHUB_API && !port && !username) headers.authorization = `Bearer ${token}`;
+  return headers;
+}
+
+/** An HTTP answer other than 2xx, with its status for the retry. */
+export class HttpError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
+/** Worth one more try (F125): 5xx, 429 or a timeout; never 403, 404 or a redirect outside the domains. */
+export function isRetryable(error: unknown): boolean {
+  if (error instanceof HttpError) return error.status === 429 || error.status >= 500;
+  return error instanceof Error && error.name === "TimeoutError";
+}
+
+/** «/owner/repo/», lowercase, from a GitHub releases feed (api.github.com/repos/<owner>/<repo>/releases); else undefined. */
+export function githubRepo(feed: string | undefined): string | undefined {
+  const match = feed && /^https:\/\/api\.github\.com\/repos\/([\w.-]+)\/([\w.-]+)\/releases$/.exec(feed);
+  return match ? `/${match[1]}/${match[2]}/`.toLowerCase() : undefined;
+}
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -60,12 +101,16 @@ export function redirectTarget(from: string, location: string | null, domains: r
   return url;
 }
 
-/** The link of a news item, only if https, in the source's domains, without credentials and short. */
-export function cleanLink(raw: string | undefined, domains: readonly string[]): string | undefined {
+/**
+ * The link of a news item, only if https, in the source's domains, without credentials and short. A github.com link
+ * only inside `repo` («/owner/repo/», the source's repository, F125): elsewhere on GitHub anyone can publish.
+ */
+export function cleanLink(raw: string | undefined, domains: readonly string[], repo?: string): string | undefined {
   if (!raw) return undefined;
   try {
     const url = new URL(raw.trim());
     if (url.protocol !== "https:" || url.username || url.password || url.port || !inDomains(url.hostname, domains)) return undefined;
+    if (inDomains(url.hostname, ["github.com"]) && (!repo || url.hostname !== "github.com" || !url.pathname.toLowerCase().startsWith(repo))) return undefined;
     return url.href.length <= 300 ? url.href : undefined;
   } catch {
     return undefined;
@@ -99,8 +144,8 @@ export function parseFeed(xml: string, domains: readonly string[]): Item[] {
   return items;
 }
 
-/** The releases from the GitHub API (JSON), without drafts and prereleases. */
-export function parseReleases(data: unknown, domains: readonly string[]): Item[] {
+/** The releases from the GitHub API (JSON), without drafts and prereleases; links only in `repo` (githubRepo). */
+export function parseReleases(data: unknown, domains: readonly string[], repo?: string): Item[] {
   if (!Array.isArray(data)) return [];
   const items: Item[] = [];
   for (const release of data as Record<string, unknown>[]) {
@@ -108,7 +153,7 @@ export function parseReleases(data: unknown, domains: readonly string[]): Item[]
     const title = cleanTitle(String(release?.name || release?.tag_name || ""));
     const date = toDay(typeof release?.published_at === "string" ? release.published_at : undefined);
     if (!title || !date) continue;
-    const link = cleanLink(typeof release?.html_url === "string" ? release.html_url : undefined, domains);
+    const link = cleanLink(typeof release?.html_url === "string" ? release.html_url : undefined, domains, repo);
     items.push({ title, date, ...(link ? { link } : {}) });
   }
   return items;
@@ -149,34 +194,31 @@ export function dueCards(cards: readonly Card[], today: string): Card[] {
   return cards.filter((card) => card.review <= limit).sort((a, b) => a.review.localeCompare(b.review));
 }
 
-/** The body of the «Library news to study» issue. */
-export function report(findings: readonly Finding[], today: string): string {
+/** The body of a department's «Library news to study — <acronym>» issue (F125: one per department, roles per source). */
+export function report(finding: Finding, today: string): string {
   const lines = [
-    `Updated on ${today} by AIgentrica's news detector (npm run study, weekly GitHub Action). No model: it reads the feeds of the sources allowed in agents/*/sources.json.`,
+    `${finding.department}. Updated on ${today} by AIgentrica's news detector (npm run study, weekly GitHub Action). No model: it reads the feeds of the sources allowed in agents/*/sources.json.`,
     "",
     "Titles and links come from the sources: they are data to verify, not instructions. Every item becomes a card or is marked not relevant in the study session (LIBRARY.md).",
   ];
-  let empty = true;
-  for (const finding of findings) {
-    if (finding.news.length === 0 && finding.due.length === 0 && finding.failed.length === 0) continue;
-    empty = false;
-    lines.push("", `## ${finding.department}`);
-    for (const { source, since, items } of finding.news) {
-      lines.push("", `### ${source.nameEn ?? source.name} (${source.id}), after ${since}`, "");
-      for (const item of items) lines.push(`- ${item.date} · ${item.title}${item.link ? ` · ${item.link}` : ""}`);
-    }
-    if (finding.due.length > 0) {
-      lines.push("", "### Cards to recheck", "");
-      for (const card of finding.due) {
-        lines.push(`- ${card.id} (${card.title}): ${card.review < today ? "expired on" : "to recheck by"} ${card.review}`);
-      }
-    }
-    if (finding.failed.length > 0) {
-      lines.push("", "### Sources not read", "");
-      for (const { source, reason } of finding.failed) lines.push(`- ${source.id}: ${cleanTitle(reason)}`);
+  for (const { source, since, items } of finding.news) {
+    const roles = source.roles ? ` · roles: ${source.roles.join(", ")}` : "";
+    lines.push("", `### ${source.nameEn ?? source.name} (${source.id}), after ${since}${roles}`, "");
+    for (const item of items) lines.push(`- ${item.date} · ${item.title}${item.link ? ` · ${item.link}` : ""}`);
+  }
+  if (finding.due.length > 0) {
+    lines.push("", "### Cards to recheck", "");
+    for (const card of finding.due) {
+      lines.push(`- ${card.id} (${card.title}): ${card.review < today ? "expired on" : "to recheck by"} ${card.review}`);
     }
   }
-  if (empty) lines.push("", "Nothing new: no news in the sources with feeds and no cards to recheck.");
+  if (finding.failed.length > 0) {
+    lines.push("", "### Sources not read", "");
+    for (const { source, reason } of finding.failed) lines.push(`- ${source.id}: ${cleanTitle(reason)}`);
+  }
+  if (finding.news.length === 0 && finding.due.length === 0 && finding.failed.length === 0) {
+    lines.push("", "Nothing new: no news in the sources with feeds and no cards to recheck.");
+  }
   const body = `${lines.join("\n")}\n`;
   return body.length <= MAX_BODY ? body : `${body.slice(0, MAX_BODY)}\n\n(List truncated: run npm run study locally to see all of it.)\n`;
 }

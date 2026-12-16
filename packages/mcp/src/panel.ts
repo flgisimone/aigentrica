@@ -378,7 +378,7 @@ export async function startPanel(
       // since F44-06 in two lists, which the page shows in two boxes.
       const issues = checkProject(root);
       const list = (kind: string) => issues.filter((i) => i.kind === kind).map(formatIssue);
-      const project = { ...(await readProject(root, sessionTask())), problems: list("error"), contradictions: list("contradiction") };
+      const project = { ...(await readProject(root, sessionTask())), root, problems: list("error"), contradictions: list("contradiction") };
       const questions = [...pending.values()].map((p) => p.question);
       const runs = await subagents();
       // activity keeps the last calls to agent, never emptied: empty means no agent since the server started.

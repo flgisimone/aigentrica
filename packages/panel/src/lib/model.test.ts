@@ -60,7 +60,7 @@ const activity = [call("AISA-05", 4), call("AIWDA-03", 3, { report: "done" }), c
 const question: Question = { id: "q", askedAt: "", header: "", question: "?", options: [], multiple: false };
 
 const state = (extra: Partial<PanelState> = {}): PanelState => ({
-  project: { name: "p", git: null, code: null, codeNotice: null, phases: [], openPhase: null, findings: [], notice: null, problems: [], contradictions: [] },
+  project: { name: "p", git: null, code: null, codeNotice: null, phases: [], openPhase: null, findings: [], notice: null, root: "/p", problems: [], contradictions: [] },
   questions: [],
   answered: [],
   activity,

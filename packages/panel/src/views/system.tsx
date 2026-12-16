@@ -85,6 +85,12 @@ export function System() {
               <Row label={t.address}>
                 <span className="font-mono">{location.origin}</span>
               </Row>
+              <Row label={t.reopenLabel}>
+                {/* F122-05: prose, not a path, so words are not broken like the other rows. */}
+                <span className="block break-normal">
+                  {t.reopenHint.split("`").map((part, i) => (i % 2 ? <code key={i} className="font-mono">{part}</code> : part))}
+                </span>
+              </Row>
               <Row label={t.versionLabel}>
                 <span className="font-mono">{state ? `v${state.version}` : "—"}</span>
                 {state?.update && <span className="block text-warn">{state.update}</span>}

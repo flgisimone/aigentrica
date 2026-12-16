@@ -1,4 +1,4 @@
-// `doctor` and `status` (F83): two read-only commands for the terminal, without models.
+// `doctor` and `status` (F83): two read-only commands for the terminal, without models; `panel` (F122-04) at the end.
 // - doctor says what is missing or wrong in the installation and, for each item, the command that fixes it; it writes
 //   nothing and fixes nothing (the user's choice, 2026-12-06). Problems (exit 1, for CI): Node too old, server not
 //   registered, unreadable configuration or settings, a broken aigentrica.json, `check` errors or contradictions.
@@ -14,6 +14,8 @@ import { parseArgs } from "node:util";
 import { checkProject, type Issue } from "./check.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
 import { lastTaskId, savedSessions } from "./history.ts";
+import { openBrowser } from "./panel.ts";
+import { findPanel } from "./panel-file.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { VERSION } from "./prompt.ts";
@@ -43,6 +45,8 @@ export interface DoctorDeps {
   serverPath: string;
   /** The folder as given to doctor, added to the suggested commands; empty for the current folder. */
   folder?: string | undefined;
+  /** F122-04: the port of the project's running panel, null if off; undefined leaves the line out. */
+  panel?: number | null | undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -172,6 +176,7 @@ export function diagnose(deps: DoctorDeps): Check[] {
   }
 
   const isProject = existsSync(join(deps.root, "plan", "README.md")) || existsSync(join(deps.root, LINK_FILE));
+  if (deps.panel !== undefined) out.push({ level: "ok", text: deps.panel === null ? d.panelOff : d.panelOn(deps.panel) });
   if (isProject) projectChecks(deps.root, deps.folder ?? "", out, "config" in read ? read.config.lang : "");
   else out.push({ level: "warn", text: d.noProject, fix: npxCommand(`init${deps.folder ? ` "${deps.folder}"` : ""} --existing`) });
   return out;
@@ -215,6 +220,7 @@ export async function runDoctor(args: string[], home = homedir(), latest: (on: b
     latest: await latest(!noUpdate && savedConfig(home).updateCheck),
     serverPath: process.argv[1] ?? "",
     folder,
+    panel: (await findPanel(root, home, false))?.port ?? null,
   });
   process.stdout.write(`${doctorText(checks)}\n`);
   return checks.some((c) => c.level === "fail") ? 1 : 0;
@@ -252,5 +258,33 @@ export function runStatus(args: string[], home = homedir()): number {
     lines.push(last ? s.sessions(sessions.length, last.startedAt.slice(0, 16).replace("T", " "), last.calls, last.questions) : s.noSessions);
   }
   process.stdout.write(`${lines.join("\n")}\n`);
+  return 0;
+}
+
+/**
+ * F122-04: `panel` reopens the project's panel in the browser, without the model (`!npx @aigentrica/mcp panel` in
+ * Claude Code too). The URL is printed only if the browser does not open (SEC-122-07). 0 opened, 1 off, 2 wrong usage.
+ */
+export async function runPanel(
+  args: string[],
+  home = homedir(),
+  open: (url: string) => Promise<boolean> = openBrowser,
+  print = (line: string, error = false): unknown => (error ? process.stderr : process.stdout).write(`${line}\n`),
+): Promise<number> {
+  let root: string;
+  try {
+    const { positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
+    if (positionals.length > 0) throw new Error();
+    root = realpathSync(".");
+  } catch {
+    print(T.cli.panelUsage, true);
+    return 2;
+  }
+  const panel = await findPanel(root, home);
+  if (!panel) {
+    print(T.cli.panelOff(root), true);
+    return 1;
+  }
+  print((await open(panel.url)) ? T.cli.panelOpened : T.cli.panelUrl(panel.url));
   return 0;
 }

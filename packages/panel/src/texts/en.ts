@@ -452,6 +452,10 @@ export const en = {
   reduceMotionHint: "Turns off transitions. Already off if the system asks for it.",
   statusHead: "Status",
   address: "Address",
+  previousTitle: (d: string, h: string) => `Agents of the last session (last activity on ${d} at ${h})`,
+  previousHelp: "This Claude Code session has not loaded any agent yet: until it does, you see those of the previous session. Older sessions are in Activity › Earlier sessions.",
+  reopenLabel: "Reopen the panel",
+  reopenHint: "Once the tab is closed: `npx @aigentrica/mcp panel` from the project's terminal (in Claude Code `!npx @aigentrica/mcp panel`). As an app: in Chrome and Edge, browser menu › Install AIgentrica; it works while Claude Code is open in this project.",
   versionLabel: "Version",
   serverLang: "Server language",
   // Cowork (F81)

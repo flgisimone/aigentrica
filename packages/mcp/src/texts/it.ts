@@ -29,6 +29,8 @@ export const it = {
     updateNote: (message: string) => `Avviso per l'utente, da riferire una volta: ${message}`,
     panelFailed: (reason: string) => `pannello non avviato: ${reason}`,
     panelSkipped: (reason: string) => `pannello non avviato (${reason}), il server continua senza`,
+    panelClosed:
+      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso con questa sessione). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
     configInvalid: "Configurazione non salvata: il modulo aveva dati non validi.",
     configBadSquad: (reason: string) => `Configurazione non salvata: ${reason}. Dillo all'utente: può riprovare con il comando configure di AIgentrica.`,
@@ -328,8 +330,11 @@ export const it = {
   panel: {
     error: "Errore del pannello.",
     badHost: "Host non valido.",
-    badToken: "Token non valido.",
-    openFromTool: "Apri il pannello dall'URL che dà il tool open_panel dell'agente.",
+    title: "AIgentrica · pannello",
+    badToken: "Indirizzo del pannello non valido.",
+    openFromTool: "Per aprire il pannello: `npx @aigentrica/mcp panel` dal terminale del progetto (in Claude Code `!npx @aigentrica/mcp panel`), oppure chiedi a Claude di aprirlo.",
+    staleSession:
+      "Questa pagina è di una sessione di Claude Code già chiusa. Per aprire il pannello della sessione attuale: `npx @aigentrica/mcp panel` dal terminale del progetto (in Claude Code `!npx @aigentrica/mcp panel`).",
     badOrigin: "Origine non valida.",
     needJson: "Serve JSON.",
     badRequest: "Richiesta non valida.",
@@ -620,6 +625,8 @@ export const it = {
 
   doctor: {
     usage: "Uso: aigentrica-mcp doctor [cartella del progetto] [--no-update-check]",
+    panelOn: (port: number) => `Pannello di questo progetto: acceso sulla porta ${port}`,
+    panelOff: "Pannello di questo progetto: spento",
     title: (version: string) => `AIgentrica ${version}: controllo dell'installazione (non cambia nulla)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: serve la versione 22 o successiva.`,
@@ -702,6 +709,11 @@ export const it = {
       "Uso: aigentrica-mcp list [REPARTO] | agent ID [--task \"compito\"] | library ID SCHEDA… (es. agent aisa-12, library aica-02 owasp-top-10-2025).",
     unknownDepartment: (given: string, codes: string) => `Reparto sconosciuto: ${given}. Reparti: ${codes}.`,
     agentNotFound: "Agente non trovato: `aigentrica-mcp list` elenca gli id.",
+    panelUsage: "Uso: aigentrica-mcp panel, dalla cartella del progetto (o da una sua sottocartella).",
+    panelOpened: "Pannello aperto nel browser.",
+    panelUrl: (url: string) => `Il browser non si è aperto: apri questo indirizzo (valido solo su questo computer): ${url}`,
+    panelOff: (folder: string) =>
+      `Nessun pannello acceso per ${folder}. Il pannello vive con la sessione di Claude Code: apri Claude Code in questa cartella, poi riprova.`,
   },
 };
 

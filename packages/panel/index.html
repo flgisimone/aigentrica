@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <!-- F122-05: installable panel; the manifest is behind the cookie, so it is fetched with credentials (SEC-122-08). No service worker. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <title>AIgentrica · panel</title>
     <script type="module" src="/src/main.tsx"></script>
   </head>

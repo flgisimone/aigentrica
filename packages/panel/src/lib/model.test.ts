@@ -42,7 +42,7 @@ import {
   type Question,
 } from "./model.ts";
 import { byState, citedFindings, filterTasks, lanes, phaseGroup, planTasks, progress } from "./model.ts";
-import { conversation, decisionRows, filterDecisions, sessionSource, unreadCount, usedDepartments, type AnsweredQuestion } from "./model.ts";
+import { conversation, decisionRows, filterDecisions, sessionSource, unreadCount, showsPrevious, usedDepartments, withPrevious, type AnsweredQuestion } from "./model.ts";
 import { groupOf, href, parseHash, parseInspect, pick, withInspect, AGENT_TABS, GROUPS, VIEWS } from "./route.ts";
 
 const call = (id: string, minute: number, extra: Partial<Activity> = {}): Activity => ({
@@ -70,7 +70,24 @@ const state = (extra: Partial<PanelState> = {}): PanelState => ({
   version: "1.9.0",
   history: { on: true, path: "~/.aigentrica/history/", days: 90, sessions: 50 },
   planAt: 0,
+  previous: null,
   ...extra,
+});
+
+test("withPrevious (F122-08): the last session's agents and answers only while this session has none", () => {
+  const answered = { ...question, answer: { choices: ["A"], note: "" }, answeredAt: "" };
+  const previous = { endedAt: "2026-12-15T18:40:00Z", activity, answered: [answered] };
+  const shown = withPrevious(state({ activity: [], previous }));
+  assert.deepEqual(shown.activity, activity.map((a) => ({ ...a, ended: true })));
+  assert.ok(showsPrevious(shown));
+  // Nobody of an ended session is working or coordinating.
+  assert.deepEqual(chain(shown.activity).map((c) => c.status), ["silent", "reported", "reported", "silent"]);
+  assert.deepEqual(shown.answered, [answered]);
+  assert.equal(withPrevious(state({ previous })).activity, activity, "this session's own agents");
+  assert.ok(!showsPrevious(withPrevious(state({ previous }))));
+  assert.equal(withPrevious(state({ previous })).answered.length, 0);
+  const none = state({ activity: [] });
+  assert.equal(withPrevious(none), none);
 });
 
 test("chain: session order and one explicit status per call (F66-UX-01)", () => {

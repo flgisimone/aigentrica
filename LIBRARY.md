@@ -65,7 +65,7 @@ A new source is proposed in a separate PR, with the reason, the level, the roles
 
 ## Study cycle
 
-1. **Detector.** Every Monday the GitHub Action `.github/workflows/study.yml` runs `npm run study` and updates one issue per department, «Library news to study — <acronym>» (since F125). The detector uses no models: it reads the feeds of the sources with `update` `rss` or `github`, with a timeout, one retry after a 5xx, 429 or timeout and a size limit, for 8 minutes at most; the GitHub release lists are read with the workflow token, sent only to `api.github.com`. It writes:
+1. **Detector.** Every Monday the GitHub Action `.github/workflows/study.yml` runs `npm run study` and updates one issue per department, «Library news to study — <acronym>» (since F125). The detector uses no models: it reads the feeds of the sources with `update` `rss` or `github`, with a timeout, one retry after a 5xx, 429 or timeout and a size limit, for 8 minutes at most; the GitHub release lists (the 10 latest of each source) are read with the workflow token, sent only to `api.github.com`. It writes:
    - the **news** of each source, with its roles, after the most recent date between its `checked` and the `Verified on` of the cards citing it;
    - the **cards to recheck**: expired or expiring within thirty days;
    - the **sources not read**, with the reason (a moved feed, a site that blocks automated clients, or the 8-minute limit).

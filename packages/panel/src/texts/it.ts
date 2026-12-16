@@ -436,6 +436,10 @@ export const it: Texts = {
   reduceMotionHint: "Spegne le transizioni. Già spente se lo chiede il sistema.",
   statusHead: "Stato",
   address: "Indirizzo",
+  previousTitle: (d: string, h: string) => `Agenti dell'ultima sessione (ultima attività il ${d} alle ${h})`,
+  previousHelp: "Questa sessione di Claude Code non ha ancora caricato agenti: finché non lo fa vedi quelli della sessione precedente. Le sessioni più vecchie sono in Attività › Sessioni precedenti.",
+  reopenLabel: "Riaprire il pannello",
+  reopenHint: "Chiusa la scheda: `npx @aigentrica/mcp panel` dal terminale del progetto (in Claude Code `!npx @aigentrica/mcp panel`). Come app: in Chrome ed Edge, menu del browser › Installa AIgentrica; funziona mentre Claude Code è aperto in questo progetto.",
   versionLabel: "Versione",
   serverLang: "Lingua del server",
   // Cowork (F81)

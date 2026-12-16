@@ -26,6 +26,8 @@ export const en: Texts = {
     updateNote: (message: string) => `Notice for the user, to pass on once: ${message}`,
     panelFailed: (reason: string) => `panel not started: ${reason}`,
     panelSkipped: (reason: string) => `panel not started (${reason}), the server continues without it`,
+    panelClosed:
+      "Notice for the user, to pass on once: the panel page was closed (the panel stays on with this session). To reopen it without asking Claude: `!npx @aigentrica/mcp panel` in Claude Code, or `npx @aigentrica/mcp panel` from the project's terminal.",
     configClosed: "The user closed the configuration form: nothing changes.",
     configInvalid: "Configuration not saved: the form had invalid data.",
     configBadSquad: (reason: string) => `Configuration not saved: ${reason}. Tell the user: they can try again with AIgentrica's configure command.`,
@@ -323,8 +325,11 @@ export const en: Texts = {
   panel: {
     error: "Panel error.",
     badHost: "Invalid host.",
-    badToken: "Invalid token.",
-    openFromTool: "Open the panel from the URL given by the agent's open_panel tool.",
+    title: "AIgentrica · panel",
+    badToken: "Invalid panel address.",
+    openFromTool: "To open the panel: `npx @aigentrica/mcp panel` from the project's terminal (in Claude Code `!npx @aigentrica/mcp panel`), or ask Claude to open it.",
+    staleSession:
+      "This page belongs to a Claude Code session that has ended. To open the panel of the current session: `npx @aigentrica/mcp panel` from the project's terminal (in Claude Code `!npx @aigentrica/mcp panel`).",
     badOrigin: "Invalid origin.",
     needJson: "JSON required.",
     badRequest: "Invalid request.",
@@ -615,6 +620,8 @@ export const en: Texts = {
 
   doctor: {
     usage: "Usage: aigentrica-mcp doctor [project folder] [--no-update-check]",
+    panelOn: (port: number) => `Panel of this project: running on port ${port}`,
+    panelOff: "Panel of this project: off",
     title: (version: string) => `AIgentrica ${version}: installation check (changes nothing)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: version 22 or later is needed.`,
@@ -697,5 +704,10 @@ export const en: Texts = {
       "Usage: aigentrica-mcp list [DEPARTMENT] | agent ID [--task \"task\"] | library ID CARD… (e.g. agent aisa-12, library aica-02 owasp-top-10-2025).",
     unknownDepartment: (given: string, codes: string) => `Unknown department: ${given}. Departments: ${codes}.`,
     agentNotFound: "Agent not found: `aigentrica-mcp list` lists the ids.",
+    panelUsage: "Usage: aigentrica-mcp panel, from the project folder (or one of its subfolders).",
+    panelOpened: "Panel opened in the browser.",
+    panelUrl: (url: string) => `The browser did not open: open this address (valid only on this computer): ${url}`,
+    panelOff: (folder: string) =>
+      `No panel running for ${folder}. The panel lives with the Claude Code session: open Claude Code in this folder, then try again.`,
   },
 };

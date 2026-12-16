@@ -2,6 +2,20 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.4.0 — 2026-12-16
+
+### Nuovo
+- Comando `panel` (`npx @aigentrica/mcp panel`, in Claude Code `!npx @aigentrica/mcp panel`): riapre nel browser il pannello della sessione di Claude Code aperta nel progetto, senza chiedere a Claude e senza una chiamata al modello. Risale dalla cartella corrente e apre la sessione accesa più recente; stampa l'indirizzo solo se il browser non si apre. Nessun pannello acceso: un messaggio e codice d'uscita 1. F122.
+- Il server scrive l'indirizzo del pannello in `~/.aigentrica/panels/<hash della cartella del progetto>-<pid>.json` (cartella 0700, file 0600, un file per sessione) e lo cancella quando la sessione si chiude; con una cartella non sicura non scrive nulla. F122.
+- `doctor` dice se il pannello del progetto è acceso, e su quale porta. F122.
+- Quando si chiude l'ultima scheda del pannello, la risposta successiva di un tool chiede al modello di dirti il comando per riaprirlo, una volta per sessione; il browser non si riapre da solo. F122.
+- Il pannello si installa come app in Chrome ed Edge (manifest e icone serviti dal pannello, dietro il cookie della sessione, senza service worker); in Sistema › Stato una riga «Riaprire il pannello». F122.
+- Sessione nuova: finché non carica un agente, il pannello mostra gli agenti dell'ultima sessione dello storico, con l'ora della sua ultima attività, e prende la fase dal suo ultimo `task_id`. F122.
+
+### Cambiato
+- La porta del pannello è la stessa per ogni progetto (fra 20000 e 29999), così un segnalibro o l'app installata continuano a funzionare; se è occupata, una casuale come prima. Il token cambia ancora a ogni sessione. F122.
+- Le pagine di rifiuto del pannello sono HTML con lingua e titolo; l'indirizzo di una sessione finita lo dice e dà il comando per riaprire il pannello. F122.
+
 ## 2.3.0 — 2026-12-16
 
 ### Nuovo

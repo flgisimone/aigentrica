@@ -9,7 +9,24 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-01",
+      "AIPCA-02",
+      "AIPCA-03",
+      "AIPCA-04",
+      "AIPCA-05",
+      "AIPCA-06",
+      "AIPCA-07",
+      "AIPCA-08",
+      "AIPCA-09",
+      "AIPCA-10",
+      "AIWDA-08",
+      "AICA-01",
+      "AICA-10",
+      "AIBPD-01",
+      "AIBPD-07"
+    ]
   },
   {
     "id": "normattiva",
@@ -22,7 +39,25 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-03",
+      "AIPCA-01",
+      "AIPCA-02",
+      "AIPCA-08",
+      "AIPCA-10",
+      "AIWDA-01",
+      "AIWDA-03",
+      "AIWDA-08",
+      "AIWDA-09",
+      "AIWDA-10",
+      "AIBPD-04",
+      "AIBPD-05",
+      "AIBPD-07",
+      "AIBPD-08",
+      "AIBPD-09",
+      "AIBPD-11"
+    ]
   },
   {
     "id": "edpb",
@@ -36,7 +71,16 @@
     "update": "rss",
     "feed": "https://www.edpb.europa.eu/feed/publications_en",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-02",
+      "AIPCA-01",
+      "AIPCA-04",
+      "AIPCA-06",
+      "AIPCA-08",
+      "AIPCA-09",
+      "AIPCA-10"
+    ]
   },
   {
     "id": "edps",
@@ -49,7 +93,10 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-02"
+    ]
   },
   {
     "id": "garante",
@@ -63,7 +110,14 @@
     "update": "rss",
     "feed": "https://www.garanteprivacy.it/o/gpdp-rss/rss?t=news",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-02",
+      "AIPCA-01",
+      "AIPCA-03",
+      "AIPCA-09",
+      "AIPCA-10"
+    ]
   },
   {
     "id": "cgue",
@@ -76,7 +130,11 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-03",
+      "AIPCA-07"
+    ]
   },
   {
     "id": "commissione-dati",
@@ -89,7 +147,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-07",
+      "AIPCA-01",
+      "AIPCA-02",
+      "AIPCA-03",
+      "AIPCA-10"
+    ]
   },
   {
     "id": "ai-office",
@@ -102,7 +167,15 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-01",
+      "AIPCA-02",
+      "AIPCA-03",
+      "AIPCA-04",
+      "AIPCA-07",
+      "AIPCA-10"
+    ]
   },
   {
     "id": "iapp",
@@ -114,7 +187,10 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-01"
+    ]
   },
   {
     "id": "noyb",
@@ -128,6 +204,92 @@
     "update": "rss",
     "feed": "https://noyb.eu/en/rss",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIPCA-03"
+    ]
+  },
+  {
+    "id": "w3c-gpc",
+    "name": "Global Privacy Control (W3C)",
+    "level": 1,
+    "url": "https://w3c.github.io/gpc/",
+    "domains": [
+      "w3c.github.io"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIPCA-03"
+    ]
+  },
+  {
+    "id": "cnil",
+    "name": "CNIL, notizie e linee guida",
+    "nameEn": "CNIL, news and guidelines",
+    "level": 1,
+    "url": "https://www.cnil.fr/fr",
+    "domains": [
+      "www.cnil.fr"
+    ],
+    "update": "rss",
+    "feed": "https://www.cnil.fr/fr/rss.xml",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIPCA-04",
+      "AIPCA-06"
+    ]
+  },
+  {
+    "id": "cnil-pia",
+    "name": "Strumento PIA della CNIL, release",
+    "nameEn": "CNIL PIA tool, releases",
+    "level": 2,
+    "url": "https://github.com/LINCnil/pia",
+    "domains": [
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/LINCnil/pia/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIPCA-04"
+    ]
+  },
+  {
+    "id": "nist-privacy-framework",
+    "name": "NIST Privacy Framework",
+    "level": 1,
+    "url": "https://www.nist.gov/privacy-framework",
+    "domains": [
+      "www.nist.gov"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIPCA-05"
+    ]
+  },
+  {
+    "id": "iso-27701",
+    "name": "ISO/IEC 27701, gestione delle informazioni privacy",
+    "nameEn": "ISO/IEC 27701, privacy information management",
+    "level": "cited",
+    "url": "https://www.iso.org/standard/27701",
+    "domains": [
+      "iso.org"
+    ],
+    "update": "page",
+    "access": "paid",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIPCA-05",
+      "AICA-10"
+    ]
   }
 ]

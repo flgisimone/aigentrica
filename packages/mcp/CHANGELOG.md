@@ -2,6 +2,20 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.4.0 — 2026-12-16
+
+### Added
+- `panel` command (`npx @aigentrica/mcp panel`, in Claude Code `!npx @aigentrica/mcp panel`): reopens in the browser the panel of the Claude Code session open in the project, without asking Claude and without a call to the model. It goes up from the current folder and opens the most recent running session; it prints the address only if the browser does not open. No panel running: a message and exit code 1. F122.
+- The server writes the panel's address in `~/.aigentrica/panels/<hash of the project folder>-<pid>.json` (folder 0700, file 0600, one file per session) and deletes it when the session closes; with an unsafe folder it writes nothing. F122.
+- `doctor` says whether the project's panel is running, and on which port. F122.
+- When the last panel tab closes, the next answer of a tool asks the model to tell you the command to reopen it, once per session; the browser does not reopen by itself. F122.
+- The panel can be installed as an app in Chrome and Edge (manifest and icons served by the panel, behind the session cookie, no service worker); System › Status has a «Reopen the panel» row. F122.
+- New session: until it loads an agent, the panel shows the agents of the last session of the session history, with the time of its last activity, and takes the phase from its last `task_id`. F122.
+
+### Changed
+- The panel's port is the same for each project (between 20000 and 29999), so a bookmark or the installed app keep working; if it is busy, a random one as before. The token still changes at every session. F122.
+- The panel's refusal pages are HTML with language and title; an address of a session that has ended says so and gives the command to reopen the panel. F122.
+
 ## 2.3.0 — 2026-12-16
 
 ### Added

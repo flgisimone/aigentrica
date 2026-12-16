@@ -3,7 +3,7 @@
 import type { EvalResult } from "../../../mcp/src/eval.ts";
 import type { PastQuestion, PastSession, SessionSummary } from "../../../mcp/src/history.ts";
 import type { PastQuestion as HistoryQuestion, TaskCall } from "../../../mcp/src/history.ts";
-import type { Activity, Answer, AnsweredQuestion, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
+import type { Activity, Answer, AnsweredQuestion, CatalogEntry, PreviousSession, Question } from "../../../mcp/src/panel.ts";
 import type { Challenge, Decision, DecisionLog, Finding, FindingDetail, Phase, PlanPhase, Project, Task, TaskState } from "../../../mcp/src/project.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
@@ -27,7 +27,21 @@ export interface PanelState {
   history: HistoryState;
   /** F80-02: the last change in plan/ (ms); the Projects views read /api/plan again when it moves. */
   planAt: number;
+  /** F122-08: the last earlier session's agents and answers while this session has loaded none; null otherwise. */
+  previous: PreviousSession | null;
 }
+
+/**
+ * F122-08: a new session without agents shows those of the last earlier session (`previous` stays, for the banner); with
+ * its first agent the page goes back to this session alone.
+ */
+export const withPrevious = (state: PanelState): PanelState =>
+  state.previous && state.activity.length === 0
+    ? { ...state, activity: state.previous.activity.map((a) => ({ ...a, ended: true })), answered: [...state.answered, ...state.previous.answered] }
+    : state;
+
+/** F122-08: whether the calls shown are the last session's (withPrevious). */
+export const showsPrevious = (state: PanelState) => (state.activity[0] as { ended?: boolean } | undefined)?.ended === true;
 
 export interface HistoryState {
   on: boolean;
@@ -59,7 +73,7 @@ export interface Call extends Activity {
  */
 export type AgentStatus = "working" | "waiting" | "coordinating" | "reported" | "silent";
 
-export function chain(activity: readonly Activity[], questions: readonly Question[] = []): Call[] {
+export function chain(activity: readonly (Activity & { ended?: boolean })[], questions: readonly Question[] = []): Call[] {
   const ordered = [...activity].reverse();
   const last = ordered[ordered.length - 1];
   return ordered.map((a, i) => {
@@ -67,6 +81,8 @@ export function chain(activity: readonly Activity[], questions: readonly Questio
     let status: AgentStatus;
     if (isLast && questions.length > 0) status = "waiting";
     else if (a.report) status = "reported";
+    // F122-08: a call of a session that has ended is not working nor coordinating any more.
+    else if (a.ended) status = "silent";
     else if (isLast) status = "working";
     else if (a.director && last && dept(last) === dept(a)) status = "coordinating";
     else status = "silent";

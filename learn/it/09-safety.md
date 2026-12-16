@@ -23,6 +23,8 @@ I file degli agenti diventano istruzioni per il modello di chi usa il server, qu
 
 Per la privacy, i dati restano sul tuo computer. Dalla fase F20 si potevano inviare una valutazione, i totali di token o un progetto da mostrare, solo dopo un'anteprima di cosa esce e il tuo sì; in F30 le parti del sito che scrivevano nel database sono tornate a ruoli del database con i soli permessi necessari, privilegio minimo applicato. La fase F120 ha tolto quegli invii e cancellato i dati raccolti: il dato più protetto è quello che non parte. Ora esce solo il controllo della versione sul registro npm, che puoi spegnere.
 
+Un segreto tenuto in un file resta un segreto. Dalla fase F122 l'indirizzo del pannello, con il suo token, è scritto in un file perché un comando da terminale riapra la pagina senza il modello: il file è leggibile solo da te, vive quanto la sessione e si cancella alla chiusura, e il token cambia a ogni sessione invece di durare giorni. Il comando controlla l'indirizzo prima di aprirlo e, se qualcosa non torna, tratta il pannello come spento: fallire chiusi. Vedi [packages/mcp/src/panel-file.ts](../../packages/mcp/src/panel-file.ts).
+
 Per le fonti, dalla fase F25 ogni reparto ha una biblioteca di schede con fonte, versione, data di verifica e data entro cui ricontrollare, per esempio [agents/ai_cybersecurity_agency/it/library/01-owasp-top-10-2025.md](../../agents/ai_cybersecurity_agency/it/library/01-owasp-top-10-2025.md). Gli indirizzi delle fonti stanno a parte, in [agents/ai_cybersecurity_agency/sources.json](../../agents/ai_cybersecurity_agency/sources.json), che non va mai al modello: servono solo a un controllo automatico delle novità.
 
 ## Prova

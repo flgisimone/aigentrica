@@ -1,8 +1,8 @@
 // Local panel: HTTP server in the same process as the MCP server, on by default since F29 (before only with --panel), off with --no-panel.
-// Whoever reaches the page answers the agent's questions, so the defences are strict: listening only on 127.0.0.1
-// with a random port; random token in the URL opened by the tool, exchanged for an HttpOnly and SameSite=Strict cookie;
-// fixed Host against DNS rebinding; fixed Origin and mandatory JSON for POSTs; CSP 'self' and no external
-// resources. The routes are a closed list: no URL path becomes a file path.
+// Whoever reaches the page answers the agent's questions, so the defences are strict: listening only on 127.0.0.1,
+// on a stable port per project since F122 (random if taken); random token per session in the URL opened by the tool,
+// exchanged for an HttpOnly and SameSite=Strict cookie; fixed Host against DNS rebinding; fixed Origin and mandatory
+// JSON for POSTs; CSP 'self' and no external resources. The routes are a closed list: no URL path becomes a file path.
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
@@ -14,6 +14,7 @@ import { checkProject, formatIssue } from "./check.ts";
 import { listDesigns, readRevision } from "./design.ts";
 import { readResults } from "./eval.ts";
 import { MAX_DAYS, MAX_SESSIONS, shownHistoryPath, type History } from "./history.ts";
+import { stablePort } from "./panel-file.ts";
 import { readAuditFinding, readDecisions, readFullPlan, readProject } from "./project.ts";
 import { VERSION } from "./prompt.ts";
 import type { Scope } from "./setup.ts";
@@ -89,6 +90,8 @@ export interface Panel {
   /** The report of the last call to agent `id`; false if the agent was not loaded in this session. */
   report(id: string, summary: string): boolean;
   hasViewers(): boolean;
+  /** F122-05: a page was connected and none is any more (the notice with the command to reopen it). */
+  closedAfterViewing(): boolean;
   close(): Promise<void>;
 }
 
@@ -141,6 +144,9 @@ const PAGE_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".woff2": "font/woff2",
   ".svg": "image/svg+xml",
+  ".png": "image/png",
+  // F122-05: the installable panel; behind the cookie like the rest (SEC-122-08).
+  ".webmanifest": "application/manifest+json",
 };
 
 export function pageFiles(pageDir: string): Map<string, { body: Buffer; type: string }> {
@@ -183,6 +189,44 @@ function send(res: ServerResponse, status: number, body = "", type = "text/plain
   res.end(body);
 }
 
+/** F122-08: the agents and answered questions of an earlier session, for a new session that has none yet. */
+export interface PreviousSession {
+  endedAt: string;
+  activity: Activity[];
+  answered: AnsweredQuestion[];
+}
+
+/** The most recent earlier session with at least one call; undefined without history or if reading fails. */
+export function lastSession(history: History | undefined): PreviousSession | undefined {
+  try {
+    const summary = history?.sessions().find((s) => s.calls > 0);
+    const session = summary && history?.session(summary.id);
+    if (!summary || !session) return undefined;
+    const answered = session.questions.flatMap((q) => (q.answer && q.answeredAt ? [{ ...q, answer: q.answer, answeredAt: q.answeredAt }] : []));
+    // CR-122-02: the same limits as this session's lists.
+    return { endedAt: summary.endedAt, activity: keepActivity(session.activity), answered: answered.reverse().slice(0, MAX_ACTIVITY) };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * F122-05 (A11Y-122-01): a refusal as a minimal page with language and title, the one a PWA window shows; `code` in the
+ * texts becomes <code>. No style and no script: the CSP stays the same. The page's fetch calls (no text/html in Accept)
+ * get the text, which the page shows as it is (CR-122-01).
+ */
+function refuse(req: IncomingMessage, res: ServerResponse, text: string) {
+  if (!req.headers.accept?.includes("text/html")) return send(res, 403, text);
+  const escaped = text.replace(/[&<>"]/g, (c) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[c]};`);
+  const body = escaped.replace(/`([^`]+)`/g, "<code>$1</code>");
+  send(
+    res,
+    403,
+    `<!doctype html>\n<html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><title>${T.panel.title}</title></head><body><main><h1>AIgentrica</h1><p>${body}</p></main></body></html>\n`,
+    "text/html; charset=utf-8",
+  );
+}
+
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0;
@@ -212,17 +256,25 @@ export function parseAnswer(question: QuestionInput, body: unknown): Answer | nu
   return { choices: picked, note: note.trim() };
 }
 
-/** Opens the URL in the default browser; if it fails (e.g. remote session) the URL stays in the tool's answer. */
-export function openBrowser(url: string): void {
+/**
+ * Opens the URL in the default browser; if it fails (e.g. remote session) the URL stays in the tool's answer. True once
+ * the opener started (F122-04: `panel` prints the URL only otherwise).
+ * ponytail: a started opener counts as opened; xdg-open without a desktop fails later, unseen.
+ */
+export function openBrowser(url: string): Promise<boolean> {
   const [command, args] =
     process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
-  try {
-    const child = spawn(command, args, { stdio: "ignore", detached: true });
-    child.on("error", () => {});
-    child.unref();
-  } catch {
-    // No browser: the user opens the URL by hand.
-  }
+  return new Promise((resolve) => {
+    try {
+      const child = spawn(command, args, { stdio: "ignore", detached: true });
+      child.once("error", () => resolve(false));
+      child.once("spawn", () => resolve(true));
+      child.unref();
+    } catch {
+      // No browser: the user opens the URL by hand.
+      resolve(false);
+    }
+  });
 }
 
 /**
@@ -271,11 +323,15 @@ export async function startPanel(
   const pages = pageFiles(join(import.meta.dirname, "page"));
   const pending = new Map<string, { question: Question; resolve: (answer: Answer) => void }>();
   const activity: Activity[] = [];
+  // F122-08: the last earlier session with calls, read once: until this session loads an agent the page shows its
+  // agents and answers, and its last backlog task picks the phase. Earlier sessions do not change while this one runs.
+  const previous = lastSession(history);
   // F87-01: the last backlog task of the session picks the phase shown when more than one is in progress.
-  const sessionTask = () => activity.find((a) => a.taskId)?.taskId;
+  const sessionTask = () => activity.find((a) => a.taskId)?.taskId ?? previous?.activity.find((a) => a.taskId)?.taskId;
   const answered: AnsweredQuestion[] = [];
   const startedAt = Date.now();
   const viewers = new Set<ServerResponse>();
+  let viewed = false;
   // F82, PRIV-HIST-06: the page always says whether the history is on, where and for how long.
   const historyState = { on: history !== undefined, path: shownHistoryPath, days: MAX_DAYS, sessions: MAX_SESSIONS };
 
@@ -299,15 +355,15 @@ export async function startPanel(
     const cookieName = `aigentrica_panel_${port}`;
 
     if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("t")) {
-      if (!sameSecret(url.searchParams.get("t") ?? undefined, token)) return send(res, 403, T.panel.badToken);
+      if (!sameSecret(url.searchParams.get("t") ?? undefined, token)) return refuse(req, res, `${T.panel.badToken} ${T.panel.openFromTool}`);
       // The token leaves the address bar and the history: from here on the cookie counts.
       res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
       res.end();
       return;
     }
-    if (!sameSecret(cookie(req, cookieName), token)) {
-      return send(res, 403, T.panel.openFromTool);
-    }
+    const given = cookie(req, cookieName);
+    // F122-05: a cookie of this port but not of this token is an earlier session's (bookmark, installed app).
+    if (!sameSecret(given, token)) return refuse(req, res, given === undefined ? T.panel.openFromTool : T.panel.staleSession);
 
     const page = req.method === "GET" ? pages.get(url.pathname) : undefined;
     if (page) {
@@ -329,7 +385,8 @@ export async function startPanel(
       const planAt = planChangedAt(root);
       const noAgent = activity.length === 0 && planAt > startedAt;
       // F46-04: the server version, for the page header.
-      return send(res, 200, JSON.stringify({ project, questions, answered, activity, subagents: runs, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt }), "application/json; charset=utf-8");
+      const carried = activity.length === 0 ? (previous ?? null) : null;
+      return send(res, 200, JSON.stringify({ project, questions, answered, activity, subagents: runs, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt, previous: carried }), "application/json; charset=utf-8");
     }
     // F77-01: the catalogue for the directory, fixed while the server runs.
     if (req.method === "GET" && url.pathname === "/api/catalog") {
@@ -405,6 +462,7 @@ export async function startPanel(
       res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
       res.write("retry: 3000\n\n");
       viewers.add(res);
+      viewed = true;
       req.on("close", () => viewers.delete(res));
       return;
     }
@@ -449,10 +507,23 @@ export async function startPanel(
     return send(res, 404, T.panel.notFound);
   }
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", resolve);
-  });
+  // F122-03: the project's stable port, else a random one as before (SEC-122-09). Host, cookie and token follow the
+  // port actually taken.
+  const listen = (port: number) =>
+    new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(port, "127.0.0.1", () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+  try {
+    await listen(stablePort(root));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "EADDRINUSE" && code !== "EACCES") throw error;
+    await listen(0);
+  }
   const port = (server.address() as AddressInfo).port;
   const keepalive = setInterval(() => viewers.forEach((viewer) => viewer.write(": ping\n\n")), KEEPALIVE_MS);
   keepalive.unref();
@@ -522,6 +593,7 @@ export async function startPanel(
       return true;
     },
     hasViewers: () => viewers.size > 0,
+    closedAfterViewing: () => viewed && viewers.size === 0,
     close() {
       clearInterval(keepalive);
       clearInterval(watch);

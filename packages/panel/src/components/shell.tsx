@@ -3,7 +3,7 @@
 // are, search (palette), language, theme, System (F118), «Share the token totals» and attention, the same on the phone,
 // where the sidebar opens in a Sheet and, from 360 px, the Project views are also in a bar at the bottom (F118-05).
 // A banner when the session is closed (F66-UX-05).
-import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
+import { ActivityIcon, BarChart3Icon, HistoryIcon, ClipboardListIcon, CloudIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark, Inline, Wordmark } from "@/components/common";
 import { PaletteButton } from "@/components/palette-button";
@@ -28,8 +28,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { currentLang, t, time } from "@/lib/i18n";
-import { countByPriority, type PanelState } from "@/lib/model";
+import { currentLang, date, t, time } from "@/lib/i18n";
+import { countByPriority, showsPrevious, type PanelState } from "@/lib/model";
 import { resolvedTheme, setPrefs, usePrefs } from "@/lib/prefs";
 import type { GitState } from "../../../mcp/src/project.ts";
 import { GROUPS, groupOf, href, PROJECT_VIEWS, type View } from "@/lib/route";
@@ -367,6 +367,20 @@ export function TopBar() {
         <AttentionButton compact />
       </div>
     </header>
+  );
+}
+
+/** F122-08: the agents shown are the last session's, until this one loads its first. */
+export function PreviousBanner() {
+  const { state } = usePanelContext();
+  if (!state?.previous || !showsPrevious(state)) return null;
+  const at = state.previous.endedAt;
+  return (
+    <Alert className="mb-6">
+      <HistoryIcon aria-hidden />
+      <AlertTitle>{t.previousTitle(date(at), time(at))}</AlertTitle>
+      <AlertDescription>{t.previousHelp}</AlertDescription>
+    </Alert>
   );
 }
 

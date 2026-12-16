@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "@/components/toaster";
 import { getJson } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { callKey, type CatalogEntry, type FindingDetail, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
+import { callKey, withPrevious, type CatalogEntry, type FindingDetail, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
 
 const REFRESH_MS = 10_000;
 
@@ -35,7 +35,8 @@ export function usePanel(): PanelData {
   const last = useRef<PanelState | null>(null);
 
   const refresh = useCallback(async () => {
-    const next = await getJson<PanelState>("/api/state");
+    const read = await getJson<PanelState>("/api/state");
+    const next = read && withPrevious(read);
     if (!next) {
       if (last.current) setLink("lost");
       return;

@@ -30,6 +30,7 @@ import { z } from "zod";
 import { authorise, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
 import { canUseHistory, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
+import { removePanelFile, writePanelFile } from "./panel-file.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, cardText, codeName, findAgent, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
@@ -92,6 +93,11 @@ if (process.argv[2] === "history") {
 if (process.argv[2] === "doctor") {
   const { runDoctor } = await import("./doctor.ts");
   process.exit(await runDoctor(process.argv.slice(3)));
+}
+// `panel` (F122-04) reopens the project's panel in the browser from the terminal, without the model, and exits.
+if (process.argv[2] === "panel") {
+  const { runPanel } = await import("./doctor.ts");
+  process.exit(await runPanel(process.argv.slice(3)));
 }
 if (process.argv[2] === "status") {
   const { runStatus } = await import("./doctor.ts");
@@ -229,6 +235,19 @@ if (withPanel && (panelAllowed || flags.panel)) {
       servers: () => clientServers(homedir(), process.cwd()),
       writer: clientWriter(runAsync()),
     });
+    // F122-03: the address for `panel` (F122-04), deleted when the session ends (SEC-122-06). A signal is sent again
+    // after the clean-up, so the process ends as it did before.
+    const { url } = panel;
+    if (writePanelFile({ root, port: Number(new URL(url).port), url, pid: process.pid, startedAt: new Date(started).toISOString() })) {
+      const remove = () => removePanelFile(root);
+      process.once("exit", remove);
+      process.stdin.once("end", remove);
+      for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
+        process.once(signal, () => {
+          remove();
+          process.kill(process.pid, signal);
+        });
+    }
   } catch (error) {
     if (flags.panel) fail(T.server.panelFailed(reason(error)));
     process.stderr.write(`aigentrica: ${T.server.panelSkipped(reason(error).replace(/\p{Cc}/gu, " "))}\n`);
@@ -355,6 +374,7 @@ type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean
 // F87-04: at the session's first AIgentrica call the panel opens in the browser, once, if on and nobody is watching it;
 // open_panel and ask_user count as that opening.
 let panelShown = false;
+let closedNoticed = false;
 function showPanelOnce(): void {
   if (panelShown || !panel) return;
   panelShown = true;
@@ -364,6 +384,11 @@ function showPanelOnce(): void {
 /** Queued after a tool's answer: the pending sentences (new version, outcome of a form). */
 function remind<T extends ToolResult>(result: T, ...extra: (string | undefined)[]): T {
   showPanelOnce();
+  // F122-05: the last page was closed: once per session, the command to reopen it; the browser does not reopen.
+  if (!closedNoticed && panel?.closedAfterViewing()) {
+    closedNoticed = true;
+    notes.push(T.server.panelClosed);
+  }
   const lines = [...extra.filter((line) => line !== undefined), ...notes.splice(0)];
   if (lines.length === 0) return result;
   return { ...result, content: [...result.content, ...lines.map((text) => ({ type: "text" as const, text }))] };

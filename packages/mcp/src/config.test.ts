@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -23,6 +23,10 @@ const newHome = () => {
   mkdirSync(home);
   return home;
 };
+
+// What the server wrote in the home folder, without the panel's session file (F122-03), which it deletes on exit.
+const written = (home: string) =>
+  readdirSync(home, { recursive: true, encoding: "utf8" }).filter((path) => ![".aigentrica", join(".aigentrica", "panels")].includes(path) && !path.startsWith(join(".aigentrica", "panels") + sep));
 
 type Form = { message: string; requestedSchema: { properties: Record<string, { default?: unknown }> } };
 
@@ -128,7 +132,7 @@ test("first form closed: it saves the defaults and does not appear again; withou
   const plain = newHome();
   const noForms = await start(plain);
   await noForms.client.callTool({ name: "list_agents", arguments: {} });
-  assert.deepEqual(readdirSync(plain), []);
+  assert.deepEqual(written(plain), []);
 });
 
 test("forms closed by the client without showing them (VS Code): no file, then the flows without forms", async () => {
@@ -149,9 +153,9 @@ test("invalid team in the form: no file; invalid file: ignored with one line on 
   const { client } = await start(home, [], () => ({ action: "accept", content: { agents: "aisa,xyz" } }));
   const result = await client.callTool({ name: "list_agents", arguments: {} });
   assert.match(texts(result).at(-1)!, /^Configurazione non salvata: agente o reparto sconosciuto nella squadra: "xyz"/);
-  assert.deepEqual(readdirSync(home), []);
+  assert.deepEqual(written(home), []);
 
-  mkdirSync(join(home, ".aigentrica"));
+  mkdirSync(join(home, ".aigentrica"), { recursive: true });
   writeFileSync(configPath(home), JSON.stringify({ version: 1, agents: "xyz" }));
   const shown: Form[] = [];
   const again = await start(home, ["--panel"], (form) => {

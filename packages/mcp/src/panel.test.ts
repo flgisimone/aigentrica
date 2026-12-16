@@ -213,6 +213,12 @@ test("session history (F82): events written, earlier sessions read with the cook
       const get = (path: string) => call(`${origin}${path}`, { headers: { Cookie: cookie } });
       const state = JSON.parse((await get("/api/state")).body);
       assert.deepEqual(state.history, { on: true, path: "~/.aigentrica/history/", days: 90, sessions: 50 });
+      // F122-08: with no agent yet, the last session's agents and answers come along, for the page to show them.
+      assert.deepEqual(state.activity, []);
+      assert.deepEqual(state.previous.activity.map((a: { id: string; report?: string }) => [a.id, a.report]), [["AISA-02", "Fatto."]]);
+      assert.deepEqual(state.previous.answered.map((a: { answer: { choices: string[] } }) => a.answer.choices), [["B"]]);
+      panel.record({ ...agent, task: "Di nuovo" });
+      assert.equal(JSON.parse((await get("/api/state")).body).previous, null, "gone with this session's first agent");
       const sessions = JSON.parse((await get("/api/history")).body);
       assert.equal(sessions.length, 1);
       assert.equal(sessions[0].calls, 1);
@@ -486,6 +492,15 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
     assert.match(partial[1]!, /^Nel resoconto non trovo l'esito, le domande aperte: /);
     const full = await client.callTool({ name: "report", arguments: { id: "aisa-02", summary: "Esito: fatto. Rilievi: nessuno. Domande aperte: nessuna." } });
     assert.deepEqual(texts(full), ["Resoconto di AISA-02 · ALTAIR salvato nel pannello."]);
+    // F122-05: a page connected and closed: the next tool answer carries the command to reopen it, only once.
+    const events = request(`${base}/api/events`, { headers: { Cookie: cookie } });
+    await new Promise<void>((resolve) => events.on("response", (res) => res.once("data", () => resolve())).end());
+    events.destroy();
+    let closed: string[] = [];
+    for (let i = 0; i < 50 && closed.length < 2; i++) closed = texts(await client.callTool({ name: "check" }));
+    assert.equal(closed[1], T.server.panelClosed);
+    assert.match(closed[1]!, /`!npx @aigentrica\/mcp panel`/);
+    assert.equal(texts(await client.callTool({ name: "check" })).length, 1, "once per session");
 
     const result = client.callTool({ name: "ask_user", arguments: question });
     let state: { questions: { id: string }[]; activity: { id: string; task: string; department: string; director: boolean }[]; subagents: unknown[]; project: { problems: string[]; contradictions: string[] } };
@@ -680,4 +695,80 @@ test("F108-04: the design tool with a real client: the server asks in the page, 
     await client.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("F122-05: refusals as a page with language and title, an earlier session's cookie, the manifest behind the cookie", async () => {
+  const panel = await startPanel(root);
+  const base = new URL(panel.url).origin;
+  const port = new URL(panel.url).port;
+  try {
+    const html = { Accept: "text/html,application/xhtml+xml,*/*;q=0.8" };
+    const none = await call(`${base}/`, { headers: html });
+    assert.equal(none.status, 403);
+    assert.match(String(none.headers["content-type"]), /^text\/html/);
+    assert.match(none.body, /<html lang="(it|en)">.*<title>[^<]+<\/title>/s);
+    assert.match(none.body, /<code>npx @aigentrica\/mcp panel<\/code>/);
+    assert.ok(none.body.includes(T.panel.openFromTool.split("`")[0]!));
+    assert.doesNotMatch(none.body, /<script|<style|style=/);
+    assert.match(String(none.headers["content-security-policy"]), /default-src 'self'/);
+
+    const staleCookie = `aigentrica_panel_${port}=${"0".repeat(64)}`;
+    const stale = await call(`${base}/`, { headers: { ...html, Cookie: staleCookie } });
+    assert.equal(stale.status, 403);
+    assert.ok(stale.body.includes(T.panel.staleSession.split("`")[0]!), "an earlier session's cookie");
+    // CR-122-01: the page's own calls (fetch, no text/html) get the plain text it shows as it is.
+    const fetched = await call(`${base}/api/answer`, { method: "POST", headers: { Cookie: staleCookie, Origin: base, "Content-Type": "application/json" }, body: "{}" });
+    assert.equal(fetched.status, 403);
+    assert.equal(fetched.body, T.panel.staleSession);
+    assert.match(String(fetched.headers["content-type"]), /^text\/plain/);
+    assert.ok((await call(`${base}/?t=<x>`, { headers: html })).body.includes(T.panel.badToken));
+    assert.doesNotMatch((await call(`${base}/?t=<x>`, { headers: html })).body, /<x>/, "nothing from the request in the page");
+
+    const cookie = await login(panel.url);
+    const page = await call(`${base}/`, { headers: { Cookie: cookie } });
+    {
+      // The manifest is linked with credentials and served only with the cookie (SEC-122-08); verify builds the page.
+      assert.match(page.body, /<link rel="manifest" href="\/manifest.webmanifest" crossorigin="use-credentials"/);
+      assert.equal((await call(`${base}/manifest.webmanifest`)).status, 403);
+      const manifest = await call(`${base}/manifest.webmanifest`, { headers: { Cookie: cookie } });
+      assert.equal(manifest.status, 200);
+      assert.equal(manifest.headers["content-type"], "application/manifest+json");
+      const parsed = JSON.parse(manifest.body);
+      assert.equal(parsed.name, "AIgentrica");
+      for (const icon of parsed.icons) assert.equal((await call(`${base}${icon.src}`, { headers: { Cookie: cookie } })).status, 200, icon.src);
+      assert.doesNotMatch(page.body, /serviceWorker/);
+    }
+  } finally {
+    await panel.close();
+  }
+});
+
+test("F122-05: closedAfterViewing only after a page connected and left", async () => {
+  const panel = await startPanel(root);
+  const base = new URL(panel.url).origin;
+  try {
+    assert.equal(panel.closedAfterViewing(), false, "never opened");
+    const cookie = await login(panel.url);
+    const events = request(`${base}/api/events`, { headers: { Cookie: cookie } });
+    const connected = new Promise<void>((resolve) => events.on("response", (res) => res.once("data", () => resolve())));
+    events.end();
+    await connected;
+    assert.equal(panel.hasViewers(), true);
+    assert.equal(panel.closedAfterViewing(), false, "open");
+    events.destroy();
+    for (let i = 0; i < 50 && panel.hasViewers(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(panel.closedAfterViewing(), true, "closed");
+  } finally {
+    await panel.close();
+  }
+});
+
+test("SEC-122-04: no GET route changes state; the only writes are the POSTs with Origin and JSON", () => {
+  const source = readFileSync(join(import.meta.dirname, "panel.ts"), "utf8");
+  const writes = [...source.matchAll(/req\.method === "POST" && \(?url\.pathname === "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(writes.sort(), ["/api/answer", "/api/client/upgrade"]);
+  assert.match(source, /url\.pathname === "\/api\/client\/stitch"\) && client/);
+  assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);
+  // The GET handlers only read: none of them resolves a question or calls the configuration writer.
+  for (const block of source.split(/\n    if \(/).filter((b) => b.startsWith('req.method === "GET"'))) assert.doesNotMatch(block, /\.resolve\(|writer\./);
 });

@@ -105,8 +105,8 @@ export const it = {
       title: "Schede della biblioteca di un reparto",
       description:
         "Restituisce le schede della biblioteca del reparto di un agente: nozioni recenti con fonte, versione e data di verifica. " +
-        "Gli id delle schede sono nella sezione «Biblioteca del reparto» delle istruzioni dell'agente (tool agent).",
-      cards: "Gli id delle schede da leggere, al più 10.",
+        "Gli id delle schede del ruolo sono nella sezione «Biblioteca del reparto» delle istruzioni dell'agente (tool agent); senza cards elenca tutte le schede che l'agente può leggere.",
+      cards: "Gli id delle schede da leggere, al più 10. Senza, l'indice di tutte le schede del reparto e di quelle collegate.",
       empty: (code: string) => `Il reparto ${code} non ha ancora schede.`,
       unknown: (code: string, unknown: string, available: string) => `Schede non trovate nel reparto ${code}: ${unknown}. Disponibili: ${available}.`,
     },
@@ -169,13 +169,15 @@ export const it = {
     libraryHeading: "Biblioteca del reparto",
     libraryExpired: ", da ricontrollare",
     libraryHelp: (id: string) =>
-      "Schede con nozioni recenti verificate su fonti ammesse alla data indicata: per questi temi valgono più delle tue conoscenze. " +
-      `Se il compito tocca una scheda (con * quelle del tuo ruolo), leggila con il tool library (id ${id}, cards con gli id) e cita fonte, versione e data. ` +
+      "Schede del tuo ruolo con nozioni recenti verificate su fonti ammesse alla data indicata: per questi temi valgono più delle tue conoscenze. " +
+      `Se il compito tocca una scheda, leggila con il tool library (id ${id}, cards con gli id) e cita fonte, versione e data; un reparto fra parentesi è il titolare di una scheda collegata. ` +
       "Una scheda da ricontrollare va verificata sulla fonte se hai il web, altrimenti avverti l'utente.",
     libraryKnown: (id: string, mine: string) =>
-      "Vale l'indice della biblioteca ricevuto con le regole comuni. " +
-      (mine ? `Schede del tuo ruolo: ${mine}. ` : "Nessuna scheda è segnata per il tuo ruolo. ") +
-      `Le schede si leggono con il tool library (id ${id}); cita fonte, versione e data.`,
+      "Valgono le regole della biblioteca ricevute con le regole comuni. " +
+      (mine ? `Schede del tuo ruolo: ${mine}. ` : "Nessuna scheda della biblioteca è per il tuo ruolo. ") +
+      `Le schede si leggono con il tool library (id ${id}); senza cards elenca le altre schede del reparto. Cita fonte, versione e data.`,
+    libraryOthers: (n: number, id: string) => `- ${n === 1 ? "1 altra scheda: la elenca" : `${n} altre schede: le elenca`} il tool library (id ${id}) senza cards.`,
+    libraryAll: (id: string) => `Tutte le schede che ${id} può leggere: con * quelle del ruolo, un reparto fra parentesi è il titolare di una scheda collegata. Si leggono con library e gli id delle schede.`,
     cardExpired: " Scaduta: verificala sulla fonte prima di usarla, o dillo all'utente.",
     cardSource: (o: { name: string; level: number; version: string; verified: string; review: string; expired: string; roles: string }) =>
       `Fonte: ${o.name} (livello ${o.level}), versione ${o.version}. Verificata il ${o.verified}, da ricontrollare entro il ${o.review}.${o.expired} Ruoli: ${o.roles}.`,
@@ -706,7 +708,7 @@ export const it = {
 
   cli: {
     usage:
-      "Uso: aigentrica-mcp list [REPARTO] | agent ID [--task \"compito\"] | library ID SCHEDA… (es. agent aisa-12, library aica-02 owasp-top-10-2025).",
+      "Uso: aigentrica-mcp list [REPARTO] | agent ID [--task \"compito\"] | library ID [SCHEDA…] (es. agent aisa-12, library aica-02 owasp-top-10-2025; senza schede, l'indice).",
     unknownDepartment: (given: string, codes: string) => `Reparto sconosciuto: ${given}. Reparti: ${codes}.`,
     agentNotFound: "Agente non trovato: `aigentrica-mcp list` elenca gli id.",
     panelUsage: "Uso: aigentrica-mcp panel, dalla cartella del progetto (o da una sua sottocartella).",

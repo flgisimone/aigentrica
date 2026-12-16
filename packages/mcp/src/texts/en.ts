@@ -102,8 +102,8 @@ export const en: Texts = {
       title: "Cards of a department library",
       description:
         "Returns cards from the library of an agent's department: recent notions with source, version and verification date. " +
-        "The card ids are in the «Department library» section of the agent's instructions (agent tool).",
-      cards: "The ids of the cards to read, at most 10.",
+        "The ids of the role's cards are in the «Department library» section of the agent's instructions (agent tool); without cards it lists all the cards the agent can read.",
+      cards: "The ids of the cards to read, at most 10. Without it, the index of all the department's cards and the linked ones.",
       empty: (code: string) => `The ${code} department has no cards yet.`,
       unknown: (code: string, unknown: string, available: string) => `Cards not found in the ${code} department: ${unknown}. Available: ${available}.`,
     },
@@ -166,13 +166,15 @@ export const en: Texts = {
     libraryHeading: "Department library",
     libraryExpired: ", to recheck",
     libraryHelp: (id: string) =>
-      "Cards with recent notions verified on approved sources at the date shown: on these topics they take precedence over what you know. " +
-      `If the task touches a card (those of your role are marked *), read it with the library tool (id ${id}, cards with the ids) and cite source, version and date. ` +
+      "Cards of your role with recent notions verified on approved sources at the date shown: on these topics they take precedence over what you know. " +
+      `If the task touches a card, read it with the library tool (id ${id}, cards with the ids) and cite source, version and date; a department in brackets owns a linked card. ` +
       "A card to recheck must be verified on the source if you have web access; otherwise warn the user.",
     libraryKnown: (id: string, mine: string) =>
-      "The library index received with the common rules applies. " +
-      (mine ? `Cards of your role: ${mine}. ` : "No card is marked for your role. ") +
-      `Read the cards with the library tool (id ${id}); cite source, version and date.`,
+      "The library rules received with the common rules apply. " +
+      (mine ? `Cards of your role: ${mine}. ` : "No card of the library is for your role. ") +
+      `Read the cards with the library tool (id ${id}); without cards it lists the department's other cards. Cite source, version and date.`,
+    libraryOthers: (n: number, id: string) => `- ${n} other ${n === 1 ? "card" : "cards"}: the library tool (id ${id}) without cards lists ${n === 1 ? "it" : "them"}.`,
+    libraryAll: (id: string) => `All the cards ${id} can read: those of the role are marked *, a department in brackets owns a linked card. Read them with library and the cards' ids.`,
     cardExpired: " Expired: verify it on the source before using it, or tell the user.",
     cardSource: (o: { name: string; level: number; version: string; verified: string; review: string; expired: string; roles: string }) =>
       `Source: ${o.name} (level ${o.level}), version ${o.version}. Verified on ${o.verified}, to recheck by ${o.review}.${o.expired} Roles: ${o.roles}.`,
@@ -701,7 +703,7 @@ export const en: Texts = {
 
   cli: {
     usage:
-      "Usage: aigentrica-mcp list [DEPARTMENT] | agent ID [--task \"task\"] | library ID CARD… (e.g. agent aisa-12, library aica-02 owasp-top-10-2025).",
+      "Usage: aigentrica-mcp list [DEPARTMENT] | agent ID [--task \"task\"] | library ID [CARD…] (e.g. agent aisa-12, library aica-02 owasp-top-10-2025; without cards, the index).",
     unknownDepartment: (given: string, codes: string) => `Unknown department: ${given}. Departments: ${codes}.`,
     agentNotFound: "Agent not found: `aigentrica-mcp list` lists the ids.",
     panelUsage: "Usage: aigentrica-mcp panel, from the project folder (or one of its subfolders).",

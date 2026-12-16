@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { loadCatalog, subagentsDir } from "./catalog.ts";
 import { setLang } from "./texts/index.ts";
-import { agentList, agentSizes, agentText, cardText, directorOf, findAgent, introLine, libraryIndex, modelAdvice, promptName, selectSquad, VERSION } from "./prompt.ts";
+import { agentList, agentSizes, agentText, cardText, directorOf, findAgent, introLine, libraryIndex, libraryRead, modelAdvice, promptName, selectSquad, VERSION } from "./prompt.ts";
 
 const catalog = loadCatalog();
 
@@ -212,14 +212,17 @@ test("subagents: model: equal to the catalogue's recommended model for the role 
   }
 });
 
-test("libraryIndex: one line per department card, role and expiry marked, before the task", () => {
+test("libraryIndex (F125): only the role's cards, then «N other cards», expiry marked, before the task", () => {
   const found = findAgent(catalog, "AISA-08")!;
   const [heading, intro, list] = libraryIndex(found, "2026-11-19");
   assert.equal(heading, "## Biblioteca del reparto");
   assert.match(intro!, /tool library \(id AISA-08/);
-  assert.equal(list!.split("\n").length, found.department.library.length);
-  assert.match(list!, /^- typescript-7 \*: TypeScript 7\.0 \(7\.0, 2026-11-19\)$/m);
-  assert.match(list!, /^- mcp-2026-07-28: [^\n]*\(2026-07-28, 2026-11-19\)$/m);
+  const others = found.department.library.filter((c) => !c.roles.includes("AISA-08")).length;
+  assert.ok(others > 0);
+  assert.deepEqual(list!.split("\n"), [
+    "- typescript-7: TypeScript 7.0 (7.0, 2026-11-19)",
+    `- ${others} altre schede: le elenca il tool library (id AISA-08) senza cards.`,
+  ]);
   const later = libraryIndex(found, "2030-01-01")[2]!;
   assert.match(later, /, 2026-11-19, da ricontrollare\)$/m);
   const text = agentText(found, "Rivedi i test.", { date: "2026-11-19" });
@@ -227,6 +230,27 @@ test("libraryIndex: one line per department card, role and expiry marked, before
   assert.ok(text.indexOf("## Biblioteca del reparto") < text.indexOf("## Compito"));
   const empty = { ...found, department: { ...found.department, library: [] } };
   assert.deepEqual(libraryIndex(empty, "2026-11-19"), []);
+});
+
+test("libraryIndex and libraryRead (F125): a linked card of another department, with its owner in brackets", () => {
+  const found = findAgent(catalog, "AISA-08")!;
+  const aica = catalog.find((d) => d.code === "AICA")!.library[0]!;
+  const linked = { ...found, department: { ...found.department, linked: [{ ...aica, roles: [...aica.roles, "AISA-08"] }] } };
+  const list = libraryIndex(linked, "2026-11-19")[2]!;
+  assert.match(list, new RegExp(`^- ${aica.id} \\(AICA\\): `, "m"));
+  assert.ok(list.indexOf("typescript-7") < list.indexOf(aica.id), "the department's cards first");
+  const read = libraryRead(linked, [aica.id], "2026-11-19");
+  assert.ok("text" in read && read.text.startsWith(`# ${aica.title}`));
+  // Without cards: every card the agent can read, the role's marked.
+  const all = libraryRead(linked, undefined, "2026-11-19");
+  assert.ok("text" in all);
+  assert.match(all.text, /^- typescript-7 \*: /m);
+  assert.match(all.text, /^- mcp-2026-07-28: /m);
+  assert.match(all.text, new RegExp(`^- ${aica.id} \\(AICA\\) \\*: `, "m"));
+  assert.equal(all.text.split("\n").filter((l) => l.startsWith("- ")).length, found.department.library.length + 1);
+  // Without linked cards, a card of another department is unknown.
+  const unknown = libraryRead(found, [aica.id], "2026-11-19");
+  assert.ok("error" in unknown && unknown.error.includes(aica.id));
 });
 
 test("cardText: source with level and dates, no URL, notice if expired", () => {
@@ -314,16 +338,17 @@ test("list_agents: the whole catalogue within 12 KB, in both languages", () => {
   }
 });
 
-// F75, the user's decision of 2026-12-04: up to 3 KB of index per department the index costs less than searching
-// the library. Beyond it, the plan's «Biblioteca centrale (F75)» decision reopens search, local in the library tool.
-test("libraryIndex: each department's index within 3 KB, in both languages", () => {
+// F75, the user's decision of 2026-12-04: up to 3 KB of index the index costs less than searching the library. Beyond
+// it, the plan's «Biblioteca centrale (F75)» decision reopens search, local in the library tool. Since F125 the index
+// is per role (the role's cards and the linked ones): the limit holds for every role.
+test("libraryIndex: each role's index within 3 KB, in both languages", () => {
   try {
     for (const lang of ["it", "en"] as const) {
       setLang(lang);
       for (const department of loadCatalog(lang)) {
-        // Every role, since any can be the first of the department; a late date marks every card as expired.
+        // Every role; a late date marks every card as expired.
         const bytes = Math.max(...department.agents.map((agent) => Buffer.byteLength(libraryIndex({ department, agent }, "2100-01-01").join("\n\n"))));
-        assert.ok(bytes <= 3_072, `${department.code} (${lang}): library index of ${bytes} B over 3 KB; see the «Biblioteca centrale (F75)» decision in plan/README.md`);
+        assert.ok(bytes <= 3_072, `${department.code} (${lang}): largest role index of ${bytes} B over 3 KB; see the «Biblioteca centrale (F75)» decision in plan/README.md`);
       }
     }
   } finally {

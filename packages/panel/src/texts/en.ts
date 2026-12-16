@@ -214,6 +214,24 @@ export const en = {
   openPhase: "Phase in progress",
   alsoInProgress: "Also in progress",
   noOpenPhase: "No phase in progress: all phases are completed, on hold or to open.",
+  // F128: resume the phase in a new Claude Code session; the messages are read by Claude Code.
+  resumeLink: {
+    button: "Resume in Claude Code",
+    title: "Resume the phase in Claude Code",
+    description:
+      "The link opens Claude Code in the project folder with this message already written. Claude Code asks you to confirm the folder; the message is sent only when you press Enter.",
+    folder: "Folder",
+    message: "Message",
+    terminal: "Open in the terminal",
+    desktop: "Open in the desktop app",
+    copy: "Copy the message",
+    hint: "Nothing opens? Claude Code is not installed or has not registered the link: copy the message and paste it in a new session.",
+    tooLong: "The message is longer than the 5,000 characters the link allows: copy it and paste it in Claude Code.",
+    next: (phase: string, title: string, file: string | null, taskId: string, task: string) =>
+      `Resume ${phase} «${title}»${file ? ` (plan/${file})` : ""}, from task ${taskId}: ${task}.`,
+    done: (phase: string, title: string, file: string | null) =>
+      `Resume ${phase} «${title}»${file ? ` (plan/${file})` : ""}: all tasks are done, check the acceptance criteria and close the phase.`,
+  },
   goal: "Goal",
   issue: "Issue",
   issueLink: (label: string) => `${label} on GitHub (opens in a new tab)`,

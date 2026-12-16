@@ -1,17 +1,73 @@
 // Plan (F66-08, F78-04): the phase in progress with goal, its GitHub issue (F74), progress, its open findings opening in the
 // inspector, backlog, criteria and the agents of the session (D4); all phases with the current one marked.
-import { DeptTag, Empty, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge, StatusBadge } from "@/components/common";
+import { CopyButton, DeptTag, Empty, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge, StatusBadge } from "@/components/common";
 import { PhaseFindings } from "@/components/inspector";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { t } from "@/lib/i18n";
 import { chain, dept, isCompleted, isInProgress, latestByAgent, splitPriority, type PanelState } from "@/lib/model";
+import { composeResume } from "@/lib/resume";
 import { cn } from "@/lib/utils";
+import { TerminalIcon } from "lucide-react";
+import { useState } from "react";
+
+/**
+ * F128-03: resume the phase in a new Claude Code session. The link carries the served root and the message composed from
+ * the plan, both shown before opening (SEC-127-05); Claude Code asks to confirm the folder and waits for Enter (F127-03).
+ */
+function ResumePhase({ state }: { state: PanelState }) {
+  const [open, setOpen] = useState(false);
+  const resume = composeResume(state.project, state.project.root, t.resumeLink);
+  if (!resume) return null;
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        <TerminalIcon aria-hidden />
+        {t.resumeLink.button}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t.resumeLink.title}</DialogTitle>
+            <DialogDescription>{t.resumeLink.description}</DialogDescription>
+          </DialogHeader>
+          <dl className="flex flex-col gap-1 text-sm">
+            <dt className="eyebrow">{t.resumeLink.folder}</dt>
+            <dd className="font-mono break-all">{resume.folder}</dd>
+          </dl>
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="eyebrow">{t.resumeLink.message}</span>
+            <Textarea readOnly value={resume.message} className="font-mono text-xs" />
+          </label>
+          {!resume.terminal && (
+            <Alert>
+              <AlertDescription>{t.resumeLink.tooLong}</AlertDescription>
+            </Alert>
+          )}
+          <p className="text-xs text-muted-foreground">{t.resumeLink.hint}</p>
+          <DialogFooter>
+            <CopyButton text={resume.message} label={t.resumeLink.copy} />
+            {/* ponytail: claude://code/new (resume.desktop) stays hidden until F128-04 tries it in Claude's desktop app. */}
+            {resume.terminal && (
+              // A plain <a> with the button style, as the issue link: it opens a URL, it is not a page action.
+              <a href={resume.terminal} className={buttonVariants({ size: "sm" })}>
+                {t.resumeLink.terminal}
+              </a>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 
 function OpenPhase({ state }: { state: PanelState }) {
   const { inspectHref } = usePanelContext();
@@ -38,6 +94,9 @@ function OpenPhase({ state }: { state: PanelState }) {
           <Inline text={open.title} />
         </CardTitle>
         <p className="text-sm text-muted-foreground">{open.status}</p>
+        <CardAction>
+          <ResumePhase state={state} />
+        </CardAction>
         {/* F87-01: with more phases in progress the card shows the session's one, the others are listed with a link. */}
         {others.length > 0 && (
           <p className="text-sm">

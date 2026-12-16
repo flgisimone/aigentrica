@@ -181,3 +181,8 @@ The checkable conditions that say when a phase or a task is done.
 Id: harness
 
 The software around a model that runs the agent's loop, gives it tools and enforces what it may do; in Claude Code, Claude Code itself.
+
+## Remote Control
+Id: remote-control
+
+The Claude Code feature that connects a session on your computer to the browser and to the Claude phone app; the session keeps running on the computer, which must stay on.

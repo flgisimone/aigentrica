@@ -2,6 +2,15 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.6.0 — 2026-12-16
+
+### Added
+- «Resume in Claude Code» in the panel's Plan view: the resume message composed from the plan (phase in progress, its file, the first task to do) in a `claude-cli://open` link for the project folder, with a button to copy it. Claude Code asks to confirm the folder and sends the message only on Enter; links longer than 5,000 characters are not built. F128.
+- Lesson «Working without a terminal» in `learn/`: Claude's desktop app, Remote Control, what Anthropic keeps while it is connected, the panel next to the app and the resume link; glossary term «Remote Control». F126.
+
+### Fixed
+- `learn/phases.md` lists phases F124, F127, F128 and F126. F126.
+
 ## 2.5.1 — 2026-12-16
 
 ### Fixed

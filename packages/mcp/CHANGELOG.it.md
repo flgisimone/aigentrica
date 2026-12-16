@@ -2,6 +2,15 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.6.0 — 2026-12-16
+
+### Nuovo
+- «Riprendi in Claude Code» nella vista Piano del pannello: il messaggio di ripresa composto dal piano (fase in corso, suo file, primo task da fare) in un link `claude-cli://open` per la cartella del progetto, con un pulsante per copiarlo. Claude Code chiede di confermare la cartella e invia il messaggio solo con Invio; oltre 5.000 caratteri il link non viene composto. F128.
+- Lezione «Lavorare senza terminale» in `learn/`: app desktop di Claude, Remote Control, cosa conserva Anthropic mentre è connesso, il pannello accanto all'app e il link di ripresa; termine «Remote Control» nel glossario. F126.
+
+### Corretto
+- `learn/phases.md` elenca le fasi F124, F127, F128 e F126. F126.
+
 ## 2.5.1 — 2026-12-16
 
 ### Corretto

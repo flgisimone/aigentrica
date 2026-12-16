@@ -181,3 +181,8 @@ Le condizioni verificabili che dicono quando una fase o un'attività è fatta.
 Id: harness
 
 Il software intorno a un modello che fa girare il ciclo dell'agente, gli dà gli strumenti e fa rispettare cosa può fare; in Claude Code è Claude Code stesso.
+
+## Remote Control
+Id: remote-control
+
+La funzione di Claude Code che collega una sessione del tuo computer al browser e all'app Claude per telefono; la sessione continua a girare sul computer, che deve restare acceso.

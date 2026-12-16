@@ -200,7 +200,12 @@ test("loadCatalog (F125): roles that do not exist and card ids repeated across d
     (agents) => assert.throws(() => loadCatalog(agents), /01-owasp-top-10-2025\.md: roles that do not exist: AISA-99/),
   );
   withCopy(
-    (agents) => edit(join(agents, "ai_cybersecurity_agency", "sources.json"), '"id": "owasp-top10",', '"id": "owasp-top10", "roles": ["AICA-03", "AIWDA-11"],'),
+    (agents) => {
+      const path = join(agents, "ai_cybersecurity_agency", "sources.json");
+      const sources = JSON.parse(readFileSync(path, "utf8")) as Source[];
+      sources.find((s) => s.id === "owasp-top10")!.roles = ["AICA-03", "AIWDA-11"];
+      writeFileSync(path, JSON.stringify(sources));
+    },
     (agents) => assert.throws(() => loadCatalog(agents), /sources\.json: source owasp-top10: roles that do not exist: AIWDA-11/),
   );
   withCopy(

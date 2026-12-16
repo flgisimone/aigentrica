@@ -2,6 +2,20 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.3.0 — 2026-12-16
+
+### Added
+- Design Studio tied to the plan: the `design` tool's `screens` action reads the «## Screens» tables of `plan/` (route, phase, optional device) and writes the planned screens in `design.json` and one prompt per screen in `brief.md` › Screens. Run it again when the plan changes: screens already stored and no longer in the plan stay, marked off plan. F121.
+- `store` with `path`: the HTML is read from a file inside the project folder (at most 1 MB, no links leading outside), so it does not pass through the model's context; the answer gives bytes and sha256. `html` stays for clients that cannot write files. F121.
+- `import` action: with the list of Stitch's `list_screens`, the panel asks for each screen not yet stored whether it is a screen of the plan, off plan (with a reason) or discarded; discarded screens are not asked again. F121.
+- `brief` with `section`: replaces one «##» section of `brief.md`, or adds it at the end, without rewriting the rest. F121.
+- `check` warns about the Design Studio: screens of the plan without revisions, screens off plan without a reason, screens without an approved revision after the implementation was authorised. Warnings only: they do not make `check` fail. F121.
+
+### Changed
+- With Screens tables in the plan, `store` refuses an id outside the list unless `extra` gives the reason. F121.
+- Panel, Design Studio: the plan's screens in its order, with route and «To do» for those without revisions, then those stored off plan with the reason; the number of Stitch screens discarded. F121.
+- The card `stitch-prompt-review` and the `design` tool's texts: sample data invented and recognisable as such, the Design Brief's colours in the prompts and in the review, one generation at a time with `list_screens` after a timeout, Stitch's web interface and `import`, `store` with `path`. F121.
+
 ## 2.2.0 — 2026-12-15
 
 ### Breaking

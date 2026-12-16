@@ -131,6 +131,7 @@ function fixture(lang: Lang) {
         null,
         2,
       )}\n`,
+      ...designFiles(it),
     },
     agents: it
       ? [
@@ -220,6 +221,47 @@ function writeMeasures(home: string) {
   }
 }
 
+/**
+ * A design project tied to the plan (F121-13): three screens of the plan (one approved, one in review, one still to do)
+ * and one stored off plan with its reason, plus one Stitch screen discarded at an import.
+ */
+function designFiles(it: boolean): Record<string, string> {
+  const at = "2026-12-15T10:00:00.000Z";
+  const revision = (n: number, state: string) => ({ n, createdAt: at, source: "stitch", state, ...(state === "approved" || state === "superseded" ? { decidedAt: at } : {}) });
+  const page = (title: string) => `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:32px"><h1>${title}</h1><p>${it ? "Dati d'esempio" : "Sample data"}</p></body></html>\n`;
+  const design = {
+    version: 1,
+    name: it ? "Catalogo" : "Catalog",
+    createdAt: at,
+    updatedAt: at,
+    notice: { version: 1, acceptedAt: at },
+    planned: [
+      { id: "catalogo", route: "/catalogo", phase: "F1", device: "desktop", description: it ? "Griglia dei prodotti con i filtri" : "Product grid with filters" },
+      { id: "catalogo-mobile", route: "/catalogo", phase: "F1", device: "mobile", description: it ? "Griglia dei prodotti" : "Product grid" },
+      { id: "prodotto", route: "/prodotto", phase: "F1", device: "desktop", description: it ? "Scheda del prodotto" : "Product page" },
+    ],
+    screens: {
+      catalogo: { name: it ? "Catalogo" : "Catalog", device: "desktop", revisions: [revision(1, "superseded"), revision(2, "approved")] },
+      "catalogo-mobile": { name: it ? "Catalogo, telefono" : "Catalog, phone", device: "mobile", revisions: [revision(1, "in_review")] },
+      "banner-saldi": {
+        name: it ? "Banner dei saldi" : "Sale banner",
+        device: "desktop",
+        extra: it ? "Chiesto per la campagna di gennaio, da mettere nel piano in F2" : "Asked for the January campaign, to add to the plan in F2",
+        revisions: [revision(1, "generated")],
+      },
+    },
+    ignored: ["4f1c2a9e8b7d6c5f4e3d2c1b0a9f8e7d"],
+  };
+  return {
+    "design/catalogo/design.json": `${JSON.stringify(design, null, 2)}\n`,
+    "design/catalogo/brief.md": it ? "# Catalogo\n\n## Design Brief\n\nColori: #1d4ed8, #0f172a.\n" : "# Catalog\n\n## Design Brief\n\nColours: #1d4ed8, #0f172a.\n",
+    "design/catalogo/screens/catalogo/1.html": page(it ? "Catalogo" : "Catalog"),
+    "design/catalogo/screens/catalogo/2.html": page(it ? "Catalogo" : "Catalog"),
+    "design/catalogo/screens/catalogo-mobile/1.html": page(it ? "Catalogo" : "Catalog"),
+    "design/catalogo/screens/banner-saldi/1.html": page(it ? "Saldi" : "Sale"),
+  };
+}
+
 async function shoot(lang: Lang, browser: Browser | null) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-shots-")));
   try {
@@ -291,6 +333,9 @@ async function shoot(lang: Lang, browser: Browser | null) {
         await view(name === "overview" ? "" : name === "agents" ? "agents/directory?sort=recent" : name);
         await save(name);
       }
+      // Design Studio (F121-13): the plan's screens, one to do and one off plan, with the approved screen's preview below.
+      await view("prototypes?project=catalogo&screen=catalogo");
+      await save("design", 1100);
       // Light theme (F76-13): the button of the top bar, then back to dark for the other images.
       await view("");
       const theme = page.locator(`button[aria-label^="${lang === "it" ? "Tema" : "Theme"}"]`);

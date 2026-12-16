@@ -526,7 +526,12 @@ export const en = {
     projects: "Projects",
     screens: "Screens",
     brief: "Brief",
-    onlyBrief: "Brief only: no screen yet.",
+    onlyBrief: "Only the brief: no screen from the plan and none stored yet. Ask in the client to read the screens from the plan.",
+    noPlan: "The plan has no Screens table: the screens are not checked against the plan.",
+    toDo: "To do",
+    offPlan: (reason?: string) => (reason ? `Off plan: ${reason}` : "Off plan"),
+    screenToDo: "No revision yet. Its prompt is in the brief, section Screens.",
+    ignored: (n: number) => `${n} Stitch ${plural(n, "screen", "screens")} discarded`,
     screensCount: (n: number) => `${n} ${plural(n, "screen", "screens")}`,
     updated: (d: string) => `updated on ${d}`,
     notice: { accepted: (d: string) => `Stitch notice accepted on ${d}`, declined: "Without Stitch", missing: "Stitch notice not given yet" },
@@ -542,7 +547,7 @@ export const en = {
     compareWith: "Compare with",
     compareHint: "On the left the revision compared with, on the right the selected one.",
     noCompare: "At least one other revision is needed to compare.",
-    columns: { name: "Name", device: "Device", revision: "Revision", state: "State", date: "Date", source: "Source", reason: "Reason" },
+    columns: { name: "Name", route: "Route", notes: "Notes", device: "Device", revision: "Revision", state: "State", date: "Date", source: "Source", reason: "Reason" },
   },
 };
 

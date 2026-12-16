@@ -2,6 +2,12 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.6.1 — 2026-12-16
+
+### Fixed
+- On Windows, with Claude Code installed by npm (`claude.cmd`), the panel writes Claude Code's configuration (pinned version update, Stitch) instead of answering that `claude` is missing: the program behind npm's shim starts without `cmd.exe`, so the JSON entry arrives unchanged. F129.
+- `learn/phases.md` lists phase F129. F129.
+
 ## 2.6.0 — 2026-12-16
 
 ### Added

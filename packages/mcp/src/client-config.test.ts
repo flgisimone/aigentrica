@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { aigentricaEntry, clientWriter, STITCH_URL, stitchScope, type Run } from "./client-config.ts";
+import { aigentricaEntry, clientWriter, runAsync, shimTarget, STITCH_URL, stitchScope, type Run } from "./client-config.ts";
 import type { RunResult, Scope } from "./setup.ts";
 
 const SENTINEL = "SENTINEL-KEY-0123456789";
@@ -95,4 +99,62 @@ test("stitch: invalid keys, Stitch already there, claude missing, one write at a
   assert.deepEqual(await writer.stitch(empty(), SENTINEL), { ok: false, reason: "busy" });
   release();
   assert.deepEqual(await first, { ok: true, scope: "user" });
+});
+
+// F129-04: npm's shim on Windows (cmd-shim), as written for a .js and for a native program; the older one with %~dp0.
+const NODE_SHIM = `@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n\r\nIF EXIST "%dp0%\\node.exe" (\r\n  SET "_prog=%dp0%\\node.exe"\r\n) ELSE (\r\n  SET "_prog=node"\r\n  SET PATHEXT=%PATHEXT:;.JS;=;%\r\n)\r\n\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n`;
+const EXE_SHIM = `@ECHO off\r\nGOTO start\r\n:find_dp0\r\nSET dp0=%~dp0\r\nEXIT /b\r\n:start\r\nSETLOCAL\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n`;
+const OLD_SHIM = `@IF EXIST "%~dp0\\node.exe" (\r\n  "%~dp0\\node.exe"  "%~dp0\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n) ELSE (\r\n  node  "%~dp0\\node_modules\\@anthropic-ai\\claude-code\\cli.js" %*\r\n)\r\n`;
+
+const reader = (files: Record<string, string>) => (path: string) => {
+  const text = files[path];
+  if (text === undefined) throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+  return text;
+};
+const ENTRY = ["mcp", "add-json", "stitch", '{"headers":{"X-Goog-Api-Key":"a%PATH%\\"b"}}', "--scope", "user"];
+
+test("shimTarget: npm's shim leads to its program, started without cmd.exe and with the arguments as they are", () => {
+  const env = { Path: "C:\\Windows;C:\\npm" };
+  const cli = "C:\\npm\\node_modules\\@anthropic-ai\\claude-code\\cli.js";
+  assert.deepEqual(shimTarget("claude", ENTRY, env, reader({ "C:\\npm\\claude.cmd": NODE_SHIM })), { command: process.execPath, args: [cli, ...ENTRY] });
+  assert.deepEqual(shimTarget("claude", ENTRY, env, reader({ "C:\\npm\\claude.cmd": OLD_SHIM })), { command: process.execPath, args: [cli, ...ENTRY] });
+  assert.deepEqual(shimTarget("claude", ENTRY, env, reader({ "C:\\npm\\claude.cmd": EXE_SHIM })), {
+    command: "C:\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe",
+    args: ENTRY,
+  });
+});
+
+test("shimTarget: no shim, a .cmd of another format, another program or a command with odd characters: undefined", () => {
+  const env = { PATH: "C:\\npm" };
+  assert.equal(shimTarget("claude", ENTRY, env, reader({})), undefined);
+  assert.equal(shimTarget("claude", ENTRY, {}, reader({ "claude.cmd": NODE_SHIM })), undefined);
+  assert.equal(shimTarget("claude", ENTRY, { PATH: ".;npm" }, reader({ "claude.cmd": NODE_SHIM, "npm\\claude.cmd": NODE_SHIM })), undefined);
+  assert.equal(shimTarget("claude", ENTRY, env, reader({ "C:\\npm\\claude.cmd": "@echo off\r\nnode C:\\x\\cli.js %*\r\n" })), undefined);
+  assert.equal(shimTarget("claude", ENTRY, env, reader({ "C:\\npm\\claude.cmd": '"%dp0%\\run.sh" %*' })), undefined);
+  assert.equal(shimTarget("claude&calc", ENTRY, env, reader({ "C:\\npm\\claude&calc.cmd": NODE_SHIM })), undefined);
+});
+
+// On Windows only (CI): a real shim written by npm, and an entry with " and % that reaches the program unchanged.
+test("runAsync on Windows: claude.cmd from npm receives the JSON entry as it is", { skip: process.platform !== "win32" }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "aigentrica-shim-"));
+  try {
+    const pkg = join(root, "fake-claude");
+    mkdirSync(pkg);
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "fake-claude", version: "1.0.0", bin: { claude: "cli.js" } }));
+    writeFileSync(join(pkg, "cli.js"), "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
+    const prefix = join(root, "prefix");
+    const installed = spawnSync("npm", ["install", "--global", "--prefix", prefix, pkg], { shell: true, encoding: "utf8" });
+    assert.equal(installed.status, 0, installed.stderr);
+    const saved = process.env.PATH;
+    process.env.PATH = `${prefix};${saved ?? ""}`;
+    try {
+      const result = await runAsync("win32")("claude", ENTRY);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(JSON.parse(result.stdout), ENTRY);
+    } finally {
+      process.env.PATH = saved;
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

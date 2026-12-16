@@ -2,6 +2,12 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.6.1 — 2026-12-16
+
+### Corretto
+- Su Windows, con Claude Code installato da npm (`claude.cmd`), il pannello scrive la configurazione di Claude Code (aggiornamento della versione fissata, Stitch) invece di rispondere che `claude` manca: il programma dietro lo shim di npm parte senza `cmd.exe`, così la voce JSON arriva intatta. F129.
+- `learn/phases.md` elenca la fase F129. F129.
+
 ## 2.6.0 — 2026-12-16
 
 ### Nuovo

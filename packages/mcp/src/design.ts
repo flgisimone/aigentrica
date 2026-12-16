@@ -4,14 +4,17 @@
 // never sees its calls, it only stores the HTML the model passes. A revision is never overwritten: its file is created
 // with the «wx» flag and its number only grows. Every path is built from checked slugs and must resolve to itself
 // (no symbolic link anywhere under the project folder). `ponytail:` only HTML, no images; add them on request.
-import { closeSync, mkdirSync, openSync, readdirSync, realpathSync, renameSync, writeFileSync, writeSync } from "node:fs";
-import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { join, resolve, sep } from "node:path";
 import { z } from "zod";
-import { readInside } from "./project.ts";
+import { readInside, table } from "./project.ts";
 
 /** The version of the notice text (F108-03): a new text asks for the acknowledgment again (F108-PRIV-01). */
 export const NOTICE_VERSION = 1;
 export const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
+/** A screen's id in Stitch. */
+export const STITCH_ID = /^[\w-]{1,200}$/;
 /** The same limit as every file read in the project (project.ts). */
 export const MAX_HTML_BYTES = 1_000_000;
 export const MAX_BRIEF_BYTES = 100_000;
@@ -30,7 +33,7 @@ const REVISION = z.strictObject({
   createdAt: ISO,
   source: z.enum(SOURCES),
   /** The screen's id in Stitch, to edit it again; never a URL. */
-  stitchScreen: z.string().regex(/^[\w-]{1,200}$/).optional(),
+  stitchScreen: z.string().regex(STITCH_ID).optional(),
   state: z.enum(STATES),
   reason: TEXT(2000).optional(),
   decidedAt: ISO.optional(),
@@ -38,6 +41,8 @@ const REVISION = z.strictObject({
 const SCREEN = z.strictObject({
   name: TEXT(120).pipe(z.string().min(1)),
   device: z.enum(DEVICES),
+  /** Why a screen outside the plan's list was stored (F121-05): the panel shows it as «off plan». */
+  extra: TEXT(500).pipe(z.string().min(1)).optional(),
   // Numbered 1, 2, 3…: the file of revision n is screens/<screen>/<n>.html.
   revisions: z.array(REVISION).refine((list) => list.every((r, i) => r.n === i + 1)),
 });
@@ -51,7 +56,28 @@ export const DESIGN_SCHEMA = z
     notice: z.strictObject({ version: z.number().int().min(1), acceptedAt: ISO }).optional(),
     /** «Continue without Stitch»: the screens are written by the model. */
     stitch: z.literal(false).optional(),
+    /**
+     * The screens of the plan's «## Screens» tables, in the plan's order (F121-03, written by the action screens).
+     * Absent: the plan has no tables and store checks nothing against it.
+     */
+    planned: z
+      .array(
+        z.strictObject({
+          id: z.string().regex(SLUG),
+          route: TEXT(200).pipe(z.string().startsWith("/")),
+          phase: z.string().regex(/^F\d{1,4}$/),
+          device: z.enum(DEVICES),
+          description: TEXT(500),
+        }),
+      )
+      .refine((list) => new Set(list.map((p) => p.id)).size === list.length)
+      .optional(),
     screens: z.record(z.string().regex(SLUG), SCREEN),
+    /** The Stitch screens the user discarded at an import (F121-07): never asked again. */
+    ignored: z
+      .array(z.string().regex(STITCH_ID))
+      .refine((list) => new Set(list).size === list.length)
+      .optional(),
     /** The authorisation to implement (F108-UX-02), separate from the approvals: the approved revision of each screen. */
     implementation: z.strictObject({ authorisedAt: ISO, revisions: z.record(z.string().regex(SLUG), z.number().int().min(1)) }).optional(),
   })
@@ -71,16 +97,22 @@ export type DesignErrorCode =
   | "screen-mismatch"
   | "not-reviewable"
   | "not-in-review"
-  | "not-approved";
+  | "not-approved"
+  | "off-plan"
+  | "not-a-file"
+  | "path-and-html";
 
 export class DesignError extends Error {
   readonly code: DesignErrorCode;
   readonly detail: string;
-  constructor(code: DesignErrorCode, detail = "") {
+  /** The ids that go with the error: for «off-plan», the planned screens still without a revision. */
+  readonly list: string[];
+  constructor(code: DesignErrorCode, detail = "", list: string[] = []) {
     super(`${code}${detail ? `: ${detail}` : ""}`);
     this.name = "DesignError";
     this.code = code;
     this.detail = detail;
+    this.list = list;
   }
 }
 
@@ -167,6 +199,37 @@ export function saveBrief(root: string, project: string, name: string | undefine
   return design;
 }
 
+/**
+ * F121-08: `text` as the body of the «## title» section of `brief`: replaces that section (up to the next «## » or
+ * «# »), or adds it at the end.
+ */
+export function replaceSection(brief: string, title: string, text: string): string {
+  const lines = brief.replace(/\n+$/, "").split("\n");
+  const start = lines.findIndex((line) => line.trim() === `## ${title.trim()}`);
+  const body = [`## ${title.trim()}`, "", ...text.replace(/^\n+|\n+$/g, "").split("\n")];
+  if (start === -1) return `${[...lines, "", ...body].join("\n")}\n`;
+  let end = start + 1;
+  while (end < lines.length && !/^#{1,2} /.test(lines[end]!)) end++;
+  const after = lines.slice(end);
+  return `${[...lines.slice(0, start), ...body, ...(after.length ? ["", ...after] : [])].join("\n")}\n`;
+}
+
+/** brief.md of a project, "" if it does not exist yet. */
+export function readBrief(root: string, project: string): string {
+  const dir = projectDir(root, project);
+  if (!dir) return "";
+  try {
+    return readInside(root, join(dir, "brief.md"));
+  } catch {
+    return "";
+  }
+}
+
+/** The section of brief.md, as saveBrief writes it, without the rest; the project must exist. */
+export function saveBriefSection(root: string, project: string, title: string, text: string): Design {
+  return saveBrief(root, project, undefined, replaceSection(readBrief(root, project), title, text));
+}
+
 /** Step 3: the user's answer to the notice. Accepting records the version and the date; declining, «stitch: false». */
 export function recordNotice(root: string, project: string, accepted: boolean): Design {
   const design = existing(root, project);
@@ -181,6 +244,100 @@ export function recordNotice(root: string, project: string, accepted: boolean): 
   return design;
 }
 
+export type Planned = NonNullable<Design["planned"]>[number];
+/** The headings of the plan's screen tables (F121-03), in both languages. */
+export const SCREENS_HEADINGS = ["Schermate", "Screens"] as const;
+const COLUMN = {
+  id: /^id$/i,
+  route: /^(rotta|route|percorso|path|url)$/i,
+  device: /^(dispositivo|device)$/i,
+  description: /^(descrizione|description|schermata|screen|contenuto|content)$/i,
+};
+
+/** The id of a route: «/checkout/pay» → «checkout-pay», «/» → «home», «/orders/[id]» → «orders-id». */
+export function routeId(route: string): string {
+  const id = route.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 63).replace(/-+$/, "");
+  return id || "home";
+}
+
+export interface PlanScreens {
+  /** null: no phase file has a screens table. */
+  planned: Planned[] | null;
+  files: string[];
+  /** Rows left out, with file and line: no valid route or id, unknown device, an id already taken. */
+  skipped: { file: string; line: number; reason: "route" | "device" | "duplicate" }[];
+}
+
+/**
+ * F121-03: the «## Screens» tables of plan/NN-*.md, in the order of the files and of the rows. The phase is the file's
+ * number (05-x.md → F5). Without an Id column the id comes from the route; a second row with the same id gets the
+ * device as a suffix (checkout-pay, checkout-pay-mobile).
+ */
+export function readPlanScreens(root: string): PlanScreens {
+  let names: string[];
+  try {
+    names = readdirSync(join(root, "plan")).filter((n) => /^\d+-[^/]*\.md$/.test(n)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10) || a.localeCompare(b));
+  } catch {
+    return { planned: null, files: [], skipped: [] };
+  }
+  const planned: Planned[] = [];
+  const files: string[] = [];
+  const skipped: PlanScreens["skipped"] = [];
+  for (const name of names) {
+    let lines: string[];
+    try {
+      lines = readInside(root, join(root, "plan", name)).split("\n");
+    } catch {
+      continue;
+    }
+    const start = lines.findIndex((line) => SCREENS_HEADINGS.some((h) => line.trim() === `## ${h}`));
+    if (start === -1) continue;
+    let end = start + 1;
+    while (end < lines.length && !lines[end]!.startsWith("## ")) end++;
+    const { header, rows } = table(lines.slice(start + 1, end));
+    const at = (key: keyof typeof COLUMN) => header.findIndex((cell) => COLUMN[key].test(cell.replaceAll("*", "").trim()));
+    const [idAt, routeAt, deviceAt, descriptionAt] = [at("id"), at("route"), at("device"), at("description")];
+    if (routeAt === -1 && idAt === -1) continue;
+    const file = `plan/${name}`;
+    files.push(file);
+    // The line of each data row: the table's rows in order, after its header and separator.
+    const rowLines = lines.slice(start + 1, end).flatMap((line, i) => (line.trim().startsWith("|") ? [start + 2 + i] : [])).slice(2);
+    rows.forEach((cells, i) => {
+      const line = rowLines[i] ?? start + 1;
+      const clean = (k: number) => (k === -1 ? "" : (cells[k] ?? "").replace(/`/g, "").trim());
+      const route = clean(routeAt).replace(/[\p{Cc}\s]/gu, "");
+      const device = (clean(deviceAt).toLowerCase() || "desktop") as Planned["device"];
+      if (!(DEVICES as readonly string[]).includes(device)) return skipped.push({ file, line, reason: "device" });
+      const given = clean(idAt).toLowerCase();
+      if ((route && !route.startsWith("/")) || (!route && !given) || (given && !SLUG.test(given))) return skipped.push({ file, line, reason: "route" });
+      let id = given || routeId(route);
+      if (!given && planned.some((p) => p.id === id)) id = `${id}-${device}`.slice(0, 63);
+      if (planned.some((p) => p.id === id)) return skipped.push({ file, line, reason: "duplicate" });
+      planned.push({ id, route: (route || `/${id}`).slice(0, 200), phase: `F${parseInt(name, 10)}`, device, description: clean(descriptionAt).replace(/[\p{Cc}]/gu, " ").slice(0, 500) });
+    });
+  }
+  return { planned: files.length ? planned : null, files, skipped };
+}
+
+/** The hexadecimal colours of the Design Brief: every #rgb or #rrggbb of brief.md, lower case, without repeats. */
+export function briefColours(brief: string): string[] {
+  return [...new Set([...brief.matchAll(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((m) => m[0].toLowerCase()))];
+}
+
+/**
+ * F121-03, step 2: the plan's list in design.json (null removes it: a plan without tables checks nothing). The screens
+ * already stored stay; those no longer in the list are off plan until a reason is given.
+ */
+export function savePlanned(root: string, project: string, planned: Planned[] | null): { design: Design; first: boolean; added: string[]; removed: string[] } {
+  const design = existing(root, project);
+  const before = new Set((design.planned ?? []).map((p) => p.id));
+  const after = new Set((planned ?? []).map((p) => p.id));
+  if (planned) design.planned = planned;
+  else delete design.planned;
+  writeDesign(root, project, design);
+  return { design, first: before.size === 0, added: [...after].filter((id) => !before.has(id)), removed: [...before].filter((id) => !after.has(id)) };
+}
+
 /** True if a screen from Stitch can be stored: the current notice was accepted (F108-PRIV-01). */
 export const noticeAccepted = (design: Design) => design.notice?.version === NOTICE_VERSION;
 
@@ -188,24 +345,104 @@ export interface RevisionInput {
   screen: string;
   name?: string | undefined;
   device?: (typeof DEVICES)[number] | undefined;
-  html: string;
+  /** The HTML itself, or `path`: a file inside the project, read byte for byte (F121-04). One of the two. */
+  html?: string | undefined;
+  path?: string | undefined;
   source: (typeof SOURCES)[number];
   stitchScreen?: string | undefined;
+  /** The reason to store a screen outside the plan's list (F121-05). */
+  extra?: string | undefined;
 }
+
+/**
+ * The bytes of a file inside `root` (a realpath), for store with path: a regular .html or .htm file whose real path is
+ * inside the project, so a link may point anywhere within it but never outside; at most MAX_HTML_BYTES. Only HTML:
+ * design/ is versioned, and a mistaken path must not copy a .env there (F121-04, security check).
+ */
+function readHtmlFile(root: string, path: string): Buffer {
+  let real: string;
+  try {
+    real = realpathSync(resolve(root, path));
+  } catch {
+    throw new DesignError("not-a-file", path);
+  }
+  if (!real.startsWith(root + sep)) throw new DesignError("unsafe-path", path);
+  // The stat before opening: opening a FIFO would wait for a writer.
+  if (!/\.html?$/i.test(real) || !statSync(real).isFile()) throw new DesignError("not-a-file", path);
+  // O_NOFOLLOW and the checks again on the open file: a link put in its place meanwhile is not followed. On Windows the
+  // two flags are undefined (0): there only the realpath check above holds.
+  let fd: number;
+  try {
+    fd = openSync(real, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch {
+    throw new DesignError("unsafe-path", path);
+  }
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw new DesignError("not-a-file", path);
+    if (stat.size > MAX_HTML_BYTES) throw new DesignError("too-large", path);
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * F121-07: the Stitch screens of `list_screens` not yet in the Design Studio: neither stored (a revision's stitchScreen)
+ * nor discarded, without repeats, in Stitch's order.
+ */
+export function importable(design: Design, screens: { id: string; title: string }[]): { id: string; title: string }[] {
+  const known = new Set([...(design.ignored ?? []), ...Object.values(design.screens).flatMap((s) => s.revisions.flatMap((r) => (r.stitchScreen ? [r.stitchScreen] : [])))]);
+  const found: { id: string; title: string }[] = [];
+  for (const s of screens) {
+    if (known.has(s.id)) continue;
+    known.add(s.id);
+    found.push(s);
+  }
+  return found;
+}
+
+/** F121-07: the id of a screen stored off plan, from its Stitch title as for routes, not one already taken. */
+export function offPlanId(title: string, taken: Set<string>): string {
+  const base = routeId(title);
+  let id = base;
+  for (let k = 2; taken.has(id); k++) id = `${base.slice(0, 60).replace(/-+$/, "")}-${k}`;
+  return id;
+}
+
+/** F121-07: the Stitch screens the user discarded, added to `ignored`. */
+export function ignoreStitch(root: string, project: string, ids: string[]): Design {
+  const design = existing(root, project);
+  design.ignored = [...new Set([...(design.ignored ?? []), ...ids])];
+  writeDesign(root, project, design);
+  return design;
+}
+
+/** The planned screens still without a revision: the ids store suggests when it refuses one off the list. */
+export const plannedToDo = (design: Design) => (design.planned ?? []).filter((p) => !design.screens[p.id]?.revisions.length).map((p) => p.id);
 
 /**
  * Step 4 and 6: a new revision, never overwriting one. The earlier revisions still «generated» or «in_review» become
  * «superseded»; an approved one stays approved until another is approved (F108-UX-04).
  */
-export function storeRevision(root: string, project: string, input: RevisionInput): { design: Design; n: number } {
+export function storeRevision(root: string, project: string, input: RevisionInput): { design: Design; n: number; bytes: number; sha256: string } {
   const design = existing(root, project);
   if (input.source === "stitch" && design.stitch === false) throw new DesignError("without-stitch", project);
   if (input.source === "stitch" && !noticeAccepted(design)) throw new DesignError("no-notice", project);
-  if (Buffer.byteLength(input.html) > MAX_HTML_BYTES) throw new DesignError("too-large", `${input.screen}.html`);
+  if (input.html !== undefined && input.path !== undefined) throw new DesignError("path-and-html");
   const key = slug(input.screen);
-  const screen: Screen = design.screens[key] ?? { name: input.name?.trim() || key, device: input.device ?? "desktop", revisions: [] };
+  // F121-05: with a list from the plan, an id off it needs a reason, unless the screen was already stored with one.
+  const planned = design.planned?.find((p) => p.id === key);
+  const reason = input.extra?.trim().slice(0, 500);
+  if (design.planned && !planned && !reason && !design.screens[key]?.extra) throw new DesignError("off-plan", key, plannedToDo(design));
+  const content = input.path !== undefined ? readHtmlFile(root, input.path) : Buffer.from(input.html ?? "");
+  if (content.length > MAX_HTML_BYTES) throw new DesignError("too-large", `${input.screen}.html`);
+  const screen: Screen = design.screens[key] ?? { name: input.name?.trim() || planned?.description.slice(0, 120).trim() || key, device: input.device ?? planned?.device ?? "desktop", revisions: [] };
   if (design.screens[key] && input.device && input.device !== screen.device) throw new DesignError("screen-mismatch", key);
   if (input.name?.trim()) screen.name = input.name.trim();
+  // A screen that entered the plan loses its reason; one off the plan keeps the last reason given.
+  if (planned) delete screen.extra;
+  else if (reason) screen.extra = reason;
   const n = screen.revisions.length + 1;
   const dir = folder(root, "design", slug(project), "screens", key);
   // «wx»: if the file is there (a design.json out of step with the files), the revision is refused, never overwritten.
@@ -217,7 +454,7 @@ export function storeRevision(root: string, project: string, input: RevisionInpu
     throw error;
   }
   try {
-    writeSync(fd, input.html);
+    writeSync(fd, content);
   } finally {
     closeSync(fd);
   }
@@ -225,7 +462,7 @@ export function storeRevision(root: string, project: string, input: RevisionInpu
   screen.revisions.push({ n, createdAt: now(), source: input.source, ...(input.stitchScreen ? { stitchScreen: input.stitchScreen } : {}), state: "generated" });
   design.screens[key] = screen;
   writeDesign(root, project, design);
-  return { design, n };
+  return { design, n, bytes: content.length, sha256: createHash("sha256").update(content).digest("hex") };
 }
 
 function lastRevision(design: Design, screen: string) {
@@ -260,10 +497,11 @@ export function decideReview(root: string, project: string, screen: string, n: n
   return design;
 }
 
-/** The approved revision of each screen; the screens without one are listed in `missing`. */
+/** The approved revision of each screen; the screens without one, and the planned ones never stored, are in `missing`. */
 export function approvedRevisions(design: Design): { revisions: Record<string, number>; missing: string[] } {
   const revisions: Record<string, number> = {};
-  const missing: string[] = [];
+  // F121 (user's decision on the spec): a planned screen never generated blocks the authorisation too.
+  const missing: string[] = (design.planned ?? []).filter((p) => !design.screens[p.id]).map((p) => p.id);
   for (const [key, screen] of Object.entries(design.screens)) {
     const approved = screen.revisions.find((r) => r.state === "approved");
     if (approved) revisions[key] = approved.n;

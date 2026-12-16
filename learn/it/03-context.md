@@ -29,6 +29,8 @@ Le regole comuni si ripetevano identiche per ogni agente dello stesso reparto. D
 
 Una cosa che sembrava un risparmio e non lo era: in F12 l'opzione `--agents` limita gli agenti offerti dal server, ma in Claude Code i prompt dei server non entrano nel contesto finché non li usi, quindi il vantaggio è un menu più corto, non meno token.
 
+A volte il risparmio migliore è un contenuto che non entra. Dalla fase F121 lo Studio Design archivia una schermata da un file: il modello scarica l'HTML da Stitch e passa solo il percorso, così decine di kilobyte di markup non attraversano il contesto. La risposta dà la dimensione e un'impronta del file, che bastano per controllarlo: vedi [packages/mcp/src/design.ts](../../packages/mcp/src/design.ts).
+
 Anche il modo di lavorare su questo repository tiene a bada il contesto: in [AGENTS.md](../../AGENTS.md), sezione «Efficienza», ci sono una sessione per fase, letture mirate invece di file interi e uno strumento locale, tokensave, che restituisce solo il codice che serve.
 
 ## Prova

@@ -9,6 +9,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { cellsOf } from "./cases.ts";
 import { loadCatalog } from "./catalog.ts";
+import { approvedRevisions, listDesigns } from "./design.ts";
 import { ASSIGNEE, assignees, blockingDependencies, CHECK_OUTCOME, COLUMNS, doneEntry, hasEvidence, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readAllPhases, readiness, readInside, section, supersededBy, taskState, type PlanPhase, type TaskState } from "./project.ts";
 import { T } from "./texts/index.ts";
 
@@ -467,11 +468,32 @@ function checkAudit(root: string, issues: Issue[]) {
   }
 }
 
-/** Checks plan/ and audit/ of `root` (the project folder, already resolved with realpath). */
+/**
+ * F121-09: the Design Studio's screens against the plan, only warnings (work in progress, not errors). A folder of
+ * design/ without a valid design.json is not reported: it may be the project's own, and the panel shows the broken ones.
+ */
+function checkDesign(root: string, issues: Issue[]) {
+  for (const view of listDesigns(root)) {
+    if (!("design" in view)) continue;
+    const { design } = view;
+    const warn = (message: string) => issues.push({ file: `design/${view.id}/design.json`, message, kind: "warning" });
+    const screens = Object.entries(design.screens);
+    if (design.planned) {
+      const planned = new Set(design.planned.map((p) => p.id));
+      for (const [key, screen] of screens) if (!planned.has(key) && !screen.extra) warn(T.check.designOffPlan(key));
+      for (const p of design.planned) if (!design.screens[p.id]?.revisions.length) warn(T.check.designNoRevision(p.id, p.route));
+    }
+    // The planned screens never stored are already reported above.
+    if (design.implementation) for (const key of approvedRevisions(design).missing) if (design.screens[key]) warn(T.check.designNotApproved(key));
+  }
+}
+
+/** Checks plan/, audit/ and design/ of `root` (the project folder, already resolved with realpath). */
 export function checkProject(root: string): Issue[] {
   const issues: Issue[] = [];
   checkPlan(root, issues);
   checkAudit(root, issues);
+  checkDesign(root, issues);
   return issues;
 }
 

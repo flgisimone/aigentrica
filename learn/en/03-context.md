@@ -29,6 +29,8 @@ The common rules were repeated identically for every agent of the same departmen
 
 Something that looked like a saving and was not: in F12 the `--agents` option limits the agents the server offers, but in Claude Code server prompts do not enter the context until you use them, so the benefit is a shorter menu, not fewer tokens.
 
+Sometimes the best saving is content that never enters. Since phase F121 the Design Studio stores a screen from a file: the model downloads the HTML from Stitch and passes only its path, so tens of kilobytes of markup do not go through the context. The answer gives the size and a fingerprint of the file, which is enough to check it: see [packages/mcp/src/design.ts](../../packages/mcp/src/design.ts).
+
 The way of working on this repository keeps the context in check too: in [AGENTS.md](../../AGENTS.md), section «Efficienza» (efficiency), there are one session per phase, targeted reads instead of whole files and a local tool, tokensave, that returns only the code needed.
 
 ## Try it

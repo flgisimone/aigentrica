@@ -25,31 +25,6 @@
     "checked": "2026-11-19"
   },
   {
-    "id": "eur-lex",
-    "name": "EUR-Lex (European Accessibility Act)",
-    "level": 1,
-    "url": "https://eur-lex.europa.eu/",
-    "domains": [
-      "eur-lex.europa.eu"
-    ],
-    "update": "page",
-    "access": "free",
-    "checked": "2026-11-19"
-  },
-  {
-    "id": "normattiva",
-    "name": "Normattiva (Legge Stanca, D.lgs. 82/2022)",
-    "nameEn": "Normattiva (Stanca Law, Legislative Decree 82/2022)",
-    "level": 1,
-    "url": "https://www.normattiva.it/",
-    "domains": [
-      "normattiva.it"
-    ],
-    "update": "page",
-    "access": "free",
-    "checked": "2026-11-19"
-  },
-  {
     "id": "agid",
     "name": "AgID, Agenzia per l'Italia digitale",
     "nameEn": "AgID, Agency for Digital Italy",
@@ -69,18 +44,6 @@
     "url": "https://designers.italia.it/",
     "domains": [
       "italia.it"
-    ],
-    "update": "page",
-    "access": "free",
-    "checked": "2026-11-19"
-  },
-  {
-    "id": "mdn",
-    "name": "MDN Web Docs",
-    "level": 2,
-    "url": "https://developer.mozilla.org/",
-    "domains": [
-      "mozilla.org"
     ],
     "update": "page",
     "access": "free",
@@ -148,19 +111,6 @@
     ],
     "update": "rss",
     "feed": "https://webaim.org/blog/feed",
-    "access": "free",
-    "checked": "2026-11-19"
-  },
-  {
-    "id": "web-dev",
-    "name": "web.dev",
-    "level": 3,
-    "url": "https://web.dev/",
-    "domains": [
-      "web.dev"
-    ],
-    "update": "rss",
-    "feed": "https://web.dev/static/blog/feed.xml",
     "access": "free",
     "checked": "2026-11-19"
   },

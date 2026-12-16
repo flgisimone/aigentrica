@@ -64,32 +64,6 @@
     "checked": "2026-11-19"
   },
   {
-    "id": "normattiva",
-    "name": "Normattiva (Codice del consumo)",
-    "nameEn": "Normattiva (Italian Consumer Code)",
-    "level": 1,
-    "url": "https://www.normattiva.it/",
-    "domains": [
-      "normattiva.it"
-    ],
-    "update": "page",
-    "access": "free",
-    "checked": "2026-11-19"
-  },
-  {
-    "id": "eur-lex",
-    "name": "EUR-Lex (diritto dei consumatori dell'Unione)",
-    "nameEn": "EUR-Lex (EU consumer law)",
-    "level": 1,
-    "url": "https://eur-lex.europa.eu/",
-    "domains": [
-      "eur-lex.europa.eu"
-    ],
-    "update": "page",
-    "access": "free",
-    "checked": "2026-11-19"
-  },
-  {
     "id": "agcm",
     "name": "Autorità garante della concorrenza e del mercato (AGCM)",
     "nameEn": "Italian Competition Authority (AGCM)",

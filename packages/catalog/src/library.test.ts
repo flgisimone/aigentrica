@@ -33,6 +33,7 @@ const CARD = [
 test("the libraries of the five departments: valid cards, level 1 or 2 sources, existing roles with one of the owner", () => {
   const dir = findAgentsDir(import.meta.dirname); // not from the current folder (#73)
   const catalog = loadCatalog(dir);
+  const all = DEPARTMENTS.flatMap((d) => loadSources(dir, d)); // a card may cite another department's source (F125-04)
   for (const department of catalog) {
     const info = DEPARTMENTS.find((d) => d.code === department.code)!;
     const sources = loadSources(dir, info);
@@ -43,7 +44,7 @@ test("the libraries of the five departments: valid cards, level 1 or 2 sources, 
       assert.equal(card.department, department.code, card.path);
       assert.ok(card.roles.every((r) => ids.has(r)), card.path);
       assert.ok(card.roles.some((r) => r.startsWith(`${department.code}-`)), card.path);
-      assert.ok(sources.some((s) => s.id === card.source.id && (s.level === 1 || s.level === 2)), card.path);
+      assert.ok(all.some((s) => s.id === card.source.id && (s.level === 1 || s.level === 2)), card.path);
     }
   }
 });
@@ -208,5 +209,9 @@ test("loadCatalog (F125): roles that do not exist and card ids repeated across d
       writeFileSync(join(library, "04-owasp-top-10-2025.md"), readFileSync(join(library, "01-mcp-2026-07-28.md"), "utf8"));
     },
     (agents) => assert.throws(() => loadCatalog(agents), /04-owasp-top-10-2025\.md: card id «owasp-top-10-2025» already used by agents\/ai_cybersecurity_agency/),
+  );
+  withCopy(
+    (agents) => edit(join(agents, "ai_software_agency", "sources.json"), '"id": "semver",', '"id": "nist-csf",'),
+    (agents) => assert.throws(() => loadCatalog(agents), /source id «nist-csf» already used by agents\/ai_cybersecurity_agency/),
   );
 });

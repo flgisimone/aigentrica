@@ -96,18 +96,23 @@ export function loadCatalog(agentsDir: string = findAgentsDir(), lang: Lang = "i
 
 /**
  * The library checks that need the whole catalogue (F125): the roles of cards and sources name existing agents, of any
- * department, and card ids are unique across departments, so a linked card is found by its id alone.
+ * department, and card and source ids are unique across departments, so a linked card is found by its id alone and a
+ * source has one owner.
  */
 function catalogRoleProblems(agentsDir: string, catalog: readonly Department[]): string[] {
   const agents = new Set(catalog.flatMap((d) => d.agents.map((a) => a.id)));
   const unknown = (roles: readonly string[]) => roles.filter((r) => !agents.has(r)).join(", ");
   const problems: string[] = [];
   const cards = new Map<string, string>();
+  const sources = new Map<string, string>();
   for (const d of catalog) {
     const info = DEPARTMENTS.find((i) => i.code === d.code)!;
     for (const source of loadSources(agentsDir, info)) {
       const missing = unknown(source.roles ?? []);
       if (missing) problems.push(`agents/${info.folder}/${SOURCES}: source ${source.id}: roles that do not exist: ${missing}`);
+      const owner = sources.get(source.id);
+      if (owner) problems.push(`agents/${info.folder}/${SOURCES}: source id «${source.id}» already used by ${owner}`);
+      else sources.set(source.id, `agents/${info.folder}/${SOURCES}`);
     }
     for (const card of d.library) {
       const missing = unknown(card.roles);
@@ -217,8 +222,9 @@ export function loadSources(agentsDir: string, info: DepartmentInfo): Source[] {
 function loadLibrary(agentsDir: string, base: string, info: DepartmentInfo, lang: Lang): Card[] {
   const dir = join(agentsDir, base, LIBRARY);
   if (!existsSync(dir)) return [];
-  // One sources.json per department, at the department root: sources do not change with the language.
-  const sources = loadSources(agentsDir, info);
+  // One sources.json per department, at the department root: sources do not change with the language. A card may cite
+  // the source of another department, its only owner (F125-04): source ids are unique across the catalogue.
+  const sources = DEPARTMENTS.flatMap((d) => loadSources(agentsDir, d));
   const files = readdirSync(dir).filter((file) => file.endsWith(".md")).sort();
   const cards = files.map((file) => parseCard(readFileSync(join(dir, file), "utf8"), file, `agents/${base}/${LIBRARY}/${file}`, sources, info.code, lang));
   cards.forEach((card, index) => {

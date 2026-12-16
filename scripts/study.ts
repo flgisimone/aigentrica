@@ -85,6 +85,7 @@ if (!isDate(today)) {
 const dir = findAgentsDir();
 const catalog = loadCatalog(dir, "en");
 const bodies: { code: string; body: string }[] = [];
+const cards = catalog.flatMap((d) => d.library);
 for (const info of DEPARTMENTS) {
   const department = catalog.find((d) => d.code === info.code)!;
   const sources = loadSources(dir, info).filter((s) => s.update !== "page");
@@ -96,7 +97,7 @@ for (const info of DEPARTMENTS) {
       continue;
     }
     try {
-      const since = sinceFor(source, department.library);
+      const since = sinceFor(source, cards); // the cards of every department that cite it (F125-04)
       const items = newItems(await readWithRetry(source), since);
       if (items.length > 0) finding.news.push({ source, since, items });
     } catch (error) {

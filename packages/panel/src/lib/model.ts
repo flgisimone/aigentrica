@@ -13,7 +13,8 @@ export type { HistoryQuestion };
 
 /** GET /api/state, as panel.ts writes it. */
 export interface PanelState {
-  project: Project & { problems: string[]; contradictions: string[] };
+  /** `root` (F128-02): the folder the server serves, the only folder of the resume links (SEC-127-05). */
+  project: Project & { root: string; problems: string[]; contradictions: string[] };
   questions: Question[];
   /** F81-01: the questions of this session already answered, the most recent first (at most 100). */
   answered: AnsweredQuestion[];

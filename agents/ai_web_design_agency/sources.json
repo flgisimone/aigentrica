@@ -10,7 +10,19 @@
     "update": "rss",
     "feed": "https://www.w3.org/WAI/feed.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-08",
+      "AIWDA-01",
+      "AIWDA-03",
+      "AIWDA-04",
+      "AIWDA-05",
+      "AIWDA-06",
+      "AIWDA-07",
+      "AIWDA-09",
+      "AIWDA-10",
+      "AISA-05"
+    ]
   },
   {
     "id": "etsi-en-301-549",
@@ -22,7 +34,11 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-08",
+      "AIWDA-01"
+    ]
   },
   {
     "id": "agid",
@@ -35,7 +51,11 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-08",
+      "AIWDA-01"
+    ]
   },
   {
     "id": "designers-italia",
@@ -43,11 +63,17 @@
     "level": 2,
     "url": "https://designers.italia.it/",
     "domains": [
-      "italia.it"
+      "designers.italia.it"
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-03",
+      "AIWDA-04",
+      "AIWDA-06",
+      "AIWDA-10"
+    ]
   },
   {
     "id": "material-design",
@@ -60,7 +86,13 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-03",
+      "AIWDA-05",
+      "AIWDA-06",
+      "AIWDA-10"
+    ]
   },
   {
     "id": "apple-hig",
@@ -69,11 +101,15 @@
     "level": 2,
     "url": "https://developer.apple.com/design/human-interface-guidelines/",
     "domains": [
-      "apple.com"
+      "developer.apple.com"
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-03",
+      "AIWDA-05"
+    ]
   },
   {
     "id": "google-stitch",
@@ -86,7 +122,10 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-12-09"
+    "checked": "2026-12-09",
+    "roles": [
+      "AIWDA-05"
+    ]
   },
   {
     "id": "nngroup",
@@ -99,7 +138,14 @@
     "update": "rss",
     "feed": "https://www.nngroup.com/feed/rss/",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-01",
+      "AIWDA-02",
+      "AIWDA-03",
+      "AIWDA-04",
+      "AIWDA-09"
+    ]
   },
   {
     "id": "webaim",
@@ -112,7 +158,10 @@
     "update": "rss",
     "feed": "https://webaim.org/blog/feed",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-08"
+    ]
   },
   {
     "id": "govuk-design-system",
@@ -120,11 +169,15 @@
     "level": 3,
     "url": "https://design-system.service.gov.uk/",
     "domains": [
-      "service.gov.uk"
+      "design-system.service.gov.uk"
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-03",
+      "AIWDA-09"
+    ]
   },
   {
     "id": "baymard",
@@ -136,6 +189,287 @@
     ],
     "update": "page",
     "access": "paid",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AIWDA-03",
+      "AIWDA-09"
+    ]
+  },
+  {
+    "id": "baseline",
+    "name": "Baseline e web-features",
+    "nameEn": "Baseline and web-features",
+    "level": 2,
+    "url": "https://web.dev/baseline",
+    "domains": [
+      "web.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/web-platform-dx/web-features/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-05",
+      "AISA-05"
+    ]
+  },
+  {
+    "id": "govuk-service-manual",
+    "name": "GOV.UK Service Manual, ricerca con gli utenti",
+    "nameEn": "GOV.UK Service Manual, user research",
+    "level": 3,
+    "url": "https://www.gov.uk/service-manual/user-research",
+    "domains": [
+      "www.gov.uk"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-02"
+    ]
+  },
+  {
+    "id": "iso-9241-210",
+    "name": "ISO 9241-210, progettazione centrata sull'utente",
+    "nameEn": "ISO 9241-210, human-centred design",
+    "level": "cited",
+    "url": "https://www.iso.org/standard/77520.html",
+    "domains": [
+      "iso.org"
+    ],
+    "update": "page",
+    "access": "paid",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-02"
+    ]
+  },
+  {
+    "id": "iso-9241-11",
+    "name": "ISO 9241-11, usabilità",
+    "nameEn": "ISO 9241-11, usability",
+    "level": "cited",
+    "url": "https://www.iso.org/standard/63500.html",
+    "domains": [
+      "iso.org"
+    ],
+    "update": "page",
+    "access": "paid",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-09"
+    ]
+  },
+  {
+    "id": "schema-org",
+    "name": "schema.org",
+    "level": 1,
+    "url": "https://schema.org/",
+    "domains": [
+      "schema.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/schemaorg/schemaorg/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-04",
+      "AISA-05"
+    ]
+  },
+  {
+    "id": "google-search-central",
+    "name": "Google Search Central, blog",
+    "level": 2,
+    "url": "https://developers.google.com/search/blog",
+    "domains": [
+      "developers.google.com"
+    ],
+    "update": "rss",
+    "feed": "https://developers.google.com/static/search/blog/feed.xml",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-04",
+      "AIBPD-08",
+      "AISA-05"
+    ]
+  },
+  {
+    "id": "figma-release-notes",
+    "name": "Figma, note di rilascio",
+    "nameEn": "Figma, release notes",
+    "level": 2,
+    "url": "https://www.figma.com/release-notes/",
+    "domains": [
+      "www.figma.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-05"
+    ]
+  },
+  {
+    "id": "design-tokens",
+    "name": "Design Tokens Community Group, formato",
+    "nameEn": "Design Tokens Community Group, format",
+    "level": 1,
+    "url": "https://www.designtokens.org/",
+    "domains": [
+      "designtokens.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-06"
+    ]
+  },
+  {
+    "id": "storybook",
+    "name": "Storybook, release",
+    "nameEn": "Storybook, releases",
+    "level": 2,
+    "url": "https://storybook.js.org/docs",
+    "domains": [
+      "storybook.js.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/storybookjs/storybook/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-06",
+      "AISA-05",
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "style-dictionary",
+    "name": "Style Dictionary, release",
+    "nameEn": "Style Dictionary, releases",
+    "level": 2,
+    "url": "https://styledictionary.com/",
+    "domains": [
+      "styledictionary.com",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/style-dictionary/style-dictionary/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-06"
+    ]
+  },
+  {
+    "id": "colorbrewer",
+    "name": "ColorBrewer",
+    "level": 3,
+    "url": "https://colorbrewer2.org/",
+    "domains": [
+      "colorbrewer2.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-07"
+    ]
+  },
+  {
+    "id": "axe-core",
+    "name": "axe-core, release",
+    "nameEn": "axe-core, releases",
+    "level": 2,
+    "url": "https://github.com/dequelabs/axe-core",
+    "domains": [
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/dequelabs/axe-core/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-08",
+      "AISA-08"
+    ]
+  },
+  {
+    "id": "nvda",
+    "name": "NVDA, release",
+    "nameEn": "NVDA, releases",
+    "level": 2,
+    "url": "https://www.nvaccess.org/",
+    "domains": [
+      "nvaccess.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/nvaccess/nvda/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-08"
+    ]
+  },
+  {
+    "id": "voiceover",
+    "name": "VoiceOver, guida per Mac",
+    "nameEn": "VoiceOver, Mac user guide",
+    "level": 2,
+    "url": "https://support.apple.com/guide/voiceover/welcome/mac",
+    "domains": [
+      "support.apple.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-08"
+    ]
+  },
+  {
+    "id": "govuk-style-guide",
+    "name": "GOV.UK, guida di stile",
+    "nameEn": "GOV.UK style guide",
+    "level": 3,
+    "url": "https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/style-guides/",
+    "domains": [
+      "guidance.publishing.service.gov.uk"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-10"
+    ]
+  },
+  {
+    "id": "microsoft-style-guide",
+    "name": "Microsoft Writing Style Guide",
+    "level": 3,
+    "url": "https://learn.microsoft.com/en-us/style-guide/welcome/",
+    "domains": [
+      "learn.microsoft.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AIWDA-10"
+    ]
   }
 ]

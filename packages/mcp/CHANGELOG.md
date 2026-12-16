@@ -2,6 +2,17 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.5.0 — 2026-12-16
+
+### Added
+- Library cards from other departments: a card's roles may name agents of any department, who receive it as «linked», with the owner department in brackets; `library` reads it with their id. F125.
+- `library` without `cards` (tool and command) lists all the cards the agent can read, its role's marked *. F125.
+- 191 library sources (there were 77), each with the roles that follow it: every one of the 56 agents has at least one source of its own or linked. Sources stay out of the model's text. F125.
+
+### Changed
+- The agent text lists only the cards of the agent's role, its department's and the linked ones, followed by «N other cards»; the reference for the department's next agents gives the ids of their role's cards. The index stays within 3 KB for every role, the agent text within 11 KB. F125.
+- A card may cite the source of another department: a source has one owner, and source ids are unique across the catalogue. F125.
+
 ## 2.4.0 — 2026-12-16
 
 ### Added

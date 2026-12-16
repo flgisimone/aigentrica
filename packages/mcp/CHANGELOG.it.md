@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.5.0 — 2026-12-16
+
+### Nuovo
+- Schede della biblioteca di altri reparti: i ruoli di una scheda possono nominare agenti di qualsiasi reparto, che la ricevono come «collegata», con il reparto titolare fra parentesi; `library` la legge con il loro id. F125.
+- `library` senza `cards` (strumento e comando) elenca tutte le schede che l'agente può leggere, con * su quelle del suo ruolo. F125.
+- 191 fonti della biblioteca (erano 77), ognuna con i ruoli che la seguono: ciascuno dei 56 agenti ha almeno una fonte propria o collegata. Le fonti restano fuori dal testo per il modello. F125.
+
+### Cambiato
+- Il testo dell'agente elenca solo le schede del suo ruolo, del reparto e collegate, seguite da «N altre schede»; il riferimento per gli agenti successivi del reparto dà gli id delle schede del loro ruolo. L'indice resta entro 3 KB per ogni ruolo, il testo dell'agente entro 11 KB. F125.
+- Una scheda può citare la fonte di un altro reparto: una fonte ha un solo titolare e gli id delle fonti sono unici in tutto il catalogo. F125.
+
 ## 2.4.0 — 2026-12-16
 
 ### Nuovo

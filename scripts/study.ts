@@ -24,7 +24,9 @@ const deadline = Date.now() + RUN_LIMIT_MS;
 
 /** Downloads a feed: only https, answer 200 within the timeout and the limit; every redirect stays in the source's domains. */
 async function download(source: Source): Promise<string> {
-  let url = source.feed!;
+  // ponytail: the 10 latest GitHub releases, not the API's 30, which with their assets outgrow MAX_BYTES (opentofu:
+  // 10.3 MB for 30, 3.4 MB for 10, 2026-12-16). A source with more than 10 releases a week would lose the oldest.
+  let url = source.update === "github" ? `${source.feed}?per_page=10` : source.feed!;
   let response: Response;
   for (let hops = 0; ; hops++) {
     response = await fetch(url, {

@@ -2,6 +2,11 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.5.1 — 2026-12-16
+
+### Fixed
+- `learn/phases.md` lists phase F123, the study of the role library, with the context lesson. F125.
+
 ## 2.5.0 — 2026-12-16
 
 ### Added

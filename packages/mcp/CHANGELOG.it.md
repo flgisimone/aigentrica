@@ -2,6 +2,11 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.5.1 — 2026-12-16
+
+### Corretto
+- `learn/phases.md` elenca la fase F123, lo studio della biblioteca per ruolo, con la lezione sul contesto. F125.
+
 ## 2.5.0 — 2026-12-16
 
 ### Nuovo

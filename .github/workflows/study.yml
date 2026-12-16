@@ -1,6 +1,7 @@
-# Library news detector (F25-09): once a week it runs npm run study and updates a single issue, «Library news to
-# study», with news from the allowed sources, cards to recheck and sources not read. No model, no secret beyond the
-# workflow token; the cards are then written in a study session, with a PR (LIBRARY.md). The text of the feeds is
+# Library news detector (F25-09): once a week it runs npm run study and updates one issue per department (F125),
+# «Library news to study — <acronym>», with news from the allowed sources and their roles, cards to recheck and sources
+# not read. No model, no secret beyond the workflow token, which the script sends only to api.github.com for the
+# release lists; the cards are then written in a study session, with a PR (LIBRARY.md). The text of the feeds is
 # data: the script cleans it and never runs it.
 name: Library news to study
 
@@ -37,18 +38,32 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # The token reads the GitHub release lists (60 requests an hour without it); study-lib.ts requestHeaders sends it
+      # only to https://api.github.com, also across redirects. The run stops reading after 8 minutes (RUN_LIMIT_MS).
       - name: Detector
-        run: node scripts/study.ts > "$RUNNER_TEMP/news.md"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/study.ts --out "$RUNNER_TEMP/study"
 
-      - name: Issue «Library news to study»
+      # One issue per department; the file names are the department acronyms written by the script.
+      - name: Issues «Library news to study — <acronym>»
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          number=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
+          for file in "$RUNNER_TEMP"/study/*.md; do
+            export ISSUE_TITLE="$TITLE — $(basename "$file" .md)"
+            number=$(gh issue list --state open --search "in:title \"$ISSUE_TITLE\"" --json number,title \
+              --jq "map(select(.title == env.ISSUE_TITLE)) | .[0].number // empty")
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --body-file "$file"
+            else
+              gh issue create --title "$ISSUE_TITLE" --body-file "$file"
+            fi
+          done
+          # The single issue used until F125: closed once, then nothing to find.
+          old=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title \
             --jq "map(select(.title == env.TITLE)) | .[0].number // empty")
-          if [ -n "$number" ]; then
-            gh issue edit "$number" --body-file "$RUNNER_TEMP/news.md"
-          else
-            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/news.md"
+          if [ -n "$old" ]; then
+            gh issue close "$old" --comment "Replaced by one issue per department, «$TITLE — <acronym>» (F125)."
           fi

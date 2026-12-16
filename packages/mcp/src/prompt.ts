@@ -4,7 +4,7 @@ import { isExpired, type Agent, type Card, type Department, type Section } from 
 import { T } from "./texts/index.ts";
 
 /** Server version, equal to the one in package.json (prompt.test.ts checks it). */
-export const VERSION = "2.4.0";
+export const VERSION = "2.5.0";
 
 /**
  * A department of the --agents team. It has no `director`: with a filtered department the director may be outside the
@@ -90,26 +90,55 @@ export function today(): string {
   return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 }
 
+/** The cards an agent can read (F125): its department's, then those of other departments linked to it. */
+function libraryOf(department: SquadDepartment): Card[] {
+  return [...department.library, ...department.linked];
+}
+
+/** An index line: id, owner department if linked, «*» if `mark`, title, version, verification date and expiry. */
+function indexLine(card: Card, department: SquadDepartment, date: string, mark = false): string {
+  // Short line (F25, 10 KB threshold, 11 KB since #147): the library tool gives the source.
+  const owner = card.department === department.code ? "" : ` (${card.department})`;
+  const expired = isExpired(card, date) ? T.prompt.libraryExpired : "";
+  return `- ${card.id}${owner}${mark ? " *" : ""}: ${card.title} (${card.version}, ${card.verified}${expired})`;
+}
+
 /**
- * The department library in the agent text (F25-03): how to use it and the card index (id, title, source, version,
- * date). Cards are read with the library tool; nothing if the department has no cards.
+ * The library in the agent text (F25-03; per role since F125): how to use it, the lines of the role's cards (its
+ * department's and the linked ones) and «N other cards», listed by the library tool without cards. Nothing if the
+ * department has no cards, own or linked.
  */
 export function libraryIndex({ department, agent }: Found, date: string): string[] {
-  if (department.library.length === 0) return [];
-  const lines = department.library.map((card) => {
-    // Short line (F25, 10 KB threshold, 11 KB since #147): the library tool gives the source. «*» marks the role's cards.
-    const mine = card.roles.includes(agent.id) ? " *" : "";
-    const expired = isExpired(card, date) ? T.prompt.libraryExpired : "";
-    return `- ${card.id}${mine}: ${card.title} (${card.version}, ${card.verified}${expired})`;
-  });
+  const all = libraryOf(department);
+  if (all.length === 0) return [];
+  const mine = all.filter((card) => card.roles.includes(agent.id));
+  const others = all.length - mine.length;
+  const lines = [...mine.map((card) => indexLine(card, department, date)), ...(others > 0 ? [T.prompt.libraryOthers(others, agent.id)] : [])];
   return [`## ${T.prompt.libraryHeading}`, T.prompt.libraryHelp(agent.id), lines.join("\n")];
 }
 
-/** The library of a department already sent (F41-04): only the role's cards, the index is the one received before. */
+/** The library of a department already sent (F41-04): only the ids of the role's cards. */
 function libraryKnown({ department, agent }: Found): string[] {
-  if (department.library.length === 0) return [];
-  const mine = department.library.filter((card) => card.roles.includes(agent.id)).map((card) => card.id);
+  const all = libraryOf(department);
+  if (all.length === 0) return [];
+  const mine = all.filter((card) => card.roles.includes(agent.id)).map((card) => card.id);
   return [`## ${T.prompt.libraryHeading}`, T.prompt.libraryKnown(agent.id, mine.join(", "))];
+}
+
+/**
+ * The library tool and command (F125): with card ids, those cards (the department's or linked); without, the index
+ * of all the cards the agent can read, the role's marked «*». An error is a text for the user.
+ */
+export function libraryRead({ department, agent }: Found, cards: readonly string[] | undefined, date: string): { text: string } | { error: string } {
+  const all = libraryOf(department);
+  if (all.length === 0) return { error: T.server.library.empty(department.code) };
+  if (!cards || cards.length === 0) {
+    const lines = all.map((card) => indexLine(card, department, date, card.roles.includes(agent.id)));
+    return { text: [`## ${T.prompt.libraryHeading}`, T.prompt.libraryAll(agent.id), lines.join("\n")].join("\n\n") };
+  }
+  const unknown = cards.filter((id) => !all.some((c) => c.id === id));
+  if (unknown.length > 0) return { error: T.server.library.unknown(department.code, unknown.join(", "), all.map((c) => c.id).join(", ")) };
+  return { text: [...new Set(cards)].map((id) => cardText(all.find((c) => c.id === id)!, date)).join("\n\n---\n\n") };
 }
 
 /** The text of a card for the library tool: title, source without URL, dates, roles and the two sections. */

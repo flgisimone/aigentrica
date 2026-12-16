@@ -32,7 +32,7 @@ import { canUseHistory, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { removePanelFile, writePanelFile } from "./panel-file.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
-import { agentList, agentSummary, agentText, cardText, codeName, findAgent, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
+import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
 import { claudeProjectDir, subagentRuns } from "./usage.ts";
 import { fetchLatest, installKind, isNewer, REGISTRY_URL, updateMessage } from "./update.ts";
@@ -489,21 +489,16 @@ server.registerTool(
     description: T.server.library.description,
     inputSchema: {
       id: AGENT_ID,
-      cards: z.array(CARD_ID).min(1).max(10).describe(T.server.library.cards),
+      cards: z.array(CARD_ID).min(1).max(10).optional().describe(T.server.library.cards),
     },
     annotations: READ_ONLY,
   },
   ({ id, cards: wanted }) => {
     const found = findAgent(catalog, id);
-    const fail = (text: string): ToolResult => ({ isError: true, content: [{ type: "text", text }] });
-    if (!found) return fail(T.server.agent.notFound);
-    const { library, code } = found.department;
-    if (library.length === 0) return fail(T.server.library.empty(code));
-    const unknown = wanted.filter((card) => !library.some((c) => c.id === card));
-    if (unknown.length > 0) return fail(T.server.library.unknown(code, unknown.join(", "), library.map((c) => c.id).join(", ")));
-    const date = today();
-    const cards = [...new Set(wanted)].map((card) => cardText(library.find((c) => c.id === card)!, date));
-    return remind({ content: [{ type: "text", text: cards.join("\n\n---\n\n") }] });
+    if (!found) return { isError: true, content: [{ type: "text", text: T.server.agent.notFound }] };
+    const read = libraryRead(found, wanted, today());
+    if ("error" in read) return { isError: true, content: [{ type: "text", text: read.error }] };
+    return remind({ content: [{ type: "text", text: read.text }] });
   },
 );
 

@@ -9,7 +9,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-03",
+      "AICA-01",
+      "AICA-02",
+      "AICA-11",
+      "AISA-09"
+    ]
   },
   {
     "id": "owasp-asvs",
@@ -24,7 +31,13 @@
     "update": "github",
     "feed": "https://api.github.com/repos/OWASP/ASVS/releases",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-03",
+      "AICA-02",
+      "AICA-10",
+      "AISA-09"
+    ]
   },
   {
     "id": "owasp-cheatsheets",
@@ -36,7 +49,16 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-03",
+      "AICA-02",
+      "AICA-05",
+      "AICA-06",
+      "AICA-11",
+      "AISA-04",
+      "AISA-09"
+    ]
   },
   {
     "id": "nist-csrc",
@@ -49,7 +71,13 @@
     "update": "rss",
     "feed": "https://csrc.nist.gov/CSRC/media/feeds/pubs/drafts-open-for-comment.xml",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-10",
+      "AICA-06",
+      "AICA-08",
+      "AIPCA-05"
+    ]
   },
   {
     "id": "nist-csf",
@@ -61,7 +89,12 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-01",
+      "AICA-02",
+      "AICA-10"
+    ]
   },
   {
     "id": "mitre-cwe",
@@ -73,7 +106,13 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-03",
+      "AICA-02",
+      "AICA-11",
+      "AISA-09"
+    ]
   },
   {
     "id": "mitre-attack",
@@ -81,11 +120,20 @@
     "level": 1,
     "url": "https://attack.mitre.org/",
     "domains": [
-      "mitre.org"
+      "mitre.org",
+      "api.github.com",
+      "github.com"
     ],
-    "update": "page",
+    "update": "github",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-07",
+      "AICA-02",
+      "AICA-08",
+      "AICA-11"
+    ],
+    "feed": "https://api.github.com/repos/mitre-attack/attack-stix-data/releases"
   },
   {
     "id": "cisa-kev",
@@ -97,7 +145,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-09",
+      "AICA-03",
+      "AICA-04",
+      "AICA-07",
+      "AICA-08"
+    ]
   },
   {
     "id": "nvd",
@@ -109,7 +164,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-09",
+      "AICA-03",
+      "AICA-04",
+      "AICA-07",
+      "AICA-08"
+    ]
   },
   {
     "id": "cve",
@@ -121,7 +183,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-09",
+      "AICA-03",
+      "AICA-04",
+      "AICA-07",
+      "AICA-08"
+    ]
   },
   {
     "id": "first-cvss",
@@ -133,7 +202,13 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-09",
+      "AICA-03",
+      "AICA-07",
+      "AICA-08"
+    ]
   },
   {
     "id": "first-epss",
@@ -145,7 +220,10 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-09"
+    ]
   },
   {
     "id": "enisa",
@@ -158,7 +236,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-01",
+      "AICA-08",
+      "AICA-10",
+      "AICA-12",
+      "AIPCA-05"
+    ]
   },
   {
     "id": "acn",
@@ -171,7 +256,14 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-01",
+      "AICA-08",
+      "AICA-10",
+      "AICA-12",
+      "AIPCA-09"
+    ]
   },
   {
     "id": "csirt-italia",
@@ -183,7 +275,11 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-08",
+      "AIPCA-09"
+    ]
   },
   {
     "id": "github-advisory",
@@ -195,7 +291,11 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-09",
+      "AISA-09"
+    ]
   },
   {
     "id": "slsa",
@@ -207,7 +307,11 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-09",
+      "AISA-10"
+    ]
   },
   {
     "id": "openssf",
@@ -220,7 +324,10 @@
     "update": "rss",
     "feed": "https://openssf.org/feed/",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-09"
+    ]
   },
   {
     "id": "iso-27001",
@@ -232,7 +339,12 @@
     ],
     "update": "page",
     "access": "paid",
-    "checked": "2026-11-22"
+    "checked": "2026-11-22",
+    "roles": [
+      "AICA-10",
+      "AICA-01",
+      "AIPCA-05"
+    ]
   },
   {
     "id": "cis-benchmarks",
@@ -244,6 +356,457 @@
     ],
     "update": "page",
     "access": "free",
-    "checked": "2026-11-19"
+    "checked": "2026-11-19",
+    "roles": [
+      "AICA-04",
+      "AICA-10"
+    ]
+  },
+  {
+    "id": "mitre-d3fend",
+    "name": "MITRE D3FEND",
+    "level": 1,
+    "url": "https://d3fend.mitre.org/",
+    "domains": [
+      "d3fend.mitre.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-02"
+    ]
+  },
+  {
+    "id": "threat-dragon",
+    "name": "OWASP Threat Dragon, release",
+    "nameEn": "OWASP Threat Dragon, releases",
+    "level": 2,
+    "url": "https://owasp.org/projects/threat-dragon",
+    "domains": [
+      "owasp.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/OWASP/threat-dragon/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-02",
+      "AISA-02"
+    ]
+  },
+  {
+    "id": "gitleaks",
+    "name": "Gitleaks, release",
+    "nameEn": "Gitleaks, releases",
+    "level": 2,
+    "url": "https://github.com/gitleaks/gitleaks",
+    "domains": [
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/gitleaks/gitleaks/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-03",
+      "AICA-06",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "aws-security-bulletins",
+    "name": "AWS, bollettini di sicurezza",
+    "nameEn": "AWS security bulletins",
+    "level": 2,
+    "url": "https://aws.amazon.com/security/security-bulletins/",
+    "domains": [
+      "aws.amazon.com"
+    ],
+    "update": "rss",
+    "feed": "https://aws.amazon.com/security/security-bulletins/rss/feed/",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-04"
+    ]
+  },
+  {
+    "id": "msrc",
+    "name": "Microsoft Security Response Center, aggiornamenti di sicurezza",
+    "nameEn": "Microsoft Security Response Center, security updates",
+    "level": 2,
+    "url": "https://msrc.microsoft.com/update-guide",
+    "domains": [
+      "msrc.microsoft.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-04"
+    ]
+  },
+  {
+    "id": "gcp-security-bulletins",
+    "name": "Google Cloud, bollettini di sicurezza",
+    "nameEn": "Google Cloud security bulletins",
+    "level": 2,
+    "url": "https://docs.cloud.google.com/support/bulletins",
+    "domains": [
+      "docs.cloud.google.com"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-04"
+    ]
+  },
+  {
+    "id": "mdn-observatory",
+    "name": "MDN HTTP Observatory",
+    "level": 2,
+    "url": "https://developer.mozilla.org/en-US/observatory",
+    "domains": [
+      "developer.mozilla.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-05",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "mozilla-ssl-config",
+    "name": "Mozilla SSL Configuration Generator",
+    "level": 2,
+    "url": "https://ssl-config.mozilla.org/",
+    "domains": [
+      "ssl-config.mozilla.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-05",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "oauth-2-1",
+    "name": "OAuth 2.1 (bozza IETF)",
+    "nameEn": "OAuth 2.1 (IETF draft)",
+    "level": 1,
+    "url": "https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/",
+    "domains": [
+      "datatracker.ietf.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-06",
+      "AISA-04"
+    ]
+  },
+  {
+    "id": "openid-specs",
+    "name": "Specifiche OpenID",
+    "nameEn": "OpenID specifications",
+    "level": 1,
+    "url": "https://openid.net/developers/specs/",
+    "domains": [
+      "openid.net"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-06",
+      "AISA-04"
+    ]
+  },
+  {
+    "id": "webauthn",
+    "name": "WebAuthn Level 3 (W3C)",
+    "level": 1,
+    "url": "https://www.w3.org/TR/webauthn-3/",
+    "domains": [
+      "w3.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-06",
+      "AISA-04"
+    ]
+  },
+  {
+    "id": "nist-sp-800-63",
+    "name": "NIST SP 800-63-4, identità digitale",
+    "nameEn": "NIST SP 800-63-4, digital identity",
+    "level": 1,
+    "url": "https://pages.nist.gov/800-63-4/",
+    "domains": [
+      "pages.nist.gov"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-06"
+    ]
+  },
+  {
+    "id": "sigma",
+    "name": "Regole Sigma, release",
+    "nameEn": "Sigma rules, releases",
+    "level": 2,
+    "url": "https://github.com/SigmaHQ/sigma",
+    "domains": [
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/SigmaHQ/sigma/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-07"
+    ]
+  },
+  {
+    "id": "cisa-advisories",
+    "name": "CISA, avvisi di sicurezza",
+    "nameEn": "CISA cybersecurity advisories",
+    "level": 1,
+    "url": "https://www.cisa.gov/news-events/cybersecurity-advisories",
+    "domains": [
+      "www.cisa.gov"
+    ],
+    "update": "rss",
+    "feed": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-08",
+      "AICA-09"
+    ]
+  },
+  {
+    "id": "osv",
+    "name": "OSV, vulnerabilità open source",
+    "nameEn": "OSV, open source vulnerabilities",
+    "level": 2,
+    "url": "https://osv.dev/",
+    "domains": [
+      "osv.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/google/osv.dev/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-09",
+      "AISA-09"
+    ]
+  },
+  {
+    "id": "cyclonedx",
+    "name": "CycloneDX, specifica",
+    "nameEn": "CycloneDX, specification",
+    "level": 1,
+    "url": "https://cyclonedx.org/specification/overview/",
+    "domains": [
+      "cyclonedx.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/CycloneDX/specification/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-09",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "spdx",
+    "name": "SPDX, specifica",
+    "nameEn": "SPDX, specification",
+    "level": 1,
+    "url": "https://spdx.dev/",
+    "domains": [
+      "spdx.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/spdx/spdx-spec/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-09",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "openssf-scorecard",
+    "name": "OpenSSF Scorecard, release",
+    "nameEn": "OpenSSF Scorecard, releases",
+    "level": 2,
+    "url": "https://scorecard.dev/",
+    "domains": [
+      "scorecard.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/ossf/scorecard/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-09",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "sigstore-cosign",
+    "name": "Sigstore cosign, release",
+    "nameEn": "Sigstore cosign, releases",
+    "level": 2,
+    "url": "https://docs.sigstore.dev/",
+    "domains": [
+      "docs.sigstore.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/sigstore/cosign/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-09",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "trivy",
+    "name": "Trivy, release",
+    "nameEn": "Trivy, releases",
+    "level": 2,
+    "url": "https://trivy.dev/",
+    "domains": [
+      "trivy.dev",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/aquasecurity/trivy/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-09",
+      "AICA-04",
+      "AISA-10"
+    ]
+  },
+  {
+    "id": "pip-audit",
+    "name": "pip-audit, release",
+    "nameEn": "pip-audit, releases",
+    "level": 2,
+    "url": "https://github.com/pypa/pip-audit",
+    "domains": [
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/pypa/pip-audit/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-09",
+      "AISA-04"
+    ]
+  },
+  {
+    "id": "cis-controls",
+    "name": "CIS Controls",
+    "level": 3,
+    "url": "https://www.cisecurity.org/controls",
+    "domains": [
+      "www.cisecurity.org"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-10"
+    ]
+  },
+  {
+    "id": "owasp-wstg",
+    "name": "OWASP Web Security Testing Guide",
+    "level": 1,
+    "url": "https://owasp.org/projects/web-security-testing-guide",
+    "domains": [
+      "owasp.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/OWASP/wstg/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-11",
+      "AISA-09"
+    ]
+  },
+  {
+    "id": "zap",
+    "name": "ZAP, release",
+    "nameEn": "ZAP, releases",
+    "level": 2,
+    "url": "https://www.zaproxy.org/",
+    "domains": [
+      "zaproxy.org",
+      "api.github.com",
+      "github.com"
+    ],
+    "update": "github",
+    "feed": "https://api.github.com/repos/zaproxy/zaproxy/releases",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-11"
+    ]
+  },
+  {
+    "id": "ncsc-uk",
+    "name": "NCSC UK, consigli per stare sicuri online",
+    "nameEn": "NCSC UK, top tips for staying secure online",
+    "level": 1,
+    "url": "https://www.ncsc.gov.uk/collection/top-tips-for-staying-secure-online",
+    "domains": [
+      "www.ncsc.gov.uk"
+    ],
+    "update": "page",
+    "access": "free",
+    "checked": "2026-12-16",
+    "roles": [
+      "AICA-12"
+    ]
   }
 ]

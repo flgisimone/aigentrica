@@ -11,6 +11,7 @@ import {
   countVerdicts,
   EVAL_CASES,
   EvalError,
+  EXAMPLES_DIR,
   judgeOrchestration,
   judgeRun,
   loadCase,
@@ -121,6 +122,18 @@ test("threshold: Opus's best minus one, no false finding more than Opus's worst"
   assert.equal(threshold(reference, 4, 0)?.holds, false);
   assert.equal(threshold(reference, 6, 2)?.holds, false);
   assert.equal(threshold(undefined, 6, 0), undefined);
+  // F133: an Opus run without the AIgentrica text does not move the bar.
+  const without = { ...reference, runs: [...reference.runs, { arm: "without" as const, date: "d2", version: "v2", model: "opus", effort: null, found: 2, false: 3, extra: 0 }] };
+  assert.deepEqual(threshold(without, 5, 1), threshold(reference, 5, 1));
+  assert.equal(threshold({ ...reference, runs: without.runs.slice(2) }, 6, 0), undefined);
+});
+
+test("references.json (F133): a run's arm, date and version are optional and valid when present", () => {
+  const runs = Object.values(JSON.parse(readFileSync(join(EXAMPLES_DIR, "cases", "references.json"), "utf8")) as Record<string, { runs: Record<string, unknown>[] }>[]).flatMap((byAgent) => Object.values(byAgent).flatMap((r) => r.runs));
+  for (const run of runs) {
+    assert.ok(run.arm === undefined || run.arm === "with" || run.arm === "without", JSON.stringify(run));
+    for (const key of ["date", "version"]) assert.ok(run[key] === undefined || (typeof run[key] === "string" && run[key] !== ""), JSON.stringify(run));
+  }
 });
 
 test("start: a fresh copy outside the repository, without the card and without the model in the path", () => {
@@ -143,7 +156,14 @@ test("judge: the result in ~/.aigentrica/eval/, read back by readResults, with t
   assert.equal(result.holds, false);
   assert.deepEqual(result.reference, { opusFound: 6, opusFalse: 0, version: "0.19.0", date: "2026-11-27" });
   assert.equal(result.effort, null);
+  assert.equal(result.arm, "with");
   writeFileSync(join(home, ".aigentrica", "eval", "broken.json"), "{");
+  assert.deepEqual(readResults(home), [result]);
+  // F133: a result saved before F133 has no arm and reads as «with».
+  const { arm: _, ...old } = result;
+  writeFileSync(join(home, ".aigentrica", "eval", "old.json"), JSON.stringify({ ...old, date: "2026-11-30T10:00:00.000Z" }));
+  assert.equal(readResults(home)[1]?.arm, "with");
+  writeFileSync(join(home, ".aigentrica", "eval", "old.json"), JSON.stringify({ ...old, arm: "half" }));
   assert.deepEqual(readResults(home), [result]);
   assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), result);
   assert.deepEqual(readResults(tmp()), []);

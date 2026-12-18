@@ -13,6 +13,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
   AGENT_HEADING,
+  ARMS,
   EVAL_CASES,
   EXAMPLES_DIR,
   isCaseName,
@@ -21,6 +22,7 @@ import {
   ORCHESTRATION_CASE,
   sections,
   threshold,
+  type Arm,
   type CaseAgent,
   type CaseName,
   type Defect,
@@ -265,6 +267,8 @@ const ResultSchema = z.object({
   version: z.string(),
   case: z.string(),
   agent: z.string(),
+  /** F133: with or without the AIgentrica text; the results saved before F133 are «with». */
+  arm: z.enum(ARMS).default("with"),
   client: z.string().nullable(),
   model: z.string().nullable(),
   effort: z.string().nullable(),
@@ -305,12 +309,13 @@ export function judgeRun(c: EvalCase, agentId: string, report: string, verdicts:
 }
 
 /** The fields every result has: when, which version, what was measured and the run as declared. */
-function declaredRun(name: string, agent: string, who: Declared, now: Date) {
+function declaredRun(name: string, agent: string, who: Declared, now: Date, arm: Arm = "with") {
   return {
     date: now.toISOString(),
     version: VERSION,
     case: name,
     agent,
+    arm,
     client: declared(who.client),
     model: declared(who.model),
     effort: declared(who.effort),

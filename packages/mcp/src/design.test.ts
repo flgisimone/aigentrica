@@ -22,6 +22,7 @@ import {
   recordNotice,
   replaceSection,
   routeId,
+  routes,
   saveBrief,
   saveBriefSection,
   savePlanned,
@@ -167,7 +168,7 @@ test("the closed schema and the paths: unknown keys, symbolic links and missing 
 const plan = (root: string, project: string, ids: string[]) => {
   const file = join(root, "design", project, "design.json");
   const design = JSON.parse(readFileSync(file, "utf8"));
-  design.planned = ids.map((id) => ({ id, route: `/${id}`, phase: "F1", device: id.endsWith("-mobile") ? "mobile" : "desktop", description: "" }));
+  design.planned = ids.map((id) => ({ id, route: `/${id}`, phase: "F1", device: id.endsWith("-desktop") ? "desktop" : "mobile", description: "" }));
   writeFileSync(file, JSON.stringify(design));
 };
 
@@ -266,7 +267,7 @@ test("F121-03: ids from the routes, the plan's tables in file and row order, row
       "# F2", "", "## Schermate", "",
       "| Rotta | Dispositivo | Descrizione |", "|---|---|---|",
       "| `/checkout/pay` | | Pagamento con il gateway |",
-      "| /checkout/pay | Mobile | Pagamento, mobile |",
+      "| /checkout/pay | Desktop | Pagamento, desktop |",
       "| /checkout/done | desktop | Conferma |",
       "| checkout | desktop | senza barra |",
       "| /checkout/x | watch | dispositivo sconosciuto |",
@@ -282,13 +283,13 @@ test("F121-03: ids from the routes, the plan's tables in file and row order, row
   assert.deepEqual(
     found.planned!.map((p) => [p.id, p.route, p.device, p.phase]),
     [
-      ["checkout-pay", "/checkout/pay", "desktop", "F2"],
-      ["checkout-pay-mobile", "/checkout/pay", "mobile", "F2"],
+      ["checkout-pay", "/checkout/pay", "mobile", "F2"],
+      ["checkout-pay-desktop", "/checkout/pay", "desktop", "F2"],
       ["checkout-done", "/checkout/done", "desktop", "F2"],
-      ["home", "/", "desktop", "F10"],
-      ["sign-in", "/login", "desktop", "F10"],
-      ["orders", "/orders", "desktop", "F10"],
-      ["orders-id", "/orders/[id]", "desktop", "F10"],
+      ["home", "/", "mobile", "F10"],
+      ["sign-in", "/login", "mobile", "F10"],
+      ["orders", "/orders", "mobile", "F10"],
+      ["orders-id", "/orders/[id]", "mobile", "F10"],
     ],
   );
   assert.equal(found.planned![0]!.description, "Pagamento con il gateway");
@@ -309,7 +310,7 @@ test("F121-03: the list in design.json, what was added and removed; stored scree
   const root = fresh();
   saveBrief(root, "shop", "Shop", "brief");
   recordNotice(root, "shop", false);
-  const row = (id: string) => ({ id, route: `/${id}`, phase: "F1", device: "desktop" as const, description: `The ${id} page` });
+  const row = (id: string) => ({ id, route: `/${id}`, phase: "F1", device: "mobile" as const, description: `The ${id} page` });
   assert.deepEqual(savePlanned(root, "shop", [row("home"), row("cart")]).first, true);
   assert.equal(storeRevision(root, "shop", { screen: "cart", html: html("a"), source: "model" }).design.screens.cart!.name, "The cart page");
   const again = savePlanned(root, "shop", [row("home"), row("pay")]);
@@ -358,4 +359,40 @@ test("F121-07: import offers only the Stitch screens neither stored nor discarde
   assert.equal(offPlanId("Order summary", taken), "order-summary");
   assert.equal(offPlanId("Home", taken), "home-3");
   assert.equal(offPlanId("¿?", new Set()), "home");
+});
+
+test("F131-03: mobile first, a tablet or desktop version only after the mobile one of its route; routes() groups the versions", () => {
+  const root = fresh();
+  saveBrief(root, "shop", "Shop", "brief");
+  recordNotice(root, "shop", false);
+  const row = (id: string, route: string, device: "mobile" | "tablet" | "desktop") => ({ id, route, phase: "F1", device, description: "" });
+  savePlanned(root, "shop", [row("checkout-pay-desktop", "/checkout/pay", "desktop"), row("checkout-pay", "/checkout/pay", "mobile"), row("home", "/", "mobile")]);
+  try {
+    storeRevision(root, "shop", { screen: "checkout-pay-desktop", html: html("d"), source: "model" });
+    assert.fail("desktop before mobile");
+  } catch (error) {
+    assert.equal((error as DesignError).code, "mobile-first");
+    assert.equal((error as DesignError).detail, "/checkout/pay");
+    assert.deepEqual((error as DesignError).list, ["checkout-pay"]);
+  }
+  assert.equal(readdirSync(join(root, "design/shop")).includes("screens"), false);
+  storeRevision(root, "shop", { screen: "checkout-pay", html: html("m"), source: "model" });
+  assert.equal(storeRevision(root, "shop", { screen: "checkout-pay-desktop", html: html("d"), source: "model" }).design.screens["checkout-pay-desktop"]!.device, "desktop");
+  // Off the plan: without a route a tablet screen has no mobile to follow; with one, it joins the route's versions.
+  assert.equal(code(() => storeRevision(root, "shop", { screen: "promo-tablet", device: "tablet", html: html("t"), source: "model", extra: "campaign" })), "mobile-first");
+  assert.equal(code(() => storeRevision(root, "shop", { screen: "promo-tablet", device: "tablet", route: "/promo", html: html("t"), source: "model", extra: "campaign" })), "mobile-first");
+  assert.equal(storeRevision(root, "shop", { screen: "promo", route: "/promo", html: html("m"), source: "model", extra: "campaign" }).design.screens.promo!.route, "/promo");
+  storeRevision(root, "shop", { screen: "promo-tablet", device: "tablet", route: "/promo", html: html("t"), source: "model", extra: "campaign" });
+  storeRevision(root, "shop", { screen: "banner", html: html("b"), source: "model", extra: "test" });
+  // A planned screen ignores route.
+  assert.equal(readDesign(root, "shop")!.screens["checkout-pay"]!.route, undefined);
+  const design = readDesign(root, "shop")!;
+  assert.deepEqual(routes(design), [
+    { route: "/checkout/pay", planned: true, versions: [{ id: "checkout-pay", device: "mobile", toDo: false }, { id: "checkout-pay-desktop", device: "desktop", toDo: false }] },
+    { route: "/", planned: true, versions: [{ id: "home", device: "mobile", toDo: true }] },
+    { route: "/promo", planned: false, versions: [{ id: "promo", device: "mobile", toDo: false }, { id: "promo-tablet", device: "tablet", toDo: false }] },
+    { route: null, planned: false, versions: [{ id: "banner", device: "mobile", toDo: false }] },
+  ]);
+  const view = listDesigns(root)[0]!;
+  assert.ok("routes" in view && view.routes.length === 4);
 });

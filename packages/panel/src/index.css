@@ -82,6 +82,8 @@
   --warn: #fbbf24;
   /* The Design Studio (F118-07): 10.62:1 on --sidebar, 7.89:1 on --secondary; never alone, always with the cloud. */
   --studio: #f9a8d4;
+  /* The studio's canvas (F131-05): lower than --background, the frames stand out on it. */
+  --canvas: #0b0d14;
 
   --aibpd: #f5b544;
   --aica: #ff7a6b;
@@ -120,6 +122,7 @@
   --ok: #11703a;
   --warn: #985400;
   --studio: #a3195b;
+  --canvas: #e9e8f3;
 
   --aibpd: #985400;
   --aica: #c0341f;
@@ -165,6 +168,7 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-studio: var(--studio);
+  --color-canvas: var(--canvas);
   --color-dept: var(--dept);
   --color-aibpd: var(--aibpd);
   --color-aica: var(--aica);
@@ -379,4 +383,9 @@ a:is([data-slot="card"], [data-slot="metric"]):hover,
 }
 .base-ui-disable-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* The studio's canvas (F131-05): a dot every 16 px in --border at 40 %; size and position follow zoom and pan inline. */
+.studio-grid {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--border) 40%, transparent) 1px, transparent 1px);
 }

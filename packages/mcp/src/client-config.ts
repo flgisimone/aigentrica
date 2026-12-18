@@ -14,6 +14,8 @@ import { win32 } from "node:path";
 import { cmdLine, type RunResult, type Scope } from "./setup.ts";
 
 export const STITCH_URL = "https://stitch.googleapis.com/mcp";
+/** F131-04: ten minutes, the per-server `timeout` field of Claude Code (code.claude.com/docs/en/mcp, checked 2026-12-16). */
+export const STITCH_TIMEOUT_MS = 600_000;
 /** A key: printable ASCII without spaces, so no CR/LF or other header injection (SEC-CFG-03). */
 export const KEY = /^[\x21-\x7E]{10,512}$/;
 const PINNED = /^@aigentrica\/mcp@\d{1,6}\.\d{1,6}\.\d{1,6}$/;
@@ -140,7 +142,8 @@ export function clientWriter(run: Run) {
       once(async () => {
         if (typeof key !== "string" || !KEY.test(key)) return { ok: false, reason: "bad-key" };
         if (stitchScope(servers) !== null || Object.hasOwn(servers.user, "stitch")) return { ok: false, reason: "exists" };
-        const added = await addJson("stitch", { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": key } }, "user");
+        // F131-04: Claude Code waits 60 s per request on an HTTP server; a Stitch generation can last minutes (timeout in ms).
+        const added = await addJson("stitch", { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": key }, timeout: STITCH_TIMEOUT_MS }, "user");
         if (added.missing) return { ok: false, reason: "no-claude" };
         return added.status === 0 ? { ok: true, scope: "user" } : { ok: false, reason: "failed" };
       }),

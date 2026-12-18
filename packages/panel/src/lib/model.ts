@@ -28,6 +28,8 @@ export interface PanelState {
   history: HistoryState;
   /** F80-02: the last change in plan/ (ms); the Projects views read /api/plan again when it moves. */
   planAt: number;
+  /** F131-06: the last change in design/ (ms); the studio reads /api/design again when it moves. */
+  designAt: number;
   /** F122-08: the last earlier session's agents and answers while this session has loaded none; null otherwise. */
   previous: PreviousSession | null;
 }

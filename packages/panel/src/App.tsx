@@ -1,7 +1,7 @@
 // The panel page (F66, F76): shell, one view at a time from the address, the inspector, the attention Sheet, the palette
 // and the short notices. Language and theme are preferences of this browser (F76-13).
 import { CSPProvider } from "@base-ui/react/csp-provider";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { InspectorSheet } from "@/components/inspector";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
@@ -12,7 +12,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { t } from "@/lib/i18n";
 import { setPrefs, usePrefs } from "@/lib/prefs";
-import type { View } from "@/lib/route";
+import { href, type View } from "@/lib/route";
 import { Activity } from "@/views/activity";
 import { Agents } from "@/views/agents";
 import { Backlog } from "@/views/backlog";
@@ -28,7 +28,7 @@ import { Roadmap } from "@/views/roadmap";
 import { System } from "@/views/system";
 import { Usage } from "@/views/usage";
 
-const VIEW: Record<View, () => React.JSX.Element> = {
+const VIEW: Record<Exclude<View, "prototypes">, () => React.JSX.Element> = {
   overview: Overview,
   activity: Activity,
   agents: Agents,
@@ -39,15 +39,14 @@ const VIEW: Record<View, () => React.JSX.Element> = {
   backlog: Backlog,
   kanban: Kanban,
   findings: Findings,
-  prototypes: Prototypes,
   usage: Usage,
   quality: Quality,
   system: System,
 };
 
-function Main() {
+function Main({ view }: { view: Exclude<View, "prototypes"> }) {
   const { route, state } = usePanelContext();
-  const Current = VIEW[route.view];
+  const Current = VIEW[view];
   const first = useRef(true);
 
   // F46: the h1 of the new view takes the focus, except at the first load.
@@ -80,6 +79,24 @@ function Main() {
   );
 }
 
+/** F131-05: Prototypes is a full-screen studio outside the shell; «Back to the panel» returns to the last view seen. */
+function Page() {
+  const { route } = usePanelContext();
+  const [last, setLast] = useState("#/");
+  if (route.view === "prototypes") return <Prototypes back={last} />;
+  const here = href(route.view, route.sub, Object.fromEntries(route.params));
+  if (here !== last) setLast(here);
+  return (
+    <>
+      <a href="#content" data-slot="skip" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:p-2">
+        {t.skip}
+      </a>
+      <AppSidebar />
+      <Main view={route.view} />
+    </>
+  );
+}
+
 export function App() {
   const prefs = usePrefs();
   return (
@@ -89,11 +106,7 @@ export function App() {
         <TooltipProvider>
           {/* The key re-renders the page in the new language; the drafts of the forms live in PanelProvider and stay. */}
           <SidebarProvider key={prefs.lang} open={!prefs.collapsed} onOpenChange={(open) => setPrefs({ collapsed: !open })}>
-            <a href="#content" data-slot="skip" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:p-2">
-              {t.skip}
-            </a>
-            <AppSidebar />
-            <Main />
+            <Page />
             <AttentionSheet />
             <InspectorSheet />
             <PaletteHost />

@@ -27,7 +27,7 @@ import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, mi
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { authorise, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
+import { authorise, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
 import { canUseHistory, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { removePanelFile, writePanelFile } from "./panel-file.ts";
@@ -711,6 +711,7 @@ function registerDesign(panel: Panel, wait: number) {
         html: z.string().max(MAX_HTML_BYTES).optional().describe(d.html),
         path: z.string().min(1).max(1000).optional().describe(d.path),
         extra: z.string().max(500).optional().describe(d.extra),
+        route: z.string().max(200).regex(/^\/\S*$/).optional().describe(d.route),
         source: z.enum(SOURCES).optional().describe(d.source),
         stitch_screen: z.string().regex(STITCH_ID).optional().describe(d.stitchScreen),
         screens: z
@@ -721,7 +722,7 @@ function registerDesign(panel: Panel, wait: number) {
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async ({ action, project, name, text: brief, section, screen, device, html, path, extra: reason, source, stitch_screen, screens: stitchScreens }, extra) => {
+    async ({ action, project, name, text: brief, section, screen, device, html, path, extra: reason, route, source, stitch_screen, screens: stitchScreens }, extra) => {
       try {
         const root = realpathSync(process.cwd());
         if (action === "brief") {
@@ -741,12 +742,21 @@ function registerDesign(panel: Panel, wait: number) {
           if (!found.planned) return remind(text([d.noPlan, ...lines].join("\n")));
           // The colours of the Design Brief, not those of the previous prompts.
           const colours = briefColours(replaceSection(readBrief(root, project), d.screensSection, "")).join(", ");
-          saveBriefSection(root, project, d.screensSection, found.planned.map((p) => d.screenPrompt(p, design.name, colours)).join("\n\n"));
+          // F131-03: the prompts by route, the mobile one first in each, so the mobile version is generated first.
+          const order = routes(design).flatMap((g) => g.versions.map((v) => v.id));
+          const prompts = [...found.planned].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+          saveBriefSection(root, project, d.screensSection, prompts.map((p) => d.screenPrompt(p, design.name, colours)).join("\n\n"));
+          // A stored screen keeps its device: the plan saying another one is reported, not applied.
+          const mismatches = found.planned.flatMap((p) => {
+            const stored = design.screens[p.id]?.device;
+            return stored && stored !== p.device ? [d.deviceMismatch(p.id, stored, p.device)] : [];
+          });
           return remind(
             text(
               [
                 d.screensRead(found.planned.length, found.files.join(", ")),
-                ...found.planned.map((p) => d.screenLine(p.id, p.route, p.device, p.phase)),
+                ...prompts.map((p) => d.screenLine(p.id, p.route, p.device, p.phase)),
+                ...mismatches,
                 !first && added.length ? d.added(added.join(", ")) : "",
                 removed.length ? d.removed(removed.join(", ")) : "",
                 ...lines,
@@ -771,7 +781,7 @@ function registerDesign(panel: Panel, wait: number) {
           if (!screen) return text(d.missing("screen"), true);
           if (html === undefined && path === undefined) return text(d.missing("path, html"), true);
           if (!source) return text(d.missing("source"), true);
-          const stored = storeRevision(root, project, { screen, name, device, html, path, source, stitchScreen: stitch_screen, extra: reason });
+          const stored = storeRevision(root, project, { screen, name, device, html, path, source, stitchScreen: stitch_screen, extra: reason, route });
           const off = stored.design.screens[screen]?.extra;
           const lines = [d.stored(project, screen, stored.n, stored.bytes, stored.sha256), stored.design.planned ? (off ? d.offPlan(off) : "") : d.noPlan];
           return remind(text(lines.filter(Boolean).join("\n")));

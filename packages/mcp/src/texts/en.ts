@@ -624,6 +624,35 @@ export const en: Texts = {
     cleared: (sessions: number, size: string) => `Deleted ${sessions} sessions (${size}).`,
   },
 
+  projects: {
+    usage: "Usage: aigentrica-mcp projects list | add [folder] [--name <name>] | remove <name or id> [--history]",
+    empty: "No projects registered. To add the folder you are in: aigentrica-mcp projects add",
+    row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (folder not found)"}`,
+    added: (name: string, id: string, path: string) => `Registered ${name} (${id}) in ${path}.`,
+    exists: (name: string, id: string) => `${name} (${id}) is already registered.`,
+    removed: (name: string) => `Removed ${name} from the registry.`,
+    historyLeft: (sessions: number, id: string) =>
+      `The project's history stays (${sessions} sessions). To delete it: aigentrica-mcp projects remove ${id} --history`,
+    historyCleared: (sessions: number) => `Deleted the project's history (${sessions} sessions) and questions.`,
+    notFound: (target: string) => `No registered project with name or id “${target}”. To see them: aigentrica-mcp projects list`,
+    ambiguous: (target: string) => `More than one project is called “${target}”: use the id shown by aigentrica-mcp projects list.`,
+    badName: (max: number) => `The name must have 1 to ${max} characters, with no control characters.`,
+    refused: {
+      notDir: "Not a folder that exists.",
+      system: "The root of the disk cannot be registered.",
+      home: "The home folder, or a folder that contains it, cannot be registered: choose the project's folder.",
+      data: "~/.aigentrica, or a folder inside it, cannot be registered.",
+    },
+    unknownVersion: (path: string, version: string, mine: string) =>
+      `${path} has format ${version}, which this version (${mine}) does not read: update aigentrica-mcp. The file was not changed.`,
+    registryError: {
+      invalid: (path: string) => `${path} is not valid: fix or delete it. The file was not changed.`,
+      unsafe: (_path: string) => "The ~/.aigentrica folder must be yours and closed to other users (mode 0700): nothing was written.",
+      busy: (path: string) => `${path} is in use by another process: try again shortly.`,
+      full: (_path: string) => "The registry already has 100 projects: remove one before adding more.",
+    },
+  },
+
   doctor: {
     usage: "Usage: aigentrica-mcp doctor [project folder] [--no-update-check]",
     panelOn: (port: number) => `Panel of this project: running on port ${port}`,

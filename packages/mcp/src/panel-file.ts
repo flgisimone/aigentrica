@@ -6,10 +6,11 @@
 // (QA-122-01): each process deletes only its own (SEC-122-06), and with two sessions on one project closing one leaves
 // the other reachable. The token stays per session (F122-02): the port is predictable, the secret is not.
 import { createHash } from "node:crypto";
-import { chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { pidAlive, safeDir } from "./local-files.ts";
 
 export interface PanelFile {
   root: string;
@@ -30,14 +31,6 @@ export const panelsDir = (home = homedir()) => join(home, ".aigentrica", "panels
 export const panelFilePath = (root: string, pid: number, home = homedir()) => join(panelsDir(home), `${hash(root).toString("hex")}-${pid}.json`);
 
 export const stablePort = (root: string) => STABLE_PORTS.first + (hash(root).readUInt32BE(0) % STABLE_PORTS.count);
-
-/** The folder is a real directory of this user, closed to others; on Windows the profile's ACL applies (README). */
-function safeDir(dir: string): boolean {
-  const stat = lstatSync(dir);
-  if (!stat.isDirectory()) return false;
-  if (process.platform === "win32") return true;
-  return stat.uid === process.getuid?.() && (stat.mode & 0o077) === 0;
-}
 
 /** Writes the file; false (and nothing written) if the folder is not safe or the write fails. */
 export function writePanelFile(info: PanelFile, home = homedir()): boolean {
@@ -77,15 +70,6 @@ function readPanelFile(path: string, name: string, root: string): PanelFile | nu
     return null;
   }
 }
-
-const pidAlive = (pid: number) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-};
 
 /** Something listens on the port: with the pid alive, the panel (SEC-122-05). */
 const portAnswers = (port: number, ms = 500) =>

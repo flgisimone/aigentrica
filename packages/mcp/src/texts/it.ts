@@ -629,6 +629,35 @@ export const it = {
     cleared: (sessions: number, size: string) => `Cancellate ${sessions} sessioni (${size}).`,
   },
 
+  projects: {
+    usage: "Uso: aigentrica-mcp projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history]",
+    empty: "Nessun progetto registrato. Per aggiungere la cartella in cui sei: aigentrica-mcp projects add",
+    row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (cartella non trovata)"}`,
+    added: (name: string, id: string, path: string) => `Registrato ${name} (${id}) in ${path}.`,
+    exists: (name: string, id: string) => `${name} (${id}) è già registrato.`,
+    removed: (name: string) => `Tolto ${name} dal registro.`,
+    historyLeft: (sessions: number, id: string) =>
+      `La cronologia del progetto resta (${sessions} sessioni). Per cancellarla: aigentrica-mcp projects remove ${id} --history`,
+    historyCleared: (sessions: number) => `Cancellate la cronologia (${sessions} sessioni) e le domande del progetto.`,
+    notFound: (target: string) => `Nessun progetto registrato con nome o id «${target}». Per vederli: aigentrica-mcp projects list`,
+    ambiguous: (target: string) => `Più progetti si chiamano «${target}»: usa l'id che mostra aigentrica-mcp projects list.`,
+    badName: (max: number) => `Il nome deve avere da 1 a ${max} caratteri, senza caratteri di controllo.`,
+    refused: {
+      notDir: "Non è una cartella che esiste.",
+      system: "Non si registra la radice del disco.",
+      home: "Non si registra la cartella home né una cartella che la contiene: scegli la cartella del progetto.",
+      data: "Non si registra ~/.aigentrica né una cartella al suo interno.",
+    },
+    unknownVersion: (path: string, version: string, mine: string) =>
+      `${path} ha il formato ${version}, che questa versione (${mine}) non legge: aggiorna aigentrica-mcp. Il file non è stato cambiato.`,
+    registryError: {
+      invalid: (path: string) => `${path} non è valido: correggilo o cancellalo. Il file non è stato cambiato.`,
+      unsafe: (_path: string) => "La cartella ~/.aigentrica deve essere tua e chiusa agli altri utenti (permessi 0700): niente è stato scritto.",
+      busy: (path: string) => `${path} è in uso da un altro processo: riprova fra poco.`,
+      full: (_path: string) => "Il registro ha già 100 progetti: togline uno prima di aggiungerne altri.",
+    },
+  },
+
   doctor: {
     usage: "Uso: aigentrica-mcp doctor [cartella del progetto] [--no-update-check]",
     panelOn: (port: number) => `Pannello di questo progetto: acceso sulla porta ${port}`,

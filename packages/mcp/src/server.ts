@@ -89,6 +89,11 @@ if (process.argv[2] === "history") {
   const { runHistory } = await import("./history.ts");
   process.exit(runHistory(process.argv.slice(3)));
 }
+// `projects` (F140-03) lists, adds and removes the folders of the registry the single panel reads, and exits (projects.ts).
+if (process.argv[2] === "projects") {
+  const { runProjects } = await import("./projects.ts");
+  process.exit(runProjects(process.argv.slice(3)));
+}
 // `doctor`, `status` and `backup` (F83): installation check, project summary, copy of the local data; they exit (doctor.ts, backup.ts).
 if (process.argv[2] === "doctor") {
   const { runDoctor } = await import("./doctor.ts");

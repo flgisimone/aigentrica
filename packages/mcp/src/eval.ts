@@ -176,11 +176,21 @@ export function cardFor(c: EvalCase, agentId: string): string {
   return [head.trim(), ...kept.map(({ heading, lines }) => `## ${heading}\n${lines.join("\n").trimEnd()}`)].join("\n\n");
 }
 
-/** submit: matching and the evaluator's task, with the anonymous report, the card and the candidates. */
+/**
+ * F133-03: the findings with neutral ids F1…Fn in the order of the report, and the map neutral → original id. The ids an
+ * agent gives (DENEB-01…) would tell the evaluator the arm; the same report always gets the same ids, so judge can redo it.
+ */
+// ponytail: ids cited inside title or evidence stay as written; rewrite them too if a run shows they reveal the arm.
+function neutralIds(findings: readonly AuditFinding[]): { findings: AuditFinding[]; ids: Record<string, string> } {
+  const named = findings.map((f, i) => ({ ...f, id: `F${i + 1}` }));
+  return { findings: named, ids: Object.fromEntries(named.map((f, i) => [f.id, findings[i]!.id])) };
+}
+
+/** submit: matching and the evaluator's task, with the anonymous report (neutral ids), the card and the candidates. */
 export function submitRun(c: EvalCase, agentId: string, report: string, root = EXAMPLES_DIR, arm: Arm = "with"): { matching: Matching; task: string } {
   const agent = caseAgent(c, agentId);
   const department = isDepartment(c, agent.id);
-  const findings = parseReport(report, teamReport(c, agent.id, arm));
+  const { findings } = neutralIds(parseReport(report, teamReport(c, agent.id, arm)));
   const matching = matchFindings(agent, findings);
   const lines = agent.defects.map((d) => `- ${d.id}: ${matching.candidates[d.id]!.join(", ") || "—"}`);
   const candidates = [...lines, `- ${T.eval.noCandidate}: ${matching.unmatched.join(", ") || "—"}`].join("\n");
@@ -294,6 +304,8 @@ const ResultSchema = z.object({
   team: z.array(z.string()).optional(),
   /** F62-02: department run, the counts of each agent of the team. */
   byAgent: z.record(z.string(), AgentCountsSchema).optional(),
+  /** F133-03: neutral id the evaluator saw → id in the agent's report. */
+  ids: z.record(z.string(), z.string()).optional(),
 });
 export type EvalResult = z.infer<typeof ResultSchema>;
 
@@ -304,7 +316,10 @@ export function judgeRun(c: EvalCase, agentId: string, report: string, verdicts:
   const agent = caseAgent(c, agentId);
   const arm = who.arm ?? "with";
   const department = teamReport(c, agent.id, arm);
-  const { findings, team, by } = readReport(report, department);
+  const { findings: reported, team, by: byOriginal } = readReport(report, department);
+  const { findings, ids } = neutralIds(reported);
+  const neutral = new Map(Object.entries(ids).map(([id, original]) => [original, id]));
+  const by = new Map([...byOriginal].map(([original, member]) => [neutral.get(original)!, member]));
   const { outcomes, ...counts } = countVerdicts(agent, findings, verdicts);
   const reference = loadReference(c.name, agent.id);
   // F133: the F24 threshold measures the agent text against Opus with it; a run without the text has no threshold.
@@ -315,6 +330,7 @@ export function judgeRun(c: EvalCase, agentId: string, report: string, verdicts:
     holds: bar?.holds ?? null,
     reference: bar && reference ? { opusFound: bar.opusFound, opusFalse: bar.opusFalse, version: reference.version, date: reference.date } : null,
     ...(department ? { team, byAgent: countByAgent(team, by, outcomes) } : {}),
+    ids,
   };
   return { result, path: saveResult(result, home, now) };
 }

@@ -281,6 +281,22 @@ test("arm without: start gives only the task and the plain format; judge has no 
   assert.deepEqual([team.found, team.team, team.byAgent, team.holds], [["B1", "B5"], undefined, undefined, null]);
 });
 
+test("neutral ids (F133-03): the evaluator sees F1…Fn, judge counts on them and keeps the agent's ids", () => {
+  const named = REPORT.replaceAll('"F1"', '"DENEB-01"').replaceAll('"F2"', '"DENEB-02"').replaceAll('"F3"', '"DENEB-03"');
+  const { task } = submitRun(warehouse, "AISA-04", named);
+  assert.ok(!task.includes("DENEB") && task.includes('"id": "F1"') && task.includes("- B1: F1"));
+  const { result } = judgeRun(warehouse, "AISA-04", named, VERDICTS, {}, tmp());
+  assert.deepEqual([result.found, result.false], [["B1", "B5"], 1]);
+  assert.deepEqual(result.ids, { F1: "DENEB-01", F2: "DENEB-02", F3: "DENEB-03" });
+  // Verdicts on the agent's ids are not the evaluator's: an error, as for any unknown finding.
+  assert.throws(() => judgeRun(warehouse, "AISA-04", named, VERDICTS.replaceAll('"F', '"DENEB-0'), {}, tmp()), EvalError);
+  // Department: the agent of each finding follows the renaming.
+  const team = TEAM_REPORT.replace('"F1"', '"X9"').replace('"F2"', '"X1"').replace('"F3"', '"X2"');
+  const counted = judgeRun(warehouse, "AISA-01", team, TEAM_VERDICTS, {}, tmp()).result;
+  assert.deepEqual(counted.byAgent?.["AISA-07"], { findings: 2, found: ["D1"], false: 1 });
+  assert.deepEqual(counted.ids, { F1: "X9", F2: "X1", F3: "X2" });
+});
+
 test("arm without: not for the orchestration case; the command checks the arm", () => {
   assert.throws(() => judgeOrchestration("s.jsonl", true, { arm: "without" }, tmp()), (e: Error) => e instanceof EvalError && e.message === T.eval.noWithout);
   const write = process.stderr.write;

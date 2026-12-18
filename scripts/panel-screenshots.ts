@@ -333,9 +333,13 @@ async function shoot(lang: Lang, browser: Browser | null) {
         await view(name === "overview" ? "" : name === "agents" ? "agents/directory?sort=recent" : name);
         await save(name);
       }
-      // Design Studio (F121-13): the plan's screens, one to do and one off plan, with the approved screen's preview below.
-      await view("prototypes?project=catalogo&screen=catalogo");
-      await save("design", 1100);
+      // Prototypes studio (F131): full screen without the top bar, so it waits for the Layers tree and the preview. The
+      // approved desktop screen of /catalogo, with its mobile version, a route to do and a screen off plan in Layers.
+      await page.goto(`${base}/#/prototypes?project=catalogo&screen=catalogo`);
+      await page.locator("[role=tree]").waitFor({ state: "visible", timeout: 20_000 });
+      await page.locator("iframe").waitFor({ state: "visible", timeout: 20_000 });
+      await page.waitForTimeout(2000);
+      await save("design");
       // Light theme (F76-13): the button of the top bar, then back to dark for the other images.
       await view("");
       const theme = page.locator(`button[aria-label^="${lang === "it" ? "Tema" : "Theme"}"]`);

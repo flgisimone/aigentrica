@@ -504,7 +504,7 @@ export const en: Texts = {
   design: {
     title: "Design Studio: briefs, screens and approvals",
     description:
-      "Stores the Design Studio's work in design/<project>/ of the project folder (next to plan/), versioned in git. Actions: brief (writes brief.md with AIBPD's Product Brief and AIWDA's Design Brief, or one section of it with section; creates the project), screens (reads the «## Screens» tables of plan/, writes the planned screens in design.json and one prompt per screen in brief.md › Screens; run it again when the plan changes), notice (shows the user the notice about Stitch and records the answer: it comes before the project's first call to Stitch), store (stores a screen's HTML as a new revision, never overwritten, from path (preferred: download Stitch's HTML to a file without reading it) or html; source stitch only after the notice was accepted; with a list of screens from the plan, an id outside it only with extra), review (asks the user to approve, ask for changes or reject a screen's last revision), authorise (asks the user, separately, to authorise the implementation with AISA: only with an approved revision for every screen), import (with Stitch's list_screens: asks the user, in the panel, where each screen not yet stored goes). The server asks the questions, in the panel: the outcome is the user's answer. " +
+      "Stores the Design Studio's work in design/<project>/ of the project folder (next to plan/), versioned in git. Actions: brief (writes brief.md with AIBPD's Product Brief and AIWDA's Design Brief, or one section of it with section; creates the project), screens (reads the «## Screens» tables of plan/, writes the planned screens in design.json and one prompt per screen in brief.md › Screens; run it again when the plan changes), notice (shows the user the notice about Stitch and records the answer: it comes before the project's first call to Stitch), store (stores a screen's HTML as a new revision, never overwritten, from path (preferred: download Stitch's HTML to a file without reading it) or html; source stitch only after the notice was accepted; with a list of screens from the plan, an id outside it only with extra; mobile first: a tablet or desktop version only after the mobile one of its route). After a timeout of a call to Stitch the generation goes on at Google: do not call again or generate the screen again; tell the user, wait, then check with list_screens and get_screen, review (asks the user to approve, ask for changes or reject a screen's last revision), authorise (asks the user, separately, to authorise the implementation with AISA: only with an approved revision for every screen), import (with Stitch's list_screens: asks the user, in the panel, where each screen not yet stored goes). The server asks the questions, in the panel: the outcome is the user's answer. " +
       "Stitch is an MCP server of your client: AIgentrica does not call it. Sample data only in prompts and screens, invented and recognisable as such (domains reserved for examples such as example.com; official test values or clearly invalid placeholders), never real names, emails, numbers, code or texts; do not use Stitch's feedback. Colours from the Design Brief, compared in the review. One generation at a time: after a timeout check list_screens before asking again. How to write the prompts and review the screens: card stitch-prompt-review of AIWDA's library.",
     action: "brief, screens, notice, store, review, authorise or import.",
     project: "Id of the design project: lower case, digits and hyphens (e.g. checkout).",
@@ -512,7 +512,8 @@ export const en: Texts = {
     text: "brief: the whole text of brief.md (Markdown), or of the section only, with section.",
     section: "brief: title of a «##» section of brief.md to replace, or to add at the end, without rewriting the rest.",
     screen: "store and review: id of the screen (lower case, digits and hyphens).",
-    device: "store, at the first revision: desktop, tablet or mobile.",
+    device: "store, at the first revision: mobile (default), tablet or desktop. Mobile first: a tablet or desktop version only after the mobile one of its route has a revision.",
+    route: "store, at the first revision of a screen off the plan: its route (e.g. /checkout/pay), so its device versions go together. A planned screen takes the plan's.",
     html: "store: the screen's HTML (from Stitch's get_screen, or written by the model), if you cannot use path.",
     path: "store: path of the HTML file inside the project folder (e.g. design/tmp/checkout-pay.html). Preferred to html: the HTML does not pass through the context.",
     extra: "store: why a screen outside the plan's list is stored; without it, such a screen is refused.",
@@ -556,6 +557,7 @@ export const en: Texts = {
       `### ${p.id}\n\n${p.route} · ${p.device} · ${p.phase}\n\n> ${project}, screen ${p.route} (${p.device})${p.description ? `: ${p.description}` : ""}. Colours of the Design Brief only${colours ? `: ${colours}` : ""}. Sample data only, never real data. Only this screen: no extra fields, steps or screens.`,
     screensRead: (n: number, files: string) => `${n} screens from the plan (${files}): saved in design.json, with a prompt each in brief.md › Screens.`,
     screenLine: (id: string, route: string, device: string, phase: string) => `- ${id}: ${route} · ${device} (${phase})`,
+    deviceMismatch: (id: string, stored: string, planned: string) => `${id}: stored as ${stored}, the plan says ${planned}; the stored device stays.`,
     added: (list: string) => `New in the plan: ${list}.`,
     removed: (list: string) => `No longer in the plan (they stay, marked off plan): ${list}.`,
     skipped: { route: "route or id not valid, row skipped", device: "device not desktop, tablet or mobile, row skipped", duplicate: "id already used by another row, row skipped" } as Record<string, string>,
@@ -598,6 +600,8 @@ export const en: Texts = {
       "not-reviewable": (d: string) => `Nothing to review (${d}): only the last revision, if generated, goes into review.`,
       "not-in-review": (d: string) => `Revision ${d} is not in review.`,
       "not-approved": (d: string) => `Before the authorisation every screen needs an approved revision${d ? `; missing: ${d}` : ""}.`,
+      "mobile-first": (d: string, list: string) =>
+        list ? `${d}: mobile first. Store the mobile version (${list}) before the tablet or desktop one.` : `${d}: mobile first. The route has no mobile version: add a mobile row for it to the plan (then action screens), or store the mobile screen first. Off the plan, pass route with the route so the versions go together.`,
       "off-plan": (d: string, list: string) => `${d} is not in the plan's list of screens.${list ? ` Still to do: ${list}.` : ""} To store it anyway, pass extra with the reason.`,
       "not-a-file": (d: string) => `${d} is not an .html file inside the project folder.`,
       "path-and-html": () => "store: pass path or html, not both.",

@@ -43,6 +43,8 @@ const SCREEN = z.strictObject({
   device: z.enum(DEVICES),
   /** Why a screen outside the plan's list was stored (F121-05): the panel shows it as «off plan». */
   extra: TEXT(500).pipe(z.string().min(1)).optional(),
+  /** F131-02: the route of a screen off the plan, so its device versions go together; a planned screen takes the plan's. */
+  route: TEXT(200).pipe(z.string().startsWith("/")).optional(),
   // Numbered 1, 2, 3…: the file of revision n is screens/<screen>/<n>.html.
   revisions: z.array(REVISION).refine((list) => list.every((r, i) => r.n === i + 1)),
 });
@@ -99,6 +101,7 @@ export type DesignErrorCode =
   | "not-in-review"
   | "not-approved"
   | "off-plan"
+  | "mobile-first"
   | "not-a-file"
   | "path-and-html";
 
@@ -306,13 +309,14 @@ export function readPlanScreens(root: string): PlanScreens {
       const line = rowLines[i] ?? start + 1;
       const clean = (k: number) => (k === -1 ? "" : (cells[k] ?? "").replace(/`/g, "").trim());
       const route = clean(routeAt).replace(/[\p{Cc}\s]/gu, "");
-      const device = (clean(deviceAt).toLowerCase() || "desktop") as Planned["device"];
+      // F131-03: mobile first, without exceptions: a row without a device is the mobile version.
+      const device = (clean(deviceAt).toLowerCase() || "mobile") as Planned["device"];
       if (!(DEVICES as readonly string[]).includes(device)) return skipped.push({ file, line, reason: "device" });
       const given = clean(idAt).toLowerCase();
       if ((route && !route.startsWith("/")) || (!route && !given) || (given && !SLUG.test(given))) return skipped.push({ file, line, reason: "route" });
       let id = given || routeId(route);
       if (!given && planned.some((p) => p.id === id)) id = `${id}-${device}`.slice(0, 63);
-      if (planned.some((p) => p.id === id)) return skipped.push({ file, line, reason: "duplicate" });
+      if (planned.some((p) => p.id === id || (route && p.route === route && p.device === device))) return skipped.push({ file, line, reason: "duplicate" });
       planned.push({ id, route: (route || `/${id}`).slice(0, 200), phase: `F${parseInt(name, 10)}`, device, description: clean(descriptionAt).replace(/[\p{Cc}]/gu, " ").slice(0, 500) });
     });
   }
@@ -352,6 +356,8 @@ export interface RevisionInput {
   stitchScreen?: string | undefined;
   /** The reason to store a screen outside the plan's list (F121-05). */
   extra?: string | undefined;
+  /** F131-02: the route of a screen off the plan, at its first revision; ignored for a planned screen. */
+  route?: string | undefined;
 }
 
 /**
@@ -418,6 +424,45 @@ export function ignoreStitch(root: string, project: string, ids: string[]): Desi
   return design;
 }
 
+type Device = (typeof DEVICES)[number];
+const RANK: Record<Device, number> = { mobile: 0, tablet: 1, desktop: 2 };
+
+/** F131-02: the device versions of one route; route null for a screen off the plan stored without one. */
+export interface RouteGroup {
+  route: string | null;
+  planned: boolean;
+  versions: { id: string; device: Device; toDo: boolean }[];
+}
+
+/**
+ * F131-02: the screens grouped by route, computed and never stored: the plan's routes in its order, then the off-plan
+ * routes, then the off-plan screens without one; in each group mobile, tablet, desktop. A stored screen's device wins
+ * over the plan's.
+ */
+export function routes(design: Design): RouteGroup[] {
+  const groups = new Map<string, RouteGroup>();
+  const loose: RouteGroup[] = [];
+  const add = (route: string, planned: boolean, id: string, device: Device) => {
+    const group = groups.get(route) ?? { route, planned, versions: [] };
+    group.planned ||= planned;
+    group.versions.push({ id, device, toDo: !design.screens[id]?.revisions.length });
+    groups.set(route, group);
+  };
+  const inPlan = new Set<string>();
+  for (const p of design.planned ?? []) {
+    inPlan.add(p.id);
+    add(p.route, true, p.id, design.screens[p.id]?.device ?? p.device);
+  }
+  for (const [id, screen] of Object.entries(design.screens)) {
+    if (inPlan.has(id)) continue;
+    if (screen.route) add(screen.route, false, id, screen.device);
+    else loose.push({ route: null, planned: false, versions: [{ id, device: screen.device, toDo: !screen.revisions.length }] });
+  }
+  const all = [...groups.values(), ...loose];
+  for (const g of all) g.versions.sort((a, b) => RANK[a.device] - RANK[b.device]);
+  return all;
+}
+
 /** The planned screens still without a revision: the ids store suggests when it refuses one off the list. */
 export const plannedToDo = (design: Design) => (design.planned ?? []).filter((p) => !design.screens[p.id]?.revisions.length).map((p) => p.id);
 
@@ -437,7 +482,20 @@ export function storeRevision(root: string, project: string, input: RevisionInpu
   if (design.planned && !planned && !reason && !design.screens[key]?.extra) throw new DesignError("off-plan", key, plannedToDo(design));
   const content = input.path !== undefined ? readHtmlFile(root, input.path) : Buffer.from(input.html ?? "");
   if (content.length > MAX_HTML_BYTES) throw new DesignError("too-large", `${input.screen}.html`);
-  const screen: Screen = design.screens[key] ?? { name: input.name?.trim() || planned?.description.slice(0, 120).trim() || key, device: input.device ?? planned?.device ?? "desktop", revisions: [] };
+  const route = !planned && !design.screens[key] ? input.route?.trim() || undefined : undefined;
+  const screen: Screen = design.screens[key] ?? {
+    name: input.name?.trim() || planned?.description.slice(0, 120).trim() || key,
+    device: input.device ?? planned?.device ?? "mobile",
+    ...(route ? { route } : {}),
+    revisions: [],
+  };
+  // F131-03: a new tablet or desktop version only after the mobile one of its route has a revision.
+  if (!screen.revisions.length && screen.device !== "mobile") {
+    const at = planned?.route ?? screen.route;
+    const group = at ? routes(design).find((g) => g.route === at) : undefined;
+    const mobile = group?.versions.filter((v) => v.device === "mobile" && v.id !== key) ?? [];
+    if (!mobile.some((v) => !v.toDo)) throw new DesignError("mobile-first", at ?? key, mobile.map((v) => v.id));
+  }
   if (design.screens[key] && input.device && input.device !== screen.device) throw new DesignError("screen-mismatch", key);
   if (input.name?.trim()) screen.name = input.name.trim();
   // A screen that entered the plan loses its reason; one off the plan keeps the last reason given.
@@ -527,7 +585,7 @@ export function authorise(root: string, project: string, revisions: Record<strin
 }
 
 /** A project as the panel sees it: its design.json, or the path of an unusable one (never a partial preview). */
-export type DesignView = { id: string; design: Design; brief: string | null } | { id: string; error: string };
+export type DesignView = { id: string; design: Design; brief: string | null; routes: RouteGroup[] } | { id: string; error: string };
 
 /** The design projects of `root` for the panel, sorted by last change; none without design/. */
 export function listDesigns(root: string): DesignView[] {
@@ -549,7 +607,7 @@ export function listDesigns(root: string): DesignView[] {
       } catch {
         brief = null;
       }
-      return { id, design, brief };
+      return { id, design, brief, routes: routes(design) };
     } catch (error) {
       return { id, error: error instanceof DesignError ? error.detail : `design/${id}` };
     }

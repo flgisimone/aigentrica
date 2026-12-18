@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { aigentricaEntry, clientWriter, runAsync, shimTarget, STITCH_URL, stitchScope, type Run } from "./client-config.ts";
+import { aigentricaEntry, clientWriter, runAsync, shimTarget, STITCH_TIMEOUT_MS, STITCH_URL, stitchScope, type Run } from "./client-config.ts";
 import type { RunResult, Scope } from "./setup.ts";
 
 const SENTINEL = "SENTINEL-KEY-0123456789";
@@ -72,7 +72,7 @@ test("stitch: an http entry at user scope; the key never comes back in the resul
   assert.deepEqual(result, { ok: true, scope: "user" });
   assert.ok(!JSON.stringify(result).includes(SENTINEL));
   assert.deepEqual(calls[0]!.slice(0, 4), ["claude", "mcp", "add-json", "stitch"]);
-  assert.deepEqual(JSON.parse(calls[0]![4]!), { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": SENTINEL } });
+  assert.deepEqual(JSON.parse(calls[0]![4]!), { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": SENTINEL }, timeout: STITCH_TIMEOUT_MS });
   assert.deepEqual(calls[0]!.slice(5), ["--scope", "user"]);
 
   const failed = fake({ status: 1, stderr: `error with ${SENTINEL}` });

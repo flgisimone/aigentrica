@@ -2,6 +2,22 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.7.0 — 2026-12-18
+
+### Nuovo
+- La pagina Prototipi del pannello è uno studio a schermo pieno: Livelli (progetti, poi le rotte con le versioni per dispositivo), un'area di lavoro con la schermata in una cornice alla dimensione reale del dispositivo (zoom 50–200 % e adatta, spostamento con le frecce, la rotella o spazio e trascina, scorciatoie da tastiera) e i Dettagli con revisioni, confronto affiancato o una sopra l'altra, e il brief. Sotto 1024 px le colonne laterali si aprono come pannelli. F131.
+- La pagina si aggiorna da sola quando cambia `design/`, senza perdere selezione, zoom e posizione; una revisione nuova della schermata in vista è annunciata con «Mostra» invece di sostituirla. F131.
+- `design` `store`: il parametro `route` raggruppa una schermata fuori piano con le altre versioni della sua rotta. F131.
+- La voce di Stitch scritta dal pannello ha `timeout: 600000` (dieci minuti): Claude Code aspetta 60 s per richiesta un server HTTP, una generazione può durare di più. Se Stitch è già configurato, aggiungi `"timeout": 600000` alla sua voce in `~/.claude.json` (o toglila e riaggiungila dal pannello). F131.
+
+### Cambiato
+- Prima il mobile: una riga del piano senza dispositivo è la versione mobile (era desktop), e `store` rifiuta la prima revisione di una versione tablet o desktop prima che la mobile della stessa rotta abbia una revisione, con un errore che dice cosa fare. `screens` scrive prima i prompt mobile e segnala una schermata archiviata con un dispositivo diverso da quello del piano (resta quello archiviato). F131.
+- Dopo un timeout di Stitch il tool `design` e la scheda `stitch-prompt-review` dicono di non richiamare né rigenerare: dillo all'utente, attendi, poi controlla con `list_screens` e `get_screen`. F131.
+- `learn/phases.md` elenca la fase F131. F131.
+
+### Incompatibile
+- Un `design.json` con `route` su una schermata fuori piano è rifiutato dalle versioni prima della 2.7.0 (schema chiuso). F131.
+
 ## 2.6.1 — 2026-12-16
 
 ### Corretto

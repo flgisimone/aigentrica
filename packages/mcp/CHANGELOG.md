@@ -2,6 +2,22 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.7.0 — 2026-12-18
+
+### Added
+- The panel's Prototypes page is a full-screen studio: Layers (projects, then the routes with their device versions), a canvas with the screen in a frame of its device's real size (zoom 50–200 % and fit, pan with the arrows, the wheel or space and drag, keyboard shortcuts) and an Inspector with revisions, comparison side by side or stacked, and the brief. Below 1024 px the side columns open as panels. F131.
+- The page updates by itself when `design/` changes, keeping selection, zoom and position; a new revision of the screen in view is announced with «Show» instead of replacing it. F131.
+- `design` `store`: the `route` parameter groups an off-plan screen with the other device versions of its route. F131.
+- The Stitch entry the panel writes has `timeout: 600000` (ten minutes): Claude Code waits 60 s per request on an HTTP server, a generation can take longer. If Stitch is already configured, add `"timeout": 600000` to its entry in `~/.claude.json` (or remove it and add it again from the panel). F131.
+
+### Changed
+- Mobile first: a plan row without a device is the mobile version (it was desktop), and `store` refuses the first revision of a tablet or desktop version before the mobile one of the same route has a revision, with an error that says what to do. `screens` writes the mobile prompts first and reports a stored screen whose device differs from the plan's (the stored device stays). F131.
+- After a Stitch timeout the `design` tool and the `stitch-prompt-review` card say not to call again or regenerate: tell the user, wait, then check with `list_screens` and `get_screen`. F131.
+- `learn/phases.md` lists phase F131. F131.
+
+### Breaking
+- A `design.json` with `route` on an off-plan screen is refused by versions before 2.7.0 (closed schema). F131.
+
 ## 2.6.1 — 2026-12-16
 
 ### Fixed

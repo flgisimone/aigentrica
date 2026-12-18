@@ -196,7 +196,7 @@ function writeSubagent(dir: string, description: string) {
   writeFileSync(join(sub, "agent-q1.meta.json"), JSON.stringify({ agentType: "sw-qa-engineer", description, finished: true }));
 }
 
-/** Two results of the eval tool, as judgeRun saves them: one that holds and one that does not (Agent measurements). */
+/** Results of the eval tool, as judgeRun saves them: one that holds, one that does not and one without AIgentrica (F133). */
 function writeMeasures(home: string) {
   const dir = evalDir(home);
   mkdirSync(dir, { recursive: true });
@@ -205,14 +205,17 @@ function writeMeasures(home: string) {
     { case: "aibpd-turnio", agent: "AIBPD-02", model: "claude-sonnet-5-5", missed: 1, tokens: 51_700, date: "2026-11-24T09:30:00.000Z" },
     { case: "aibpd-turnio", agent: "AIBPD-02", model: "claude-sonnet-5-5", missed: 0, tokens: 48_200, date: "2026-11-30T10:12:00.000Z" },
     { case: "aiwda-turnio-dashboard", agent: "AIWDA-05", model: "claude-haiku-5-5", missed: 3, tokens: 31_900, date: "2026-11-30T11:40:00.000Z" },
+    // F133-05: the same case, agent and model without AIgentrica, so Quality shows a comparison.
+    { case: "aibpd-turnio", agent: "AIBPD-02", model: "claude-sonnet-5-5", missed: 2, tokens: 45_100, date: "2026-11-30T10:40:00.000Z", arm: "without" },
   ] as const;
   for (const run of runs) {
     const ids = caseDefects().get(caseKey(run.case, run.agent))!;
     const found = ids.slice(0, ids.length - run.missed);
     const reference = loadReferences()[run.case]![run.agent];
-    const bar = threshold(reference, found.length, 0);
+    const arm = "arm" in run ? run.arm : "with";
+    const bar = arm === "with" ? threshold(reference, found.length, 0) : undefined;
     const result = {
-      date: run.date, version: "1.6.0", case: run.case, agent: run.agent, client: "claude-code", model: run.model, effort: null, tokens: run.tokens,
+      date: run.date, version: "1.6.0", case: run.case, agent: run.agent, arm, client: "claude-code", model: run.model, effort: null, tokens: run.tokens,
       found, missed: ids.slice(found.length), false: 0, extra: 1, acceptable: 0, findings: found.length + 1,
       holds: bar?.holds ?? null,
       reference: bar && reference ? { opusFound: bar.opusFound, opusFalse: bar.opusFalse, version: reference.version, date: reference.date } : null,

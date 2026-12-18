@@ -1,8 +1,9 @@
 // Quality (F66-10, F78-06): a summary (D6), the history of the eval measurements by case and agent with the last against
 // the one before, and the measurements; a measurement opens in the inspector. Since F120 no ratings and no sending: the
-// measurements stay on this computer. No score out of 100: the panel keeps no scores.
+// measurements stay on this computer. No score out of 100: the panel keeps no scores. F133-05: the comparison with and
+// without AIgentrica on the same model, counted in cases won, tied and lost, never as an average.
 import { RefreshCwIcon } from "lucide-react";
-import { Empty, Failed, LoadingRows, Metric } from "@/components/common";
+import { CopyButton, Empty, Failed, LoadingRows, Metric } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Badge } from "@/components/ui/badge";
@@ -12,12 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useResource } from "@/hooks/use-panel";
-import { date, t, tokens } from "@/lib/i18n";
-import { evalKey, evalSeries, evalShare, isOrchestration, type EvalResult, type EvalSeries } from "@/lib/model";
+import { date, signedPct, t, tokens } from "@/lib/i18n";
+import { armComparisons, evalKey, evalSeries, evalShare, isOrchestration, isWithout, type ArmRange, type EvalResult, type EvalSeries } from "@/lib/model";
 
-const verdict = (r: EvalResult) => (r.holds === null ? t.evalNoReference : r.holds ? t.evalHolds : t.evalFails);
-const config = (r: EvalResult) => [r.client, r.model, r.effort].filter(Boolean).join(" · ") || t.evalNotDeclared;
-const subject = (r: EvalResult) => (isOrchestration(r) ? r.case : `${r.case} · ${r.agent}`);
+const verdict = (r: EvalResult) => (isWithout(r) ? t.evalNoThreshold : r.holds === null ? t.evalNoReference : r.holds ? t.evalHolds : t.evalFails);
+const config = (r: EvalResult) => [r.client, r.model, r.effort, isWithout(r) && t.withoutArm].filter(Boolean).join(" · ") || t.evalNotDeclared;
+const subject = (r: EvalResult) => (isOrchestration(r) ? r.case : `${r.case} · ${r.agent}${isWithout(r) ? ` · ${t.withoutArm}` : ""}`);
 const found = (r: EvalResult) => `${r.found.length} / ${r.found.length + r.missed.length}${isOrchestration(r) ? ` ${t.evalCriteria}` : ""}`;
 
 function VerdictBadge({ r }: { r: EvalResult }) {
@@ -44,6 +45,119 @@ function Summary({ results }: { results: EvalResult[] | null }) {
         />
       </div>
     </section>
+  );
+}
+
+// The two arms of a first comparison, from the terminal (F133-UX-01): the empty state shows them instead of «no data».
+const FIRST_TRIAL = ["npx @aigentrica/mcp eval start aisa-warehouse-manager AISA-04", "npx @aigentrica/mcp eval start aisa-warehouse-manager AISA-04 --arm without"];
+
+const range = ([min, max]: [number, number], format: (n: number) => string = String) => (min === max ? format(min) : `${format(min)}–${format(max)}`);
+const armCell = (a: ArmRange | null) => (a ? t.compare.arm(range(a.found), range(a.false)) : t.compare.missing);
+
+/** A cell of one arm: found and false on the first line, the runs below, so the outcome column stays in view. */
+function ArmCell({ a }: { a: ArmRange | null }) {
+  return (
+    <span className="flex flex-col">
+      <span>{armCell(a)}</span>
+      {a && <span className="text-xs text-muted-foreground">{t.compare.runs(a.runs)}</span>}
+    </span>
+  );
+}
+const tokenCell = (a: ArmRange | null) => (a?.tokens ? range(a.tokens, tokens) : t.compare.missing);
+const OUTCOME_BADGE = { won: "secondary", lost: "destructive", tied: "outline", incomplete: "outline" } as const;
+
+/** F133-05: with and without AIgentrica, the explanation always visible; the empty state gives the commands of a first trial. */
+function Compare({ results }: { results: EvalResult[] }) {
+  const { inspectHref } = usePanelContext();
+  const c = armComparisons(results);
+  return (
+    <Card className="mt-4">
+      <CardHeader>
+        <CardTitle>{t.compare.title}</CardTitle>
+        <CardDescription className="flex flex-col gap-1">
+          <span>{t.compare.hint}</span>
+          <span className="text-xs">{t.compare.rule}</span>
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {c.rows.length === 0 ? (
+          <Empty>
+            <span className="flex flex-col gap-2">
+              {t.compare.empty}
+              {FIRST_TRIAL.map((command) => (
+                <span key={command} className="flex items-center gap-2">
+                  <code className="min-w-0 flex-1 rounded-md border bg-muted p-2 font-mono text-mono-sm break-all text-foreground">{command}</code>
+                  <CopyButton text={command} />
+                </span>
+              ))}
+            </span>
+          </Empty>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Metric label={t.compare.won} value={c.won} />
+              <Metric label={t.compare.tied} value={c.tied} />
+              <Metric label={t.compare.lost} value={c.lost} />
+              <Metric label={t.compare.extraTokens} value={c.extraTokens ? range(c.extraTokens, signedPct) : "—"} note={t.compare.extraTokensNote(c.tokenCases)} />
+            </div>
+            <ItemGroup className="gap-2 sm:hidden">
+              {c.rows.map((row) => (
+                <Item key={row.key} role="listitem" variant="outline" size="sm" className="items-start">
+                  <ItemContent className="gap-1.5">
+                    <ItemTitle className="font-mono text-xs">
+                      <a href={inspectHref({ kind: "eval", id: evalKey(row.last) })}>{`${row.subject.case} · ${row.subject.agent}`}</a>
+                    </ItemTitle>
+                    <ItemDescription>{[row.subject.model, row.subject.effort].filter(Boolean).join(" · ") || t.evalNotDeclared}</ItemDescription>
+                    <span className="text-sm">
+                      {t.compare.head[2]}: {armCell(row.with)}
+                      {row.with && ` · ${t.compare.runs(row.with.runs)}`}
+                    </span>
+                    <span className="text-sm">
+                      {t.compare.head[3]}: {armCell(row.without)}
+                      {row.without && ` · ${t.compare.runs(row.without.runs)}`}
+                    </span>
+                    <Badge variant={OUTCOME_BADGE[row.outcome]}>{t.compare.outcome[row.outcome]}</Badge>
+                  </ItemContent>
+                </Item>
+              ))}
+            </ItemGroup>
+            <div className="hidden sm:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {t.compare.head.map((h) => (
+                      <TableHead key={h}>{h}</TableHead>
+                    ))}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {c.rows.map((row) => (
+                    <TableRow key={row.key}>
+                      <TableHead scope="row" className="font-mono text-xs font-normal">
+                        <a href={inspectHref({ kind: "eval", id: evalKey(row.last) })}>{`${row.subject.case} · ${row.subject.agent}`}</a>
+                      </TableHead>
+                      <TableCell>{[row.subject.model, row.subject.effort].filter(Boolean).join(" · ") || t.evalNotDeclared}</TableCell>
+                      <TableCell className="tabular-nums">
+                        <ArmCell a={row.with} />
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        <ArmCell a={row.without} />
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {tokenCell(row.with)} / {tokenCell(row.without)}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={OUTCOME_BADGE[row.outcome]}>{t.compare.outcome[row.outcome]}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -200,6 +314,7 @@ export function Quality() {
       ) : (
         <>
           <Summary results={evals.data} />
+          {evals.data && <Compare results={evals.data} />}
           {evals.data && evals.data.length > 0 && <History results={evals.data} />}
           <Measures evals={evals} />
         </>

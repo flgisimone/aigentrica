@@ -25,6 +25,7 @@ import {
   findFinding,
   findingKey,
   isOrchestration,
+  isWithout,
   isPhaseSource,
   planTasks,
   progress,
@@ -567,7 +568,8 @@ function EvalBody({ id }: { id: string }) {
       <Field label={t.missed}>{list(r.missed)}</Field>
       <Field label={t.falseLabel}>{r.false}</Field>
       <Field label={t.extraLabel}>{r.extra}</Field>
-      <Field label={t.evalHead[6]!}>{r.holds === null ? t.evalNoReference : r.holds ? t.evalHolds : t.evalFails}</Field>
+      <Field label={t.armLabel}>{t.arms[isWithout(r) ? "without" : "with"]}</Field>
+      <Field label={t.evalHead[6]!}>{isWithout(r) ? t.evalNoThreshold : r.holds === null ? t.evalNoReference : r.holds ? t.evalHolds : t.evalFails}</Field>
       <Field label={t.configLabel}>{[r.client, r.model, r.effort].filter(Boolean).join(" · ") || t.evalNotDeclared}</Field>
       <Field label={t.tokensLabel}>{r.tokens === null ? t.evalNotAvailable : tokens(r.tokens)}</Field>
       {r.reference && <Field label={t.referenceLabel}>{t.reference(r.reference.opusFound, r.reference.opusFalse, r.reference.version, r.reference.date)}</Field>}

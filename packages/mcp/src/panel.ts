@@ -115,7 +115,7 @@ const KEEPALIVE_MS = 25_000;
 // How often to check whether Claude Code started subagents, only with the page open (F34-06).
 const SUBAGENTS_MS = 5_000;
 
-const SECURITY_HEADERS = {
+export const SECURITY_HEADERS = {
   "Content-Security-Policy": "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
@@ -169,14 +169,14 @@ export function pageFiles(pageDir: string): Map<string, { body: Buffer; type: st
   return routes;
 }
 
-function sameSecret(given: string | undefined, token: string): boolean {
+export function sameSecret(given: string | undefined, token: string): boolean {
   if (!given) return false;
   const a = Buffer.from(given);
   const b = Buffer.from(token);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function cookie(req: IncomingMessage, name: string): string | undefined {
+export function cookie(req: IncomingMessage, name: string): string | undefined {
   for (const part of (req.headers.cookie ?? "").split(";")) {
     const [key, ...value] = part.trim().split("=");
     if (key === name) return value.join("=");
@@ -184,7 +184,7 @@ function cookie(req: IncomingMessage, name: string): string | undefined {
   return undefined;
 }
 
-function send(res: ServerResponse, status: number, body = "", type = "text/plain; charset=utf-8") {
+export function send(res: ServerResponse, status: number, body = "", type = "text/plain; charset=utf-8") {
   res.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type });
   res.end(body);
 }
@@ -215,7 +215,7 @@ export function lastSession(history: History | undefined): PreviousSession | und
  * texts becomes <code>. No style and no script: the CSP stays the same. The page's fetch calls (no text/html in Accept)
  * get the text, which the page shows as it is (CR-122-01).
  */
-function refuse(req: IncomingMessage, res: ServerResponse, text: string) {
+export function refuse(req: IncomingMessage, res: ServerResponse, text: string) {
   if (!req.headers.accept?.includes("text/html")) return send(res, 403, text);
   const escaped = text.replace(/[&<>"]/g, (c) => `&${{ "&": "amp", "<": "lt", ">": "gt", '"': "quot" }[c]};`);
   const body = escaped.replace(/`([^`]+)`/g, "<code>$1</code>");

@@ -28,9 +28,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { authorise, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
-import { canUseHistory, openHistory, type History } from "./history.ts";
+import { canUseHistory, newSessionId, openHistory, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { removePanelFile, writePanelFile } from "./panel-file.ts";
+import { startSession } from "./sessions.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
@@ -228,9 +229,11 @@ if (withPanel && (panelAllowed || flags.panel)) {
       })),
     );
     // F82: the history only with the panel, which records the events; without write permission it stays off (PRIV-HIST-08).
+    // F140-04: one id for the session's history and its file for the single panel, with the history off too.
+    const session = newSessionId(new Date(started));
     let history: History | undefined;
     try {
-      if (settings.history && canUseHistory()) history = openHistory(root);
+      if (settings.history && canUseHistory()) history = openHistory(root, homedir(), new Date(started), session);
     } catch {
       // Pruning failed (disk, permissions): the session goes on without history.
     }
@@ -243,8 +246,13 @@ if (withPanel && (panelAllowed || flags.panel)) {
     // F122-03: the address for `panel` (F122-04), deleted when the session ends (SEC-122-06). A signal is sent again
     // after the clean-up, so the process ends as it did before.
     const { url } = panel;
-    if (writePanelFile({ root, port: Number(new URL(url).port), url, pid: process.pid, startedAt: new Date(started).toISOString() })) {
-      const remove = () => removePanelFile(root);
+    // F140-04: the session file the single panel reads; F140-05 also starts that panel from here (ensurePanel).
+    const stopSession = startSession(root, session, homedir(), new Date(started));
+    if (writePanelFile({ root, port: Number(new URL(url).port), url, pid: process.pid, startedAt: new Date(started).toISOString() }) || stopSession) {
+      const remove = () => {
+        removePanelFile(root);
+        stopSession?.();
+      };
       process.once("exit", remove);
       process.stdin.once("end", remove);
       for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)

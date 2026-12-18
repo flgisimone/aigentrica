@@ -16,6 +16,7 @@ import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./conf
 import { lastTaskId, savedSessions } from "./history.ts";
 import { openBrowser } from "./panel.ts";
 import { findPanel } from "./panel-file.ts";
+import { servePanel } from "./panel-process.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { VERSION } from "./prompt.ts";
@@ -262,6 +263,25 @@ export function runStatus(args: string[], home = homedir()): number {
 }
 
 /**
+ * F140-04: `panel --serve`, the single panel's process, started detached by an MCP server (panel-process.ts). It exits 0
+ * without writing anything if another panel holds the lock, and closes cleanly on the signals.
+ */
+async function serve(home: string, print: (line: string, error?: boolean) => unknown): Promise<number> {
+  let served;
+  try {
+    served = await servePanel(home);
+  } catch (error) {
+    // All ten ports taken or panel.json not written: one line, which the detached start discards and a person sees.
+    print(`aigentrica: ${(error instanceof Error ? error.message : String(error)).replace(/\p{Cc}/gu, " ")}`, true);
+    return 1;
+  }
+  if (!served) return 0;
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, () => void served.close());
+  await served.closed;
+  return 0;
+}
+
+/**
  * F122-04: `panel` reopens the project's panel in the browser, without the model (`!npx @aigentrica/mcp panel` in
  * Claude Code too). The URL is printed only if the browser does not open (SEC-122-07). 0 opened, 1 off, 2 wrong usage.
  */
@@ -272,14 +292,17 @@ export async function runPanel(
   print = (line: string, error = false): unknown => (error ? process.stderr : process.stdout).write(`${line}\n`),
 ): Promise<number> {
   let root: string;
+  let serving: boolean | undefined;
   try {
-    const { positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
+    const { positionals, values } = parseArgs({ args, options: { lang: { type: "string" }, serve: { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 0) throw new Error();
+    serving = values.serve;
     root = realpathSync(".");
   } catch {
     print(T.cli.panelUsage, true);
     return 2;
   }
+  if (serving) return serve(home, print);
   const panel = await findPanel(root, home);
   if (!panel) {
     print(T.cli.panelOff(root), true);

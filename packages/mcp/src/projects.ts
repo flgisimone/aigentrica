@@ -2,13 +2,13 @@
 // only file with the projects' real paths (F138-P1): everywhere else a project is its id, the projectKey of history.ts,
 // so the history needs no migration. Written only by `aigentrica-mcp projects` and, from F140-06, by the panel after an
 // approval in the page, never by an MCP tool (F138-S3). Contract: aigentrica-site docs/f140-pannello-per-progetto.md §2.
-import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { clearPreview, KEY, projectKey } from "./history.ts";
-import { pidAlive, safeDir, writePrivate } from "./local-files.ts";
+import { safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { VERSION } from "./prompt.ts";
 import { T } from "./texts/index.ts";
 
@@ -25,7 +25,7 @@ export const shownRegistryPath = "~/.aigentrica/projects.json";
 
 // Closed schema (§2.4): an unknown key makes the file invalid. The name has no control or format characters (F140-S-04:
 // bidi marks would change how other names read in the panel).
-const NAME = /^[^\p{Cc}\p{Cf}]+$/u;
+export const NAME = /^[^\p{Cc}\p{Cf}]+$/u;
 const NOT_NAME = /[\p{Cc}\p{Cf}]/gu;
 const ProjectSchema = z.strictObject({
   id: z.string().regex(KEY),
@@ -119,18 +119,8 @@ export function updateRegistry(change: (projects: Project[]) => Project[], home 
   const dir = dataDir(home);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (!safeDir(dir)) throw new RegistryError("unsafe");
-  const lock = join(dir, "projects.lock");
-  for (let attempt = 0; ; attempt++) {
-    try {
-      writeFileSync(lock, String(process.pid), { flag: "wx", mode: 0o600 });
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      const owner = Number(readFileSync(lock, "utf8"));
-      if (attempt > 0 || (Number.isInteger(owner) && owner > 0 && pidAlive(owner))) throw new RegistryError("busy");
-      rmSync(lock, { force: true });
-    }
-  }
+  const release = takeLock(join(dir, "projects.lock"));
+  if (!release) throw new RegistryError("busy");
   try {
     const read = readRegistry(home);
     if ("error" in read) throw new RegistryError(read.error, "version" in read ? read.version : "");
@@ -142,12 +132,12 @@ export function updateRegistry(change: (projects: Project[]) => Project[], home 
     writePrivate(dir, "projects.json", `${JSON.stringify(content, null, 2)}\n`);
     return projects;
   } finally {
-    rmSync(lock, { force: true });
+    release();
   }
 }
 
 /** The folder's name without control or format characters (F140-S-02), cut to the limit; the start of the id if nothing is left. */
-function defaultName(real: string, id: string): string {
+export function defaultName(real: string, id: string): string {
   const name = [...basename(real).replace(NOT_NAME, "")].slice(0, MAX_NAME).join("").trim();
   return name || id.slice(0, 8);
 }

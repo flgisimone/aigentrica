@@ -7,10 +7,9 @@
 // the other reachable. The token stays per session (F122-02): the port is predictable, the secret is not.
 import { createHash } from "node:crypto";
 import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { connect } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { pidAlive, safeDir } from "./local-files.ts";
+import { pidAlive, portAnswers, safeDir } from "./local-files.ts";
 
 export interface PanelFile {
   root: string;
@@ -70,19 +69,6 @@ function readPanelFile(path: string, name: string, root: string): PanelFile | nu
     return null;
   }
 }
-
-/** Something listens on the port: with the pid alive, the panel (SEC-122-05). */
-const portAnswers = (port: number, ms = 500) =>
-  new Promise<boolean>((resolve) => {
-    const socket = connect({ host: "127.0.0.1", port });
-    const done = (ok: boolean) => {
-      socket.destroy();
-      resolve(ok);
-    };
-    socket.setTimeout(ms, () => done(false));
-    socket.once("connect", () => done(true));
-    socket.once("error", () => done(false));
-  });
 
 /**
  * F122-04: the newest running panel of `start` (a real path) or of the nearest folder above it with one. With `clean`

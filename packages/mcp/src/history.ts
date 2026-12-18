@@ -113,6 +113,9 @@ export interface History {
   flush(): Promise<void>;
 }
 
+/** A session's id (SESSION), also the name of its history file; since F140-04 made by the server, with the history off too. */
+export const newSessionId = (now = new Date()) => `${now.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z-${randomUUID().slice(0, 8)}`;
+
 /** With the Node permission model the history is written only if the folder is readable and writable (PRIV-HIST-08). */
 export const canUseHistory = (home = homedir()) => canUseConfig(join(historyDir(home), "x"));
 
@@ -236,10 +239,9 @@ export function lastTaskId(root: string, home = homedir()): string | undefined {
 }
 
 /** Opens this session's history for the project in `root`: prunes, then writes a new file at the first event. */
-export function openHistory(root: string, home = homedir(), now = new Date()): History {
+export function openHistory(root: string, home = homedir(), now = new Date(), id = newSessionId(now)): History {
   pruneHistory(home, now.getTime());
   const dir = join(historyDir(home), projectKey(root));
-  const id = `${now.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z-${randomUUID().slice(0, 8)}`;
   const path = join(dir, `${id}.jsonl`);
   let queue = Promise.resolve();
   let written = 0;

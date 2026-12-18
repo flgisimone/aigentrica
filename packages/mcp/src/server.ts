@@ -28,9 +28,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { authorise, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
-import { canUseHistory, newSessionId, openHistory, type History } from "./history.ts";
+import { canUseHistory, newSessionId, openHistory, projectKey, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { removePanelFile, writePanelFile } from "./panel-file.ts";
+import { ensurePanel } from "./panel-process.ts";
 import { startSession } from "./sessions.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
@@ -242,12 +243,13 @@ if (withPanel && (panelAllowed || flags.panel)) {
       kind: installKind(import.meta.filename),
       servers: () => clientServers(homedir(), process.cwd()),
       writer: clientWriter(runAsync()),
-    });
+    }, { project: projectKey(root), session });
     // F122-03: the address for `panel` (F122-04), deleted when the session ends (SEC-122-06). A signal is sent again
     // after the clean-up, so the process ends as it did before.
     const { url } = panel;
-    // F140-04: the session file the single panel reads; F140-05 also starts that panel from here (ensurePanel).
+    // F140-04: the session file the single panel reads. F140-05: the single panel is started here and at every question.
     const stopSession = startSession(root, session, homedir(), new Date(started));
+    wakePanel();
     if (writePanelFile({ root, port: Number(new URL(url).port), url, pid: process.pid, startedAt: new Date(started).toISOString() }) || stopSession) {
       const remove = () => {
         removePanelFile(root);
@@ -280,6 +282,14 @@ function used({ department, agent }: Found, task: string | undefined, taskId?: s
     task: (task ?? "").trim(),
     ...(taskId ? { taskId: taskId.toUpperCase() } : {}),
   });
+}
+
+/**
+ * F140-05 (F138-R10): the single panel is alive, else it is started, without waiting for it: a question is already in
+ * its file and the new panel reads questions/ when it starts. A failure leaves the question in this session's page.
+ */
+function wakePanel(): void {
+  ensurePanel(import.meta.filename).catch(() => {});
 }
 
 const FORM_TIMEOUT_MS = 5 * 60_000;
@@ -667,10 +677,12 @@ function registerPanelTools(panel: Panel) {
             }, PROGRESS_MS);
       panelShown = true;
       if (!panel.hasViewers()) openBrowser(panel.url);
+      wakePanel();
       try {
         const answer = await panel.ask(
           { question, header: header ?? "", options, multiple: multiple ?? false },
           AbortSignal.any([extra.signal, AbortSignal.timeout(wait)]),
+          { kind: "ask_user", expiresAt: new Date(Date.now() + wait) },
         );
         const chosen = answer.choices.length ? a.chosen(answer.choices.join("; ")) : a.none;
         return remind({ content: [{ type: "text", text: answer.note ? `${chosen}\n${a.note(answer.note)}` : chosen }] });
@@ -699,8 +711,9 @@ function registerDesign(panel: Panel, wait: number) {
   async function choose<V extends string>(header: string, question: string, options: { label: string; description: string; value: V }[], signal: AbortSignal) {
     panelShown = true;
     if (!panel.hasViewers()) openBrowser(panel.url);
+    wakePanel();
     try {
-      const answer = await panel.ask({ header, question, options: options.map(({ label, description }) => ({ label, description })), multiple: false }, AbortSignal.any([signal, AbortSignal.timeout(wait)]));
+      const answer = await panel.ask({ header, question, options: options.map(({ label, description }) => ({ label, description })), multiple: false }, AbortSignal.any([signal, AbortSignal.timeout(wait)]), { kind: "design", expiresAt: new Date(Date.now() + wait) });
       const picked = options.find((o) => o.label === answer.choices[0]);
       return picked ? { value: picked.value, note: answer.note } : undefined;
     } catch {

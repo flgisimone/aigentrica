@@ -10,9 +10,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { clientWriter, STITCH_TIMEOUT_MS, STITCH_URL, type Run } from "./client-config.ts";
 import { saveBrief, storeRevision } from "./design.ts";
-import { openHistory } from "./history.ts";
+import { newSessionId, openHistory, projectKey } from "./history.ts";
 import { VERSION } from "./prompt.ts";
 import { keepActivity, pageFiles, parseAnswer, planTouchedAfter, startPanel } from "./panel.ts";
+import { questionsDir, writeAnswer } from "./questions.ts";
 import { T } from "./texts/index.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-")));
@@ -45,6 +46,20 @@ async function login(url: string): Promise<string> {
   const setCookie = reply.headers["set-cookie"]![0]!;
   assert.match(setCookie, /HttpOnly; SameSite=Strict; Path=\//);
   return setCookie.split(";")[0]!;
+}
+
+/**
+ * F140-05: a server with the panel starts the single panel in its HOME; the test stops it by the pid in panel.json
+ * (waiting for it to be written) instead of leaving it on the panel's port until the idle time.
+ */
+async function stopSinglePanel(home: string): Promise<void> {
+  const path = join(home, ".aigentrica", "panel.json");
+  for (let i = 0; i < 50 && !existsSync(path); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  try {
+    process.kill((JSON.parse(readFileSync(path, "utf8")) as { pid: number }).pid, "SIGTERM");
+  } catch {
+    // Not started (or already closed): nothing to stop.
+  }
 }
 
 const question = {
@@ -183,6 +198,46 @@ test("report (report tool): on the agent's last call, only for loaded agents; wh
     assert.equal(activity[1].reportedAt, undefined);
   } finally {
     await panel.close();
+  }
+});
+
+test("F140-05: a question is also written for the single panel; the first answer, from the file or the page, counts", async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-files-")));
+  const project = projectKey(root);
+  const session = newSessionId();
+  const panel = await startPanel(root, undefined, undefined, [], undefined, undefined, { home, project, session });
+  const dir = join(questionsDir(home), project);
+  const until = async (check: () => boolean) => {
+    for (let i = 0; i < 100 && !check(); i++) await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(check());
+  };
+  try {
+    const cookie = await login(panel.url);
+    const origin = new URL(panel.url).origin;
+    const pending = async () => JSON.parse((await call(`${origin}/api/state`, { headers: { Cookie: cookie } })).body).questions;
+
+    // From the file (the single panel): the page's question goes too.
+    const fromFile = panel.ask(question, new AbortController().signal, { kind: "design", expiresAt: new Date(Date.now() + 60_000) });
+    await until(() => existsSync(dir) && readdirSync(dir).some((f) => f.endsWith(".question.json")));
+    const [q1] = await pending();
+    const file = JSON.parse(readFileSync(join(dir, `${session}-${q1.id}.question.json`), "utf8"));
+    assert.deepEqual([file.kind, file.qid, file.session, file.project], ["design", q1.id, session, project]);
+    assert.equal(writeAnswer(home, { project, session, qid: q1.id }, { choices: ["B"] }), "ok");
+    assert.deepEqual(await fromFile, { choices: ["B"], note: "" });
+    assert.deepEqual(await pending(), []);
+    await until(() => readdirSync(dir).length === 0);
+
+    // From the page: the file goes too.
+    const fromPage = panel.ask(question, new AbortController().signal);
+    await until(() => readdirSync(dir).some((f) => f.endsWith(".question.json")));
+    const [q2] = await pending();
+    const posted = await call(`${origin}/api/answer`, { method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ id: q2.id, choices: ["A (Consigliata)"], note: "" }) });
+    assert.equal(posted.status, 204);
+    assert.deepEqual(await fromPage, { choices: ["A (Consigliata)"], note: "" });
+    await until(() => readdirSync(dir).filter((f) => !f.startsWith(".")).length === 0);
+  } finally {
+    await panel.close();
+    rmSync(home, { recursive: true, force: true });
   }
 });
 
@@ -532,6 +587,7 @@ test("with --panel: open_panel, ask_user with the answer from the page, agents i
     assert.deepEqual([linked.task, linked.taskId], ["Con attività", "F99-01"]);
   } finally {
     await client.close();
+    await stopSinglePanel(root);
   }
 });
 
@@ -719,6 +775,7 @@ test("F108-04: the design tool with a real client: the server asks in the page, 
     assert.equal(file().screens.home.device, "mobile");
   } finally {
     await client.close();
+    await stopSinglePanel(dir);
     rmSync(dir, { recursive: true, force: true });
   }
 });

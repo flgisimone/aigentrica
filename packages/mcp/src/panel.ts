@@ -16,11 +16,14 @@ import { readResults } from "./eval.ts";
 import { MAX_DAYS, MAX_SESSIONS, shownHistoryPath, type History } from "./history.ts";
 import { stablePort } from "./panel-file.ts";
 import { readAuditFinding, readDecisions, readFullPlan, readProject } from "./project.ts";
+import { askThroughFile, parseAnswer, type QuestionKind } from "./questions.ts";
 import { VERSION } from "./prompt.ts";
 import type { Scope } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
 import type { InstallKind } from "./update.ts";
 import { usageReport, type SubagentRun } from "./usage.ts";
+
+export { parseAnswer } from "./questions.ts";
 
 export interface Choice {
   label: string;
@@ -84,8 +87,11 @@ export interface CatalogEntry {
 export interface Panel {
   /** URL with the token: it opens the browser session. */
   url: string;
-  /** Shows the question in the page and waits for the answer; with `signal` aborted the question disappears. */
-  ask(question: QuestionInput, signal: AbortSignal): Promise<Answer>;
+  /**
+   * Shows the question in the page and waits for the answer; with `signal` aborted the question disappears. Since F140-05
+   * it is also written to a file for the single panel: the first answer, from either page, counts.
+   */
+  ask(question: QuestionInput, signal: AbortSignal, options?: AskOptions): Promise<Answer>;
   record(activity: Omit<Activity, "time" | "report" | "reportedAt">): void;
   /** The report of the last call to agent `id`; false if the agent was not loaded in this session. */
   report(id: string, summary: string): boolean;
@@ -95,8 +101,20 @@ export interface Panel {
   close(): Promise<void>;
 }
 
+/** F140-05: what the question file says besides the question; `expiresAt` is when the caller's timeout ends. */
+export interface AskOptions {
+  kind?: QuestionKind;
+  expiresAt?: Date;
+}
+
+/** F140-05: where the session writes its question files; absent in the tests that do not use them. */
+export interface QuestionFiles {
+  home?: string;
+  project: string;
+  session: string;
+}
+
 const MAX_BODY_BYTES = 16_000;
-const MAX_NOTE = 2000;
 const MAX_ACTIVITY = 100;
 
 /**
@@ -227,7 +245,7 @@ export function refuse(req: IncomingMessage, res: ServerResponse, text: string) 
   );
 }
 
-function readBody(req: IncomingMessage): Promise<string> {
+export function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks: Buffer[] = [];
@@ -241,19 +259,6 @@ function readBody(req: IncomingMessage): Promise<string> {
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
-}
-
-/** Checks an answer from the page against the question: existing labels, a single one if the choice is single. */
-export function parseAnswer(question: QuestionInput, body: unknown): Answer | null {
-  if (typeof body !== "object" || body === null) return null;
-  const { choices, note = "" } = body as { choices?: unknown; note?: unknown };
-  if (!Array.isArray(choices) || typeof note !== "string" || note.length > MAX_NOTE) return null;
-  const labels = new Set(question.options.map((o) => o.label));
-  const picked = [...new Set(choices)];
-  if (!picked.every((c): c is string => typeof c === "string" && labels.has(c))) return null;
-  if (picked.length === 0 && note.trim() === "") return null;
-  if (!question.multiple && picked.length > 1) return null;
-  return { choices: picked, note: note.trim() };
 }
 
 /**
@@ -322,6 +327,7 @@ export async function startPanel(
   catalog: readonly CatalogEntry[] = [],
   history?: History,
   client?: PanelClient,
+  files?: QuestionFiles,
 ): Promise<Panel> {
   const token = randomBytes(32).toString("hex");
   const pages = pageFiles(join(import.meta.dirname, "page"));
@@ -551,33 +557,37 @@ export async function startPanel(
 
   return {
     url: `http://127.0.0.1:${port}/?t=${token}`,
-    ask(input, signal) {
+    ask(input, signal, { kind = "ask_user", expiresAt = new Date(Date.now() + 60 * 60_000) } = {}) {
       return new Promise((resolve, reject) => {
+        if (signal.aborted) return reject(signal.reason);
         const id = randomUUID();
+        // Ends the wait on the file once the question is settled here, by an answer in this page or by `signal`.
+        const settled = new AbortController();
         const done = () => {
           pending.delete(id);
           signal.removeEventListener("abort", abort);
+          settled.abort();
           changed();
         };
         const abort = () => {
           done();
           reject(signal.reason);
         };
-        if (signal.aborted) return reject(signal.reason);
         signal.addEventListener("abort", abort);
         const question = { ...input, id, askedAt: new Date().toISOString() };
         history?.append({ type: "question", qid: id, header: input.header, question: input.question, options: input.options.map(({ label, description }) => ({ label, description })), multiple: input.multiple });
-        pending.set(id, {
-          question,
-          resolve: (answer) => {
-            history?.append({ type: "answer", qid: id, choices: answer.choices, note: answer.note });
-            answered.unshift({ ...question, answer, answeredAt: new Date().toISOString() });
-            answered.splice(MAX_ACTIVITY);
-            done();
-            resolve(answer);
-          },
-        });
+        const answerWith = (answer: Answer) => {
+          if (!pending.has(id)) return;
+          history?.append({ type: "answer", qid: id, choices: answer.choices, note: answer.note });
+          answered.unshift({ ...question, answer, answeredAt: new Date().toISOString() });
+          answered.splice(MAX_ACTIVITY);
+          done();
+          resolve(answer);
+        };
+        pending.set(id, { question, resolve: answerWith });
         changed();
+        // ponytail: if the file cannot be written (folder not safe, disk) the question stays only in this page, as before F140-05.
+        if (files) askThroughFile({ ...files, kind, expiresAt }, question, AbortSignal.any([signal, settled.signal])).then(answerWith, () => {});
       });
     },
     record(entry) {

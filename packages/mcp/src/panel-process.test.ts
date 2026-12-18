@@ -9,11 +9,13 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { newSessionId } from "./history.ts";
+import { randomUUID } from "node:crypto";
+import { newSessionId, projectKey } from "./history.ts";
 import { takeLock } from "./local-files.ts";
 import { ensurePanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, readLivePanel, servePanel } from "./panel-process.ts";
 import { STABLE_PORTS } from "./panel-file.ts";
 import { dataDir } from "./projects.ts";
+import { askThroughFile } from "./questions.ts";
 import { startSession } from "./sessions.ts";
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-process-")));
@@ -178,4 +180,78 @@ test("takeLock: a live lock is refused and a release frees only its own lock", (
   writeFileSync(path, String(process.pid + 1));
   release();
   assert.equal(existsSync(path), true);
+});
+
+/** A request with free headers and body, giving status and text. */
+function call(port: number, method: string, path: string, headers: Record<string, string>, body?: string) {
+  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const req = request({ host: "127.0.0.1", port, path, method, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+      let text = "";
+      res.on("data", (chunk: Buffer) => (text += chunk.toString()));
+      res.on("end", () => resolve({ status: res.statusCode!, body: text }));
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+test("F140-05: the panel lists the questions of live sessions and writes the answer that resolves the server's wait", async () => {
+  const h = home();
+  const root = join(temp, `project${n}`);
+  mkdirSync(root);
+  const session = newSessionId();
+  const stop = startSession(root, session, h)!;
+  const served = (await servePanel(h, { firstPort: await freePort() }))!;
+  const { port, url } = served.info;
+  const cookie = `aigentrica_panel_${port}=${url.slice(-64)}`;
+  const origin = `http://127.0.0.1:${port}`;
+  const id = randomUUID();
+  const options = [{ label: "A", description: "" }, { label: "B", description: "" }];
+  const controller = new AbortController();
+  const waiting = askThroughFile({ home: h, project: projectKey(root), session, kind: "ask_user", expiresAt: new Date(Date.now() + 60_000) }, { id, askedAt: new Date().toISOString(), header: "", question: "?", options, multiple: false }, controller.signal, 10);
+  try {
+    let listed: { qid: string }[] = [];
+    for (let i = 0; i < 100 && listed.length === 0; i++) listed = JSON.parse((await call(port, "GET", "/api/questions", { cookie })).body);
+    assert.deepEqual(listed.map((q) => q.qid), [id]);
+    assert.equal((await call(port, "GET", "/api/questions", {})).status, 403);
+    const json = { cookie, origin, "content-type": "application/json" };
+    const answer = (body: object, headers: Record<string, string> = json) => call(port, "POST", "/api/answer", headers, JSON.stringify(body));
+    const target = { project: projectKey(root), session, id };
+    assert.equal((await answer({ ...target, choices: ["A"] }, { ...json, origin: "http://evil.example" })).status, 403);
+    assert.equal((await answer({ ...target, choices: ["A"] }, { cookie, origin, "content-type": "text/plain" })).status, 415);
+    assert.equal((await call(port, "POST", "/api/answer", json, "{")).status, 400);
+    assert.equal((await answer({ ...target, id: randomUUID(), choices: ["A"] })).status, 404);
+    assert.equal((await answer({ ...target, choices: ["C"] })).status, 400);
+    assert.equal((await answer({ ...target, choices: ["B"], note: "perché" })).status, 204);
+    assert.deepEqual(await waiting, { choices: ["B"], note: "perché" });
+  } finally {
+    controller.abort();
+    stop();
+    await served.close();
+  }
+});
+
+test("F140-05: a session waiting on a question keeps the panel open; a panel whose panel.json is gone closes", async () => {
+  const h = home();
+  const root = join(temp, `project${n}`);
+  mkdirSync(root);
+  const session = newSessionId();
+  const stop = startSession(root, session, h)!;
+  const controller = new AbortController();
+  // A pending question always belongs to a live session (pendingQuestions), so the two conditions hold together.
+  const waiting = askThroughFile({ home: h, project: projectKey(root), session, kind: "ask_user", expiresAt: new Date(Date.now() + 60_000) }, { id: randomUUID(), askedAt: new Date().toISOString(), header: "", question: "?", options: [{ label: "A", description: "" }, { label: "B", description: "" }], multiple: false }, controller.signal, 10);
+  const served = (await servePanel(h, { idleMs: 60, checkMs: 20, firstPort: await freePort() }))!;
+  let closed = false;
+  void served.closed.then(() => (closed = true));
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  assert.equal(closed, false, "session and question keep it open");
+  controller.abort();
+  await waiting.catch(() => {});
+  stop();
+  await served.closed;
+
+  const other = (await servePanel(h, { idleMs: 60_000, checkMs: 20, firstPort: await freePort() }))!;
+  rmSync(panelJsonPath(h));
+  await other.closed;
+  assert.equal(existsSync(join(dataDir(h), "panel.lock")), false);
 });

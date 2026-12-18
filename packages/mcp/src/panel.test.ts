@@ -1,14 +1,14 @@
 // Defences of the local panel and a full round with a real MCP client: ask_user, answer from the page, result to the client.
 // The browser does not open: the server runs with an empty PATH, so open/xdg-open are not found (error ignored).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { clientWriter, STITCH_URL, type Run } from "./client-config.ts";
+import { clientWriter, STITCH_TIMEOUT_MS, STITCH_URL, type Run } from "./client-config.ts";
 import { saveBrief, storeRevision } from "./design.ts";
 import { openHistory } from "./history.ts";
 import { VERSION } from "./prompt.ts";
@@ -107,7 +107,7 @@ test("Claude Code configuration (F118-04): scopes only in the state, defences, k
     assert.equal(added.status, 200);
     assert.deepEqual(JSON.parse(added.body), { ok: true, scope: "user" });
     assert.ok(!added.body.includes(key), "the key is not sent back, nor claude's output");
-    assert.deepEqual(JSON.parse(calls[0]![4]!), { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": key } });
+    assert.deepEqual(JSON.parse(calls[0]![4]!), { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": key }, timeout: STITCH_TIMEOUT_MS });
 
     servers.user.stitch = { type: "http", url: STITCH_URL, headers: { "X-Goog-Api-Key": key } };
     const state = await call(`${origin}/api/client`, { headers: { Cookie: cookie } });
@@ -604,6 +604,26 @@ test("finding detail (F78-01): only listed audit files and ids, read-only, no pa
   }
 });
 
+test("F131-06: designAt of the state moves when design/ changes, so the studio reads /api/design again", async () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-design-at-")));
+  const panel = await startPanel(dir);
+  try {
+    const cookie = await login(panel.url);
+    const designAt = async () => JSON.parse((await call(`${new URL(panel.url).origin}/api/state`, { headers: { Cookie: cookie } })).body).designAt;
+    assert.equal(await designAt(), 0, "without design/");
+    saveBrief(dir, "shop", "Shop", "brief");
+    storeRevision(dir, "shop", { screen: "home", html: "<!DOCTYPE html><p>1</p>", source: "model" });
+    // Every file back to a fixed time, so the next revision is surely later.
+    for (const entry of readdirSync(join(dir, "design"), { recursive: true, withFileTypes: true })) if (entry.isFile()) utimesSync(join(entry.parentPath, entry.name), 1000, 1000);
+    assert.equal(await designAt(), 1_000_000, "the last change of a file in design/");
+    storeRevision(dir, "shop", { screen: "home", html: "<!DOCTYPE html><p>2</p>", source: "model" });
+    assert.ok((await designAt()) > 1_000_000, "a new revision moves it");
+  } finally {
+    await panel.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("F108-04: design projects read only, and the preview with its own sandbox and CSP (F108-UX-01)", async () => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-design-panel-")));
   saveBrief(dir, "shop", "Shop", "brief");
@@ -691,6 +711,12 @@ test("F108-04: the design tool with a real client: the server asks in the page, 
     await answer("Autorizza");
     assert.match(text(await yes), /autorizzata sulle revisioni home 1/);
     assert.deepEqual(file().implementation.revisions, { home: 1 });
+
+    // F131-08: a plan that gives a stored screen another device says so in a line; the stored device stays.
+    mkdirSync(join(dir, "plan"));
+    writeFileSync(join(dir, "plan", "01-shop.md"), "## Schermate\n\n| Rotta | Dispositivo |\n|---|---|\n| / | desktop |\n");
+    assert.match(text(await design({ action: "screens" })), /home: archiviata come mobile, il piano dice desktop; resta il dispositivo archiviato\./);
+    assert.equal(file().screens.home.device, "mobile");
   } finally {
     await client.close();
     rmSync(dir, { recursive: true, force: true });

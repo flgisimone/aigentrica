@@ -86,10 +86,11 @@ export function useResource<T>(path: string, enabled: boolean) {
     void load();
   }, [enabled, load]);
 
-  const reload = () => {
+  // Stable, so a view can read again from an effect (F131-06).
+  const reload = useCallback(() => {
     setBusy(true);
     void load();
-  };
+  }, [load]);
   return { data, failed, loading: busy || (data === null && !failed), reload };
 }
 

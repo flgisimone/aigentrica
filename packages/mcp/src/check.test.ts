@@ -468,7 +468,7 @@ test("F121-09: design/ against the plan, only warnings; a folder without design.
   const root = project({ "design/assets/logo.txt": "not a design project" });
   saveBrief(root, "shop", "Shop", "# Brief\n");
   recordNotice(root, "shop", true);
-  const row = (id: string) => ({ id, route: `/${id}`, phase: "F1", device: "desktop" as const, description: "" });
+  const row = (id: string) => ({ id, route: `/${id}`, phase: "F1", device: "mobile" as const, description: "" });
   savePlanned(root, "shop", [row("home"), row("pay"), row("cart")]);
   storeRevision(root, "shop", { screen: "home", html: "<p>x</p>", source: "stitch" });
   storeRevision(root, "shop", { screen: "pay", html: "<p>anna@posta.it</p>", source: "stitch" });

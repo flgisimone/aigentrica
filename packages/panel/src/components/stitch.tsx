@@ -111,7 +111,12 @@ function Activation({ notice, onlyNotice, open, onOpenChange, onWritten }: { not
                   {shown ? <EyeOffIcon aria-hidden /> : <EyeIcon aria-hidden />}
                 </Button>
               </div>
-              <FieldDescription id="stitch-key-help">{t.studio.keyHelp}</FieldDescription>
+              <FieldDescription id="stitch-key-help">
+                {t.studio.keyHelp}{" "}
+                <a href="https://stitch.google.com/settings" target="_blank" rel="noreferrer" className="underline underline-offset-4">
+                  {t.studio.keyLink}
+                </a>
+              </FieldDescription>
               {invalid && <FieldError id="stitch-key-error">{invalid}</FieldError>}
             </Field>
             {failed && (

@@ -4,6 +4,8 @@ Before implementing, read the relevant sections of [CONVENTIONS.md](CONVENTIONS.
 
 Since F56 `plan/`, `audit/` and `docs/` live at the root of the private repository `flgisimone/aigentrica-site` (locally `../aigentrica-site`): the paths `plan/…`, `audit/…` and `docs/…` in this file and in `CONVENTIONS.md` are read there. Planning and audits are done from a session opened in that repository, so the panel finds them; a phase that touches this repository updates its plan there.
 
+**Main rule: all work on the project goes through AIgentrica's agents, even if the user does not name them.** A new feature, a change, a stack choice, phase F0, an audit or a finding to fix starts from the AIgentrica MCP server: load its tools with ToolSearch (`mcp__aigentrica__`), then `list_agents` and the department director with `agent`, as «How to consult an agent» in `starter/en/AGENTS.md` says. Questions to the user are asked with `ask_user`, which shows them in the panel; approvals of the screens with `design` (action `review`). Always from the panel, never in the terminal: if a request times out, it is asked again in the panel (the user's rule, 2026-12-17). Work without agents only if the user asks for it, or for short answers that do not touch the project.
+
 Everything written in this repository is in English (CONVENTIONS §3, «Language»); answers to the user are in the user's language.
 
 ## Exploring the code: tokensave

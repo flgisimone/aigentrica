@@ -285,17 +285,21 @@ export function planTouchedAfter(root: string, since: number): boolean {
   return planChangedAt(root) > since;
 }
 
-/** The last change of a file in plan/ (ms), 0 without plan/: the page reads /api/plan again when it moves (F80-02). */
-export function planChangedAt(root: string): number {
+/**
+ * The last change of a file in a folder of the project (ms), 0 without it: the page reads /api/plan again when plan/
+ * moves (F80-02), /api/design when design/ moves (F131-06).
+ */
+export function changedAt(root: string, folder: "plan" | "design"): number {
   try {
     return Math.max(
       0,
-      ...readdirSync(join(root, "plan"), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => lstatSync(join(entry.parentPath, entry.name)).mtimeMs),
+      ...readdirSync(join(root, folder), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => lstatSync(join(entry.parentPath, entry.name)).mtimeMs),
     );
   } catch {
     return 0;
   }
 }
+export const planChangedAt = (root: string): number => changedAt(root, "plan");
 
 /** F118-04: what the panel needs to change Claude Code's configuration; absent in the tests that do not use it. */
 export interface PanelClient {
@@ -386,7 +390,7 @@ export async function startPanel(
       const noAgent = activity.length === 0 && planAt > startedAt;
       // F46-04: the server version, for the page header.
       const carried = activity.length === 0 ? (previous ?? null) : null;
-      return send(res, 200, JSON.stringify({ project, questions, answered, activity, subagents: runs, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt, previous: carried }), "application/json; charset=utf-8");
+      return send(res, 200, JSON.stringify({ project, questions, answered, activity, subagents: runs, update: update() ?? null, noAgent, version: VERSION, history: historyState, planAt, designAt: changedAt(root, "design"), previous: carried }), "application/json; charset=utf-8");
     }
     // F77-01: the catalogue for the directory, fixed while the server runs.
     if (req.method === "GET" && url.pathname === "/api/catalog") {

@@ -13,9 +13,13 @@ export interface Prefs {
   reduceMotion: boolean;
   /** Sidebar groups the user closed (F80): the accordion keeps the others open. */
   closedGroups: string[];
+  /** Widths of the studio's columns in px (F131-05), null for the default; clamped by the studio. */
+  studioWidths: { layers: number | null; inspector: number | null };
 }
 
 const KEY = "aigentrica.panel.prefs";
+
+const width = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 function read(): Omit<Prefs, "lang"> {
   try {
@@ -25,9 +29,10 @@ function read(): Omit<Prefs, "lang"> {
       collapsed: raw.collapsed === true,
       reduceMotion: raw.reduceMotion === true,
       closedGroups: Array.isArray(raw.closedGroups) ? raw.closedGroups.filter((g): g is string => typeof g === "string") : [],
+      studioWidths: { layers: width(raw.studioWidths?.layers), inspector: width(raw.studioWidths?.inspector) },
     };
   } catch {
-    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [] };
+    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: { layers: null, inspector: null } };
   }
 }
 

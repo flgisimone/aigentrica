@@ -2,9 +2,9 @@
 // server with `aigentrica-mcp panel --serve` and closed after 15 minutes with no live session. The panel decides alone
 // whether it runs: it takes panel.lock exclusively, so two servers starting it together leave only one (§2.5). Its address
 // is in ~/.aigentrica/panel.json (0600) with a token new at every start (F138-S3) and the port actually taken (F138-S7).
-// Since F140-05 the MCP servers start it (ensurePanel) and it shows the questions written in files (questions.ts); the
-// servers keep their own panel for the rest of the page until F140-06 (user's choice, 2026-12-19). Contract:
-// aigentrica-site docs/f140-pannello-per-progetto.md §2.4 and §2.5.
+// Since F140-05 the MCP servers start it (ensurePanel) and it shows the questions written in files (questions.ts); since
+// F140-06 it serves the whole page for every project of the registry (panel-api.ts). Contract: aigentrica-site
+// docs/f140-pannello-per-progetto.md §2.4 and §2.5.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -12,14 +12,21 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { loadCatalog } from "./catalog.ts";
+import { clientWriter, runAsync } from "./client-config.ts";
+import { configPath, DEFAULTS, readConfig } from "./config.ts";
+import { readResults } from "./eval.ts";
+import { canUseHistory } from "./history.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
-import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send } from "./panel.ts";
+import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
+import { clientWrite, directory, panelState, projectRoute, registerSession, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { STABLE_PORTS } from "./panel-file.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, SESSION_VERSIONS } from "./sessions.ts";
-import { T } from "./texts/index.ts";
+import { lang, T } from "./texts/index.ts";
+import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
 
 /** The last 10 ports of STABLE_PORTS: the fixed one and the 9 tried if it is taken. */
 export const PANEL_PORT = STABLE_PORTS.first + STABLE_PORTS.count - 10;
@@ -27,6 +34,9 @@ export const PANEL_PORTS = 10;
 export const IDLE_MS = 15 * 60_000;
 export const CHECK_MS = 60_000;
 export const START_WAIT_MS = 5_000;
+/** How often the page's events check for a change, only with a page open. */
+export const EVENTS_MS = 2_000;
+const KEEPALIVE_MS = 25_000;
 const MAX_PANEL_FILE_BYTES = 10_000;
 
 export const panelJsonPath = (home = homedir()) => join(dataDir(home), "panel.json");
@@ -42,6 +52,8 @@ const PanelSchema = z.strictObject({
   port: z.number().int().min(1).max(65535),
   pid: z.number().int().positive(),
   startedAt: z.iso.datetime(),
+  /** F140-06: open pages; the servers read it instead of opening the browser at every question. */
+  viewers: z.number().int().min(0).max(1000),
 });
 export type PanelInfo = z.infer<typeof PanelSchema>;
 
@@ -114,7 +126,26 @@ async function listenFixed(server: Server, first: number): Promise<number> {
  * The panel process: takes panel.lock, listens, writes panel.json and closes after `idleMs` with no live session. Null if
  * another live panel holds the lock or the folder is not safe: the caller exits without writing anything.
  */
-export async function servePanel(home = homedir(), { idleMs = IDLE_MS, checkMs = CHECK_MS, firstPort = PANEL_PORT } = {}): Promise<ServedPanel | null> {
+export interface ServeOptions {
+  idleMs?: number;
+  checkMs?: number;
+  eventsMs?: number;
+  firstPort?: number;
+  /** The tests give their own; by default the whole catalogue in the server's language. */
+  catalog?: readonly CatalogEntry[];
+  /** By default config.json's history and updateCheck, as the servers read them. */
+  historyOn?: boolean;
+  updateCheck?: boolean;
+}
+
+/** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
+function settings(home: string): { history: boolean; updateCheck: boolean } {
+  const read = readConfig(configPath(home));
+  return "config" in read ? { ...DEFAULTS, ...read.config } : DEFAULTS;
+}
+
+export async function servePanel(home = homedir(), options: ServeOptions = {}): Promise<ServedPanel | null> {
+  const { idleMs = IDLE_MS, checkMs = CHECK_MS, eventsMs = EVENTS_MS, firstPort = PANEL_PORT } = options;
   const dir = dataDir(home);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   if (!safeDir(dir)) return null;
@@ -124,8 +155,30 @@ export async function servePanel(home = homedir(), { idleMs = IDLE_MS, checkMs =
   const token = randomBytes(32).toString("hex");
   const pages = pageFiles(join(import.meta.dirname, "page"));
   let port = 0;
+  const config = settings(home);
+  const kind = installKind(import.meta.filename);
+  let latest: string | undefined;
+  // F23: the panel's own check for a new version, once at its start and only with updateCheck on.
+  if (options.updateCheck ?? config.updateCheck)
+    void fetchLatest(registryUrl()).then((version) => {
+      if (version && isNewer(version, VERSION)) latest = version;
+    });
+  const writers = new Map<string, ReturnType<typeof clientWriter>>();
+  const ctx: ApiContext = {
+    home,
+    catalog: options.catalog ?? directory(loadCatalog(lang)),
+    historyOn: options.historyOn ?? (config.history && canUseHistory(home)),
+    latest: () => latest,
+    update: () => (latest ? updateMessage(VERSION, latest, kind) : undefined),
+    kind,
+    writer: (root) => {
+      let writer = writers.get(root);
+      if (!writer) writers.set(root, (writer = clientWriter(runAsync(process.platform, root))));
+      return writer;
+    },
+  };
+  const viewers = new Set<ServerResponse>();
   // Same defences as the session panel (panel.ts): fixed Host, token exchanged for an HttpOnly cookie, closed routes.
-  // ponytail: the page and the questions for now; the state of the projects comes with F140-06.
   const server = createServer((req, res) => {
     // F140-S-05: an error in a request (a malformed URL makes new URL throw) must not stop the panel of every session.
     handle(req, res).catch(() => {
@@ -145,17 +198,39 @@ export async function servePanel(home = homedir(), { idleMs = IDLE_MS, checkMs =
     }
     const given = cookie(req, cookieName);
     if (!sameSecret(given, token)) return refuse(req, res, given === undefined ? T.panel.openFromTool : T.panel.staleSession);
-    // F140-05: the questions of every live session, and the answer written next to its question (questions.ts).
-    if (req.method === "GET" && url.pathname === "/api/questions") return send(res, 200, JSON.stringify(pendingQuestions(home)), "application/json; charset=utf-8");
-    if (req.method === "POST" && url.pathname === "/api/answer") {
-      if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
-      if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-      let body: { project?: unknown; session?: unknown; id?: unknown };
-      try {
-        body = JSON.parse(await readBody(req));
-      } catch {
-        return send(res, 400, T.panel.badRequest);
-      }
+    const json = (value: unknown, status = 200) => send(res, status, JSON.stringify(value), "application/json; charset=utf-8");
+    if (req.method === "GET") {
+      if (url.pathname === "/api/state") return json(await panelState(ctx, url.searchParams.get("project")));
+      if (url.pathname === "/api/workspace") return json(workspace(home));
+      // F77-01: the catalogue for the directory, fixed while the panel runs.
+      if (url.pathname === "/api/catalog") return json(ctx.catalog);
+      // F60-07: the saved results of the eval tool, from ~/.aigentrica/eval/.
+      if (url.pathname === "/api/eval") return json(readResults());
+      if (url.pathname === "/api/events") return events(req, res);
+      if (await projectRoute(ctx, url.pathname, url.searchParams, res)) return;
+    }
+    if (req.method !== "POST") return page(req, res, url.pathname);
+    // The writes: fixed Origin and JSON (SEC-CFG-01), as in the session panel.
+    if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
+    if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
+    let body: { project?: unknown; session?: unknown; id?: unknown; key?: unknown };
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      return send(res, 400, T.panel.badRequest);
+    }
+    // F118-04: the key is the only field read for Stitch and is never sent back (SEC-CFG-02, SEC-CFG-06).
+    if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") {
+      const { status, result, text } = await clientWrite(ctx, url.pathname, body?.project, body?.key);
+      return result ? json(result, status) : send(res, status, text);
+    }
+    // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.
+    if (url.pathname === "/api/projects/add") {
+      const { status, text, id } = registerSession(home, body?.project, body?.session);
+      return id ? json({ id }, status) : send(res, status, text);
+    }
+    // F140-05: the answer written next to its question (questions.ts).
+    if (url.pathname === "/api/answer") {
       const written = writeAnswer(home, { project: body?.project, session: body?.session, qid: body?.id }, body);
       if (written === "missing") return send(res, 404, T.panel.notPending);
       if (written === "bad") return send(res, 400, T.panel.badAnswer);
@@ -163,16 +238,33 @@ export async function servePanel(home = homedir(), { idleMs = IDLE_MS, checkMs =
       res.end();
       return;
     }
-    const page = req.method === "GET" ? pages.get(url.pathname) : undefined;
-    if (!page) return send(res, 404, T.panel.notFound);
-    res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": page.type });
-    res.end(page.body);
+    return send(res, 404, T.panel.notFound);
+  }
+  function page(req: IncomingMessage, res: ServerResponse, path: string): void {
+    const file = req.method === "GET" ? pages.get(path) : undefined;
+    if (file) {
+      res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": file.type });
+      res.end(file.body);
+    } else if (req.method === "GET" && path === "/" && !pages.has("/")) send(res, 503, T.panel.notBuilt);
+    else send(res, 404, T.panel.notFound);
+  }
+  // The page's events: «change» when signature() moves, read only while a page is open; panel.json says how many.
+  let seen = "";
+  function events(req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
+    res.write("retry: 3000\n\n");
+    viewers.add(res);
+    writeInfo();
+    req.on("close", () => {
+      viewers.delete(res);
+      writeInfo();
+    });
   }
 
   let info: PanelInfo;
   try {
     port = await listenFixed(server, firstPort);
-    info = { version: 1, packageVersion: VERSION, contracts: { session: [...SESSION_VERSIONS], question: [...QUESTION_VERSIONS] }, url: `http://127.0.0.1:${port}/?t=${token}`, port, pid: process.pid, startedAt: new Date().toISOString() };
+    info = { version: 1, packageVersion: VERSION, contracts: { session: [...SESSION_VERSIONS], question: [...QUESTION_VERSIONS] }, url: `http://127.0.0.1:${port}/?t=${token}`, port, pid: process.pid, startedAt: new Date().toISOString(), viewers: 0 };
     writePrivate(dir, "panel.json", `${JSON.stringify(info)}\n`);
   } catch (error) {
     server.close();
@@ -192,6 +284,25 @@ export async function servePanel(home = homedir(), { idleMs = IDLE_MS, checkMs =
       return (error as NodeJS.ErrnoException).code !== "ENOENT";
     }
   };
+  // Written again only when the number of pages changes, and only while the file is this panel's.
+  function writeInfo(): void {
+    if (info.viewers === viewers.size || closing || !ownsFile()) return;
+    info = { ...info, viewers: viewers.size };
+    try {
+      writePrivate(dir, "panel.json", `${JSON.stringify(info)}\n`);
+    } catch {
+      // The servers then see an old number: at worst one browser window more or less.
+    }
+  }
+  const tick = setInterval(() => {
+    if (viewers.size === 0) return;
+    const now = signature(home);
+    if (now !== seen) {
+      seen = now;
+      for (const viewer of viewers) viewer.write("event: change\ndata: {}\n\n");
+    }
+  }, eventsMs);
+  const keepalive = setInterval(() => viewers.forEach((viewer) => viewer.write(": ping\n\n")), KEEPALIVE_MS);
   let busyAt = Date.now();
   let finish!: () => void;
   const closed = new Promise<void>((resolve) => (finish = resolve));
@@ -199,6 +310,9 @@ export async function servePanel(home = homedir(), { idleMs = IDLE_MS, checkMs =
   const close = () =>
     (closing ??= new Promise<void>((resolve) => {
       clearInterval(idle);
+      clearInterval(tick);
+      clearInterval(keepalive);
+      for (const viewer of viewers) viewer.end();
       server.closeAllConnections();
       server.close(() => resolve());
     }).then(() => {

@@ -344,6 +344,10 @@ export const it = {
     badAnswer: "Risposta non valida.",
     notFound: "Non trovato.",
     notBuilt: "La pagina del pannello non è costruita: esegui npm run build -w @aigentrica/panel dalla radice del repository.",
+    unknownProject: "Questo progetto non è nel registro.",
+    folderMissing: "La cartella del progetto non c'è più.",
+    notLive: "La sessione non è più accesa, o la sua cartella non è quella che dice.",
+    registryFailed: "Non è stato possibile scrivere il registro: prova aigentrica-mcp projects add dalla cartella del progetto.",
   },
 
   project: {

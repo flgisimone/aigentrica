@@ -37,7 +37,7 @@ import { readAllPhases, readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
 import { claudeProjectDir, subagentRuns } from "./usage.ts";
-import { fetchLatest, installKind, isNewer, REGISTRY_URL, updateMessage } from "./update.ts";
+import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
 
 // An error at startup stops the server with a single line on stderr, which the client shows in its logs. The message may
 // contain arguments from the client's configuration: control characters (newline, escape) become \uXXXX.
@@ -187,19 +187,13 @@ try {
 const all = catalog.flatMap((department) => department.agents.map((agent) => ({ department, agent })));
 const codes = catalog.map((d) => d.code) as [DepartmentCode, ...DepartmentCode[]];
 
-// AIGENTRICA_REGISTRY_URL serves only the tests (fake endpoint) and applies only on 127.0.0.1: a project's .mcp.json
-// cannot divert the connection to another server. In use the fixed URL remains.
-const local = (name: string, fixed: string) => {
-  const url = process.env[name];
-  return url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url) ? url : fixed;
-};
 // Sentences for the model queued after the answer of the next AIgentrica tool: the new version notice (once) and the
 // outcome of a configuration form shown by a prompt.
 const notes: string[] = [];
 let update: string | undefined;
 let latest: string | undefined;
 if (withUpdateCheck) {
-  void fetchLatest(local("AIGENTRICA_REGISTRY_URL", REGISTRY_URL)).then((version) => {
+  void fetchLatest(registryUrl()).then((version) => {
     if (!version || !isNewer(version, VERSION)) return;
     latest = version;
     update = updateMessage(VERSION, version, installKind(import.meta.filename));

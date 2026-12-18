@@ -57,11 +57,11 @@ test("the fixed port is the first of the last ten of STABLE_PORTS", () => {
 
 test("servePanel writes a valid panel.json 0600 that readLivePanel accepts, and the token is new at each start", async () => {
   const h = home();
-  const first = await servePanel(h, { firstPort: await freePort() });
+  const first = await servePanel(h, { updateCheck: false, firstPort: await freePort() });
   assert.ok(first);
   const path = panelJsonPath(h);
   const file = JSON.parse(readFileSync(path, "utf8"));
-  assert.deepEqual(Object.keys(file).sort(), ["contracts", "packageVersion", "pid", "port", "startedAt", "url", "version"]);
+  assert.deepEqual(Object.keys(file).sort(), ["contracts", "packageVersion", "pid", "port", "startedAt", "url", "version", "viewers"]);
   assert.deepEqual(file.contracts, { session: [1], question: [1] });
   assert.equal(file.url, `http://127.0.0.1:${first.info.port}/?t=${file.url.slice(-64)}`);
   if (posix) assert.equal(statSync(path).mode & 0o777, 0o600);
@@ -71,21 +71,21 @@ test("servePanel writes a valid panel.json 0600 that readLivePanel accepts, and 
   assert.equal(existsSync(join(dataDir(h), "panel.lock")), false);
   assert.equal(await readLivePanel(h), null);
 
-  const second = (await servePanel(h, { firstPort: await freePort() }))!;
+  const second = (await servePanel(h, { updateCheck: false, firstPort: await freePort() }))!;
   assert.notEqual(second.info.url.slice(-64), first.info.url.slice(-64));
   await second.close();
 });
 
 test("a second panel exits without writing while the first holds the lock; a lock of a dead pid is taken", async () => {
   const h = home();
-  const first = (await servePanel(h, { firstPort: await freePort() }))!;
+  const first = (await servePanel(h, { updateCheck: false, firstPort: await freePort() }))!;
   const before = readFileSync(panelJsonPath(h), "utf8");
-  assert.equal(await servePanel(h, { firstPort: await freePort() }), null);
+  assert.equal(await servePanel(h, { updateCheck: false, firstPort: await freePort() }), null);
   assert.equal(readFileSync(panelJsonPath(h), "utf8"), before);
   await first.close();
 
   writeFileSync(join(dataDir(h), "panel.lock"), String(deadPid()), { mode: 0o600 });
-  const after = await servePanel(h, { firstPort: await freePort() });
+  const after = await servePanel(h, { updateCheck: false, firstPort: await freePort() });
   assert.ok(after);
   await after.close();
 });
@@ -96,7 +96,7 @@ test("a taken port moves the panel to the next one, written in panel.json (F138-
   const busy: Server = createServer();
   await new Promise<void>((resolve) => busy.listen(port, "127.0.0.1", resolve));
   try {
-    const served = (await servePanel(h, { firstPort: port }))!;
+    const served = (await servePanel(h, { updateCheck: false, firstPort: port }))!;
     assert.ok(served.info.port > port && served.info.port < port + PANEL_PORTS);
     assert.equal(JSON.parse(readFileSync(panelJsonPath(h), "utf8")).port, served.info.port);
     await served.close();
@@ -110,7 +110,7 @@ test("with no live session the panel closes by itself after the idle time; a liv
   const root = join(temp, `project${n}`);
   mkdirSync(root);
   const stop = startSession(root, newSessionId(), h)!;
-  const served = (await servePanel(h, { idleMs: 60, checkMs: 20, firstPort: await freePort() }))!;
+  const served = (await servePanel(h, { updateCheck: false, idleMs: 60, checkMs: 20, firstPort: await freePort() }))!;
   let closed = false;
   void served.closed.then(() => (closed = true));
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -123,7 +123,7 @@ test("with no live session the panel closes by itself after the idle time; a liv
 
 test("access: wrong Host 421, wrong token 403, token exchanged for an HttpOnly cookie, no cookie 403", async () => {
   const h = home();
-  const served = (await servePanel(h, { firstPort: await freePort() }))!;
+  const served = (await servePanel(h, { updateCheck: false, firstPort: await freePort() }))!;
   const { port, url } = served.info;
   const token = url.slice(-64);
   try {
@@ -134,7 +134,7 @@ test("access: wrong Host 421, wrong token 403, token exchanged for an HttpOnly c
     assert.match(String(ok.headers["set-cookie"]), new RegExp(`aigentrica_panel_${port}=${token}; HttpOnly; SameSite=Strict`));
     assert.equal((await get(port, "/api/state")).status, 403);
     assert.equal((await get(port, "/api/state", { cookie: `aigentrica_panel_${port}=${"0".repeat(64)}` })).status, 403);
-    assert.equal((await get(port, "/api/state", { cookie: `aigentrica_panel_${port}=${token}` })).status, 404);
+    assert.equal((await get(port, "/api/nothing", { cookie: `aigentrica_panel_${port}=${token}` })).status, 404);
     // A malformed request target answers 400 and leaves the panel up.
     assert.equal((await get(port, "http://[")).status, 400);
     assert.ok(await readLivePanel(h));
@@ -162,7 +162,7 @@ test("ensurePanel gives the live panel without starting another, else starts one
   let served: Awaited<ReturnType<typeof servePanel>> = null;
   const start = () => {
     starts++;
-    void servePanel(h, { firstPort }).then((s) => (served = s));
+    void servePanel(h, { updateCheck: false, firstPort }).then((s) => (served = s));
   };
   const info = await ensurePanel("unused", h, start);
   assert.equal(starts, 1);
@@ -201,7 +201,7 @@ test("F140-05: the panel lists the questions of live sessions and writes the ans
   mkdirSync(root);
   const session = newSessionId();
   const stop = startSession(root, session, h)!;
-  const served = (await servePanel(h, { firstPort: await freePort() }))!;
+  const served = (await servePanel(h, { updateCheck: false, firstPort: await freePort() }))!;
   const { port, url } = served.info;
   const cookie = `aigentrica_panel_${port}=${url.slice(-64)}`;
   const origin = `http://127.0.0.1:${port}`;
@@ -210,10 +210,10 @@ test("F140-05: the panel lists the questions of live sessions and writes the ans
   const controller = new AbortController();
   const waiting = askThroughFile({ home: h, project: projectKey(root), session, kind: "ask_user", expiresAt: new Date(Date.now() + 60_000) }, { id, askedAt: new Date().toISOString(), header: "", question: "?", options, multiple: false }, controller.signal, 10);
   try {
-    let listed: { qid: string }[] = [];
-    for (let i = 0; i < 100 && listed.length === 0; i++) listed = JSON.parse((await call(port, "GET", "/api/questions", { cookie })).body);
-    assert.deepEqual(listed.map((q) => q.qid), [id]);
-    assert.equal((await call(port, "GET", "/api/questions", {})).status, 403);
+    let listed: { id: string }[] = [];
+    for (let i = 0; i < 100 && listed.length === 0; i++) listed = JSON.parse((await call(port, "GET", "/api/state", { cookie })).body).questions;
+    assert.deepEqual(listed.map((q) => q.id), [id]);
+    assert.equal((await call(port, "GET", "/api/state", {})).status, 403);
     const json = { cookie, origin, "content-type": "application/json" };
     const answer = (body: object, headers: Record<string, string> = json) => call(port, "POST", "/api/answer", headers, JSON.stringify(body));
     const target = { project: projectKey(root), session, id };
@@ -240,7 +240,7 @@ test("F140-05: a session waiting on a question keeps the panel open; a panel who
   const controller = new AbortController();
   // A pending question always belongs to a live session (pendingQuestions), so the two conditions hold together.
   const waiting = askThroughFile({ home: h, project: projectKey(root), session, kind: "ask_user", expiresAt: new Date(Date.now() + 60_000) }, { id: randomUUID(), askedAt: new Date().toISOString(), header: "", question: "?", options: [{ label: "A", description: "" }, { label: "B", description: "" }], multiple: false }, controller.signal, 10);
-  const served = (await servePanel(h, { idleMs: 60, checkMs: 20, firstPort: await freePort() }))!;
+  const served = (await servePanel(h, { updateCheck: false, idleMs: 60, checkMs: 20, firstPort: await freePort() }))!;
   let closed = false;
   void served.closed.then(() => (closed = true));
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -250,8 +250,39 @@ test("F140-05: a session waiting on a question keeps the panel open; a panel who
   stop();
   await served.closed;
 
-  const other = (await servePanel(h, { idleMs: 60_000, checkMs: 20, firstPort: await freePort() }))!;
+  const other = (await servePanel(h, { updateCheck: false, idleMs: 60_000, checkMs: 20, firstPort: await freePort() }))!;
   rmSync(panelJsonPath(h));
   await other.closed;
   assert.equal(existsSync(join(dataDir(h), "panel.lock")), false);
+});
+
+test("F140-06: panel.json counts the open pages, which the servers read; the events push «change» when a session starts", async () => {
+  const h = home();
+  const served = (await servePanel(h, { updateCheck: false, eventsMs: 20, catalog: [], firstPort: await freePort() }))!;
+  const { port, url } = served.info;
+  const viewers = () => JSON.parse(readFileSync(panelJsonPath(h), "utf8")).viewers;
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 200 && !ok(); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  };
+  let stop: (() => void) | null = null;
+  try {
+    let text = "";
+    const req = request({ host: "127.0.0.1", port, path: "/api/events", headers: { host: `127.0.0.1:${port}`, cookie: `aigentrica_panel_${port}=${url.slice(-64)}` } }, (res) => res.on("data", (chunk: Buffer) => (text += chunk.toString())));
+    req.end();
+    await until(() => viewers() === 1);
+    assert.equal(viewers(), 1);
+    assert.equal((await readLivePanel(h))?.viewers, 1);
+    const root = join(temp, `events${n}`);
+    mkdirSync(root);
+    text = "";
+    stop = startSession(root, newSessionId(), h);
+    await until(() => text.includes("event: change"));
+    assert.match(text, /event: change/);
+    req.destroy();
+    await until(() => viewers() === 0);
+    assert.equal(viewers(), 0);
+  } finally {
+    stop?.();
+    await served.close();
+  }
 });

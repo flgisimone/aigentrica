@@ -238,6 +238,23 @@ export function lastTaskId(root: string, home = homedir()): string | undefined {
   return undefined;
 }
 
+/**
+ * F140-06: every saved session of the project with key `key`, read only, for the single panel: no pruning and no
+ * writing. `key` must be a project key (KEY); a session id is compared with the files, never used as a path.
+ */
+export function projectHistory(key: string, home = homedir()): Pick<History, "sessions" | "session" | "task"> {
+  const dir = KEY.test(key) ? join(historyDir(home), key) : "";
+  const files = () => (dir ? sessionFiles(dir) : []);
+  return {
+    sessions: () => summaries(files()),
+    session(wanted) {
+      const file = files().find((f) => f.id === wanted);
+      return file ? toSession(file.id, readEvents(file.path)) : null;
+    },
+    task: (taskId) => taskCalls(files().map((f) => toSession(f.id, readEvents(f.path))), taskId),
+  };
+}
+
 /** Opens this session's history for the project in `root`: prunes, then writes a new file at the first event. */
 export function openHistory(root: string, home = homedir(), now = new Date(), id = newSessionId(now)): History {
   pruneHistory(home, now.getTime());

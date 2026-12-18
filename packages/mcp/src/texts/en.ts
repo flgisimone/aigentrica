@@ -339,6 +339,10 @@ export const en: Texts = {
     badAnswer: "Invalid answer.",
     notFound: "Not found.",
     notBuilt: "The panel page is not built: run npm run build -w @aigentrica/panel from the root of the repository.",
+    unknownProject: "This project is not in the registry.",
+    folderMissing: "The project's folder is no longer there.",
+    notLive: "The session is no longer running, or its folder is not the one it says.",
+    registryFailed: "The registry could not be written: try aigentrica-mcp projects add from the project's folder.",
   },
 
   project: {

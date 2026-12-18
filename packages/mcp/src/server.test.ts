@@ -116,9 +116,10 @@ test("eval: submit gives the evaluator's task; missing report or unknown agent o
 test("F120: the only outbound request of the package is the npm version check (update.ts)", () => {
   const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
   const calling = sources.filter((f) => /\bfetch\b|node:https?["']|\bnet\.connect\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")));
-  // panel.ts and panel-process.ts (F140-04) listen on 127.0.0.1 (node:http server), update.ts asks the npm registry.
-  assert.deepEqual(calling.sort(), ["panel-process.ts", "panel.ts", "update.ts"]);
-  for (const f of ["panel.ts", "panel-process.ts"]) assert.ok(!/\bfetch\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")), `${f}: the panel opens no connection`);
+  // panel.ts and panel-process.ts (F140-04) listen on 127.0.0.1 (node:http server), panel-api.ts (F140-06) answers its
+  // requests, update.ts asks the npm registry.
+  assert.deepEqual(calling.sort(), ["panel-api.ts", "panel-process.ts", "panel.ts", "update.ts"]);
+  for (const f of ["panel.ts", "panel-process.ts", "panel-api.ts"]) assert.ok(!/\bfetch\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")), `${f}: the panel opens no connection`);
   for (const f of sources) assert.ok(!/https:\/\/aigentrica\.it\/api/.test(readFileSync(join(import.meta.dirname, f), "utf8")), f);
 });
 
@@ -235,7 +236,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "cases.ts", "check.ts", "client-config.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-file.ts", "panel-process.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "cases.ts", "check.ts", "client-config.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-api.ts", "panel-file.ts", "panel-process.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "texts"));
     for (const file of ["index.ts", "it.ts", "en.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
     const catalogSrc = join(import.meta.dirname, "..", "..", "catalog", "src");

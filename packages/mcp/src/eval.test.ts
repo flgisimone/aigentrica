@@ -26,6 +26,7 @@ import {
   threshold,
 } from "./eval.ts";
 import { findAgent, selectSquad } from "./prompt.ts";
+import { T } from "./texts/index.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "eval-test-"));
 const warehouse = loadCase("aisa-warehouse-manager");
@@ -251,6 +252,45 @@ test("department judge: union counts, team and the counts of each agent; no shar
   assert.equal(result.holds, false);
   assert.deepEqual(result.reference, { opusFound: 31, opusFalse: 0, version: "1.4.0", date: "2026-12-01" });
   assert.deepEqual(readResults(home), [result]);
+});
+
+// F133: the same case without the AIgentrica text, on the same model.
+test("arm without: start gives only the task and the plain format; judge has no threshold and says so", () => {
+  const catalog = selectSquad(loadCatalog("en"));
+  const plain = startRun(warehouse, findAgent(catalog, "AISA-04")!, undefined, tmp(), "without").text;
+  const withText = startRun(warehouse, findAgent(catalog, "AISA-04")!, undefined, tmp()).text;
+  assert.ok(plain.startsWith(backend.task) && plain.includes('"findings"'));
+  assert.ok(withText.includes("ANTARES") && !plain.includes("ANTARES") && !plain.includes("AIgentrica"));
+  // The director's task without the text: no team to declare, the plain format.
+  const director = startRun(warehouse, findAgent(catalog, "AISA-01")!, undefined, tmp(), "without").text;
+  assert.ok(director.startsWith(warehouse.department!.task) && !director.includes('"agents"') && !director.includes("SIRIUS"));
+
+  const home = tmp();
+  const { result } = judgeRun(warehouse, "AISA-04", REPORT, VERDICTS, { model: "sonnet", arm: "without" }, home, new Date("2026-12-01T10:00:00Z"));
+  assert.equal(result.arm, "without");
+  assert.equal(result.holds, null);
+  assert.equal(result.reference, null);
+  assert.deepEqual(result.found, ["B1", "B5"]);
+  assert.match(T.eval.result(result, "x"), /without AIgentrica|senza AIgentrica/);
+
+  // Department without the text: a plain report, counted on the union of the tables, no team.
+  const { task } = submitRun(warehouse, "AISA-01", REPORT, undefined, "without");
+  assert.match(task, /department test|prova di reparto/);
+  assert.doesNotMatch(task, /team|squadra/);
+  const team = judgeRun(warehouse, "AISA-01", REPORT, VERDICTS, { arm: "without" }, home).result;
+  assert.deepEqual([team.found, team.team, team.byAgent, team.holds], [["B1", "B5"], undefined, undefined, null]);
+});
+
+test("arm without: not for the orchestration case; the command checks the arm", () => {
+  assert.throws(() => judgeOrchestration("s.jsonl", true, { arm: "without" }, tmp()), (e: Error) => e instanceof EvalError && e.message === T.eval.noWithout);
+  const write = process.stderr.write;
+  process.stderr.write = () => true;
+  try {
+    assert.equal(runEval(["start", "aisa-warehouse-manager", "AISA-04", "--arm", "half"]), 2);
+    assert.equal(runEval(["start", "orchestration-newsletter", "--arm", "without"]), 1);
+  } finally {
+    process.stderr.write = write;
+  }
 });
 
 test("orchestration: only a .jsonl in ~/.claude/projects, C1–C6 counted, C7 declared, the agents in order", () => {

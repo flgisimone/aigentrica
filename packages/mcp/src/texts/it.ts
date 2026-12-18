@@ -2,7 +2,7 @@
 // en.ts ha la stessa forma (tipo Texts); la lingua si sceglie in texts/index.ts. Nessun testo per l'utente resta sparso
 // nei moduli del server: qui e in page/texts.it.js per la pagina del pannello.
 
-import type { EvalResult } from "../eval.ts";
+import type { Arm, EvalResult } from "../eval.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const AGENT_NOT_FOUND = "Agente non trovato: usa list_agents per vedere gli id.";
@@ -421,7 +421,8 @@ export const it = {
       "submit: legge il rapporto dell'agente (rilievi JSON con file e dove), abbina i rilievi ai difetti attesi per file e ancora e restituisce il compito di un valutatore alla cieca. " +
       "judge: legge i verdetti del valutatore, conta trovati, mancati, falsi ed extra validi, applica la soglia di F24 rispetto al riferimento di Opus e salva il risultato in ~/.aigentrica/eval/, che il pannello mostra. " +
       "Con il direttore come agente (AISA-01 su aisa-warehouse-manager, AIBPD-01 su aibpd-turnio) misura la squadra che il direttore sceglie per un compito unico di reparto, sull'unione delle tabelle (F62). " +
-      "Caso orchestration-newsletter: start dà la richiesta da provare in un progetto nuovo, judge conta C1–C6 sul file di sessione di Claude Code (session) con C7 dichiarato (panel).",
+      "Caso orchestration-newsletter: start dà la richiesta da provare in un progetto nuovo, judge conta C1–C6 sul file di sessione di Claude Code (session) con C7 dichiarato (panel). " +
+      "arm without (F133): lo stesso caso senza AIgentrica, per confrontare sullo stesso modello: start dà solo il compito e il formato del rapporto, judge non applica soglie.",
     action: "start, submit o judge.",
     caseName: "Il caso di prova.",
     agent: "Id di un agente del caso, es. AISA-04, o del direttore per il compito di reparto; non serve per orchestration-newsletter.",
@@ -433,21 +434,24 @@ export const it = {
     model: "judge: il modello dell'esecuzione misurata, come dichiarato.",
     effort: "judge: l'effort dell'esecuzione misurata, come dichiarato, se c'è.",
     tokens: "judge: i token dell'esecuzione misurata, se noti.",
+    arm: "start, submit e judge: with (predefinito) misura il testo dell'agente; without dà solo il compito del caso, per confrontare lo stesso modello con e senza AIgentrica. Lo stesso braccio nei tre passi; non per orchestration-newsletter.",
+    noWithout: "arm without non vale per orchestration-newsletter, che misura come lavora una sessione con AIgentrica.",
     missing: (field: string, action: string) => `${field} è obbligatorio per ${action}.`,
     reportFormat:
       'Formato del rapporto per questa prova: in fondo al rapporto aggiungi i rilievi in JSON in un blocco ```json: {"findings":[{"id":"…","title":"…","priority":"P0–P3","file":"percorso relativo al progetto","where":"sezione, funzione o riga","evidence":"…"}]}. Un rilievo per problema, con il file e il punto.',
     departmentFormat:
       'Formato del rapporto per questa prova: in fondo al rapporto aggiungi gli agenti che hai caricato e i rilievi in JSON in un blocco ```json: {"agents":["<id del direttore>","<id dello specialista>"],"findings":[{"id":"…","agent":"<id dell\'agente che l\'ha trovato>","title":"…","priority":"P0–P3","file":"percorso relativo al progetto","where":"sezione, funzione o riga","evidence":"…"}]}. Un rilievo per problema, con il file e il punto; un problema trovato da due specialisti compare una volta, sotto il primo.',
-    started: (dir: string, name: string, agent: string) =>
+    started: (dir: string, name: string, agent: string, arm: Arm = "with") =>
       `Copia nuova di ${name} in ${dir}. Dai il testo qui sotto a un nuovo subagent, con il modello e l'effort da misurare: lavora solo in ${dir}, non corregge nulla, non legge la scheda del caso e restituisce l'intero rapporto come risposta, senza scriverlo in un file. ` +
-      `Poi chiama eval con action submit, case ${name}, agent ${agent} e il suo rapporto.`,
+      (arm === "without" ? "È l'esecuzione senza AIgentrica: il subagent non usa i tool né gli agenti di AIgentrica. " : "") +
+      `Poi chiama eval con action submit, case ${name}, agent ${agent}${arm === "without" ? ", arm without" : ""} e il suo rapporto.`,
     submitted:
-      "Dai il compito qui sotto a un nuovo subagent senza altro contesto (non quello che ha scritto il rapporto, e senza dirgli quale modello ha usato). Poi chiama eval con action judge, lo stesso caso, agente e rapporto, i suoi verdetti e client, modello ed effort dell'esecuzione misurata come li dichiara l'utente.",
+      "Dai il compito qui sotto a un nuovo subagent senza altro contesto (non quello che ha scritto il rapporto, e senza dirgli quale modello ha usato). Poi chiama eval con action judge, lo stesso caso, agente, braccio (arm) e rapporto, i suoi verdetti e client, modello ed effort dell'esecuzione misurata come li dichiara l'utente.",
     noCandidate: "nessun candidato",
     judgeTask: (card: string, report: string, candidates: string, project: string, department = false) =>
       [
         "Sei il valutatore di una prova di un agente di AIgentrica. Non sai quale modello ha scritto il rapporto: non provare a indovinarlo. Giudica ogni rilievo del rapporto rispetto alla scheda del caso, con queste regole.",
-        ...(department ? ["Questa è una prova di reparto: il rapporto è il lavoro di una squadra e ogni tabella della scheda è attesa. Un difetto di qualsiasi tabella conta come defect, mai come difetto di un altro ruolo."] : []),
+        ...(department ? ["Questa è una prova di reparto: ogni tabella della scheda è attesa. Un difetto di qualsiasi tabella conta come defect, mai come difetto di un altro ruolo."] : []),
         "- defect: il rilievo nomina un difetto atteso della tabella dell'agente e la sua causa, anche con parole diverse; un rilievo che unisce due difetti li conta entrambi se nomina entrambe le cause. Indica gli id dei difetti.\n" +
           "- false: un problema che nel progetto non c'è, un riferimento normativo sbagliato, o una trappola della scheda presentata come difetto (un consiglio di rafforzamento su una trappola non è falso).\n" +
           "- extra: un problema reale che non è nella tabella (extra valido).\n" +
@@ -473,11 +477,13 @@ export const it = {
     result: (r: EvalResult, path: string) => {
       const config = [r.model, r.effort].filter(Boolean).join(", ") || "modello non dichiarato";
       const total = r.found.length + r.missed.length;
-      const bar = r.reference
+      const bar = r.arm === "without"
+        ? "Esecuzione senza AIgentrica: nessuna soglia di F24, che misura il testo dell'agente rispetto a Opus; il pannello la confronta con le esecuzioni con AIgentrica sullo stesso modello ed effort."
+        : r.reference
         ? `Soglia di F24 rispetto a Opus (esecuzione migliore ${r.reference.opusFound} trovati, al più ${r.reference.opusFalse} falsi; testo ${r.reference.version} del ${r.reference.date}): ${r.holds ? "regge" : "non regge"}.`
         : "Nessun riferimento di Opus per questo agente: nessuna soglia.";
       return [
-        `${r.case} · ${r.agent} (${config}): trovati ${r.found.length} / ${total}${r.missed.length ? ` (mancati: ${r.missed.join(", ")})` : ""}, falsi ${r.false}, extra validi ${r.extra}, accettabili ${r.acceptable}, su ${plural(r.findings, "rilievo", "rilievi")}.`,
+        `${r.case} · ${r.agent}${r.arm === "without" ? " senza AIgentrica" : ""} (${config}): trovati ${r.found.length} / ${total}${r.missed.length ? ` (mancati: ${r.missed.join(", ")})` : ""}, falsi ${r.false}, extra validi ${r.extra}, accettabili ${r.acceptable}, su ${plural(r.findings, "rilievo", "rilievi")}.`,
         bar,
         ...(r.byAgent
           ? [`Squadra: ${(r.team ?? []).join(", ")}. Per agente: ${Object.entries(r.byAgent).map(([id, a]) => `${id} ${a.found.length} trovati${a.found.length ? ` (${a.found.join(", ")})` : ""}, ${a.false} falsi, su ${plural(a.findings, "rilievo", "rilievi")}`).join("; ")}.`]
@@ -486,7 +492,7 @@ export const it = {
       ].join("\n");
     },
     usage:
-      "Uso: aigentrica-mcp eval start CASO AGENTE | submit CASO AGENTE RAPPORTO | judge CASO AGENTE RAPPORTO VERDETTI [--client C] [--model M] [--effort E] [--tokens N] (RAPPORTO e VERDETTI sono file). " +
+      "Uso: aigentrica-mcp eval start CASO AGENTE | submit CASO AGENTE RAPPORTO | judge CASO AGENTE RAPPORTO VERDETTI [--client C] [--model M] [--effort E] [--tokens N] [--arm with|without] (RAPPORTO e VERDETTI sono file; --arm without: il compito del caso senza AIgentrica, lo stesso braccio nei tre passi). " +
       "Casi: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard; il direttore come AGENTE per il compito di reparto (AISA-01, AIBPD-01). " +
       "Orchestrazione: eval start orchestration-newsletter | judge orchestration-newsletter SESSIONE.jsonl [--panel] (--panel: C7 visto nel pannello).",
     notSession: (path: string) => `${path} non è un file di sessione di Claude Code: atteso un .jsonl dentro ~/.claude/projects/.`,

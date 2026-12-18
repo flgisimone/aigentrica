@@ -27,7 +27,7 @@ import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, mi
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { authorise, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
+import { authorise, beginReview, ignoreStitch, importable, importOptions, IMPORT_DISCARD, IMPORT_OFF, IMPORT_PLAN, noticeAccepted, planScreenFromNote, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
 import { canUseHistory, newSessionId, openHistory, projectKey, type History } from "./history.ts";
 import { openBrowser, startPanel, type Panel } from "./panel.ts";
 import { removePanelFile, writePanelFile } from "./panel-file.ts";
@@ -843,26 +843,25 @@ function registerDesign(panel: Panel, wait: number) {
           const discarded: string[] = [];
           const pending: string[] = [];
           let stopped = false;
-          // ":" is not in a slug: these values never match a screen's id.
-          const OFF = ":off";
-          const DISCARD = ":discard";
           for (const [k, s] of todo.entries()) {
-            const options = [
-              ...free.filter((p) => !chosen.some((c) => c.screen === p.id)).map((p) => ({ label: p.id, description: `${p.route} · ${p.device}`, value: p.id })),
-              { label: i.offPlan, description: i.offPlanDescription, value: OFF },
-              { label: i.discard, description: i.discardDescription, value: DISCARD },
-            ];
+            const left = free.filter((p) => !chosen.some((c) => c.screen === p.id));
+            const options = importOptions(left, i);
             const header = i.header(k + 1, todo.length);
             const question = i.question(s.title, s.id);
             let answer = await choose(header, question, options, extra.signal);
-            // Off plan without a reason: asked once more, then left pending.
-            if (answer?.value === OFF && !answer.note) answer = await choose(header, `${question}\n\n${i.noteNeeded}`, options, extra.signal);
+            // Off plan without a reason, or «Plan screen» without a free id in the note: asked once more, then left pending.
+            if (answer?.value === IMPORT_OFF && !answer.note) answer = await choose(header, `${question}\n\n${i.noteNeeded}`, options, extra.signal);
+            else if (answer?.value === IMPORT_PLAN && !planScreenFromNote(answer.note, left)) answer = await choose(header, `${question}\n\n${i.planIdNeeded}`, options, extra.signal);
             if (!answer) {
               stopped = true;
               break;
             }
-            if (answer.value === DISCARD) discarded.push(s.id);
-            else if (answer.value !== OFF) chosen.push({ stitch: s.id, screen: answer.value });
+            const planned = answer.value === IMPORT_PLAN ? planScreenFromNote(answer.note, left) : undefined;
+            if (answer.value === IMPORT_DISCARD) discarded.push(s.id);
+            else if (answer.value === IMPORT_PLAN) {
+              if (planned) chosen.push({ stitch: s.id, screen: planned });
+              else pending.push(s.id);
+            } else if (answer.value !== IMPORT_OFF) chosen.push({ stitch: s.id, screen: answer.value });
             else if (!answer.note) pending.push(s.id);
             else {
               const id = offPlanId(s.title, taken);

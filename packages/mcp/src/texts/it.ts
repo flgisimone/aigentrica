@@ -576,6 +576,9 @@ export const it = {
     import: {
       header: (k: number, n: number) => `Importa da Stitch (${k} di ${n})`,
       question: (title: string, id: string) => `La schermata di Stitch «${title}» (${id}) non è ancora nello Studio Design. A quale schermata del piano corrisponde? Puoi vederla in Stitch.`,
+      plan: "Schermata del piano",
+      planDescription: (ids: string) => `Scrivi il suo id nella nota. Libere: ${ids}.`,
+      planIdNeeded: "Scrivi nella nota l'id di una delle schermate libere del piano.",
       offPlan: "Fuori piano",
       offPlanDescription: "Archiviata con il motivo che scrivi nella nota.",
       discard: "Scarta",
@@ -584,7 +587,7 @@ export const it = {
       steps: (lines: string) => `Da importare: scarica l'HTML di ogni schermata in un file, senza leggerlo, poi store con path e stitch_screen:\n${lines}`,
       line: (stitch: string, screen: string, reason?: string) => `- ${stitch} → ${screen}${reason ? `, extra «${reason}»` : ""}`,
       discarded: (n: number) => `Scartate: ${n}.`,
-      pending: (list: string) => `Fuori piano senza motivo, rimaste in sospeso: ${list}. Rilancia import per decidere.`,
+      pending: (list: string) => `Rimaste in sospeso (fuori piano senza motivo, o schermata del piano senza id): ${list}. Rilancia import per decidere.`,
       stopped: "L'utente non ha risposto: le altre schermate non sono state registrate. Rilancia import.",
       nothing: "Niente di nuovo da importare: ogni schermata di Stitch è già archiviata o scartata.",
     },

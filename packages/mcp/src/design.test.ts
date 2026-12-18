@@ -12,6 +12,11 @@ import {
   DesignError,
   ignoreStitch,
   importable,
+  importOptions,
+  IMPORT_DISCARD,
+  IMPORT_OFF,
+  IMPORT_PLAN,
+  planScreenFromNote,
   offPlanId,
   listDesigns,
   NOTICE_VERSION,
@@ -395,4 +400,20 @@ test("F131-03: mobile first, a tablet or desktop version only after the mobile o
   ]);
   const view = listDesigns(root)[0]!;
   assert.ok("routes" in view && view.routes.length === 4);
+});
+
+test("F140-CR-02: import's question stays within 4 options; more than 2 free screens become one option with the id in the note", () => {
+  const t = { plan: "Plan screen", planDescription: (ids: string) => `Free: ${ids}`, offPlan: "Off", offPlanDescription: "", discard: "Discard", discardDescription: "" };
+  const screen = (id: string) => ({ id, route: `/${id}`, device: "desktop" as const });
+  const two = importOptions([screen("home"), screen("cart")], t);
+  assert.deepEqual(two.map((o) => o.value), ["home", "cart", IMPORT_OFF, IMPORT_DISCARD]);
+  assert.equal(two[0]?.description, "/home · desktop");
+  const five = importOptions(["a", "b", "c", "d", "e"].map(screen), t);
+  assert.deepEqual(five.map((o) => o.value), [IMPORT_PLAN, IMPORT_OFF, IMPORT_DISCARD]);
+  assert.equal(five[0]?.description, "Free: a, b, c, d, e");
+  assert.deepEqual(importOptions([], t).map((o) => o.value), [IMPORT_OFF, IMPORT_DISCARD]);
+  const free = ["home", "cart", "checkout"].map(screen);
+  assert.equal(planScreenFromNote("  Cart ", free), "cart");
+  assert.equal(planScreenFromNote("orders", free), undefined);
+  assert.equal(planScreenFromNote("", free), undefined);
 });

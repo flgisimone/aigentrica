@@ -571,6 +571,9 @@ export const en: Texts = {
     import: {
       header: (k: number, n: number) => `Import from Stitch (${k} of ${n})`,
       question: (title: string, id: string) => `The Stitch screen «${title}» (${id}) is not in the Design Studio yet. Which screen of the plan is it? You can see it in Stitch.`,
+      plan: "Plan screen",
+      planDescription: (ids: string) => `Write its id in the note. Free: ${ids}.`,
+      planIdNeeded: "Write in the note the id of one of the plan's free screens.",
       offPlan: "Off plan",
       offPlanDescription: "Stored with the reason you write in the note.",
       discard: "Discard",
@@ -579,7 +582,7 @@ export const en: Texts = {
       steps: (lines: string) => `To import: download each screen's HTML to a file, without reading it, then store with path and stitch_screen:\n${lines}`,
       line: (stitch: string, screen: string, reason?: string) => `- ${stitch} → ${screen}${reason ? `, extra «${reason}»` : ""}`,
       discarded: (n: number) => `Discarded: ${n}.`,
-      pending: (list: string) => `Off plan without a reason, left pending: ${list}. Run import again to decide.`,
+      pending: (list: string) => `Left pending (off plan without a reason, or plan screen without its id): ${list}. Run import again to decide.`,
       stopped: "The user did not answer: the other screens were not recorded. Run import again.",
       nothing: "Nothing new to import: every Stitch screen is already stored or discarded.",
     },

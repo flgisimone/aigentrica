@@ -188,8 +188,9 @@ test("list: name, id and path, with missing folders marked", async () => {
   rmSync(other, { recursive: true });
   const { code, out } = await run(["list"], home, temp);
   assert.equal(code, 0);
-  assert.match(out, new RegExp(`project${n}  ${projectKey(root)}  ${root}\\n`));
-  assert.match(out, new RegExp(`other${n}  ${projectKey(other)}  ${other}  \\(cartella non trovata\\)`));
+  // Plain text, not a RegExp: a Windows path is full of backslashes.
+  assert.ok(out.includes(`project${n}  ${projectKey(root)}  ${root}\n`), out);
+  assert.ok(out.includes(`other${n}  ${projectKey(other)}  ${other}  (cartella non trovata)`), out);
 });
 
 test("remove: by name or id; the history stays unless --history, which also deletes the questions", async () => {

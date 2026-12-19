@@ -1,17 +1,22 @@
-// Operations (F76-05, F76-07), the landing view, on the operations_dashboard mockup adapted: the state of the session in
-// six numbers, what needs you inline with its action, the agents of the session and the recent activity. Every number
+// Operations (F76-05, F76-07), the landing view, on the operations_dashboard mockup adapted: the state of the project in
+// six numbers, what needs you inline with its action, one card per live session with its questions and its agents
+// (F140-06, §1.4), and the recent activity. Every number
 // comes from the server's state; «failed» and «blocked» do not exist (decision «Execution controls (F76)»).
-import { ArrowRightIcon } from "lucide-react";
+import { ArrowRightIcon, HistoryIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 import { EventStream } from "@/components/activity";
 import { DeptTag, Empty, Failed, Inline, LoadingRows, Metric, PriorityBadge, StatusBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
+import { ClosedQuestions } from "@/components/forms";
 import { AlertItem, QuestionList } from "@/components/sheets";
 import { ViewHeader } from "@/components/shell";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { useResource } from "@/hooks/use-panel";
-import { t, time, tokens } from "@/lib/i18n";
-import { alerts, chain, dept, findingKey, latestByAgent, recentTokens, sessionMetrics, type PanelState, type UsageReport } from "@/lib/model";
+import { getJson } from "@/lib/api";
+import { date, t, time, tokens } from "@/lib/i18n";
+import { alerts, chain, dept, findingKey, latestByAgent, recentTokens, sessionMetrics, type LiveSession, type PanelState, type SessionSummary, type UsageReport } from "@/lib/model";
 import { href } from "@/lib/route";
 
 const RECENT = 8;
@@ -73,15 +78,16 @@ function Attention({ state }: { state: PanelState }) {
   const { closed, inspectHref } = usePanelContext();
   const notices = alerts(state);
   const p0 = state.project.findings.filter((f) => f.priority === "P0");
-  if (state.questions.length === 0 && closed.length === 0 && notices.length === 0 && p0.length === 0) {
-    return <p className="text-body-md text-muted-foreground">{t.attentionEmpty}</p>;
+  if (closed.length === 0 && notices.length === 0 && p0.length === 0) {
+    // The questions are in their session's card below (F140-06): «nothing to decide» only when there are none.
+    return state.questions.length > 0 ? null : <p className="text-body-md text-muted-foreground">{t.attentionEmpty}</p>;
   }
   return (
     <section aria-labelledby="ops-attention" className="flex flex-col gap-4 rounded-xl bg-secondary p-4 ring-1 ring-warn/40 md:p-5">
       <h2 id="ops-attention" className="text-headline-md font-semibold">
         {t.attention}
       </h2>
-      <QuestionList />
+      <ClosedQuestions />
       {p0.length > 0 && (
         <div className="flex flex-col gap-2">
           <h3 className="text-headline-sm font-semibold">{t.p0Head(p0.length)}</h3>
@@ -120,12 +126,11 @@ function Attention({ state }: { state: PanelState }) {
 
 const firstLine = (text: string) => text.split("\n")[0]!;
 
-function Agents({ state }: { state: PanelState }) {
+/** The agents of one live session, the latest call of each. */
+function Agents({ activity, questions }: { activity: PanelState["activity"]; questions: PanelState["questions"] }) {
   const { inspectHref } = usePanelContext();
-  const agents = latestByAgent(chain(state.activity, state.questions));
-  return (
-    <Section id="ops-agents" title={t.agentsOfSession} more={agents.length ? { to: href("agents"), label: t.allAgents(agents.length) } : undefined}>
-      {agents.length === 0 ? (
+  const agents = latestByAgent(chain(activity, questions));
+  return agents.length === 0 ? (
         <Empty>{t.noActivity}</Empty>
       ) : (
         <ItemGroup className="gap-2">
@@ -150,6 +155,67 @@ function Agents({ state }: { state: PanelState }) {
             </div>
           ))}
         </ItemGroup>
+      );
+}
+
+/** One live session (§1.4): when it started, its questions with their action, its agents at work. */
+function SessionCard({ live, state }: { live: LiveSession; state: PanelState }) {
+  const id = `ops-s-${live.session}`;
+  const questions = state.questions.filter((q) => q.session === live.session);
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3 rounded-xl border bg-card p-4 md:p-5">
+      <h3 id={id} className="text-headline-sm font-semibold">
+        {t.ws.session(time(live.startedAt))}
+      </h3>
+      {questions.length > 0 && <QuestionList questions={questions} closed={false} />}
+      {state.history.on && <Agents activity={live.activity} questions={questions} />}
+    </section>
+  );
+}
+
+/** §1.7: no live session: when the last one ended and the link to its conversation. */
+function NoLiveSession() {
+  const [last, setLast] = useState<SessionSummary | null | undefined>(undefined);
+  useEffect(() => {
+    void getJson<SessionSummary[]>("/api/history").then((list) => setLast(list?.[0] ?? null));
+  }, []);
+  return (
+    <Empty>
+      <span className="flex flex-col items-center gap-2">
+        <span>{t.ws.noLive}</span>
+        {last && (
+          <>
+            <span className="text-body-sm text-muted-foreground">{t.ws.lastSession(date(last.endedAt), time(last.endedAt))}</span>
+            <a href={href("conversation", "", { session: last.id })} className={buttonVariants({ variant: "link", size: "sm" })}>
+              {t.ws.openConversation}
+            </a>
+          </>
+        )}
+      </span>
+    </Empty>
+  );
+}
+
+function Sessions({ state }: { state: PanelState }) {
+  const { panel } = usePanelContext();
+  const live = panel?.current?.sessions ?? [];
+  const used = latestByAgent(chain(state.activity, state.questions)).length;
+  return (
+    <Section id="ops-agents" title={t.agentsOfSession} more={used ? { to: href("agents"), label: t.allAgents(used) } : undefined}>
+      {!state.history.on && (
+        <Alert>
+          <HistoryIcon aria-hidden />
+          <AlertDescription>{t.ws.historyOff}</AlertDescription>
+        </Alert>
+      )}
+      {live.length === 0 ? (
+        <NoLiveSession />
+      ) : (
+        <div className="flex flex-col gap-4">
+          {live.map((s) => (
+            <SessionCard key={s.session} live={s} state={state} />
+          ))}
+        </div>
       )}
     </Section>
   );
@@ -167,7 +233,7 @@ export function Overview() {
           <Status state={state} />
           <Attention state={state} />
           <div className="grid gap-8 xl:grid-cols-2">
-            <Agents state={state} />
+            <Sessions state={state} />
             <Section id="ops-activity" title={t.recentActivity} more={{ to: href("activity"), label: t.allActivity }}>
               <EventStream state={state} limit={RECENT} />
             </Section>

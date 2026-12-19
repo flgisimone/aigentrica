@@ -2,7 +2,7 @@
 // The browser's back and forward work without the server, and an address can be copied. Since F76 the inspector is a
 // parameter of the view below it (F76-IA-03): «#/findings?prio=P1&inspect=finding:F66-IA-01».
 
-export const VIEWS = ["overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "prototypes", "usage", "quality", "system"] as const;
+export const VIEWS = ["workspace", "overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "prototypes", "usage", "quality", "system"] as const;
 export type View = (typeof VIEWS)[number];
 
 /**
@@ -30,6 +30,10 @@ export type AgentTab = (typeof AGENT_TABS)[number];
 export const USAGE_GROUPS = ["byDay", "byAgent", "byModel", "bySession"] as const;
 export type UsageGroup = (typeof USAGE_GROUPS)[number];
 
+// F140-06: the Workspace (the selector's «All projects») has its own three views, as sub-views of «#/workspace».
+export const WORKSPACE_TABS = ["", "activity", "usage"] as const;
+export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
+
 export const EVENT_KINDS = ["", "call", "report", "question"] as const;
 export type EventFilter = (typeof EVENT_KINDS)[number];
 
@@ -41,6 +45,7 @@ export interface Route {
 
 // The paths of 1.12 stay valid: «#/» is Operations (the old Overview), the others are unchanged.
 const PATHS: Record<View, string> = {
+  workspace: "workspace",
   overview: "",
   activity: "activity",
   agents: "agents",
@@ -65,8 +70,17 @@ export function parseHash(hash: string): Route {
   return { view, sub, params: new URLSearchParams(query) };
 }
 
+// F140-IA-03: the project of the address, set by the page at every render, so every internal link keeps it in one point.
+let project = "";
+export const setProject = (id: string): void => {
+  project = id;
+};
+export const currentProject = (): string => project;
+
+/** The address of a view; it keeps the current project unless `params.project` changes it. The Workspace ignores it. */
 export function href(view: View, sub = "", params: Record<string, string> = {}): string {
-  const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "")).toString();
+  const all = view === "workspace" ? params : { project, ...params };
+  const query = new URLSearchParams(Object.entries(all).filter(([, v]) => v !== "")).toString();
   return `#/${[PATHS[view], sub].filter(Boolean).join("/")}${query ? `?${query}` : ""}`;
 }
 

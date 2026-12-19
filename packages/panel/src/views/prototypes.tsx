@@ -217,7 +217,7 @@ function Layers({ list, project, selected, onPick }: { list: DesignView[]; proje
         {list.map((v) => (
           <a
             key={v.id}
-            href={href("prototypes", "", { project: v.id })}
+            href={href("prototypes", "", { design: v.id })}
             aria-current={v === project ? "true" : undefined}
             className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1 text-body-sm no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent aria-[current]:font-medium max-lg:min-h-10"
           >
@@ -641,7 +641,8 @@ export function Prototypes({ back }: { back: string }) {
 
   // Selection: project → route → version (device) → revision.
   const list = designs.data ?? [];
-  const project = list.find((v) => v.id === params.project) ?? list[0];
+  // F140-09: `design` names the design project; `project` is the registry's, kept by href() in every link.
+  const project = list.find((v) => v.id === params.design) ?? list[0];
   const view = project && "design" in project ? project : undefined;
   const versions: Version[] = view ? view.routes.flatMap((g) => g.versions.map((v) => ({ ...v, group: g }))) : [];
   const version = versions.find((v) => v.id === params.screen) ?? (params.device ? versions.find((v) => v.device === params.device) : undefined) ?? versions[0];

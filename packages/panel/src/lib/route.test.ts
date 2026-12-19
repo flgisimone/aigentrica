@@ -10,6 +10,7 @@ test("href keeps the current project, unless the link changes it or leads to the
   assert.equal(href("plan"), "#/plan?project=a1b2");
   assert.equal(href("findings", "", { prio: "P1" }), "#/findings?project=a1b2&prio=P1");
   assert.equal(href("overview", "", { project: "c3d4" }), "#/?project=c3d4", "a link that changes the project");
+  assert.equal(href("prototypes", "", { design: "catalogo" }), "#/prototypes?project=a1b2&design=catalogo", "the design project does not replace the registry's (F140-09)");
   assert.equal(href("workspace"), "#/workspace");
   assert.equal(href("workspace", "activity"), "#/workspace/activity");
   // The inspector and the filters compose with it as before.

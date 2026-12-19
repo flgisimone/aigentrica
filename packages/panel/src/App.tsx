@@ -101,7 +101,7 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
 function Page() {
   const { route } = usePanelContext();
   const [last, setLast] = useState("#/");
-  if (route.view === "prototypes") return <Prototypes key={route.params.get("project") ?? ""} back={last} />;
+  if (route.view === "prototypes") return <Prototypes key={route.params.get("design") ?? ""} back={last} />;
   const here = href(route.view, route.sub, Object.fromEntries(route.params));
   if (here !== last) setLast(here);
   return (

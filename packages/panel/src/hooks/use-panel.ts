@@ -90,20 +90,25 @@ export function useResource<T>(path: string, enabled: boolean) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const started = useRef(false);
+  // F140-09: the project is part of the resource. An address without one gets it on the next render (the default
+  // project), so a read started before must not be the last: another project reads again, without the old data.
+  const target = withProject(path);
+  const started = useRef("");
 
   const load = useCallback(async () => {
-    const result = await getJson<T>(path);
+    const result = await getJson<T>(target);
+    if (started.current !== target) return; // a late answer for the project left
     setFailed(result === null);
     if (result !== null) setData(result);
     setBusy(false);
-  }, [path]);
+  }, [target]);
 
   useEffect(() => {
-    if (!enabled || started.current) return;
-    started.current = true;
+    if (!enabled || started.current === target) return;
+    if (started.current) setData(null);
+    started.current = target;
     void load();
-  }, [enabled, load]);
+  }, [enabled, load, target]);
 
   // Stable, so a view can read again from an effect (F131-06).
   const reload = useCallback(() => {

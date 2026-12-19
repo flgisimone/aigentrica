@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { clearPreview, historyDir, lastTaskId, MAX_PROJECT_BYTES, MAX_SESSIONS, openHistory, projectKey, pruneHistory, runHistory, toSession, type HistoryEvent } from "./history.ts";
 
-const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-history-")));
+// F140-09: the native call, as realRoot: on Windows the temporary folder can have an 8.3 name.
+const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-history-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
 let n = 0;
 /** A new home and project folder for each test. */

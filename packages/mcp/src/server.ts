@@ -7,8 +7,9 @@
 // command is a prompt and the configuration form appears at the first call if the file is missing. Since F120 the only
 // connection is the version check on the npm registry at startup (update.ts, F23), off with --no-update-check: the
 // rating, token totals, measurements and project sending (F20, F27, F29, F61) were removed.
-// Since F29 it opens by default (before only with --panel, F14; --no-panel turns it off) the local panel on 127.0.0.1 (panel.ts), which reads plan/, audit/ and the git status
-// of the current folder and adds the open_panel and ask_user tools. Since F82 the panel's events (calls, reports,
+// Since F29 the local panel on 127.0.0.1 is on by default (before only with --panel, F14; --no-panel turns it off) and
+// adds the open_panel, ask_user and design tools; since F140-06 it is the single panel of every project
+// (panel-process.ts), which this server starts and feeds with its session file, its question files and the history. Since F82 the panel's events (calls, reports,
 // questions and answers) also go to the local session history (history.ts), on by default, off with --no-history; only
 // the panel reads it, never a tool, and `history --clear` deletes it.
 // Since F32 the names and parameters of tools and prompts are in English (0.9.0, without aliases) and the texts are in the
@@ -19,8 +20,6 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
-import { clientWriter, runAsync } from "./client-config.ts";
-import { clientServers } from "./setup.ts";
 import { EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
 import { AGENTS_DIR, loadCatalog, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
@@ -29,14 +28,12 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { authorise, beginReview, ignoreStitch, importable, importOptions, IMPORT_DISCARD, IMPORT_OFF, IMPORT_PLAN, noticeAccepted, planScreenFromNote, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
 import { canUseHistory, newSessionId, openHistory, projectKey, type History } from "./history.ts";
-import { openBrowser, startPanel, type Panel } from "./panel.ts";
-import { removePanelFile, writePanelFile } from "./panel-file.ts";
+import { openBrowser, sessionPanel, type Panel } from "./panel.ts";
 import { ensurePanel } from "./panel-process.ts";
 import { startSession } from "./sessions.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
-import { claudeProjectDir, subagentRuns } from "./usage.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
 
 // An error at startup stops the server with a single line on stderr, which the client shows in its logs. The message may
@@ -190,14 +187,10 @@ const codes = catalog.map((d) => d.code) as [DepartmentCode, ...DepartmentCode[]
 // Sentences for the model queued after the answer of the next AIgentrica tool: the new version notice (once) and the
 // outcome of a configuration form shown by a prompt.
 const notes: string[] = [];
-let update: string | undefined;
-let latest: string | undefined;
 if (withUpdateCheck) {
   void fetchLatest(registryUrl()).then((version) => {
     if (!version || !isNewer(version, VERSION)) return;
-    latest = version;
-    update = updateMessage(VERSION, version, installKind(import.meta.filename));
-    notes.push(T.server.updateNote(update));
+    notes.push(T.server.updateNote(updateMessage(VERSION, version, installKind(import.meta.filename))));
   });
 }
 
@@ -211,19 +204,7 @@ if (withPanel && (panelAllowed || flags.panel)) {
   try {
     const root = realpathSync(process.cwd());
     const started = Date.now();
-    const team = new Set(all.map(({ agent }) => agent.id));
-    const directory = full.flatMap((department) =>
-      department.agents.map((agent) => ({
-        id: agent.id,
-        codeName: codeName(agent),
-        role: agent.role,
-        department: `${department.code} · ${department.short}`,
-        director: agent.number === 1,
-        model: agent.model,
-        team: team.has(agent.id),
-      })),
-    );
-    // F82: the history only with the panel, which records the events; without write permission it stays off (PRIV-HIST-08).
+    // F82: the history only with the panel, which shows it; without write permission it stays off (PRIV-HIST-08).
     // F140-04: one id for the session's history and its file for the single panel, with the history off too.
     const session = newSessionId(new Date(started));
     let history: History | undefined;
@@ -232,28 +213,17 @@ if (withPanel && (panelAllowed || flags.panel)) {
     } catch {
       // Pruning failed (disk, permissions): the session goes on without history.
     }
-    panel = await startPanel(root, () => update, () => subagentRuns(claudeProjectDir(root), started), directory, history, {
-      latest: () => latest,
-      kind: installKind(import.meta.filename),
-      servers: () => clientServers(homedir(), process.cwd()),
-      writer: clientWriter(runAsync()),
-    }, { project: projectKey(root), session });
-    // F122-03: the address for `panel` (F122-04), deleted when the session ends (SEC-122-06). A signal is sent again
-    // after the clean-up, so the process ends as it did before.
-    const { url } = panel;
-    // F140-04: the session file the single panel reads. F140-05: the single panel is started here and at every question.
+    // F140-06: no page in this process any more: the single panel reads the session file, the questions and the history.
+    panel = sessionPanel({ project: projectKey(root), session }, history, () => ensurePanel(import.meta.filename));
     const stopSession = startSession(root, session, homedir(), new Date(started));
-    wakePanel();
-    if (writePanelFile({ root, port: Number(new URL(url).port), url, pid: process.pid, startedAt: new Date(started).toISOString() }) || stopSession) {
-      const remove = () => {
-        removePanelFile(root);
-        stopSession?.();
-      };
-      process.once("exit", remove);
-      process.stdin.once("end", remove);
+    ensurePanel(import.meta.filename).catch(() => {});
+    if (stopSession) {
+      // The session file goes when the session ends; a signal is sent again after it, so the process ends as before.
+      process.once("exit", stopSession);
+      process.stdin.once("end", stopSession);
       for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
         process.once(signal, () => {
-          remove();
+          stopSession();
           process.kill(process.pid, signal);
         });
     }
@@ -276,14 +246,6 @@ function used({ department, agent }: Found, task: string | undefined, taskId?: s
     task: (task ?? "").trim(),
     ...(taskId ? { taskId: taskId.toUpperCase() } : {}),
   });
-}
-
-/**
- * F140-05 (F138-R10): the single panel is alive, else it is started, without waiting for it: a question is already in
- * its file and the new panel reads questions/ when it starts. A failure leaves the question in this session's page.
- */
-function wakePanel(): void {
-  ensurePanel(import.meta.filename).catch(() => {});
 }
 
 const FORM_TIMEOUT_MS = 5 * 60_000;
@@ -393,9 +355,18 @@ type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean
 let panelShown = false;
 let closedNoticed = false;
 function showPanelOnce(): void {
-  if (panelShown || !panel) return;
+  if (!panelShown) showPanel();
+}
+
+/** Opens the single panel on this project if no page of it is open, starting the panel if it is not running. */
+function showPanel(): void {
   panelShown = true;
-  if (!panel.hasViewers()) openBrowser(panel.url);
+  void panel
+    ?.url()
+    .then((url) => {
+      if (url && !panel?.hasViewers()) void openBrowser(url);
+    })
+    .catch(() => {});
 }
 
 /** Queued after a tool's answer: the pending sentences (new version, outcome of a form). */
@@ -604,11 +575,13 @@ function registerPanelTools(panel: Panel) {
       description: T.server.openPanel.description,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    () => {
+    async () => {
       panelShown = true;
-      openBrowser(panel.url);
+      const url = await panel.url();
+      if (!url) return { isError: true, content: [{ type: "text", text: T.server.openPanel.failed }] };
+      void openBrowser(url);
       return remind({
-        content: [{ type: "text", text: T.server.openPanel.opened(panel.url) }],
+        content: [{ type: "text", text: T.server.openPanel.opened(url) }],
       });
     },
   );
@@ -669,9 +642,7 @@ function registerPanelTools(panel: Panel) {
                 })
                 .catch(() => {});
             }, PROGRESS_MS);
-      panelShown = true;
-      if (!panel.hasViewers()) openBrowser(panel.url);
-      wakePanel();
+      showPanel();
       try {
         const answer = await panel.ask(
           { question, header: header ?? "", options, multiple: multiple ?? false },
@@ -703,9 +674,7 @@ function registerDesign(panel: Panel, wait: number) {
   const text = (value: string, isError = false): ToolResult => ({ ...(isError ? { isError } : {}), content: [{ type: "text", text: value }] });
   /** The user's choice among `options` (label → value), with the note; undefined without an answer. */
   async function choose<V extends string>(header: string, question: string, options: { label: string; description: string; value: V }[], signal: AbortSignal) {
-    panelShown = true;
-    if (!panel.hasViewers()) openBrowser(panel.url);
-    wakePanel();
+    showPanel();
     try {
       const answer = await panel.ask({ header, question, options: options.map(({ label, description }) => ({ label, description })), multiple: false }, AbortSignal.any([signal, AbortSignal.timeout(wait)]), { kind: "design", expiresAt: new Date(Date.now() + wait) });
       const picked = options.find((o) => o.label === answer.choices[0]);

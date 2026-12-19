@@ -75,7 +75,7 @@ export function resolveProject(home: string, id: string | null): Resolved | null
   return found ? { id: found.id, name: found.name, root: found.root, missing: folderMissing(found.root) } : null;
 }
 
-/** A question as the page shows it: the file's fields, with `id` as in the session panel. */
+/** A question as the page shows it: the file's fields, with `id` for its qid. */
 export const pageQuestion = ({ qid, version: _v, packageVersion: _p, ...rest }: QuestionFile) => ({ id: qid, ...rest });
 
 /** The size of each live session's history file: it grows with every call, report, question and answer. */

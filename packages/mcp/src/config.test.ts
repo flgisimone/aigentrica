@@ -25,7 +25,7 @@ const newHome = () => {
 };
 
 // What the server wrote in the home folder, without the panel's session file (F122-03), which it deletes on exit.
-// The panel's own files (panels/ since F122, sessions/ since F140-04) are not configuration.
+// The panel's own files (panels/ from F122 to F140-06, sessions/ since F140-04) are not configuration.
 const panelFiles = [join(".aigentrica", "panels"), join(".aigentrica", "sessions")];
 const written = (home: string) =>
   readdirSync(home, { recursive: true, encoding: "utf8" }).filter((path) => path !== ".aigentrica" && !panelFiles.some((dir) => path === dir || path.startsWith(dir + sep)));

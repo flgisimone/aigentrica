@@ -30,7 +30,7 @@ export const it = {
     panelFailed: (reason: string) => `pannello non avviato: ${reason}`,
     panelSkipped: (reason: string) => `pannello non avviato (${reason}), il server continua senza`,
     panelClosed:
-      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso con questa sessione). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
+      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
     configInvalid: "Configurazione non salvata: il modulo aveva dati non validi.",
     configBadSquad: (reason: string) => `Configurazione non salvata: ${reason}. Dillo all'utente: può riprovare con il comando configure di AIgentrica.`,
@@ -134,7 +134,8 @@ export const it = {
 
     openPanel: {
       title: "Apri il pannello di AIgentrica",
-      description: "Apre nel browser il pannello locale del progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
+      description: "Apre nel browser il pannello locale su questo progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
+      failed: "Il pannello non si è avviato. `npx @aigentrica/mcp doctor`, dal terminale del progetto, controlla l'installazione.",
       opened: (url: string) => `Pannello aperto nel browser. Se non si è aperto, l'utente può aprire questo URL, valido solo su questo computer: ${url}`,
     },
 
@@ -667,8 +668,8 @@ export const it = {
 
   doctor: {
     usage: "Uso: aigentrica-mcp doctor [cartella del progetto] [--no-update-check]",
-    panelOn: (port: number) => `Pannello di questo progetto: acceso sulla porta ${port}`,
-    panelOff: "Pannello di questo progetto: spento",
+    panelOn: (port: number) => `Pannello: acceso sulla porta ${port}`,
+    panelOff: "Pannello: spento. Si avvia con la prima sessione di Claude Code che usa AIgentrica.",
     title: (version: string) => `AIgentrica ${version}: controllo dell'installazione (non cambia nulla)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: serve la versione 22 o successiva.`,
@@ -754,8 +755,7 @@ export const it = {
     panelUsage: "Uso: aigentrica-mcp panel, dalla cartella del progetto (o da una sua sottocartella).",
     panelOpened: "Pannello aperto nel browser.",
     panelUrl: (url: string) => `Il browser non si è aperto: apri questo indirizzo (valido solo su questo computer): ${url}`,
-    panelOff: (folder: string) =>
-      `Nessun pannello acceso per ${folder}. Il pannello vive con la sessione di Claude Code: apri Claude Code in questa cartella, poi riprova.`,
+    panelNotStarted: "Il pannello non si è avviato. `aigentrica-mcp doctor` controlla l'installazione.",
   },
 };
 

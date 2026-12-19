@@ -12,8 +12,7 @@ import { after, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { newSessionId, projectKey } from "./history.ts";
 import { takeLock } from "./local-files.ts";
-import { ensurePanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, readLivePanel, servePanel } from "./panel-process.ts";
-import { STABLE_PORTS } from "./panel-file.ts";
+import { ensurePanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel } from "./panel-process.ts";
 import { dataDir } from "./projects.ts";
 import { askThroughFile } from "./questions.ts";
 import { startSession } from "./sessions.ts";
@@ -50,9 +49,9 @@ function get(port: number, path: string, headers: Record<string, string> = {}) {
   });
 }
 
-test("the fixed port is the first of the last ten of STABLE_PORTS", () => {
+test("the ten ports end at 29999, below the ephemeral ranges (SEC-122-09)", () => {
   assert.equal(PANEL_PORT, 29990);
-  assert.equal(PANEL_PORT + PANEL_PORTS, STABLE_PORTS.first + STABLE_PORTS.count);
+  assert.equal(PANEL_PORT + PANEL_PORTS, 30_000);
 });
 
 test("servePanel writes a valid panel.json 0600 that readLivePanel accepts, and the token is new at each start", async () => {
@@ -153,6 +152,13 @@ test("readLivePanel refuses a dead pid, a port that does not answer, a bad URL a
     write(fields);
     assert.equal(await readLivePanel(h), null, JSON.stringify(fields));
   }
+  // F140-06: the servers' sync read: 0 for a dead pid or a bad file, the count for a live pid.
+  write({ viewers: 2, pid: deadPid() });
+  assert.equal(panelViewers(h), 0);
+  write({ viewers: 2, extra: 1 });
+  assert.equal(panelViewers(h), 0);
+  write({ viewers: 2 });
+  assert.equal(panelViewers(h), 2);
 });
 
 test("ensurePanel gives the live panel without starting another, else starts one and waits for it", async () => {
@@ -272,6 +278,7 @@ test("F140-06: panel.json counts the open pages, which the servers read; the eve
     await until(() => viewers() === 1);
     assert.equal(viewers(), 1);
     assert.equal((await readLivePanel(h))?.viewers, 1);
+    assert.equal(panelViewers(h), 1, "the sync read of the servers");
     const root = join(temp, `events${n}`);
     mkdirSync(root);
     text = "";
@@ -285,4 +292,14 @@ test("F140-06: panel.json counts the open pages, which the servers read; the eve
     stop?.();
     await served.close();
   }
+});
+
+test("SEC-122-04: no GET route changes state; the only writes are the POSTs after the Origin and JSON checks", () => {
+  const source = readFileSync(join(import.meta.dirname, "panel-process.ts"), "utf8");
+  const handle = source.slice(source.indexOf("async function handle("), source.indexOf("\n  function page("));
+  const [reads, writes] = handle.split('if (req.method !== "POST")');
+  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"/g)].map((m) => m[1]).sort(), ["/api/answer", "/api/client/stitch", "/api/client/upgrade", "/api/projects/add"]);
+  assert.ok(writes!.indexOf("badOrigin") < writes!.indexOf("needJson") && writes!.indexOf("needJson") < writes!.indexOf("/api/client/upgrade"));
+  assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite/);
+  assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);
 });

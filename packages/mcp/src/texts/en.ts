@@ -27,7 +27,7 @@ export const en: Texts = {
     panelFailed: (reason: string) => `panel not started: ${reason}`,
     panelSkipped: (reason: string) => `panel not started (${reason}), the server continues without it`,
     panelClosed:
-      "Notice for the user, to pass on once: the panel page was closed (the panel stays on with this session). To reopen it without asking Claude: `!npx @aigentrica/mcp panel` in Claude Code, or `npx @aigentrica/mcp panel` from the project's terminal.",
+      "Notice for the user, to pass on once: the panel page was closed (the panel stays on). To reopen it without asking Claude: `!npx @aigentrica/mcp panel` in Claude Code, or `npx @aigentrica/mcp panel` from the project's terminal.",
     configClosed: "The user closed the configuration form: nothing changes.",
     configInvalid: "Configuration not saved: the form had invalid data.",
     configBadSquad: (reason: string) => `Configuration not saved: ${reason}. Tell the user: they can try again with AIgentrica's configure command.`,
@@ -131,7 +131,8 @@ export const en: Texts = {
 
     openPanel: {
       title: "Open the AIgentrica panel",
-      description: "Opens the project's local panel in the browser (phases, backlog, findings, agents in use, pending choices) and returns its URL.",
+      description: "Opens the local panel in the browser on this project (phases, backlog, findings, agents in use, pending choices) and returns its URL.",
+      failed: "The panel did not start. `npx @aigentrica/mcp doctor`, from the project's terminal, checks the installation.",
       opened: (url: string) => `Panel opened in the browser. If it did not open, the user can open this URL, valid only on this computer: ${url}`,
     },
 
@@ -662,8 +663,8 @@ export const en: Texts = {
 
   doctor: {
     usage: "Usage: aigentrica-mcp doctor [project folder] [--no-update-check]",
-    panelOn: (port: number) => `Panel of this project: running on port ${port}`,
-    panelOff: "Panel of this project: off",
+    panelOn: (port: number) => `Panel: running on port ${port}`,
+    panelOff: "Panel: off. It starts with the first Claude Code session that uses AIgentrica.",
     title: (version: string) => `AIgentrica ${version}: installation check (changes nothing)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: version 22 or later is needed.`,
@@ -749,7 +750,6 @@ export const en: Texts = {
     panelUsage: "Usage: aigentrica-mcp panel, from the project folder (or one of its subfolders).",
     panelOpened: "Panel opened in the browser.",
     panelUrl: (url: string) => `The browser did not open: open this address (valid only on this computer): ${url}`,
-    panelOff: (folder: string) =>
-      `No panel running for ${folder}. The panel lives with the Claude Code session: open Claude Code in this folder, then try again.`,
+    panelNotStarted: "The panel did not start. `aigentrica-mcp doctor` checks the installation.",
   },
 };

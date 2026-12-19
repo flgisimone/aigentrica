@@ -20,7 +20,6 @@ import { canUseHistory } from "./history.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
 import { clientWrite, directory, panelState, projectRoute, registerSession, signature, workspace, type ApiContext } from "./panel-api.ts";
-import { STABLE_PORTS } from "./panel-file.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
@@ -28,8 +27,11 @@ import { liveSessions, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
 
-/** The last 10 ports of STABLE_PORTS: the fixed one and the 9 tried if it is taken. */
-export const PANEL_PORT = STABLE_PORTS.first + STABLE_PORTS.count - 10;
+/**
+ * The fixed port and the 9 tried after it if it is taken: the last ten of the range 20000-29999 the per-project panels
+ * used until F140-06, below the ephemeral ranges (Linux from 32768, macOS and Windows from 49152), SEC-122-09.
+ */
+export const PANEL_PORT = 29_990;
 export const PANEL_PORTS = 10;
 export const IDLE_MS = 15 * 60_000;
 export const CHECK_MS = 60_000;
@@ -57,22 +59,35 @@ const PanelSchema = z.strictObject({
 });
 export type PanelInfo = z.infer<typeof PanelSchema>;
 
-/** panel.json if it passes every check and its panel answers (pid alive, port open), else null (A10:2025: fail closed). */
-export async function readLivePanel(home = homedir()): Promise<PanelInfo | null> {
+/** panel.json if it passes every check, without asking its panel; null otherwise (A10:2025: fail closed). */
+function readPanelJson(home: string): PanelInfo | null {
   const path = panelJsonPath(home);
-  let info: PanelInfo;
   try {
     if (!safeDir(dataDir(home))) return null;
     const stat = lstatSync(path);
     if (!stat.isFile() || (process.platform !== "win32" && stat.uid !== process.getuid?.()) || stat.size > MAX_PANEL_FILE_BYTES) return null;
     const parsed = PanelSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
     if (!parsed.success || PANEL_URL.exec(parsed.data.url)?.[1] !== String(parsed.data.port)) return null;
-    info = parsed.data;
+    return parsed.data;
   } catch {
     return null;
   }
-  return pidAlive(info.pid) && (await portAnswers(info.port)) ? info : null;
 }
+
+/** panel.json if it passes every check and its panel answers (pid alive, port open), else null. */
+export async function readLivePanel(home = homedir()): Promise<PanelInfo | null> {
+  const info = readPanelJson(home);
+  return info && pidAlive(info.pid) && (await portAnswers(info.port)) ? info : null;
+}
+
+/** F140-06: the open pages of the live panel, read at every tool answer, so without asking the port; 0 without a panel. */
+export function panelViewers(home = homedir()): number {
+  const info = readPanelJson(home);
+  return info && pidAlive(info.pid) ? info.viewers : 0;
+}
+
+/** F140-06: the panel's address opened on one project (route.ts reads `project` from the hash, the token stays in the query). */
+export const projectAddress = (info: PanelInfo, project: string): string => `${info.url}#/?project=${encodeURIComponent(project)}`;
 
 /** Starts `aigentrica-mcp panel --serve` detached from this process, with the same Node and flags. */
 export function spawnPanel(script: string): void {
@@ -178,7 +193,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     },
   };
   const viewers = new Set<ServerResponse>();
-  // Same defences as the session panel (panel.ts): fixed Host, token exchanged for an HttpOnly cookie, closed routes.
+  // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
   const server = createServer((req, res) => {
     // F140-S-05: an error in a request (a malformed URL makes new URL throw) must not stop the panel of every session.
     handle(req, res).catch(() => {
@@ -210,7 +225,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       if (await projectRoute(ctx, url.pathname, url.searchParams, res)) return;
     }
     if (req.method !== "POST") return page(req, res, url.pathname);
-    // The writes: fixed Origin and JSON (SEC-CFG-01), as in the session panel.
+    // The writes: fixed Origin and JSON (SEC-CFG-01).
     if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
     if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
     let body: { project?: unknown; session?: unknown; id?: unknown; key?: unknown };

@@ -408,6 +408,34 @@ export function importable(design: Design, screens: { id: string; title: string 
   return found;
 }
 
+// ":" is not in a slug: these values never match a screen's id.
+export const IMPORT_PLAN = ":plan";
+export const IMPORT_OFF = ":off";
+export const IMPORT_DISCARD = ":discard";
+export interface ImportLabels {
+  plan: string;
+  planDescription: (ids: string) => string;
+  offPlan: string;
+  offPlanDescription: string;
+  discard: string;
+  discardDescription: string;
+}
+
+/**
+ * F140-CR-02: the choices of import's question, at most 4 as the question contract wants (questions.ts): up to 2 free
+ * screens of the plan as options of their own, more as one «Plan screen» option with the id written in the note.
+ */
+export function importOptions(free: readonly Pick<Planned, "id" | "route" | "device">[], t: ImportLabels): { label: string; description: string; value: string }[] {
+  const plan =
+    free.length <= 2
+      ? free.map((p) => ({ label: p.id, description: `${p.route} · ${p.device}`, value: p.id }))
+      : [{ label: t.plan, description: t.planDescription(free.map((p) => p.id).join(", ")).slice(0, 500), value: IMPORT_PLAN }];
+  return [...plan, { label: t.offPlan, description: t.offPlanDescription, value: IMPORT_OFF }, { label: t.discard, description: t.discardDescription, value: IMPORT_DISCARD }];
+}
+
+/** F140-CR-02: the free plan screen written in the note of «Plan screen», undefined if it is not one of them. */
+export const planScreenFromNote = (note: string, free: readonly Pick<Planned, "id">[]) => free.find((p) => p.id === note.trim().toLowerCase())?.id;
+
 /** F121-07: the id of a screen stored off plan, from its Stitch title as for routes, not one already taken. */
 export function offPlanId(title: string, taken: Set<string>): string {
   const base = routeId(title);

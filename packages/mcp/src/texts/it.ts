@@ -29,8 +29,10 @@ export const it = {
     updateNote: (message: string) => `Avviso per l'utente, da riferire una volta: ${message}`,
     panelFailed: (reason: string) => `pannello non avviato: ${reason}`,
     panelSkipped: (reason: string) => `pannello non avviato (${reason}), il server continua senza`,
+    otherPanel: (panel: string, session: string) =>
+      `Avviso per l'utente: il pannello acceso su questo computer è AIgentrica ${panel} e non funziona con questa sessione (${session}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione. Fino ad allora le scelte si chiedono nel terminale.`,
     panelClosed:
-      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso con questa sessione). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
+      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
     configInvalid: "Configurazione non salvata: il modulo aveva dati non validi.",
     configBadSquad: (reason: string) => `Configurazione non salvata: ${reason}. Dillo all'utente: può riprovare con il comando configure di AIgentrica.`,
@@ -134,7 +136,8 @@ export const it = {
 
     openPanel: {
       title: "Apri il pannello di AIgentrica",
-      description: "Apre nel browser il pannello locale del progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
+      description: "Apre nel browser il pannello locale su questo progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
+      failed: "Il pannello non si è avviato. `npx @aigentrica/mcp doctor`, dal terminale del progetto, controlla l'installazione.",
       opened: (url: string) => `Pannello aperto nel browser. Se non si è aperto, l'utente può aprire questo URL, valido solo su questo computer: ${url}`,
     },
 
@@ -344,6 +347,10 @@ export const it = {
     badAnswer: "Risposta non valida.",
     notFound: "Non trovato.",
     notBuilt: "La pagina del pannello non è costruita: esegui npm run build -w @aigentrica/panel dalla radice del repository.",
+    unknownProject: "Questo progetto non è nel registro.",
+    folderMissing: "La cartella del progetto non c'è più.",
+    notLive: "La sessione non è più accesa, o la sua cartella non è quella che dice.",
+    registryFailed: "Non è stato possibile scrivere il registro: prova aigentrica-mcp projects add dalla cartella del progetto.",
   },
 
   project: {
@@ -576,6 +583,9 @@ export const it = {
     import: {
       header: (k: number, n: number) => `Importa da Stitch (${k} di ${n})`,
       question: (title: string, id: string) => `La schermata di Stitch «${title}» (${id}) non è ancora nello Studio Design. A quale schermata del piano corrisponde? Puoi vederla in Stitch.`,
+      plan: "Schermata del piano",
+      planDescription: (ids: string) => `Scrivi il suo id nella nota. Libere: ${ids}.`,
+      planIdNeeded: "Scrivi nella nota l'id di una delle schermate libere del piano.",
       offPlan: "Fuori piano",
       offPlanDescription: "Archiviata con il motivo che scrivi nella nota.",
       discard: "Scarta",
@@ -584,7 +594,7 @@ export const it = {
       steps: (lines: string) => `Da importare: scarica l'HTML di ogni schermata in un file, senza leggerlo, poi store con path e stitch_screen:\n${lines}`,
       line: (stitch: string, screen: string, reason?: string) => `- ${stitch} → ${screen}${reason ? `, extra «${reason}»` : ""}`,
       discarded: (n: number) => `Scartate: ${n}.`,
-      pending: (list: string) => `Fuori piano senza motivo, rimaste in sospeso: ${list}. Rilancia import per decidere.`,
+      pending: (list: string) => `Rimaste in sospeso (fuori piano senza motivo, o schermata del piano senza id): ${list}. Rilancia import per decidere.`,
       stopped: "L'utente non ha risposto: le altre schermate non sono state registrate. Rilancia import.",
       nothing: "Niente di nuovo da importare: ogni schermata di Stitch è già archiviata o scartata.",
     },
@@ -629,10 +639,39 @@ export const it = {
     cleared: (sessions: number, size: string) => `Cancellate ${sessions} sessioni (${size}).`,
   },
 
+  projects: {
+    usage: "Uso: aigentrica-mcp projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history]",
+    empty: "Nessun progetto registrato. Per aggiungere la cartella in cui sei: aigentrica-mcp projects add",
+    row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (cartella non trovata)"}`,
+    added: (name: string, id: string, path: string) => `Registrato ${name} (${id}) in ${path}.`,
+    exists: (name: string, id: string) => `${name} (${id}) è già registrato.`,
+    removed: (name: string) => `Tolto ${name} dal registro.`,
+    historyLeft: (sessions: number, id: string) =>
+      `La cronologia del progetto resta (${sessions} sessioni). Per cancellarla: aigentrica-mcp projects remove ${id} --history`,
+    historyCleared: (sessions: number) => `Cancellate la cronologia (${sessions} sessioni) e le domande del progetto.`,
+    notFound: (target: string) => `Nessun progetto registrato con nome o id «${target}». Per vederli: aigentrica-mcp projects list`,
+    ambiguous: (target: string) => `Più progetti si chiamano «${target}»: usa l'id che mostra aigentrica-mcp projects list.`,
+    badName: (max: number) => `Il nome deve avere da 1 a ${max} caratteri, senza caratteri di controllo.`,
+    refused: {
+      notDir: "Non è una cartella che esiste.",
+      system: "Non si registra la radice del disco.",
+      home: "Non si registra la cartella home né una cartella che la contiene: scegli la cartella del progetto.",
+      data: "Non si registra ~/.aigentrica né una cartella al suo interno.",
+    },
+    unknownVersion: (path: string, version: string, mine: string) =>
+      `${path} ha il formato ${version}, che questa versione (${mine}) non legge: aggiorna aigentrica-mcp. Il file non è stato cambiato.`,
+    registryError: {
+      invalid: (path: string) => `${path} non è valido: correggilo o cancellalo. Il file non è stato cambiato.`,
+      unsafe: (_path: string) => "La cartella ~/.aigentrica deve essere tua e chiusa agli altri utenti (permessi 0700): niente è stato scritto.",
+      busy: (path: string) => `${path} è in uso da un altro processo: riprova fra poco.`,
+      full: (_path: string) => "Il registro ha già 100 progetti: togline uno prima di aggiungerne altri.",
+    },
+  },
+
   doctor: {
     usage: "Uso: aigentrica-mcp doctor [cartella del progetto] [--no-update-check]",
-    panelOn: (port: number) => `Pannello di questo progetto: acceso sulla porta ${port}`,
-    panelOff: "Pannello di questo progetto: spento",
+    panelOn: (port: number) => `Pannello: acceso sulla porta ${port}`,
+    panelOff: "Pannello: spento. Si avvia con la prima sessione di Claude Code che usa AIgentrica.",
     title: (version: string) => `AIgentrica ${version}: controllo dell'installazione (non cambia nulla)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: serve la versione 22 o successiva.`,
@@ -694,20 +733,22 @@ export const it = {
     nothing: "Nessun dato di AIgentrica da copiare in ~/.aigentrica/.",
     insideData: "La destinazione è dentro ~/.aigentrica/: scegli un'altra cartella.",
     failed: (reason: string) => `Copia non riuscita (${reason}).`,
-    done: (dest: string, config: boolean, evals: number, sessions: number, projects: number, size: string) =>
+    done: (dest: string, config: boolean, registry: boolean, evals: number, sessions: number, projects: number, size: string) =>
       [
         `Copia fatta in ${dest} (${size}, leggibile solo dal tuo utente):`,
         `- configurazione: ${config ? "sì" : "no"}`,
+        `- registro dei progetti: ${registry ? "sì" : "no"}`,
         `- risultati di eval: ${evals}`,
         `- storico: ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}`,
         `Per ripristinarla: aigentrica-mcp backup --restore "${dest}"`,
       ].join("\n"),
     notBackup: (folder: string, marker: string) => `${folder} non è una copia di AIgentrica (manca ${marker}).`,
-    dataPresent: (config: boolean, evals: number, sessions: number) =>
-      `~/.aigentrica/ ha già dati (configurazione: ${config ? "sì" : "no"}, eval: ${evals}, sessioni: ${sessions}). Con --force i file con lo stesso nome vengono sovrascritti, gli altri restano.`,
-    restored: (config: boolean, evals: number, sessions: number, projects: number) =>
-      `Ripristinati in ~/.aigentrica/: configurazione ${config ? "sì" : "no"}, ${evals} ${evals === 1 ? "risultato" : "risultati"} di eval, ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}. Valgono dalla prossima sessione.`,
+    dataPresent: (config: boolean, registry: boolean, evals: number, sessions: number) =>
+      `~/.aigentrica/ ha già dati (configurazione: ${config ? "sì" : "no"}, registro: ${registry ? "sì" : "no"}, eval: ${evals}, sessioni: ${sessions}). Con --force i file con lo stesso nome vengono sovrascritti, gli altri restano.`,
+    restored: (config: boolean, registry: boolean, evals: number, sessions: number, projects: number) =>
+      `Ripristinati in ~/.aigentrica/: configurazione ${config ? "sì" : "no"}, registro dei progetti ${registry ? "sì" : "no"}, ${evals} ${evals === 1 ? "risultato" : "risultati"} di eval, ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}. Valgono dalla prossima sessione.`,
     badConfig: "La configurazione della copia non è valida e non è stata ripristinata.",
+    badRegistry: "Il registro dei progetti della copia non è valido e non è stato ripristinato: aggiungi di nuovo i progetti con aigentrica-mcp projects add.",
   },
 
   cli: {
@@ -718,8 +759,9 @@ export const it = {
     panelUsage: "Uso: aigentrica-mcp panel, dalla cartella del progetto (o da una sua sottocartella).",
     panelOpened: "Pannello aperto nel browser.",
     panelUrl: (url: string) => `Il browser non si è aperto: apri questo indirizzo (valido solo su questo computer): ${url}`,
-    panelOff: (folder: string) =>
-      `Nessun pannello acceso per ${folder}. Il pannello vive con la sessione di Claude Code: apri Claude Code in questa cartella, poi riprova.`,
+    panelOther: (panel: string, ours: string) =>
+      `Pannello: è acceso AIgentrica ${panel}, che non funziona con questa versione (${ours}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione.`,
+    panelNotStarted: "Il pannello non si è avviato. `aigentrica-mcp doctor` controlla l'installazione.",
   },
 };
 

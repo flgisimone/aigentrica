@@ -5,9 +5,11 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { diagnose, doctorText, npxCommand, runDoctor, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
+import { diagnose, doctorText, npxCommand, runDoctor, runPanel, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
 import { historyDir, projectKey } from "./history.ts";
 import { projectFiles, STOP_COMMAND } from "./init.ts";
+import type { PanelInfo } from "./panel-process.ts";
+import { addProject } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-doctor-")));
@@ -175,4 +177,40 @@ test("status: history off in the configuration", async () => {
   const { home, root } = place();
   write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, history: false }), 0o600);
   assert.match((await output(() => runStatus([root], home))).text, /Storico delle sessioni spento\./);
+});
+
+test("F140-06 panel: the single panel opened on the nearest registered project, started if needed; 1 if it does not start", async () => {
+  const { home, root } = place();
+  const sub = join(root, "src", "deep");
+  mkdirSync(sub, { recursive: true });
+  const info = { url: `http://127.0.0.1:29990/?t=${"b".repeat(64)}` } as PanelInfo;
+  const opened: string[] = [];
+  const printed: string[] = [];
+  const print = (line: string) => printed.push(line);
+  const cwd = process.cwd();
+  try {
+    process.chdir(sub);
+    // Not registered: the folder's own id, which the page answers with «unknown project» in the Workspace.
+    assert.equal(await runPanel([], home, async (url) => (opened.push(url), true), print, async () => info), 0);
+    assert.equal(opened.pop(), `${info.url}#/?project=${projectKey(realpathSync(sub))}`);
+    chmodSync(join(home, ".aigentrica"), 0o700);
+    assert.ok("added" in addProject(root, "Prova", home));
+    assert.equal(await runPanel([], home, async (url) => (opened.push(url), false), print, async () => info), 0);
+    assert.equal(opened.pop(), `${info.url}#/?project=${projectKey(realpathSync(root))}`, "the registered folder above");
+    assert.match(printed.pop()!, /#\/\?project=/, "the address printed when the browser does not open");
+    assert.equal(await runPanel([], home, async () => true, print, async () => null), 1);
+    assert.equal(await runPanel(["extra"], home, async () => true, print, async () => info), 2);
+  } finally {
+    process.chdir(cwd);
+  }
+});
+
+test("F140-07: a running panel of a version this package cannot use is a warning in place of the panel line", () => {
+  const { home, root } = place();
+  const lines = (extra: Partial<DoctorDeps>) => diagnose(deps(home, root, extra)).filter((c) => /^(Panel|Pannello)/.test(c.text));
+  assert.deepEqual(lines({ panel: 29990 }).map((c) => c.level), ["ok"]);
+  const other = lines({ panel: null, otherPanel: "2.9.0" });
+  assert.equal(other.length, 1);
+  assert.equal(other[0]!.level, "warn");
+  assert.ok(other[0]!.text.includes("2.9.0") && other[0]!.text.includes(VERSION));
 });

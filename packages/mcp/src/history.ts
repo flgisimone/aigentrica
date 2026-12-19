@@ -113,6 +113,9 @@ export interface History {
   flush(): Promise<void>;
 }
 
+/** A session's id (SESSION), also the name of its history file; since F140-04 made by the server, with the history off too. */
+export const newSessionId = (now = new Date()) => `${now.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z-${randomUUID().slice(0, 8)}`;
+
 /** With the Node permission model the history is written only if the folder is readable and writable (PRIV-HIST-08). */
 export const canUseHistory = (home = homedir()) => canUseConfig(join(historyDir(home), "x"));
 
@@ -235,11 +238,27 @@ export function lastTaskId(root: string, home = homedir()): string | undefined {
   return undefined;
 }
 
+/**
+ * F140-06: every saved session of the project with key `key`, read only, for the single panel: no pruning and no
+ * writing. `key` must be a project key (KEY); a session id is compared with the files, never used as a path.
+ */
+export function projectHistory(key: string, home = homedir()): Pick<History, "sessions" | "session" | "task"> {
+  const dir = KEY.test(key) ? join(historyDir(home), key) : "";
+  const files = () => (dir ? sessionFiles(dir) : []);
+  return {
+    sessions: () => summaries(files()),
+    session(wanted) {
+      const file = files().find((f) => f.id === wanted);
+      return file ? toSession(file.id, readEvents(file.path)) : null;
+    },
+    task: (taskId) => taskCalls(files().map((f) => toSession(f.id, readEvents(f.path))), taskId),
+  };
+}
+
 /** Opens this session's history for the project in `root`: prunes, then writes a new file at the first event. */
-export function openHistory(root: string, home = homedir(), now = new Date()): History {
+export function openHistory(root: string, home = homedir(), now = new Date(), id = newSessionId(now)): History {
   pruneHistory(home, now.getTime());
   const dir = join(historyDir(home), projectKey(root));
-  const id = `${now.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z-${randomUUID().slice(0, 8)}`;
   const path = join(dir, `${id}.jsonl`);
   let queue = Promise.resolve();
   let written = 0;
@@ -281,7 +300,7 @@ export function clearPreview(home: string, key?: string): { sessions: number; by
 }
 
 /** `history [--clear [--all] [--yes]]` (F82-05): the status, or what is deleted, and with --yes the deletion. */
-export function runHistory(args: string[], home = homedir(), cwd = process.cwd()): number {
+export async function runHistory(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
   let values: { clear?: boolean; all?: boolean; yes?: boolean };
   try {
     ({ values } = parseArgs({ args, options: { lang: { type: "string" }, clear: { type: "boolean" }, all: { type: "boolean" }, yes: { type: "boolean" } } }));
@@ -316,6 +335,8 @@ export function runHistory(args: string[], home = homedir(), cwd = process.cwd()
     return 0;
   }
   for (const dir of target.dirs) rmSync(dir, { recursive: true, force: true });
+  // F140-09: also the session and question files of ended sessions. Imported here: questions.ts imports this module.
+  (await import("./questions.ts")).clearEnded(home);
   process.stdout.write(`${h.cleared(target.sessions, size)}\n`);
   return 0;
 }

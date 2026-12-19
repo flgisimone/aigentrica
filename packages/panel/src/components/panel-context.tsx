@@ -7,9 +7,9 @@ import { toast } from "@/components/toaster";
 import { usePanel, type PanelData } from "@/hooks/use-panel";
 import { post } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { type Question } from "@/lib/model";
+import { type PanelQuestion } from "@/lib/model";
 import { motionReduced } from "@/lib/prefs";
-import { parseHash, parseInspect, withInspect, type Inspect, type Route } from "@/lib/route";
+import { href, parseHash, parseInspect, setProject, withInspect, type Inspect, type Route } from "@/lib/route";
 
 export interface AnswerDraft {
   choices: string[];
@@ -18,7 +18,7 @@ export interface AnswerDraft {
 
 /** A question no longer pending: answered (with the text sent) or withdrawn by the session (with the note written). */
 export interface Closed {
-  question: Question;
+  question: PanelQuestion;
   kind: "answered" | "withdrawn";
   text: string;
 }
@@ -39,7 +39,9 @@ interface Ctx extends PanelData {
   setPaletteOpen: (open: boolean) => void;
   answers: Record<string, AnswerDraft>;
   setAnswer: (id: string, draft: AnswerDraft) => void;
-  sendAnswer: (question: Question) => Promise<string | null>;
+  sendAnswer: (question: PanelQuestion) => Promise<string | null>;
+  /** The project of the address (F140-06): "" in the Workspace and before the default one is chosen. */
+  project: string;
   closed: Closed[];
   /** Forms are disabled while the session is not connected (F66-UX-05). */
   offline: boolean;
@@ -56,15 +58,28 @@ export function usePanelContext(): Ctx {
 const EMPTY_ANSWER: AnswerDraft = { choices: [], note: "" };
 export const answerOf = (ctx: Ctx, id: string) => ctx.answers[id] ?? EMPTY_ANSWER;
 
+// The last project chosen in this browser (§1.3): only an id of the registry, never a path.
+const LAST_KEY = "aigentrica.panel.project";
+const lastProject = () => {
+  try {
+    return localStorage.getItem(LAST_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
 export function PanelProvider({ children }: { children: ReactNode }) {
-  const data = usePanel();
   const [route, setRoute] = useState(() => parseHash(location.hash));
+  const project = route.view === "workspace" ? "" : (route.params.get("project") ?? "");
+  // F140-IA-03: href() and the API read it, so it is set before any child renders a link.
+  setProject(project);
+  const data = usePanel(project);
   const [seenUntil, setSeenUntil] = useState(() => new Date().toISOString());
   const [attentionOpen, setAttentionOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
   const [closed, setClosed] = useState<Closed[]>([]);
-  const [known, setKnown] = useState<Question[] | null>(null);
+  const [known, setKnown] = useState<PanelQuestion[] | null>(null);
 
   useEffect(() => {
     let view = parseHash(location.hash).view;
@@ -86,9 +101,34 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // §1.3: without a project in the address, the only project of the registry, else the last one chosen here, else the
+  // Workspace. The address is replaced, so Back does not return to the address without a project.
+  const projects = data.panel?.projects;
+  useEffect(() => {
+    if (!projects || route.view === "workspace" || route.params.get("project")) return;
+    const known = (id: string) => projects.some((p) => p.id === id);
+    const pick = projects.length === 1 ? projects[0]!.id : known(lastProject()) ? lastProject() : "";
+    const params = Object.fromEntries(route.params);
+    location.replace(pick ? href(route.view, route.sub, { ...params, project: pick }) : href("workspace"));
+  }, [projects, route]);
+  // F140-IA-05: an id not in the registry leads to the Workspace's Overview, which says so; the address is replaced.
+  const unknown = data.panel?.unknown === true;
+  useEffect(() => {
+    if (unknown) location.replace(href("workspace", "", { unknown: "1" }));
+  }, [unknown]);
+  useEffect(() => {
+    if (!project || !projects?.some((p) => p.id === project)) return;
+    try {
+      localStorage.setItem(LAST_KEY, project);
+    } catch {
+      // ponytail: without storage (private mode) the next visit opens the Workspace.
+    }
+  }, [project, projects]);
+
   // F66-UX-06: a question that disappears without an answer from this page was withdrawn by the session (the agent's
-  // call ended): a line says so, with the note written so far. Derived from the data during render.
-  const questions = data.state?.questions ?? null;
+  // call ended): a line says so, with the note written so far. Derived from the data during render. All projects'
+  // questions (F140-IA-01), since the attention Sheet shows them all.
+  const questions = data.panel?.questions ?? null;
   if (questions !== known) {
     setKnown(questions);
     if (known && questions) {
@@ -106,10 +146,11 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [closed]);
 
-  const sendAnswer = async (question: Question): Promise<string | null> => {
+  const sendAnswer = async (question: PanelQuestion): Promise<string | null> => {
     const draft = answers[question.id] ?? EMPTY_ANSWER;
     if (draft.choices.length === 0 && draft.note.trim() === "") return t.pickOrNote;
-    const reply = await post("/api/answer", { id: question.id, choices: draft.choices, note: draft.note });
+    // The question's own project and session (F140-05): the Sheet answers questions of any project.
+    const reply = await post("/api/answer", { project: question.project, session: question.session, id: question.id, choices: draft.choices, note: draft.note });
     if (reply.status === 0) return t.noResponse;
     if (reply.status !== 204) return reply.text || t.noResponse;
     const text = [...draft.choices, draft.note.trim()].filter(Boolean).join(", ");
@@ -134,6 +175,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     setAnswer: (id, draft) => setAnswers((a) => ({ ...a, [id]: draft })),
     sendAnswer,
     closed,
+    project,
     offline: data.link !== "live",
   };
   return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>;

@@ -27,7 +27,13 @@ function groups(state: PanelState | null, ctx: ReturnType<typeof usePanelContext
   const go = (hash: string) => () => navigate(hash);
   const inspect = (target: Inspect) => go(ctx.inspectHref(target));
   const views: Entry[] = VIEWS.map((v) => ({ value: `view:${v}`, label: t.views[v], hint: t.intro[v], run: go(href(v)) }));
-  if (!state) return [{ value: t.searchGroups.view!, items: views }];
+  // F140-06 (§1.2): the projects lead where the selector does.
+  const projects: Entry[] = [
+    { value: "project:", label: t.ws.allProjects, hint: t.views.workspace, run: go(href("workspace")) },
+    ...(ctx.panel?.projects ?? []).map((p) => ({ value: `project:${p.id}`, label: p.name, hint: p.missing ? t.ws.folderNotFound : "", run: go(href("overview", "", { project: p.id })) })),
+  ];
+  const projectGroup = { value: t.searchGroups.project!, items: projects };
+  if (!state) return [projectGroup, { value: t.searchGroups.view!, items: views }];
   const agents = latestByAgent(chain(state.activity, state.questions)).map((a) => ({
     value: `agent:${a.id}`,
     label: a.codeName,
@@ -52,6 +58,7 @@ function groups(state: PanelState | null, ctx: ReturnType<typeof usePanelContext
   actions.push({ value: "action:system", label: t.actions.system, hint: t.views.system, run: go(href("system")) });
   return [
     { value: t.searchGroups.action!, items: actions },
+    projectGroup,
     { value: t.searchGroups.view!, items: views },
     { value: t.searchGroups.channel!, items: channels },
     { value: t.searchGroups.agent!, items: agents },

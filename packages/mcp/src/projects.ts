@@ -1,0 +1,249 @@
+// Registry of projects (F140-03): ~/.aigentrica/projects.json, the list of folders the single panel may read. It is the
+// only file with the projects' real paths (F138-P1): everywhere else a project is its id, the projectKey of history.ts,
+// so the history needs no migration. Written only by `aigentrica-mcp projects` and, from F140-06, by the panel after an
+// approval in the page, never by an MCP tool (F138-S3). Contract: aigentrica-site docs/f140-pannello-per-progetto.md §2.
+import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { parseArgs } from "node:util";
+import { z } from "zod";
+import { clearPreview, KEY, projectKey } from "./history.ts";
+import { safeDir, takeLock, writePrivate } from "./local-files.ts";
+import { VERSION } from "./prompt.ts";
+import { T } from "./texts/index.ts";
+
+export const MAX_PROJECTS = 100;
+export const MAX_NAME = 80;
+export const MAX_REGISTRY_BYTES = 200_000;
+/** The versions of projects.json this package reads (F138-S8): any other is refused, never overwritten. */
+export const REGISTRY_VERSIONS = [1] as const;
+
+export const dataDir = (home = homedir()) => join(home, ".aigentrica");
+export const registryPath = (home = homedir()) => join(dataDir(home), "projects.json");
+export const questionsDir = (home = homedir()) => join(dataDir(home), "questions");
+export const shownRegistryPath = "~/.aigentrica/projects.json";
+
+// Closed schema (§2.4): an unknown key makes the file invalid. The name has no control or format characters (F140-S-04:
+// bidi marks would change how other names read in the panel).
+export const NAME = /^[^\p{Cc}\p{Cf}]+$/u;
+const NOT_NAME = /[\p{Cc}\p{Cf}]/gu;
+const ProjectSchema = z.strictObject({
+  id: z.string().regex(KEY),
+  name: z.string().min(1).max(MAX_NAME).regex(NAME),
+  root: z.string().min(1).max(4096),
+  addedAt: z.iso.datetime(),
+});
+const RegistrySchema = z.strictObject({
+  version: z.literal(1),
+  packageVersion: z.string().max(50),
+  projects: z.array(ProjectSchema).max(MAX_PROJECTS),
+});
+export type Project = z.infer<typeof ProjectSchema>;
+
+/** A registry of a known version and shape, for `backup --restore` (F140-09). */
+export const validRegistry = (data: unknown) => RegistrySchema.safeParse(data).success;
+
+export type RegistryRead = { projects: Project[] } | { error: "version"; version: string } | { error: "invalid" | "unsafe" };
+
+/** The registry: missing means empty. An entry whose id is not the key of its root is dropped (§2.2), and so is a repeated id. */
+export function readRegistry(home = homedir()): RegistryRead {
+  const path = registryPath(home);
+  let text: string;
+  try {
+    if (!safeDir(dataDir(home))) return { error: "unsafe" };
+    const stat = lstatSync(path);
+    // F140-SEC-08-01: a regular file of this user, as panel.json and the session and question files.
+    if (!stat.isFile() || (process.platform !== "win32" && stat.uid !== process.getuid?.()) || stat.size > MAX_REGISTRY_BYTES) return { error: "invalid" };
+    text = readFileSync(path, "utf8");
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? { projects: [] } : { error: "invalid" };
+  }
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { error: "invalid" };
+  }
+  const version = (data as { version?: unknown } | null)?.version;
+  if (!(REGISTRY_VERSIONS as readonly unknown[]).includes(version)) return { error: "version", version: String(version).slice(0, 20) };
+  const parsed = RegistrySchema.safeParse(data);
+  if (!parsed.success) return { error: "invalid" };
+  const seen = new Set<string>();
+  const projects = parsed.data.projects.filter((p) => p.id === projectKey(p.root) && !seen.has(p.id) && seen.add(p.id));
+  return { projects };
+}
+
+const inside = (child: string, parent: string) => {
+  const rel = relative(parent, child);
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
+};
+
+export type RootProblem = "notDir" | "system" | "home" | "data";
+
+/** Why a folder cannot be registered (F138-S3, F140-A-03), or null; `real` is its real path. */
+export function rootProblem(folder: string, home = homedir()): { problem: RootProblem } | { real: string } {
+  let real: string;
+  try {
+    // F140-S-01: the native call gives the case stored on disk, so «/USERS» is /Users on macOS and the id is the
+    // server's projectKey(realpath(cwd)).
+    real = realpathSync.native(folder);
+    if (!statSync(real).isDirectory()) return { problem: "notDir" };
+  } catch {
+    return { problem: "notDir" };
+  }
+  let realHome = home;
+  try {
+    realHome = realpathSync.native(home);
+  } catch {
+    // A home that does not exist contains nothing: the other checks still apply.
+  }
+  const data = join(realHome, ".aigentrica");
+  if (dirname(real) === real) return { problem: "system" };
+  if (real === realHome || inside(realHome, real)) return { problem: "home" };
+  if (real === data || inside(real, data)) return { problem: "data" };
+  return { real };
+}
+
+export class RegistryError extends Error {
+  readonly reason: "version" | "invalid" | "unsafe" | "busy" | "full";
+  readonly version: string;
+  constructor(reason: RegistryError["reason"], version = "") {
+    super(reason);
+    this.reason = reason;
+    this.version = version;
+  }
+}
+
+/**
+ * Reads, changes and writes the registry under projects.lock, taken exclusively so the command and the panel do not lose
+ * each other's changes. A lock left by a dead pid is removed once. `ponytail:` no waiting on a busy lock: both writers
+ * are quick and run on a person's request, so «try again» is enough; add a short retry if it ever shows.
+ */
+export function updateRegistry(change: (projects: Project[]) => Project[], home = homedir()): Project[] {
+  const dir = dataDir(home);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (!safeDir(dir)) throw new RegistryError("unsafe");
+  const release = takeLock(join(dir, "projects.lock"));
+  if (!release) throw new RegistryError("busy");
+  try {
+    const read = readRegistry(home);
+    if ("error" in read) throw new RegistryError(read.error, "version" in read ? read.version : "");
+    const projects = change(read.projects);
+    if (projects.length > MAX_PROJECTS) throw new RegistryError("full");
+    // F140-S-02: what is written must read back, or one bad entry would make the registry invalid for every project.
+    const content = { version: 1, packageVersion: VERSION, projects };
+    if (!RegistrySchema.safeParse(content).success) throw new RegistryError("invalid");
+    writePrivate(dir, "projects.json", `${JSON.stringify(content, null, 2)}\n`);
+    return projects;
+  } finally {
+    release();
+  }
+}
+
+/** The folder's name without control or format characters (F140-S-02), cut to the limit; the start of the id if nothing is left. */
+export function defaultName(real: string, id: string): string {
+  const name = [...basename(real).replace(NOT_NAME, "")].slice(0, MAX_NAME).join("").trim();
+  return name || id.slice(0, 8);
+}
+
+export type AddResult = { added: Project } | { exists: Project } | { problem: RootProblem };
+
+/** Registers a folder by its real path; the name defaults to the folder's. */
+export function addProject(folder: string, name: string | undefined, home = homedir(), now = new Date()): AddResult {
+  const checked = rootProblem(folder, home);
+  if ("problem" in checked) return checked;
+  const id = projectKey(checked.real);
+  const project: Project = { id, name: name ?? defaultName(checked.real, id), root: checked.real, addedAt: now.toISOString() };
+  let existing: Project | undefined;
+  updateRegistry((projects) => {
+    existing = projects.find((p) => p.id === project.id);
+    return existing ? projects : [...projects, project];
+  }, home);
+  return existing ? { exists: existing } : { added: project };
+}
+
+/** The entry with this id, or the only one with this name; "ambiguous" if the name is shared. */
+export function findProject(projects: Project[], target: string): Project | "ambiguous" | undefined {
+  const byId = projects.find((p) => p.id === target);
+  if (byId) return byId;
+  const byName = projects.filter((p) => p.name === target);
+  return byName.length > 1 ? "ambiguous" : byName[0];
+}
+
+const validName = (name: string) => name.length <= MAX_NAME && NAME.test(name) && name.trim() !== "";
+
+/** `projects list | add [folder] [--name <name>] | remove <name|id> [--history]` (F140-03). */
+export async function runProjects(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
+  const p = T.projects;
+  const out = (text: string) => process.stdout.write(`${text}\n`);
+  const err = (text: string) => process.stderr.write(`${text}\n`);
+  let values: { name?: string; history?: boolean };
+  let positionals: string[];
+  try {
+    ({ values, positionals } = parseArgs({ args, allowPositionals: true, options: { lang: { type: "string" }, name: { type: "string" }, history: { type: "boolean" } } }));
+  } catch {
+    return (err(p.usage), 2);
+  }
+  const [command, target, ...rest] = positionals;
+  const wrong =
+    rest.length > 0 ||
+    (command === "list" && (target !== undefined || values.name !== undefined || values.history)) ||
+    (command === "add" && values.history) ||
+    (command === "remove" && (target === undefined || values.name !== undefined)) ||
+    !["list", "add", "remove"].includes(command ?? "");
+  if (wrong) return (err(p.usage), 2);
+  if (values.name !== undefined && !validName(values.name)) return (err(p.badName(MAX_NAME)), 2);
+
+  try {
+    if (command === "list") {
+      const read = readRegistry(home);
+      if ("error" in read) throw new RegistryError(read.error, "version" in read ? read.version : "");
+      if (read.projects.length === 0) return (out(p.empty), 0);
+      for (const project of read.projects) {
+        let present = false;
+        try {
+          present = statSync(project.root).isDirectory();
+        } catch {
+          // A missing folder is shown as such.
+        }
+        out(p.row(project.name, project.id, project.root, present));
+      }
+      return 0;
+    }
+
+    if (command === "add") {
+      const result = addProject(target ?? cwd, values.name, home);
+      if ("problem" in result) return (err(p.refused[result.problem]), 1);
+      if ("exists" in result) return (out(p.exists(result.exists.name, result.exists.id)), 0);
+      return (out(p.added(result.added.name, result.added.id, shownRegistryPath)), 0);
+    }
+
+    // remove: by id or name; with --history also the history and the question files of that id, even if the entry is gone.
+    let removed: Project | undefined;
+    let ambiguous = false;
+    updateRegistry((projects) => {
+      const found = findProject(projects, target!);
+      if (found === "ambiguous") ambiguous = true;
+      else removed = found;
+      return removed ? projects.filter((x) => x.id !== removed!.id) : projects;
+    }, home);
+    if (ambiguous) return (err(p.ambiguous(target!)), 1);
+    const id = removed?.id ?? (KEY.test(target!) ? target! : undefined);
+    if (!removed && !(id && values.history)) return (err(p.notFound(target!)), 1);
+    const history = clearPreview(home, id);
+    if (removed) out(p.removed(removed.name));
+    if (values.history) {
+      for (const dir of history.dirs) rmSync(dir, { recursive: true, force: true });
+      rmSync(join(questionsDir(home), id!), { recursive: true, force: true });
+      // F140-09: and the files of ended sessions. Imported here: questions.ts and sessions.ts import this module.
+      (await import("./questions.ts")).clearEnded(home);
+      out(p.historyCleared(history.sessions));
+    } else if (history.sessions > 0) out(p.historyLeft(history.sessions, id!));
+    return 0;
+  } catch (error) {
+    if (!(error instanceof RegistryError)) throw error;
+    if (error.reason === "version") err(p.unknownVersion(shownRegistryPath, error.version, VERSION));
+    else err(p.registryError[error.reason](shownRegistryPath));
+    return 1;
+  }
+}

@@ -2,6 +2,28 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.8.0 — 2026-12-19
+
+### Added
+- One panel for every project and every Claude Code session, instead of one per session: a process of its own on `127.0.0.1` (port 29990, or one of the next nine), started by the first session that needs it and closed 15 minutes after the last session ends and the last question is answered. F140.
+- The registry of projects in `~/.aigentrica/projects.json` and the `projects` command: `projects list`, `projects add [folder] [--name <name>]`, `projects remove <name or id> [--history]`. It is the only file with the paths of your folders; everywhere else a project is a hash of its path. F140.
+- In the panel: the project selector at the top of the sidebar, with the questions and open sessions of each project and a dot for the questions of the other projects; the project in the address (`?project=<id>`); the Workspace (`#/workspace`) with a card per project, the activity and usage of all projects and «Add to the registry» for a folder with an open session that is not registered; one card per open session in Operations; the questions of every project in «Needs you», grouped by project. F140.
+- Each open session writes a small file in `~/.aigentrica/sessions/`, and the questions of `ask_user` and `design` wait in `~/.aigentrica/questions/<id>/` until you answer them from the panel. A question survives a panel that closes: the session starts the panel again and the question shows up. F140.
+- A session and a panel of different versions tell you: the page names a session whose files it cannot read, the session names a panel it cannot use (in the first tool, in `open_panel`, `ask_user`, `design`, `doctor` and `panel`), with what to do. F140.
+- `backup` also copies the registry of projects, and `backup --restore` brings it back unless it is not valid. F140.
+
+### Changed
+- `open_panel` and `aigentrica-mcp panel` open the single panel on the project of the session or of the nearest registered folder, and start it if it is not running. F140.
+- The `design` import question stays within 4 options: with more than 2 free screens of the plan, «Plan screen» takes the screen's id in the note. F140.
+- `history --clear` and `projects remove --history` also delete the files of sessions that ended and their questions. F140.
+- `learn/phases.md` lists phases F132, F138, F139 and F140. F140.
+
+### Fixed
+- The registry is read only if it is a regular file of your user, as the other files of `~/.aigentrica/`. F140.
+
+### Breaking
+- The server no longer opens a panel of its own and no longer writes `~/.aigentrica/panels/`: a bookmark to the old per-project port (20000–29999) no longer works; use the single panel's address. The addresses left in `~/.aigentrica/panels/` are deleted once their session has ended. A session of 2.7.0 or earlier keeps its own panel until you reconnect AIgentrica (`/mcp` › reconnect). F140.
+
 ## 2.7.0 — 2026-12-18
 
 ### Added

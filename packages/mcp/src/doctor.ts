@@ -9,15 +9,16 @@
 //   It writes nothing (the history is read without pruning) and makes no request.
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkProject, type Issue } from "./check.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
-import { lastTaskId, savedSessions } from "./history.ts";
+import { lastTaskId, projectKey, savedSessions } from "./history.ts";
 import { openBrowser } from "./panel.ts";
-import { findPanel } from "./panel-file.ts";
+import { ensurePanel, otherPanel, projectAddress, readLivePanel, servePanel, type PanelInfo } from "./panel-process.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
+import { readRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { registeredScopes } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
@@ -45,8 +46,10 @@ export interface DoctorDeps {
   serverPath: string;
   /** The folder as given to doctor, added to the suggested commands; empty for the current folder. */
   folder?: string | undefined;
-  /** F122-04: the port of the project's running panel, null if off; undefined leaves the line out. */
+  /** F122-04: the port of the running panel (one for every project since F140-06), null if off; undefined leaves the line out. */
   panel?: number | null | undefined;
+  /** F140-07: the version of a running panel this package cannot use (otherPanel). */
+  otherPanel?: string | null | undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -176,7 +179,8 @@ export function diagnose(deps: DoctorDeps): Check[] {
   }
 
   const isProject = existsSync(join(deps.root, "plan", "README.md")) || existsSync(join(deps.root, LINK_FILE));
-  if (deps.panel !== undefined) out.push({ level: "ok", text: deps.panel === null ? d.panelOff : d.panelOn(deps.panel) });
+  if (deps.otherPanel) out.push({ level: "warn", text: T.cli.panelOther(deps.otherPanel, VERSION) });
+  else if (deps.panel !== undefined) out.push({ level: "ok", text: deps.panel === null ? d.panelOff : d.panelOn(deps.panel) });
   if (isProject) projectChecks(deps.root, deps.folder ?? "", out, "config" in read ? read.config.lang : "");
   else out.push({ level: "warn", text: d.noProject, fix: npxCommand(`init${deps.folder ? ` "${deps.folder}"` : ""} --existing`) });
   return out;
@@ -220,7 +224,8 @@ export async function runDoctor(args: string[], home = homedir(), latest: (on: b
     latest: await latest(!noUpdate && savedConfig(home).updateCheck),
     serverPath: process.argv[1] ?? "",
     folder,
-    panel: (await findPanel(root, home, false))?.port ?? null,
+    panel: (await readLivePanel(home))?.port ?? null,
+    otherPanel: otherPanel(home),
   });
   process.stdout.write(`${doctorText(checks)}\n`);
   return checks.some((c) => c.level === "fail") ? 1 : 0;
@@ -262,29 +267,66 @@ export function runStatus(args: string[], home = homedir()): number {
 }
 
 /**
- * F122-04: `panel` reopens the project's panel in the browser, without the model (`!npx @aigentrica/mcp panel` in
- * Claude Code too). The URL is printed only if the browser does not open (SEC-122-07). 0 opened, 1 off, 2 wrong usage.
+ * F140-04: `panel --serve`, the single panel's process, started detached by an MCP server (panel-process.ts). It exits 0
+ * without writing anything if another panel holds the lock, and closes cleanly on the signals.
+ */
+async function serve(home: string, print: (line: string, error?: boolean) => unknown): Promise<number> {
+  let served;
+  try {
+    served = await servePanel(home);
+  } catch (error) {
+    // All ten ports taken or panel.json not written: one line, which the detached start discards and a person sees.
+    print(`aigentrica: ${(error instanceof Error ? error.message : String(error)).replace(/\p{Cc}/gu, " ")}`, true);
+    return 1;
+  }
+  if (!served) return 0;
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.once(signal, () => void served.close());
+  await served.closed;
+  return 0;
+}
+
+/** The id of the registered project of `root` or of the nearest folder above it; else `root`'s own (an unregistered folder). */
+function nearestProject(root: string, home: string): string {
+  const registry = readRegistry(home);
+  const projects = "projects" in registry ? registry.projects : [];
+  for (let dir = root; ; dir = dirname(dir)) {
+    const found = projects.find((p) => p.root === dir);
+    if (found) return found.id;
+    if (dirname(dir) === dir) return projectKey(root);
+  }
+}
+
+/**
+ * F122-04: `panel` reopens the panel in the browser on this folder's project, without the model (`!npx @aigentrica/mcp
+ * panel` in Claude Code too); since F140-06 it starts the single panel if it is not running. The URL is printed only if
+ * the browser does not open (SEC-122-07). 0 opened, 1 not started, 2 wrong usage.
  */
 export async function runPanel(
   args: string[],
   home = homedir(),
   open: (url: string) => Promise<boolean> = openBrowser,
   print = (line: string, error = false): unknown => (error ? process.stderr : process.stdout).write(`${line}\n`),
+  ensure: (home: string) => Promise<PanelInfo | null> = (home) => ensurePanel(process.argv[1] ?? "", home),
 ): Promise<number> {
   let root: string;
+  let serving: boolean | undefined;
   try {
-    const { positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
+    const { positionals, values } = parseArgs({ args, options: { lang: { type: "string" }, serve: { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 0) throw new Error();
+    serving = values.serve;
     root = realpathSync(".");
   } catch {
     print(T.cli.panelUsage, true);
     return 2;
   }
-  const panel = await findPanel(root, home);
+  if (serving) return serve(home, print);
+  const panel = await ensure(home);
   if (!panel) {
-    print(T.cli.panelOff(root), true);
+    const other = otherPanel(home);
+    print(other ? T.cli.panelOther(other, VERSION) : T.cli.panelNotStarted, true);
     return 1;
   }
-  print((await open(panel.url)) ? T.cli.panelOpened : T.cli.panelUrl(panel.url));
+  const url = projectAddress(panel, nearestProject(root, home));
+  print((await open(url)) ? T.cli.panelOpened : T.cli.panelUrl(url));
   return 0;
 }

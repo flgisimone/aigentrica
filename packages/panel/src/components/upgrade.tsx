@@ -23,12 +23,13 @@ type Step = { kind: "ask" } | { kind: "writing" } | { kind: "error"; reason: str
 
 /** The configuration state (F118-04): read again when the panel's state changes, so a newer version appears. */
 export function useClient(): ClientState | null {
-  const { state } = usePanelContext();
+  const { state, project } = usePanelContext();
   const [client, setClient] = useState<ClientState | null>(null);
   const key = state?.update ?? "";
+  // F140-06: the configuration is per project folder, so a new project reads it again.
   useEffect(() => {
     if (key) void getJson<ClientState>("/api/client").then(setClient);
-  }, [key]);
+  }, [key, project]);
   return key ? client : null;
 }
 

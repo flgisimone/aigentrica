@@ -16,7 +16,7 @@ Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, 
 - `open_panel` e `aigentrica-mcp panel` aprono il pannello unico sul progetto della sessione o della cartella registrata più vicina, e lo avviano se non è acceso. F140.
 - La domanda di import di `design` resta nelle 4 opzioni: con più di 2 schermate libere del piano, «Schermata del piano» prende l'id della schermata nella nota. F140.
 - `history --clear` e `projects remove --history` cancellano anche i file delle sessioni finite e le loro domande. F140.
-- `learn/phases.md` elenca la fase F140. F140.
+- `learn/phases.md` elenca le fasi F132, F138, F139 e F140. F140.
 
 ### Corretto
 - Il registro si legge solo se è un file regolare del tuo utente, come gli altri file di `~/.aigentrica/`. F140.

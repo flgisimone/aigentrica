@@ -16,7 +16,7 @@ Each version with its npm publication date and its changes by type: Added, Chang
 - `open_panel` and `aigentrica-mcp panel` open the single panel on the project of the session or of the nearest registered folder, and start it if it is not running. F140.
 - The `design` import question stays within 4 options: with more than 2 free screens of the plan, «Plan screen» takes the screen's id in the note. F140.
 - `history --clear` and `projects remove --history` also delete the files of sessions that ended and their questions. F140.
-- `learn/phases.md` lists phase F140. F140.
+- `learn/phases.md` lists phases F132, F138, F139 and F140. F140.
 
 ### Fixed
 - The registry is read only if it is a regular file of your user, as the other files of `~/.aigentrica/`. F140.

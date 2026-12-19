@@ -27,7 +27,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { authorise, beginReview, ignoreStitch, importable, importOptions, IMPORT_DISCARD, IMPORT_OFF, IMPORT_PLAN, noticeAccepted, planScreenFromNote, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
-import { canUseHistory, newSessionId, openHistory, projectKey, type History } from "./history.ts";
+import { canUseHistory, newSessionId, openHistory, projectKey, realRoot, type History } from "./history.ts";
 import { openBrowser, sessionPanel, type Panel } from "./panel.ts";
 import { ensurePanel, otherPanel } from "./panel-process.ts";
 import { startSession } from "./sessions.ts";
@@ -202,7 +202,7 @@ const panelAllowed = !permission || (permission.has("net") && permission.has("ch
 let panel: Panel | undefined;
 if (withPanel && (panelAllowed || flags.panel)) {
   try {
-    const root = realpathSync(process.cwd());
+    const root = realRoot(process.cwd());
     const started = Date.now();
     // F82: the history only with the panel, which shows it; without write permission it stays off (PRIV-HIST-08).
     // F140-04: one id for the session's history and its file for the single panel, with the history off too.

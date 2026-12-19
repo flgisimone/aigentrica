@@ -12,7 +12,8 @@ import type { PanelInfo } from "./panel-process.ts";
 import { addProject } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 
-const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-doctor-")));
+// F140-09: the native call, as realRoot: on Windows the temporary folder can have an 8.3 name.
+const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-doctor-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
 let n = 0;
 
@@ -192,11 +193,11 @@ test("F140-06 panel: the single panel opened on the nearest registered project, 
     process.chdir(sub);
     // Not registered: the folder's own id, which the page answers with «unknown project» in the Workspace.
     assert.equal(await runPanel([], home, async (url) => (opened.push(url), true), print, async () => info), 0);
-    assert.equal(opened.pop(), `${info.url}#/?project=${projectKey(realpathSync(sub))}`);
+    assert.equal(opened.pop(), `${info.url}#/?project=${projectKey(realpathSync.native(sub))}`);
     chmodSync(join(home, ".aigentrica"), 0o700);
     assert.ok("added" in addProject(root, "Prova", home));
     assert.equal(await runPanel([], home, async (url) => (opened.push(url), false), print, async () => info), 0);
-    assert.equal(opened.pop(), `${info.url}#/?project=${projectKey(realpathSync(root))}`, "the registered folder above");
+    assert.equal(opened.pop(), `${info.url}#/?project=${projectKey(realpathSync.native(root))}`, "the registered folder above");
     assert.match(printed.pop()!, /#\/\?project=/, "the address printed when the browser does not open");
     assert.equal(await runPanel([], home, async () => true, print, async () => null), 1);
     assert.equal(await runPanel(["extra"], home, async () => true, print, async () => info), 2);

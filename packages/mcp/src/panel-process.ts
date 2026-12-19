@@ -9,7 +9,7 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { homedir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
 import { loadCatalog } from "./catalog.ts";
@@ -112,7 +112,8 @@ export const projectAddress = (info: PanelInfo, project: string): string => `${i
 
 /** Starts `aigentrica-mcp panel --serve` detached from this process, with the same Node and flags. */
 export function spawnPanel(script: string): void {
-  const child = spawn(process.execPath, [...process.execArgv, script, "panel", "--serve"], { detached: true, stdio: "ignore" });
+  // F140-09: not in the session's folder, which on Windows could not be deleted or renamed while the panel runs.
+  const child = spawn(process.execPath, [...process.execArgv, script, "panel", "--serve"], { cwd: tmpdir(), detached: true, stdio: "ignore" });
   // A failed start must not stop the session's server: ensurePanel then finds no panel.json and gives null.
   child.on("error", () => {});
   child.unref();

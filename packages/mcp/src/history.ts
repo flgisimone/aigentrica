@@ -28,6 +28,12 @@ const DAY_MS = 86_400_000;
 
 /** The folder of a project: the first 32 hex digits of the SHA-256 of its real path (PRIV-HIST-02). */
 export const projectKey = (root: string) => createHash("sha256").update(root).digest("hex").slice(0, 32);
+/**
+ * F140-09: the real path a project's id is computed from, the same for the server, the commands and the registry. The
+ * native call gives the case stored on disk (macOS) and the long names in place of 8.3 ones (Windows), so one folder
+ * always has one id.
+ */
+export const realRoot = (path: string): string => realpathSync.native(path);
 export const KEY = /^[0-9a-f]{32}$/;
 /** A session file: start time and a random part, e.g. 20261205T101500Z-1a2b3c4d.jsonl. */
 export const SESSION = /^\d{8}T\d{6}Z-[0-9a-f]{8}$/;
@@ -312,7 +318,7 @@ export async function runHistory(args: string[], home = homedir(), cwd = process
   const h = T.history;
   let key: string;
   try {
-    key = projectKey(realpathSync(cwd));
+    key = projectKey(realRoot(cwd));
   } catch {
     process.stderr.write(`${h.usage}\n`);
     return 2;

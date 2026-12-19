@@ -7,13 +7,13 @@
 //   Its only network request is the existing version check (update.ts), off with --no-update-check or in the configuration.
 // - status summarises the project: version, language, panel and history, open phase, `check`, last saved sessions.
 //   It writes nothing (the history is read without pruning) and makes no request.
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkProject, type Issue } from "./check.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
-import { lastTaskId, projectKey, savedSessions } from "./history.ts";
+import { lastTaskId, projectKey, realRoot, savedSessions } from "./history.ts";
 import { openBrowser } from "./panel.ts";
 import { ensurePanel, otherPanel, projectAddress, readLivePanel, servePanel, type PanelInfo } from "./panel-process.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
@@ -210,7 +210,7 @@ export async function runDoctor(args: string[], home = homedir(), latest: (on: b
     const { values, positionals } = parseArgs({ args, options: { lang: { type: "string" }, "no-update-check": { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error();
     folder = positionals[0];
-    root = realpathSync(folder ?? ".");
+    root = realRoot(folder ?? ".");
     noUpdate = values["no-update-check"] ?? false;
   } catch {
     process.stderr.write(`${T.doctor.usage}\n`);
@@ -237,7 +237,7 @@ export function runStatus(args: string[], home = homedir()): number {
   try {
     const { positionals } = parseArgs({ args, options: { lang: { type: "string" } }, allowPositionals: true });
     if (positionals.length > 1) throw new Error();
-    root = realpathSync(positionals[0] ?? ".");
+    root = realRoot(positionals[0] ?? ".");
   } catch {
     process.stderr.write(`${T.status.usage}\n`);
     return 2;
@@ -314,7 +314,7 @@ export async function runPanel(
     const { positionals, values } = parseArgs({ args, options: { lang: { type: "string" }, serve: { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 0) throw new Error();
     serving = values.serve;
-    root = realpathSync(".");
+    root = realRoot(".");
   } catch {
     print(T.cli.panelUsage, true);
     return 2;

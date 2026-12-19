@@ -1,7 +1,7 @@
 // Local session history (F82): format, permissions, pruning, reading and deletion, on a temporary home with made-up data
 // (PRIV-HIST-11). No test touches the real ~/.aigentrica.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -22,12 +22,13 @@ const agent = { id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect",
 const line = (e: object) => `${JSON.stringify({ v: 1, time: "2026-12-01T10:00:00.000Z", ...e })}\n`;
 
 /** Captures stdout while `run` runs. */
-function output(run: () => number): { code: number; text: string } {
+async function output(run: () => Promise<number>): Promise<{ code: number; text: string }> {
   const write = process.stdout.write.bind(process.stdout);
   let text = "";
   process.stdout.write = ((chunk: string) => ((text += chunk), true)) as typeof process.stdout.write;
   try {
-    return { code: run(), text };
+    const code = await run();
+    return { code, text };
   } finally {
     process.stdout.write = write;
   }
@@ -56,7 +57,7 @@ test("append: one JSON Lines file per session in ~/.aigentrica/history/<key>/, f
   assert.equal(readdirSync(root).length, 0, "nothing in the project folder");
 });
 
-test("toSession: calls with their reports, questions with their answers; broken lines and extra keys skipped", () => {
+test("toSession: calls with their reports, questions with their answers; broken lines and extra keys skipped", async () => {
   const { home, root, dir } = place();
   mkdirSync(dir, { recursive: true });
   const qid = "8f6a2c1e-1111-4222-8333-444455556666";
@@ -93,7 +94,7 @@ test("session(id): only listed sessions of this project, never the current one, 
   assert.equal(history.session(readdirSync(dir)[0]!.slice(0, -6)), null);
 });
 
-test("pruneHistory: 90 days, 50 sessions, emptied folders removed, other files untouched (PRIV-HIST-04)", () => {
+test("pruneHistory: 90 days, 50 sessions, emptied folders removed, other files untouched (PRIV-HIST-04)", async () => {
   const { home, dir } = place();
   mkdirSync(dir, { recursive: true });
   const now = Date.parse("2026-12-05T12:00:00Z");
@@ -126,7 +127,7 @@ test("pruneHistory: 90 days, 50 sessions, emptied folders removed, other files u
   assert.equal(existsSync(gone), false, "orphan project folder emptied and removed");
 });
 
-test("pruneHistory: over the size cap the oldest sessions go first (PRIV-HIST-04)", () => {
+test("pruneHistory: over the size cap the oldest sessions go first (PRIV-HIST-04)", async () => {
   const { home, dir } = place();
   mkdirSync(dir, { recursive: true });
   const big = "x".repeat(Math.ceil(MAX_PROJECT_BYTES / 2.5));
@@ -135,34 +136,40 @@ test("pruneHistory: over the size cap the oldest sessions go first (PRIV-HIST-04
   assert.deepEqual(readdirSync(dir).sort(), ["20261202T100000Z-00000002.jsonl", "20261203T100000Z-00000003.jsonl"]);
 });
 
-test("history: status, --clear only previews, --clear --yes deletes this project, --all every project (PRIV-HIST-05)", () => {
+test("history: status, --clear only previews, --clear --yes deletes this project, --all every project (PRIV-HIST-05)", async () => {
   const { home, root, dir } = place();
   const other = join(historyDir(home), projectKey(join(temp, "altro")));
   for (const d of [dir, other]) {
     mkdirSync(d, { recursive: true });
     writeFileSync(join(d, "20261201T100000Z-cccccccc.jsonl"), line({ type: "call", agent, task: "x" }));
   }
-  const status = output(() => runHistory([], home, root));
+  const status = await output(() => runHistory([], home, root));
   assert.equal(status.code, 0);
   assert.match(status.text, /1 .*, 2 /);
   assert.match(status.text, /~\/\.aigentrica\/history\//);
-  const preview = output(() => runHistory(["--clear"], home, root));
+  const preview = await output(() => runHistory(["--clear"], home, root));
   assert.match(preview.text, /--clear --yes/);
   assert.ok(existsSync(dir), "the preview deletes nothing");
-  output(() => runHistory(["--clear", "--yes"], home, root));
+  // F140-09: the files of ended sessions go too, here an address left in panels/ by a version before 2.8.0.
+  const panels = join(home, ".aigentrica", "panels");
+  mkdirSync(panels, { recursive: true, mode: 0o700 });
+  chmodSync(join(home, ".aigentrica"), 0o700);
+  writeFileSync(join(panels, "aaaa-2147483646.json"), "{}");
+  await output(() => runHistory(["--clear", "--yes"], home, root));
   assert.equal(existsSync(dir), false);
+  if (process.platform !== "win32") assert.equal(existsSync(panels), false, "the files of ended sessions go");
   assert.ok(existsSync(other), "other projects stay");
   assert.equal(clearPreview(home).sessions, 1);
-  output(() => runHistory(["--clear", "--all", "--yes"], home, root));
+  await output(() => runHistory(["--clear", "--all", "--yes"], home, root));
   assert.equal(clearPreview(home).projects, 0);
-  assert.equal(output(() => runHistory(["--all"], home, root)).code, 2, "--all only with --clear");
+  assert.equal((await output(() => runHistory(["--all"], home, root))).code, 2, "--all only with --clear");
 });
 
-test("history: off in the configuration, the status says so", () => {
+test("history: off in the configuration, the status says so", async () => {
   const { home, root } = place();
   mkdirSync(join(home, ".aigentrica"));
   writeFileSync(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, history: false }));
-  assert.doesNotMatch(output(() => runHistory([], home, root)).text, /90/);
+  assert.doesNotMatch((await output(() => runHistory([], home, root))).text, /90/);
 });
 
 test("a write that fails does not throw and does not stop the session (PRIV-HIST-08)", async () => {

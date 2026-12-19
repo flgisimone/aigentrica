@@ -728,20 +728,22 @@ export const en: Texts = {
     nothing: "No AIgentrica data to copy in ~/.aigentrica/.",
     insideData: "The destination is inside ~/.aigentrica/: choose another folder.",
     failed: (reason: string) => `Copy failed (${reason}).`,
-    done: (dest: string, config: boolean, evals: number, sessions: number, projects: number, size: string) =>
+    done: (dest: string, config: boolean, registry: boolean, evals: number, sessions: number, projects: number, size: string) =>
       [
         `Copied to ${dest} (${size}, readable only by your user):`,
         `- configuration: ${config ? "yes" : "no"}`,
+        `- registry of projects: ${registry ? "yes" : "no"}`,
         `- eval results: ${evals}`,
         `- history: ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}`,
         `To restore it: aigentrica-mcp backup --restore "${dest}"`,
       ].join("\n"),
     notBackup: (folder: string, marker: string) => `${folder} is not an AIgentrica backup (${marker} is missing).`,
-    dataPresent: (config: boolean, evals: number, sessions: number) =>
-      `~/.aigentrica/ already holds data (configuration: ${config ? "yes" : "no"}, eval: ${evals}, sessions: ${sessions}). With --force files with the same name are overwritten, the others stay.`,
-    restored: (config: boolean, evals: number, sessions: number, projects: number) =>
-      `Restored to ~/.aigentrica/: configuration ${config ? "yes" : "no"}, ${evals} eval ${evals === 1 ? "result" : "results"}, ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}. They apply from the next session.`,
+    dataPresent: (config: boolean, registry: boolean, evals: number, sessions: number) =>
+      `~/.aigentrica/ already holds data (configuration: ${config ? "yes" : "no"}, registry: ${registry ? "yes" : "no"}, eval: ${evals}, sessions: ${sessions}). With --force files with the same name are overwritten, the others stay.`,
+    restored: (config: boolean, registry: boolean, evals: number, sessions: number, projects: number) =>
+      `Restored to ~/.aigentrica/: configuration ${config ? "yes" : "no"}, registry of projects ${registry ? "yes" : "no"}, ${evals} eval ${evals === 1 ? "result" : "results"}, ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}. They apply from the next session.`,
     badConfig: "The backup's configuration is not valid and was not restored.",
+    badRegistry: "The backup's registry of projects is not valid and was not restored: add the projects again with aigentrica-mcp projects add.",
   },
 
   cli: {

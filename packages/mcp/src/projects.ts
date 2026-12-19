@@ -14,7 +14,7 @@ import { T } from "./texts/index.ts";
 
 export const MAX_PROJECTS = 100;
 export const MAX_NAME = 80;
-const MAX_REGISTRY_BYTES = 200_000;
+export const MAX_REGISTRY_BYTES = 200_000;
 /** The versions of projects.json this package reads (F138-S8): any other is refused, never overwritten. */
 export const REGISTRY_VERSIONS = [1] as const;
 
@@ -39,6 +39,9 @@ const RegistrySchema = z.strictObject({
   projects: z.array(ProjectSchema).max(MAX_PROJECTS),
 });
 export type Project = z.infer<typeof ProjectSchema>;
+
+/** A registry of a known version and shape, for `backup --restore` (F140-09). */
+export const validRegistry = (data: unknown) => RegistrySchema.safeParse(data).success;
 
 export type RegistryRead = { projects: Project[] } | { error: "version"; version: string } | { error: "invalid" | "unsafe" };
 
@@ -170,7 +173,7 @@ export function findProject(projects: Project[], target: string): Project | "amb
 const validName = (name: string) => name.length <= MAX_NAME && NAME.test(name) && name.trim() !== "";
 
 /** `projects list | add [folder] [--name <name>] | remove <name|id> [--history]` (F140-03). */
-export function runProjects(args: string[], home = homedir(), cwd = process.cwd()): number {
+export async function runProjects(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
   const p = T.projects;
   const out = (text: string) => process.stdout.write(`${text}\n`);
   const err = (text: string) => process.stderr.write(`${text}\n`);
@@ -232,6 +235,8 @@ export function runProjects(args: string[], home = homedir(), cwd = process.cwd(
     if (values.history) {
       for (const dir of history.dirs) rmSync(dir, { recursive: true, force: true });
       rmSync(join(questionsDir(home), id!), { recursive: true, force: true });
+      // F140-09: and the files of ended sessions. Imported here: questions.ts and sessions.ts import this module.
+      (await import("./questions.ts")).clearEnded(home);
       out(p.historyCleared(history.sessions));
     } else if (history.sessions > 0) out(p.historyLeft(history.sessions, id!));
     return 0;

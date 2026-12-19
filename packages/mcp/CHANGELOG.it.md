@@ -2,6 +2,28 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.8.0 — 2026-12-19
+
+### Nuovo
+- Un pannello solo per tutti i progetti e tutte le sessioni di Claude Code, invece di uno per sessione: un processo a sé su `127.0.0.1` (porta 29990, o una delle nove successive), avviato dalla prima sessione che ne ha bisogno e chiuso 15 minuti dopo che è finita l'ultima sessione e hai risposto all'ultima domanda. F140.
+- Il registro dei progetti in `~/.aigentrica/projects.json` e il comando `projects`: `projects list`, `projects add [cartella] [--name <nome>]`, `projects remove <nome o id> [--history]`. È l'unico file con i percorsi delle tue cartelle; ovunque altro un progetto è un hash del suo percorso. F140.
+- Nel pannello: il selettore del progetto in cima alla barra laterale, con le domande e le sessioni accese di ogni progetto e un pallino per le domande degli altri progetti; il progetto nell'indirizzo (`?project=<id>`); il Workspace (`#/workspace`) con una scheda per progetto, attività e consumo di tutti i progetti e «Aggiungi al registro» per una cartella con una sessione aperta non registrata; una scheda per ogni sessione aperta in Operazioni; le domande di tutti i progetti in «Serve la tua attenzione», raggruppate per progetto. F140.
+- Ogni sessione aperta scrive un piccolo file in `~/.aigentrica/sessions/`, e le domande di `ask_user` e `design` aspettano in `~/.aigentrica/questions/<id>/` finché non rispondi dal pannello. Una domanda sopravvive a un pannello che si chiude: la sessione riavvia il pannello e la domanda compare. F140.
+- Una sessione e un pannello di versioni diverse te lo dicono: la pagina nomina una sessione di cui non legge i file, la sessione nomina un pannello che non può usare (nel primo tool, in `open_panel`, `ask_user`, `design`, `doctor` e `panel`), con cosa fare. F140.
+- `backup` copia anche il registro dei progetti, e `backup --restore` lo riporta salvo che non sia valido. F140.
+
+### Cambiato
+- `open_panel` e `aigentrica-mcp panel` aprono il pannello unico sul progetto della sessione o della cartella registrata più vicina, e lo avviano se non è acceso. F140.
+- La domanda di import di `design` resta nelle 4 opzioni: con più di 2 schermate libere del piano, «Schermata del piano» prende l'id della schermata nella nota. F140.
+- `history --clear` e `projects remove --history` cancellano anche i file delle sessioni finite e le loro domande. F140.
+- `learn/phases.md` elenca la fase F140. F140.
+
+### Corretto
+- Il registro si legge solo se è un file regolare del tuo utente, come gli altri file di `~/.aigentrica/`. F140.
+
+### Incompatibile
+- Il server non apre più un pannello suo e non scrive più `~/.aigentrica/panels/`: un segnalibro alla vecchia porta per progetto (20000–29999) non funziona più; usa l'indirizzo del pannello unico. Gli indirizzi rimasti in `~/.aigentrica/panels/` si cancellano quando la loro sessione è finita. Una sessione della 2.7.0 o precedente tiene il suo pannello finché non riconnetti AIgentrica (`/mcp` › riconnetti). F140.
+
 ## 2.7.0 — 2026-12-18
 
 ### Nuovo

@@ -733,20 +733,22 @@ export const it = {
     nothing: "Nessun dato di AIgentrica da copiare in ~/.aigentrica/.",
     insideData: "La destinazione è dentro ~/.aigentrica/: scegli un'altra cartella.",
     failed: (reason: string) => `Copia non riuscita (${reason}).`,
-    done: (dest: string, config: boolean, evals: number, sessions: number, projects: number, size: string) =>
+    done: (dest: string, config: boolean, registry: boolean, evals: number, sessions: number, projects: number, size: string) =>
       [
         `Copia fatta in ${dest} (${size}, leggibile solo dal tuo utente):`,
         `- configurazione: ${config ? "sì" : "no"}`,
+        `- registro dei progetti: ${registry ? "sì" : "no"}`,
         `- risultati di eval: ${evals}`,
         `- storico: ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}`,
         `Per ripristinarla: aigentrica-mcp backup --restore "${dest}"`,
       ].join("\n"),
     notBackup: (folder: string, marker: string) => `${folder} non è una copia di AIgentrica (manca ${marker}).`,
-    dataPresent: (config: boolean, evals: number, sessions: number) =>
-      `~/.aigentrica/ ha già dati (configurazione: ${config ? "sì" : "no"}, eval: ${evals}, sessioni: ${sessions}). Con --force i file con lo stesso nome vengono sovrascritti, gli altri restano.`,
-    restored: (config: boolean, evals: number, sessions: number, projects: number) =>
-      `Ripristinati in ~/.aigentrica/: configurazione ${config ? "sì" : "no"}, ${evals} ${evals === 1 ? "risultato" : "risultati"} di eval, ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}. Valgono dalla prossima sessione.`,
+    dataPresent: (config: boolean, registry: boolean, evals: number, sessions: number) =>
+      `~/.aigentrica/ ha già dati (configurazione: ${config ? "sì" : "no"}, registro: ${registry ? "sì" : "no"}, eval: ${evals}, sessioni: ${sessions}). Con --force i file con lo stesso nome vengono sovrascritti, gli altri restano.`,
+    restored: (config: boolean, registry: boolean, evals: number, sessions: number, projects: number) =>
+      `Ripristinati in ~/.aigentrica/: configurazione ${config ? "sì" : "no"}, registro dei progetti ${registry ? "sì" : "no"}, ${evals} ${evals === 1 ? "risultato" : "risultati"} di eval, ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}. Valgono dalla prossima sessione.`,
     badConfig: "La configurazione della copia non è valida e non è stata ripristinata.",
+    badRegistry: "Il registro dei progetti della copia non è valido e non è stato ripristinato: aggiungi di nuovo i progetti con aigentrica-mcp projects add.",
   },
 
   cli: {

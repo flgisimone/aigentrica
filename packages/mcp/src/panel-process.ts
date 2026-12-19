@@ -22,7 +22,7 @@ import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send
 import { clientWrite, directory, panelState, projectRoute, registerSession, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
-import { pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
+import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
@@ -311,9 +311,8 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     release();
     throw error;
   }
-  // F138-P6: the files of sessions that ended, their questions and the answers without a question are deleted when the panel starts.
-  liveSessions(home, Date.now(), true);
-  pendingQuestions(home, Date.now(), true);
+  // F138-P6, F140-09: the files of ended sessions are deleted when the panel starts.
+  clearEnded(home);
 
   // F140-S-06: only a missing file or another pid count as «not this panel's»; a read that fails for another reason
   // (too many open files, a file being written) does not close the panel of every session.

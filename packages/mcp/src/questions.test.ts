@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { newSessionId, projectKey } from "./history.ts";
 import { questionsDir } from "./projects.ts";
-import { askThroughFile, pendingQuestions, writeAnswer, type QuestionKind } from "./questions.ts";
-import { startSession } from "./sessions.ts";
+import { askThroughFile, clearEnded, pendingQuestions, writeAnswer, type QuestionKind } from "./questions.ts";
+import { ALIVE_MS, sessionsDir, startSession } from "./sessions.ts";
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-questions-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -164,5 +164,24 @@ test("a question outside the contract (more than 4 options) is refused at once a
   const q = { ...question(), options: ["A", "B", "C", "D", "E"].map((label) => ({ label, description: "" })) };
   await assert.rejects(ask(p, q, new AbortController().signal), /outside the file contract/);
   assert.deepEqual(files(p), []);
+  p.stop();
+});
+
+test("clearEnded: files of ended sessions and the panels/ addresses of dead processes go, with the folder once empty (F140-09)", () => {
+  const p = place();
+  const panels = join(p.home, ".aigentrica", "panels");
+  mkdirSync(panels, { mode: 0o700 });
+  const dead = join(panels, "aaaa-2147483646.json");
+  const live = join(panels, `bbbb-${process.pid}.json`);
+  for (const file of [dead, live]) writeFileSync(file, "{}");
+  const sessionFile = join(sessionsDir(p.home), `${p.project}-${p.session}.json`);
+  clearEnded(p.home);
+  assert.ok(existsSync(sessionFile), "a live session keeps its file");
+  assert.equal(existsSync(dead), false);
+  assert.ok(existsSync(live), "a live process of an older version keeps its address");
+  rmSync(live);
+  clearEnded(p.home, Date.now() + ALIVE_MS + 1_000);
+  assert.equal(existsSync(sessionFile), false, "an ended session's file goes");
+  assert.equal(existsSync(panels), false, "the empty panels/ folder goes");
   p.stop();
 });

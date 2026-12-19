@@ -300,7 +300,7 @@ export function clearPreview(home: string, key?: string): { sessions: number; by
 }
 
 /** `history [--clear [--all] [--yes]]` (F82-05): the status, or what is deleted, and with --yes the deletion. */
-export function runHistory(args: string[], home = homedir(), cwd = process.cwd()): number {
+export async function runHistory(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
   let values: { clear?: boolean; all?: boolean; yes?: boolean };
   try {
     ({ values } = parseArgs({ args, options: { lang: { type: "string" }, clear: { type: "boolean" }, all: { type: "boolean" }, yes: { type: "boolean" } } }));
@@ -335,6 +335,8 @@ export function runHistory(args: string[], home = homedir(), cwd = process.cwd()
     return 0;
   }
   for (const dir of target.dirs) rmSync(dir, { recursive: true, force: true });
+  // F140-09: also the session and question files of ended sessions. Imported here: questions.ts imports this module.
+  (await import("./questions.ts")).clearEnded(home);
   process.stdout.write(`${h.cleared(target.sessions, size)}\n`);
   return 0;
 }

@@ -4,13 +4,13 @@
 // the end; the single panel lists the questions of live sessions and cleans the rest when it starts (F138-P6). Only
 // `ask_user` and `design` pass through here: approvals of writes never do (F138-S1). Contract: aigentrica-site
 // docs/f140-pannello-per-progetto.md §2.4 and §2.5.
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { KEY, SESSION } from "./history.ts";
-import { safeDir, writePrivate } from "./local-files.ts";
+import { pidAlive, safeDir, writePrivate } from "./local-files.ts";
 import type { Answer, Question, QuestionInput } from "./panel.ts";
 import { dataDir, questionsDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
@@ -198,4 +198,26 @@ export function writeAnswer(home: string, target: { project?: unknown; session?:
   if (!answer) return "bad";
   writePrivate(dir, answerName(session, qid), `${JSON.stringify({ version: 1, packageVersion: VERSION, qid, ...answer, answeredAt: now.toISOString() })}\n`);
   return "ok";
+}
+
+/**
+ * The files of ended sessions: session files, their questions, answers without a question (F138-P6) and, from F140-09,
+ * the addresses that versions before 2.8 wrote in ~/.aigentrica/panels/<hash>-<pid>.json, with the folder once empty. A
+ * live session keeps its own files and deletes them when it ends. Called when the panel starts, by `history --clear` and
+ * by `projects remove --history`.
+ */
+export function clearEnded(home = homedir(), now = Date.now()): void {
+  liveSessions(home, now, true);
+  pendingQuestions(home, now, true);
+  const panels = join(dataDir(home), "panels");
+  try {
+    if (!safeDir(dataDir(home)) || !safeDir(panels)) return;
+    for (const name of readdirSync(panels)) {
+      const pid = /-(\d{1,10})\.json$/.exec(name)?.[1];
+      if (!pid || !pidAlive(Number(pid))) rmSync(join(panels, name), { force: true });
+    }
+    rmdirSync(panels);
+  } catch {
+    // ponytail: a folder still in use by a session of an older version stays; the next start tries again.
+  }
 }

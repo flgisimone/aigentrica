@@ -210,6 +210,9 @@ test("with --panel: open_panel on the single panel, ask_user answered through th
     // F87-04: the first AIgentrica call opens the panel once, on this project; the next ones do not.
     const address = new RegExp(`^http://127\\.0\\.0\\.1:\\d+/\\?t=[0-9a-f]{64}#/\\?project=${projectKey(repo)}$`);
     if (process.platform !== "win32") {
+      // F140-QA-08-01: the server starts the panel at startup; under the load of the whole suite it can take longer than
+      // ensurePanel's 5 s, and then the first call has no address to open. Waiting for panel.json tests the opening alone.
+      for (let i = 0; i < 400 && !existsSync(join(home, ".aigentrica", "panel.json")); i++) await new Promise((resolve) => setTimeout(resolve, 50));
       await client.callTool({ name: "list_agents" });
       await client.callTool({ name: "check" });
       const [first] = await waitOpened(1);

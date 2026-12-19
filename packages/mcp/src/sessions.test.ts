@@ -10,7 +10,8 @@ import { newSessionId, projectKey } from "./history.ts";
 import { addProject } from "./projects.ts";
 import { ALIVE_MS, liveSessions, otherSessions, sessionsDir, startSession } from "./sessions.ts";
 
-const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-sessions-")));
+// F140-09: the native call, as realRoot: on Windows the temporary folder can have an 8.3 name.
+const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-sessions-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
 let n = 0;
 function place() {

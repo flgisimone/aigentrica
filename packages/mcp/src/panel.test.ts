@@ -259,6 +259,8 @@ test("with --panel: open_panel on the single panel, ask_user answered through th
     const wrong = await client.callTool({ name: "agent", arguments: { id: "aisa-02", task_id: "uno" } });
     assert.equal(wrong.isError, true, "task_id in the wrong format");
     assert.equal((await client.callTool({ name: "agent", arguments: { id: "aisa-02", task: "Con attività", task_id: "f99-01" } })).isError, undefined);
+    // The history is written in the background: wait for the line instead of reading it at once (CI is slower).
+    for (let i = 0; i < 100 && lastTaskId(repo, home) !== "F99-01"; i++) await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(lastTaskId(repo, home), "F99-01");
     assert.equal(savedSessions(repo, home)[0]!.questions, 1);
   } finally {

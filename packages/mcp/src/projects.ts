@@ -2,12 +2,12 @@
 // only file with the projects' real paths (F138-P1): everywhere else a project is its id, the projectKey of history.ts,
 // so the history needs no migration. Written only by `aigentrica-mcp projects` and, from F140-06, by the panel after an
 // approval in the page, never by an MCP tool (F138-S3). Contract: aigentrica-site docs/f140-pannello-per-progetto.md §2.
-import { lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { clearPreview, KEY, projectKey } from "./history.ts";
+import { clearPreview, KEY, projectKey, realRoot } from "./history.ts";
 import { safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { VERSION } from "./prompt.ts";
 import { T } from "./texts/index.ts";
@@ -84,16 +84,15 @@ export type RootProblem = "notDir" | "system" | "home" | "data";
 export function rootProblem(folder: string, home = homedir()): { problem: RootProblem } | { real: string } {
   let real: string;
   try {
-    // F140-S-01: the native call gives the case stored on disk, so «/USERS» is /Users on macOS and the id is the
-    // server's projectKey(realpath(cwd)).
-    real = realpathSync.native(folder);
+    // F140-S-01: the case stored on disk, so «/USERS» is /Users on macOS and the id is the server's projectKey(realRoot(cwd)).
+    real = realRoot(folder);
     if (!statSync(real).isDirectory()) return { problem: "notDir" };
   } catch {
     return { problem: "notDir" };
   }
   let realHome = home;
   try {
-    realHome = realpathSync.native(home);
+    realHome = realRoot(home);
   } catch {
     // A home that does not exist contains nothing: the other checks still apply.
   }

@@ -61,6 +61,8 @@ export interface PanelGlobal {
   update: string | null;
   history: HistoryState;
   registry: string;
+  /** F140-07: the package versions of live sessions whose files this panel cannot read. */
+  otherSessions: string[];
   projects: ProjectEntry[];
   unregistered: { project: string; name: string; root: string; session: string }[];
   questions: PanelQuestion[];

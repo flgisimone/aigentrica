@@ -449,6 +449,7 @@ test("projectState (F140-06): the chosen project's live sessions together, its q
     update: null,
     history: base.history,
     registry: "ok",
+    otherSessions: [],
     projects: [],
     unregistered: [],
     questions: [question, { ...question, id: "q2", project: "other" }],

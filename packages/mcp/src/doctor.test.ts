@@ -204,3 +204,13 @@ test("F140-06 panel: the single panel opened on the nearest registered project, 
     process.chdir(cwd);
   }
 });
+
+test("F140-07: a running panel of a version this package cannot use is a warning in place of the panel line", () => {
+  const { home, root } = place();
+  const lines = (extra: Partial<DoctorDeps>) => diagnose(deps(home, root, extra)).filter((c) => /^(Panel|Pannello)/.test(c.text));
+  assert.deepEqual(lines({ panel: 29990 }).map((c) => c.level), ["ok"]);
+  const other = lines({ panel: null, otherPanel: "2.9.0" });
+  assert.equal(other.length, 1);
+  assert.equal(other[0]!.level, "warn");
+  assert.ok(other[0]!.text.includes("2.9.0") && other[0]!.text.includes(VERSION));
+});

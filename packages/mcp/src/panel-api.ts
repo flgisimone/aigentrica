@@ -17,7 +17,7 @@ import { isClosedFinding, readAuditFinding, readDecisions, readFullPlan, readPla
 import { addProject, readRegistry, rootProblem, type Project } from "./projects.ts";
 import { codeName, VERSION } from "./prompt.ts";
 import { pendingQuestions, type QuestionFile } from "./questions.ts";
-import { liveSessions, type SessionFile } from "./sessions.ts";
+import { liveSessions, otherSessions, type SessionFile } from "./sessions.ts";
 import { clientServers } from "./setup.ts";
 import { T } from "./texts/index.ts";
 import type { InstallKind } from "./update.ts";
@@ -117,6 +117,8 @@ export async function panelState(ctx: ApiContext, id: string | null) {
     // F82, PRIV-HIST-06: the page always says whether the history is on, where and for how long.
     history: { on: ctx.historyOn, path: shownHistoryPath, days: MAX_DAYS, sessions: MAX_SESSIONS },
     registry: "error" in read ? read.error : "ok",
+    // F140-07: live sessions whose files this panel cannot read, by their package version.
+    otherSessions: otherSessions(home, now),
     projects: projects
       .map((p) => ({ id: p.id, name: p.name, missing: folderMissing(p.root), questions: count(questions, p.id), sessions: count(sessions, p.id) }))
       .sort((a, b) => a.name.localeCompare(b.name)),

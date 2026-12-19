@@ -3,7 +3,7 @@
 // are, search (palette), language, theme, System (F118), «Share the token totals» and attention, the same on the phone,
 // where the sidebar opens in a Sheet and, from 360 px, the Project views are also in a bar at the bottom (F118-05).
 // A banner when the session is closed (F66-UX-05).
-import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
+import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, TriangleAlertIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark, Inline, Wordmark } from "@/components/common";
 import { PaletteButton } from "@/components/palette-button";
@@ -443,6 +443,20 @@ export function SessionBanner() {
           {t.retry}
         </Button>
       </AlertDescription>
+    </Alert>
+  );
+}
+
+/** F140-07: live sessions whose files this panel cannot read: they are not in the page, so the page says so, for every project. */
+export function VersionBanner() {
+  const { panel } = usePanelContext();
+  const others = panel?.otherSessions ?? [];
+  if (!panel || others.length === 0) return null;
+  return (
+    <Alert className="mb-6 border-warn/50">
+      <TriangleAlertIcon aria-hidden className="text-warn" />
+      <AlertTitle>{t.ws.otherSessions(others, panel.version)}</AlertTitle>
+      <AlertDescription>{t.ws.otherSessionsHelp}</AlertDescription>
     </Alert>
   );
 }

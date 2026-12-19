@@ -68,11 +68,8 @@ export function startSession(root: string, session: string, home = homedir(), no
   };
 }
 
-/**
- * The live sessions. A file is read only if it is a regular file of this user; one of an unknown version is ignored and
- * left where it is (§2.3). With `clean` the files of version 1 that are invalid or of ended sessions are deleted (F138-P6).
- */
-export function liveSessions(home = homedir(), now = Date.now(), clean = false): SessionFile[] {
+/** The files in sessions/ that are regular files of this user and not too big, with their JSON and last change. */
+function sessionFiles(home: string): { path: string; mtime: number; raw: unknown }[] {
   const dir = sessionsDir(home);
   let names: string[];
   try {
@@ -81,19 +78,27 @@ export function liveSessions(home = homedir(), now = Date.now(), clean = false):
   } catch {
     return [];
   }
-  const live: SessionFile[] = [];
+  const files: { path: string; mtime: number; raw: unknown }[] = [];
   for (const name of names) {
     const path = join(dir, name);
-    let mtime: number;
-    let raw: unknown;
     try {
       const stat = lstatSync(path);
       if (!stat.isFile() || (process.platform !== "win32" && stat.uid !== process.getuid?.()) || stat.size > MAX_SESSION_FILE_BYTES) continue;
-      mtime = stat.mtimeMs;
-      raw = JSON.parse(readFileSync(path, "utf8"));
+      files.push({ path, mtime: stat.mtimeMs, raw: JSON.parse(readFileSync(path, "utf8")) });
     } catch {
       continue;
     }
+  }
+  return files;
+}
+
+/**
+ * The live sessions. A file is read only if it is a regular file of this user; one of an unknown version is ignored and
+ * left where it is (§2.3). With `clean` the files of version 1 that are invalid or of ended sessions are deleted (F138-P6).
+ */
+export function liveSessions(home = homedir(), now = Date.now(), clean = false): SessionFile[] {
+  const live: SessionFile[] = [];
+  for (const { path, mtime, raw } of sessionFiles(home)) {
     if ((raw as { version?: unknown } | null)?.version !== 1) continue;
     const parsed = SessionSchema.safeParse(raw);
     const ok = parsed.success && basename(path) === `${parsed.data.project}-${parsed.data.session}.json` && pidAlive(parsed.data.pid) && now - mtime < ALIVE_MS;
@@ -101,4 +106,21 @@ export function liveSessions(home = homedir(), now = Date.now(), clean = false):
     else if (clean) rmSync(path, { force: true });
   }
   return live;
+}
+
+/** A package version as the page may show it: no control characters, nothing that is not a version. */
+export const PACKAGE_VERSION = /^[0-9A-Za-z.+-]{1,50}$/;
+
+/**
+ * F140-07: the package versions of the sessions whose file has a format this package does not read, touched in the last 3
+ * minutes. Only the envelope is read (§2.3): the rest of an unknown format means nothing here.
+ */
+export function otherSessions(home = homedir(), now = Date.now()): string[] {
+  const versions = new Set<string>();
+  for (const { mtime, raw } of sessionFiles(home)) {
+    const { version, packageVersion } = (raw ?? {}) as { version?: unknown; packageVersion?: unknown };
+    if (version === 1 || !Number.isInteger(version) || typeof packageVersion !== "string" || !PACKAGE_VERSION.test(packageVersion)) continue;
+    if (now - mtime < ALIVE_MS) versions.add(packageVersion);
+  }
+  return [...versions].sort();
 }

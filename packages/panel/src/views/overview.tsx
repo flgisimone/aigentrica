@@ -167,6 +167,7 @@ function SessionCard({ live, state }: { live: LiveSession; state: PanelState }) 
       <h3 id={id} className="text-headline-sm font-semibold">
         {t.ws.session(time(live.startedAt))}
       </h3>
+      {live.packageVersion !== state.version && <p className="text-body-sm text-muted-foreground">{t.ws.otherVersion(live.packageVersion, state.version)}</p>}
       {questions.length > 0 && <QuestionList questions={questions} closed={false} />}
       {state.history.on && <Agents activity={live.activity} questions={questions} />}
     </section>

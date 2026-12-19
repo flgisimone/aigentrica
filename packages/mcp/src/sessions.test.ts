@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { newSessionId, projectKey } from "./history.ts";
 import { addProject } from "./projects.ts";
-import { ALIVE_MS, liveSessions, sessionsDir, startSession } from "./sessions.ts";
+import { ALIVE_MS, liveSessions, otherSessions, sessionsDir, startSession } from "./sessions.ts";
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-sessions-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -97,4 +97,23 @@ test("liveSessions: dead pid, stale file, wrong name and bad schema are not aliv
   assert.equal(existsSync(alive), true);
   for (const path of [dead, wrongName, extraKey]) assert.equal(existsSync(path), false, path);
   assert.equal(existsSync(future), true);
+});
+
+test("F140-07: otherSessions gives the package versions of fresh session files of an unknown format, from the envelope only", () => {
+  const { home, root } = place();
+  const stop = startSession(root, newSessionId(), home);
+  assert.ok(stop);
+  const dir = sessionsDir(home);
+  const write = (name: string, file: unknown) => writeFileSync(join(dir, name), JSON.stringify(file), { mode: 0o600 });
+  write("a.json", { version: 2, packageVersion: "2.9.0", anything: [1] });
+  write("b.json", { version: 2, packageVersion: "2.9.0" });
+  write("c.json", { version: 3, packageVersion: "3.0.0" });
+  write("d.json", { version: 2, packageVersion: "2.9.0\n" });
+  write("e.json", { version: "2", packageVersion: "2.9.1" });
+  write("f.json", { version: 1, packageVersion: "2.8.5" });
+  assert.deepEqual(otherSessions(home), ["2.9.0", "3.0.0"]);
+  assert.deepEqual(otherSessions(home, Date.now() + ALIVE_MS + 1000), [], "files not touched for 3 minutes are ended sessions");
+  liveSessions(home, Date.now(), true);
+  assert.ok(existsSync(join(dir, "a.json")), "a file of an unknown version is never deleted");
+  stop();
 });

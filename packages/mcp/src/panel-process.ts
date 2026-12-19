@@ -23,7 +23,7 @@ import { clientWrite, directory, panelState, projectRoute, registerSession, sign
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
-import { liveSessions, SESSION_VERSIONS } from "./sessions.ts";
+import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
 
@@ -59,19 +59,40 @@ const PanelSchema = z.strictObject({
 });
 export type PanelInfo = z.infer<typeof PanelSchema>;
 
-/** panel.json if it passes every check, without asking its panel; null otherwise (A10:2025: fail closed). */
-function readPanelJson(home: string): PanelInfo | null {
+/** The JSON of panel.json if it is a regular file of this user in a safe folder, not too big; undefined otherwise. */
+function readPanelRaw(home: string): unknown {
   const path = panelJsonPath(home);
   try {
-    if (!safeDir(dataDir(home))) return null;
+    if (!safeDir(dataDir(home))) return undefined;
     const stat = lstatSync(path);
-    if (!stat.isFile() || (process.platform !== "win32" && stat.uid !== process.getuid?.()) || stat.size > MAX_PANEL_FILE_BYTES) return null;
-    const parsed = PanelSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
-    if (!parsed.success || PANEL_URL.exec(parsed.data.url)?.[1] !== String(parsed.data.port)) return null;
-    return parsed.data;
+    if (!stat.isFile() || (process.platform !== "win32" && stat.uid !== process.getuid?.()) || stat.size > MAX_PANEL_FILE_BYTES) return undefined;
+    return JSON.parse(readFileSync(path, "utf8"));
   } catch {
-    return null;
+    return undefined;
   }
+}
+
+/** panel.json if it passes every check, without asking its panel; null otherwise (A10:2025: fail closed). */
+function readPanelJson(home: string): PanelInfo | null {
+  const parsed = PanelSchema.safeParse(readPanelRaw(home));
+  return parsed.success && PANEL_URL.exec(parsed.data.url)?.[1] === String(parsed.data.port) ? parsed.data : null;
+}
+
+/**
+ * F140-07: the package version of a panel this session cannot use, null if there is none. Such a panel wrote panel.json
+ * in a format this package does not read, or does not read this package's session and question files. Only the envelope
+ * is trusted (§2.3: version, packageVersion and, for panel.json, pid, which says whether that panel still runs; a file
+ * without it counts as running, F140-SEC-07-01). ensurePanel does not start another panel next to it: the lock would
+ * stop it anyway.
+ */
+export function otherPanel(home = homedir()): string | null {
+  const raw = readPanelRaw(home) as { version?: unknown; packageVersion?: unknown; pid?: unknown } | undefined;
+  if (!raw || typeof raw.packageVersion !== "string" || !PACKAGE_VERSION.test(raw.packageVersion)) return null;
+  if (Number.isInteger(raw.pid) && (raw.pid as number) > 0 && !pidAlive(raw.pid as number)) return null;
+  const info = readPanelJson(home);
+  const reads = (have: number[], need: readonly number[]) => need.every((v) => have.includes(v));
+  if (info && reads(info.contracts.session, SESSION_VERSIONS) && reads(info.contracts.question, QUESTION_VERSIONS)) return null;
+  return info || raw.version !== 1 ? raw.packageVersion : null;
 }
 
 /** panel.json if it passes every check and its panel answers (pid alive, port open), else null. */
@@ -97,8 +118,12 @@ export function spawnPanel(script: string): void {
   child.unref();
 }
 
-/** The live panel, starting it if there is none and waiting up to 5 seconds for its panel.json; null if it does not come. */
+/**
+ * The live panel, starting it if there is none and waiting up to 5 seconds for its panel.json; null if it does not come,
+ * or at once if a panel of a version this session cannot use runs (otherPanel, F140-07).
+ */
 export async function ensurePanel(script: string, home = homedir(), start = spawnPanel, wait = START_WAIT_MS): Promise<PanelInfo | null> {
+  if (otherPanel(home)) return null;
   const live = await readLivePanel(home);
   if (live) return live;
   start(script);

@@ -15,7 +15,7 @@ import { checkProject, type Issue } from "./check.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
 import { lastTaskId, projectKey, savedSessions } from "./history.ts";
 import { openBrowser } from "./panel.ts";
-import { ensurePanel, projectAddress, readLivePanel, servePanel, type PanelInfo } from "./panel-process.ts";
+import { ensurePanel, otherPanel, projectAddress, readLivePanel, servePanel, type PanelInfo } from "./panel-process.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { readRegistry } from "./projects.ts";
@@ -48,6 +48,8 @@ export interface DoctorDeps {
   folder?: string | undefined;
   /** F122-04: the port of the running panel (one for every project since F140-06), null if off; undefined leaves the line out. */
   panel?: number | null | undefined;
+  /** F140-07: the version of a running panel this package cannot use (otherPanel). */
+  otherPanel?: string | null | undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -177,7 +179,8 @@ export function diagnose(deps: DoctorDeps): Check[] {
   }
 
   const isProject = existsSync(join(deps.root, "plan", "README.md")) || existsSync(join(deps.root, LINK_FILE));
-  if (deps.panel !== undefined) out.push({ level: "ok", text: deps.panel === null ? d.panelOff : d.panelOn(deps.panel) });
+  if (deps.otherPanel) out.push({ level: "warn", text: T.cli.panelOther(deps.otherPanel, VERSION) });
+  else if (deps.panel !== undefined) out.push({ level: "ok", text: deps.panel === null ? d.panelOff : d.panelOn(deps.panel) });
   if (isProject) projectChecks(deps.root, deps.folder ?? "", out, "config" in read ? read.config.lang : "");
   else out.push({ level: "warn", text: d.noProject, fix: npxCommand(`init${deps.folder ? ` "${deps.folder}"` : ""} --existing`) });
   return out;
@@ -222,6 +225,7 @@ export async function runDoctor(args: string[], home = homedir(), latest: (on: b
     serverPath: process.argv[1] ?? "",
     folder,
     panel: (await readLivePanel(home))?.port ?? null,
+    otherPanel: otherPanel(home),
   });
   process.stdout.write(`${doctorText(checks)}\n`);
   return checks.some((c) => c.level === "fail") ? 1 : 0;
@@ -318,7 +322,8 @@ export async function runPanel(
   if (serving) return serve(home, print);
   const panel = await ensure(home);
   if (!panel) {
-    print(T.cli.panelNotStarted, true);
+    const other = otherPanel(home);
+    print(other ? T.cli.panelOther(other, VERSION) : T.cli.panelNotStarted, true);
     return 1;
   }
   const url = projectAddress(panel, nearestProject(root, home));

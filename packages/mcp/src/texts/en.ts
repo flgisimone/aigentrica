@@ -26,6 +26,8 @@ export const en: Texts = {
     updateNote: (message: string) => `Notice for the user, to pass on once: ${message}`,
     panelFailed: (reason: string) => `panel not started: ${reason}`,
     panelSkipped: (reason: string) => `panel not started (${reason}), the server continues without it`,
+    otherPanel: (panel: string, session: string) =>
+      `Notice for the user: the panel running on this computer is AIgentrica ${panel} and does not work with this session (${session}). Update @aigentrica/mcp to the same version and reconnect AIgentrica in every Claude Code session (/mcp › reconnect); the old panel closes by itself 15 minutes after its last session. Until then the choices are asked in the terminal.`,
     panelClosed:
       "Notice for the user, to pass on once: the panel page was closed (the panel stays on). To reopen it without asking Claude: `!npx @aigentrica/mcp panel` in Claude Code, or `npx @aigentrica/mcp panel` from the project's terminal.",
     configClosed: "The user closed the configuration form: nothing changes.",
@@ -750,6 +752,8 @@ export const en: Texts = {
     panelUsage: "Usage: aigentrica-mcp panel, from the project folder (or one of its subfolders).",
     panelOpened: "Panel opened in the browser.",
     panelUrl: (url: string) => `The browser did not open: open this address (valid only on this computer): ${url}`,
+    panelOther: (panel: string, ours: string) =>
+      `Panel: AIgentrica ${panel} is running and does not work with this version (${ours}). Update @aigentrica/mcp to the same version and reconnect AIgentrica in every Claude Code session (/mcp › reconnect); the old panel closes by itself 15 minutes after its last session.`,
     panelNotStarted: "The panel did not start. `aigentrica-mcp doctor` checks the installation.",
   },
 };

@@ -29,6 +29,8 @@ export const it = {
     updateNote: (message: string) => `Avviso per l'utente, da riferire una volta: ${message}`,
     panelFailed: (reason: string) => `pannello non avviato: ${reason}`,
     panelSkipped: (reason: string) => `pannello non avviato (${reason}), il server continua senza`,
+    otherPanel: (panel: string, session: string) =>
+      `Avviso per l'utente: il pannello acceso su questo computer è AIgentrica ${panel} e non funziona con questa sessione (${session}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione. Fino ad allora le scelte si chiedono nel terminale.`,
     panelClosed:
       "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
@@ -755,6 +757,8 @@ export const it = {
     panelUsage: "Uso: aigentrica-mcp panel, dalla cartella del progetto (o da una sua sottocartella).",
     panelOpened: "Pannello aperto nel browser.",
     panelUrl: (url: string) => `Il browser non si è aperto: apri questo indirizzo (valido solo su questo computer): ${url}`,
+    panelOther: (panel: string, ours: string) =>
+      `Pannello: è acceso AIgentrica ${panel}, che non funziona con questa versione (${ours}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione.`,
     panelNotStarted: "Il pannello non si è avviato. `aigentrica-mcp doctor` controlla l'installazione.",
   },
 };

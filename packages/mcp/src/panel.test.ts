@@ -13,6 +13,7 @@ import { lastTaskId, newSessionId, openHistory, projectHistory, projectKey, save
 import { pageFiles, parseAnswer, sessionPanel } from "./panel.ts";
 import { pendingQuestions, writeAnswer } from "./questions.ts";
 import { startSession } from "./sessions.ts";
+import { VERSION } from "./prompt.ts";
 import { T } from "./texts/index.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-")));
@@ -319,5 +320,40 @@ test("F108-04: the design tool with a real client: the server asks through the f
     await client.close();
     await stopSinglePanel(dir);
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("F140-07: a panel of a format this session cannot read: notice once, ask_user to the terminal at once, open_panel says why", async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-other-")));
+  mkdirSync(join(home, ".aigentrica"), { mode: 0o700 });
+  // The test process stands for the newer panel: alive, and it wrote panel.json in a format this package does not read.
+  writeFileSync(join(home, ".aigentrica", "panel.json"), JSON.stringify({ version: 2, packageVersion: "9.0.0", pid: process.pid }), { mode: 0o600 });
+  const client = new Client({ name: "test", version: "0" });
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [join(import.meta.dirname, "server.ts"), "--lang", "en", "--panel", "--agents", "aisa", "--no-update-check"],
+      cwd: repo,
+      env: { PATH: home, HOME: home, USERPROFILE: home },
+      stderr: "pipe",
+    }),
+  );
+  try {
+    const text = (result: Record<string, unknown>) => (result.content as { text: string }[]).map((c) => c.text).join("\n");
+    // The server speaks English (--lang en); this process may not.
+    const notice = `Notice for the user: the panel running on this computer is AIgentrica 9.0.0 and does not work with this session (${VERSION}).`;
+    assert.ok(text(await client.callTool({ name: "list_agents" })).includes(notice), "the first answer carries the notice");
+    assert.ok(!text(await client.callTool({ name: "check" })).includes(notice), "only once");
+    const started = Date.now();
+    const asked = await client.callTool({ name: "ask_user", arguments: { question: "Which one?", options: [{ label: "A", description: "" }, { label: "B", description: "" }] } });
+    assert.ok(text(asked).startsWith(notice));
+    assert.ok(Date.now() - started < 5000, "no wait for an answer that cannot come");
+    const open = await client.callTool({ name: "open_panel" });
+    assert.equal(open.isError, true);
+    assert.ok(text(open).startsWith(notice));
+    assert.deepEqual(JSON.parse(readFileSync(join(home, ".aigentrica", "panel.json"), "utf8")).version, 2, "no other panel wrote over it");
+  } finally {
+    await client.close();
+    rmSync(home, { recursive: true, force: true });
   }
 });

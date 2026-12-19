@@ -29,7 +29,7 @@ import { z } from "zod";
 import { authorise, beginReview, ignoreStitch, importable, importOptions, IMPORT_DISCARD, IMPORT_OFF, IMPORT_PLAN, noticeAccepted, planScreenFromNote, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
 import { canUseHistory, newSessionId, openHistory, projectKey, type History } from "./history.ts";
 import { openBrowser, sessionPanel, type Panel } from "./panel.ts";
-import { ensurePanel } from "./panel-process.ts";
+import { ensurePanel, otherPanel } from "./panel-process.ts";
 import { startSession } from "./sessions.ts";
 import { readAllPhases, readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
@@ -354,6 +354,13 @@ type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean
 // open_panel and ask_user count as that opening.
 let panelShown = false;
 let closedNoticed = false;
+let otherNoticed = false;
+
+/** F140-07: the notice for a panel of a version this session cannot use, null if the panel is usable or off. */
+function panelMismatch(): string | null {
+  const other = panel ? otherPanel() : null;
+  return other && T.server.otherPanel(other, VERSION);
+}
 function showPanelOnce(): void {
   if (!panelShown) showPanel();
 }
@@ -376,6 +383,11 @@ function remind<T extends ToolResult>(result: T, ...extra: (string | undefined)[
   if (!closedNoticed && panel?.closedAfterViewing()) {
     closedNoticed = true;
     notes.push(T.server.panelClosed);
+  }
+  const mismatch = otherNoticed ? null : panelMismatch();
+  if (mismatch) {
+    otherNoticed = true;
+    notes.push(mismatch);
   }
   const lines = [...extra.filter((line) => line !== undefined), ...notes.splice(0)];
   if (lines.length === 0) return result;
@@ -578,7 +590,7 @@ function registerPanelTools(panel: Panel) {
     async () => {
       panelShown = true;
       const url = await panel.url();
-      if (!url) return { isError: true, content: [{ type: "text", text: T.server.openPanel.failed }] };
+      if (!url) return { isError: true, content: [{ type: "text", text: panelMismatch() ?? T.server.openPanel.failed }] };
       void openBrowser(url);
       return remind({
         content: [{ type: "text", text: T.server.openPanel.opened(url) }],
@@ -628,6 +640,12 @@ function registerPanelTools(panel: Panel) {
       if (new Set(labels).size !== labels.length) {
         return { isError: true, content: [{ type: "text", text: a.duplicate }] };
       }
+      // F140-07: a panel that cannot read this session's question would never show it: the choice goes to the terminal.
+      const mismatch = panelMismatch();
+      if (mismatch) {
+        otherNoticed = true;
+        return { content: [{ type: "text", text: mismatch }] };
+      }
       const progressToken = extra._meta?.progressToken;
       const wait = progressToken === undefined ? WAIT_WITHOUT_PROGRESS_MS : WAIT_WITH_PROGRESS_MS;
       let progress = 0;
@@ -672,8 +690,15 @@ function registerPanelTools(panel: Panel) {
 function registerDesign(panel: Panel, wait: number) {
   const d = T.design;
   const text = (value: string, isError = false): ToolResult => ({ ...(isError ? { isError } : {}), content: [{ type: "text", text: value }] });
+  /** No answer; with a panel of another version (F140-07) the notice says why, every time, as ask_user does. */
+  function noAnswer(): ToolResult {
+    const mismatch = panelMismatch();
+    if (mismatch) otherNoticed = true;
+    return remind(text(d.noAnswer), mismatch ?? undefined);
+  }
   /** The user's choice among `options` (label → value), with the note; undefined without an answer. */
   async function choose<V extends string>(header: string, question: string, options: { label: string; description: string; value: V }[], signal: AbortSignal) {
+    if (panelMismatch()) return undefined;
     showPanel();
     try {
       const answer = await panel.ask({ header, question, options: options.map(({ label, description }) => ({ label, description })), multiple: false }, AbortSignal.any([signal, AbortSignal.timeout(wait)]), { kind: "design", expiresAt: new Date(Date.now() + wait) });
@@ -762,7 +787,7 @@ function registerDesign(panel: Panel, wait: number) {
             { label: n.accept, description: n.acceptDescription, value: "yes" },
             { label: n.decline, description: n.declineDescription, value: "no" },
           ], extra.signal);
-          if (!answer) return text(d.noAnswer);
+          if (!answer) return noAnswer();
           recordNotice(root, project, answer.value === "yes");
           return remind(text(answer.value === "yes" ? d.noticeAccepted : d.noticeDeclined));
         }
@@ -785,7 +810,7 @@ function registerDesign(panel: Panel, wait: number) {
             { label: r.reject, description: r.rejectDescription, value: "rejected" },
           ], extra.signal);
           // Without an answer the revision stays «in_review»: a later review asks again.
-          if (!answer) return text(d.noAnswer);
+          if (!answer) return noAnswer();
           decideReview(root, project, screen, n, answer.value, answer.note);
           return remind(text([d.decided[answer.value], answer.note ? d.note(answer.note) : ""].filter(Boolean).join("\n")));
         }
@@ -848,7 +873,7 @@ function registerDesign(panel: Panel, wait: number) {
           { label: a.yes, description: a.yesDescription, value: "yes" },
           { label: a.no, description: a.noDescription, value: "no" },
         ], extra.signal);
-        if (!answer) return text(d.noAnswer);
+        if (!answer) return noAnswer();
         if (answer.value !== "yes") return remind(text(d.notAuthorised));
         authorise(root, project, revisions);
         return remind(text(d.authorised(list)));

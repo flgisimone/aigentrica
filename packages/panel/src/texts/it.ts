@@ -131,6 +131,12 @@ export const it: Texts = {
     noLive: "Nessuna sessione accesa su questo progetto",
     lastSession: (d, h) => `L'ultima è finita il ${d} alle ${h}.`,
     openConversation: "Apri la sua conversazione",
+    otherSessions: (versions, panel) =>
+      versions.length === 1
+        ? `Una sessione di AIgentrica ${versions[0]} scrive file che questo pannello (${panel}) non legge: le sue domande e i suoi agenti qui non si vedono.`
+        : `Le sessioni di AIgentrica ${versions.join(", ")} scrivono file che questo pannello (${panel}) non legge: le loro domande e i loro agenti qui non si vedono.`,
+    otherSessionsHelp: "Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti). Questo pannello si chiude da solo 15 minuti dopo la sua ultima sessione; la sessione successiva avvia quello nuovo.",
+    otherVersion: (session, panel) => `AIgentrica ${session}, il pannello è la ${panel}. Per usare la stessa versione, riconnetti AIgentrica in questa sessione (/mcp › riconnetti).`,
     session: (h) => `Sessione iniziata alle ${h}`,
     allSessions: "Tutte le sessioni",
     sessionFilter: "Sessione",

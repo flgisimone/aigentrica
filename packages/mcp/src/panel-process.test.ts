@@ -12,7 +12,7 @@ import { after, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { newSessionId, projectKey } from "./history.ts";
 import { takeLock } from "./local-files.ts";
-import { ensurePanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel } from "./panel-process.ts";
+import { ensurePanel, otherPanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel } from "./panel-process.ts";
 import { dataDir } from "./projects.ts";
 import { askThroughFile } from "./questions.ts";
 import { startSession } from "./sessions.ts";
@@ -177,6 +177,34 @@ test("ensurePanel gives the live panel without starting another, else starts one
   assert.equal(starts, 1);
   await served!.close();
   assert.equal(await ensurePanel("unused", h, () => {}, 300), null);
+});
+
+test("F140-07: otherPanel names a live panel this session cannot use, and ensurePanel does not start another next to it", async () => {
+  const h = home();
+  assert.equal(otherPanel(h), null, "no panel.json");
+  mkdirSync(dataDir(h), { mode: 0o700 });
+  const port = await freePort();
+  const base = { version: 1, packageVersion: "2.8.0", contracts: { session: [1], question: [1] }, url: `http://127.0.0.1:${port}/?t=${"a".repeat(64)}`, port, pid: process.pid, startedAt: new Date().toISOString(), viewers: 0 };
+  const write = (file: Record<string, unknown>) => writeFileSync(panelJsonPath(h), JSON.stringify(file), { mode: 0o600 });
+  write(base);
+  assert.equal(otherPanel(h), null, "a panel that reads this package's files");
+  write({ ...base, contracts: { session: [2], question: [1] } });
+  assert.equal(otherPanel(h), "2.8.0", "a panel that does not read this session's files");
+  write({ ...base, contracts: { session: [1], question: [2, 3] } });
+  assert.equal(otherPanel(h), "2.8.0", "a panel that does not read this session's questions");
+  write({ ...base, contracts: { session: [2], question: [1] }, pid: deadPid() });
+  assert.equal(otherPanel(h), null, "an ended panel of version 1 is replaced as usual");
+  write({ version: 2, packageVersion: "2.9.0", pid: process.pid, whatever: true });
+  assert.equal(otherPanel(h), "2.9.0", "a format this package does not read: only the envelope counts");
+  let starts = 0;
+  assert.equal(await ensurePanel("unused", h, () => starts++, 300), null);
+  assert.equal(starts, 0);
+  write({ version: 2, packageVersion: "2.9.0", pid: deadPid() });
+  assert.equal(otherPanel(h), null, "the panel that wrote it has ended");
+  write({ version: 2, packageVersion: "2.9.0\u0007" });
+  assert.equal(otherPanel(h), null, "a package version that is not one is never shown");
+  write({ ...base, version: 1, port: port + 1 });
+  assert.equal(otherPanel(h), null, "a broken file of version 1 is not another version");
 });
 
 test("takeLock: a live lock is refused and a release frees only its own lock", () => {

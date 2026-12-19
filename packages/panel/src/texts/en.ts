@@ -132,6 +132,12 @@ export const en = {
     noLive: "No live session on this project",
     lastSession: (d: string, h: string) => `The last one ended on ${d} at ${h}.`,
     openConversation: "Open its conversation",
+    otherSessions: (versions: string[], panel: string) =>
+      versions.length === 1
+        ? `A session of AIgentrica ${versions[0]} writes files this panel (${panel}) cannot read: its questions and agents are not shown here.`
+        : `Sessions of AIgentrica ${versions.join(", ")} write files this panel (${panel}) cannot read: their questions and agents are not shown here.`,
+    otherSessionsHelp: "Update @aigentrica/mcp to the same version and reconnect AIgentrica in every Claude Code session (/mcp › reconnect). This panel closes by itself 15 minutes after its last session; the next session starts the new one.",
+    otherVersion: (session: string, panel: string) => `AIgentrica ${session}, the panel is ${panel}. To use the same version, reconnect AIgentrica in this session (/mcp › reconnect).`,
     session: (h: string) => `Session started at ${h}`,
     allSessions: "All sessions",
     sessionFilter: "Session",

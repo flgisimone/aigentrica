@@ -12,7 +12,7 @@ import { z } from "zod";
 import { KEY, SESSION } from "./history.ts";
 import { safeDir, writePrivate } from "./local-files.ts";
 import type { Answer, Question, QuestionInput } from "./panel.ts";
-import { dataDir } from "./projects.ts";
+import { dataDir, questionsDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { liveSessions } from "./sessions.ts";
 
@@ -22,8 +22,6 @@ export const POLL_MS = 1_000;
 const MAX_NOTE = 2000;
 const MAX_FILE_BYTES = 20_000;
 const QID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-export const questionsDir = (home = homedir()) => join(dataDir(home), "questions");
 
 /** `design` asks the notice, the reviews and the authorisation to send data to Stitch (F140-A-01). A new kind is a security decision. */
 export type QuestionKind = "ask_user" | "design";

@@ -115,9 +115,15 @@ export const en = {
     cancel: "Cancel",
     confirmAdd: "Add",
     added: (name: string) => `${name} added to the registry.`,
-    registryError: (error: string) => `The registry of projects cannot be read: ${error}`,
+    // F140-UXW-05: one message per cause, as the projects command says them.
+    registryError: {
+      unsafe: "The ~/.aigentrica folder must be yours and closed to other users (mode 0700): the panel does not read the registry of projects.",
+      invalid: "~/.aigentrica/projects.json is not valid: fix or delete it, then add the projects again with aigentrica-mcp projects add.",
+      version: "The registry of projects was written by a newer version of AIgentrica: update aigentrica-mcp to read it.",
+    },
     unregisteredHead: "Sessions in folders not registered",
     noPhase: "No phase in progress",
+    noPlan: "No plan: plan/README.md is missing",
     problems: (n: number) => `${n} check ${plural(n, "error", "errors")}`,
     questions: (n: number) => `${n} ${plural(n, "question", "questions")}`,
     sessions: (n: number) => `${n} live ${plural(n, "session", "sessions")}`,

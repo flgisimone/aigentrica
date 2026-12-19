@@ -49,7 +49,8 @@ export function readRegistry(home = homedir()): RegistryRead {
   try {
     if (!safeDir(dataDir(home))) return { error: "unsafe" };
     const stat = lstatSync(path);
-    if (!stat.isFile() || stat.size > MAX_REGISTRY_BYTES) return { error: "invalid" };
+    // F140-SEC-08-01: a regular file of this user, as panel.json and the session and question files.
+    if (!stat.isFile() || (process.platform !== "win32" && stat.uid !== process.getuid?.()) || stat.size > MAX_REGISTRY_BYTES) return { error: "invalid" };
     text = readFileSync(path, "utf8");
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "ENOENT" ? { projects: [] } : { error: "invalid" };

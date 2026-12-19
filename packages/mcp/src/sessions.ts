@@ -41,12 +41,16 @@ export function startSession(root: string, session: string, home = homedir(), no
   const dir = sessionsDir(home);
   const project = projectKey(root);
   const name = `${project}-${session}.json`;
-  const registry = readRegistry(home);
-  // An unreadable registry counts as «not registered»: the page can still offer to register the folder.
-  const registered = "projects" in registry && registry.projects.some((p) => p.id === project);
-  const file: SessionFile = { version: 1, packageVersion: VERSION, session, project, pid: process.pid, startedAt: now.toISOString(), name: defaultName(root, project), ...(registered ? {} : { root }) };
-  // Writing it again, not only touching it, also brings back a file deleted by mistake.
-  const write = () => writePrivate(dir, name, `${JSON.stringify(file)}\n`);
+  const base = { version: 1 as const, packageVersion: VERSION, session, project, pid: process.pid, startedAt: now.toISOString(), name: defaultName(root, project) };
+  // Writing it again, not only touching it, also brings back a file deleted by mistake. The registry is read at every
+  // write, so the path leaves the file at the next beat once the folder is registered (F140-PRIV-08-01). An unreadable
+  // registry counts as «not registered»: the page can still offer to register the folder.
+  const write = () => {
+    const registry = readRegistry(home);
+    const registered = "projects" in registry && registry.projects.some((p) => p.id === project);
+    const file: SessionFile = { ...base, ...(registered ? {} : { root }) };
+    writePrivate(dir, name, `${JSON.stringify(file)}\n`);
+  };
   try {
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     if (!safeDir(dir)) return null;

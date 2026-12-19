@@ -4,7 +4,7 @@
 // Esc closes and gives the focus back to the button. The button carries a dot with the questions of the other projects
 // (F140-IA-01), also with the sidebar collapsed to icons.
 import { Autocomplete } from "@base-ui/react/autocomplete";
-import { ChevronsUpDownIcon, LayoutGridIcon, SearchIcon } from "lucide-react";
+import { ChevronsUpDownIcon, LayoutGridIcon, MessageCircleQuestionIcon, RadioIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
 import { usePanelContext } from "@/components/panel-context";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -105,10 +105,16 @@ export function ProjectSelector() {
                   >
                     <span className={cn("min-w-0 flex-1 truncate text-body-md", row.note ? "text-muted-foreground" : "text-foreground")}>{row.name}</span>
                     {row.note && <span className="shrink-0 text-body-sm text-muted-foreground">{row.note}</span>}
-                    {row.questions > 0 && <span className="shrink-0 rounded-full bg-warn/15 px-1.5 font-mono text-[11px] text-warn">{row.questions}</span>}
+                    {/* F140-A11Y-01: an icon for each count, not only its colour; the row's aria-label says both in words. */}
+                    {row.questions > 0 && (
+                      <span title={t.ws.questions(row.questions)} className="flex shrink-0 items-center gap-1 rounded-full bg-warn/15 px-1.5 font-mono text-[11px] text-warn">
+                        <MessageCircleQuestionIcon aria-hidden className="size-3" />
+                        {row.questions}
+                      </span>
+                    )}
                     {row.sessions > 0 && !row.note && (
-                      <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] text-muted-foreground">
-                        <span className="size-1.5 rounded-full bg-ok" />
+                      <span title={t.ws.sessions(row.sessions)} className="flex shrink-0 items-center gap-1 font-mono text-[11px] text-muted-foreground">
+                        <RadioIcon aria-hidden className="size-3 text-ok" />
                         {row.sessions}
                       </span>
                     )}

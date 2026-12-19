@@ -24,6 +24,8 @@ interface Card {
   questions: number;
   sessions: number;
   missing: boolean;
+  /** plan/README.md lists at least one phase. */
+  planned: boolean;
   phase: { id: string; title: string } | null;
   findings: Record<string, number>;
   problems: number;
@@ -99,7 +101,9 @@ function ProjectCard({ card }: { card: Card }) {
               </Badge>
             )}
           </ItemTitle>
-          <ItemDescription className="line-clamp-2 text-body-sm">{card.phase ? `${card.phase.id} · ${card.phase.title}` : t.ws.noPhase}</ItemDescription>
+          {!card.missing && (
+            <ItemDescription className="line-clamp-2 text-body-sm">{card.phase ? card.phase.title : card.planned ? t.ws.noPhase : t.ws.noPlan}</ItemDescription>
+          )}
           <div className="flex flex-wrap items-center gap-2 text-body-sm">
             {card.questions > 0 && <Badge className="bg-warn/15 text-warn">{t.ws.questions(card.questions)}</Badge>}
             {card.sessions > 0 && (
@@ -151,7 +155,7 @@ function Overview({ unknown }: { unknown: boolean }) {
       {panel && panel.registry !== "ok" && (
         <Alert variant="destructive">
           <TriangleAlertIcon aria-hidden />
-          <AlertDescription>{t.ws.registryError(panel.registry)}</AlertDescription>
+          <AlertDescription>{t.ws.registryError[panel.registry as keyof typeof t.ws.registryError] ?? t.ws.registryError.invalid}</AlertDescription>
         </Alert>
       )}
       {cards === undefined ? (

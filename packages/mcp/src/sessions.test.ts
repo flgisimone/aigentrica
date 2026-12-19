@@ -53,6 +53,16 @@ test("a registered folder's session file has no root (F140-A-02)", () => {
   stop();
 });
 
+test("the root leaves the session file at the next beat once the folder is registered (F140-PRIV-08-01)", async () => {
+  const { home, root } = place();
+  const stop = startSession(root, newSessionId(), home, new Date(), 20)!;
+  assert.equal(liveSessions(home)[0]!.root, root);
+  addProject(root, undefined, home);
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(liveSessions(home)[0]!.root, undefined);
+  stop();
+});
+
 test("the heartbeat writes the file again, also after it was deleted", async () => {
   const { home, root } = place();
   const session = newSessionId();

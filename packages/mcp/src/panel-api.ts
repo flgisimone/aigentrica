@@ -157,12 +157,13 @@ export function workspace(home: string) {
   const questions = pendingQuestions(home, now);
   return ("projects" in read ? read.projects : []).map((p) => {
     const base = { id: p.id, name: p.name, questions: questions.filter((q) => q.project === p.id).length, sessions: sessions.filter((s) => s.project === p.id).length };
-    if (folderMissing(p.root)) return { ...base, missing: true, phase: null, findings: {}, problems: 0 };
+    if (folderMissing(p.root)) return { ...base, missing: true, planned: false, phase: null, findings: {}, problems: 0 };
     const plan = readPlan(p.root, lastTaskId(p.root, home));
     const findings: Record<string, number> = {};
     for (const f of plan.findings) if (f.priority && !isClosedFinding(f.status ?? "")) findings[f.priority] = (findings[f.priority] ?? 0) + 1;
     const problems = checkProject(p.root).filter((i) => i.kind === "error").length;
-    return { ...base, missing: false, phase: plan.openPhase ? { id: plan.openPhase.id, title: plan.openPhase.title } : null, findings, problems };
+    // F140-UXW-04: «no plan» and «between two phases» read differently on the card.
+    return { ...base, missing: false, planned: plan.phases.length > 0, phase: plan.openPhase ? { id: plan.openPhase.id, title: plan.openPhase.title } : null, findings, problems };
   });
 }
 

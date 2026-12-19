@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { newSessionId, projectKey } from "./history.ts";
-import { askThroughFile, pendingQuestions, questionsDir, writeAnswer, type QuestionKind } from "./questions.ts";
+import { questionsDir } from "./projects.ts";
+import { askThroughFile, pendingQuestions, writeAnswer, type QuestionKind } from "./questions.ts";
 import { startSession } from "./sessions.ts";
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-questions-")));

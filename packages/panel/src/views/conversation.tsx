@@ -145,8 +145,11 @@ function MessageArea({ place, count, target, labelledBy, children }: { place: st
 }
 
 export function Conversation() {
-  const { state, route } = usePanelContext();
-  const session = route.params.get("session") ?? "";
+  const { state, panel, route } = usePanelContext();
+  // §1.5: one session at a time. With more live sessions the newest is shown, read from the history like any other;
+  // with one, the live state as before.
+  const live = panel?.current?.sessions ?? [];
+  const session = route.params.get("session") ?? (live.length > 1 && panel?.history.on ? live[0]!.session : "");
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
   const [past, setPast] = useState<{ id: string; data: PastSession | null } | null>(null);
 

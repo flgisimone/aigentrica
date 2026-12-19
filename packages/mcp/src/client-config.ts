@@ -85,12 +85,13 @@ export function shimTarget(command: string, args: string[], env: NodeJS.ProcessE
 }
 
 /** `claude` without a shell, with a time limit (SEC-CFG-09); on Windows the npm shim's program, else the cmd.exe fallback of `install`. */
-export function runAsync(platform: NodeJS.Platform = process.platform): Run {
+/** `cwd`: the project folder for the local and project scopes (F140-06: the single panel serves every project). */
+export function runAsync(platform: NodeJS.Platform = process.platform, cwd?: string): Run {
   const once = (command: string, args: string[], verbatim = false) =>
     new Promise<RunResult>((resolve) => {
       let stdout = "";
       let stderr = "";
-      const child = spawn(command, args, { timeout: TIMEOUT_MS, windowsVerbatimArguments: verbatim, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(command, args, { cwd, timeout: TIMEOUT_MS, windowsVerbatimArguments: verbatim, stdio: ["ignore", "pipe", "pipe"] });
       child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString("utf8")));
       child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString("utf8")));
       // The error is not passed on: its `spawnargs` holds the arguments, the key among them (SEC-CFG-06).

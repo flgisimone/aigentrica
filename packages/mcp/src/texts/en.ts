@@ -26,8 +26,10 @@ export const en: Texts = {
     updateNote: (message: string) => `Notice for the user, to pass on once: ${message}`,
     panelFailed: (reason: string) => `panel not started: ${reason}`,
     panelSkipped: (reason: string) => `panel not started (${reason}), the server continues without it`,
+    otherPanel: (panel: string, session: string) =>
+      `Notice for the user: the panel running on this computer is AIgentrica ${panel} and does not work with this session (${session}). Update @aigentrica/mcp to the same version and reconnect AIgentrica in every Claude Code session (/mcp › reconnect); the old panel closes by itself 15 minutes after its last session. Until then the choices are asked in the terminal.`,
     panelClosed:
-      "Notice for the user, to pass on once: the panel page was closed (the panel stays on with this session). To reopen it without asking Claude: `!npx @aigentrica/mcp panel` in Claude Code, or `npx @aigentrica/mcp panel` from the project's terminal.",
+      "Notice for the user, to pass on once: the panel page was closed (the panel stays on). To reopen it without asking Claude: `!npx @aigentrica/mcp panel` in Claude Code, or `npx @aigentrica/mcp panel` from the project's terminal.",
     configClosed: "The user closed the configuration form: nothing changes.",
     configInvalid: "Configuration not saved: the form had invalid data.",
     configBadSquad: (reason: string) => `Configuration not saved: ${reason}. Tell the user: they can try again with AIgentrica's configure command.`,
@@ -131,7 +133,8 @@ export const en: Texts = {
 
     openPanel: {
       title: "Open the AIgentrica panel",
-      description: "Opens the project's local panel in the browser (phases, backlog, findings, agents in use, pending choices) and returns its URL.",
+      description: "Opens the local panel in the browser on this project (phases, backlog, findings, agents in use, pending choices) and returns its URL.",
+      failed: "The panel did not start. `npx @aigentrica/mcp doctor`, from the project's terminal, checks the installation.",
       opened: (url: string) => `Panel opened in the browser. If it did not open, the user can open this URL, valid only on this computer: ${url}`,
     },
 
@@ -339,6 +342,10 @@ export const en: Texts = {
     badAnswer: "Invalid answer.",
     notFound: "Not found.",
     notBuilt: "The panel page is not built: run npm run build -w @aigentrica/panel from the root of the repository.",
+    unknownProject: "This project is not in the registry.",
+    folderMissing: "The project's folder is no longer there.",
+    notLive: "The session is no longer running, or its folder is not the one it says.",
+    registryFailed: "The registry could not be written: try aigentrica-mcp projects add from the project's folder.",
   },
 
   project: {
@@ -571,6 +578,9 @@ export const en: Texts = {
     import: {
       header: (k: number, n: number) => `Import from Stitch (${k} of ${n})`,
       question: (title: string, id: string) => `The Stitch screen «${title}» (${id}) is not in the Design Studio yet. Which screen of the plan is it? You can see it in Stitch.`,
+      plan: "Plan screen",
+      planDescription: (ids: string) => `Write its id in the note. Free: ${ids}.`,
+      planIdNeeded: "Write in the note the id of one of the plan's free screens.",
       offPlan: "Off plan",
       offPlanDescription: "Stored with the reason you write in the note.",
       discard: "Discard",
@@ -579,7 +589,7 @@ export const en: Texts = {
       steps: (lines: string) => `To import: download each screen's HTML to a file, without reading it, then store with path and stitch_screen:\n${lines}`,
       line: (stitch: string, screen: string, reason?: string) => `- ${stitch} → ${screen}${reason ? `, extra «${reason}»` : ""}`,
       discarded: (n: number) => `Discarded: ${n}.`,
-      pending: (list: string) => `Off plan without a reason, left pending: ${list}. Run import again to decide.`,
+      pending: (list: string) => `Left pending (off plan without a reason, or plan screen without its id): ${list}. Run import again to decide.`,
       stopped: "The user did not answer: the other screens were not recorded. Run import again.",
       nothing: "Nothing new to import: every Stitch screen is already stored or discarded.",
     },
@@ -624,10 +634,39 @@ export const en: Texts = {
     cleared: (sessions: number, size: string) => `Deleted ${sessions} sessions (${size}).`,
   },
 
+  projects: {
+    usage: "Usage: aigentrica-mcp projects list | add [folder] [--name <name>] | remove <name or id> [--history]",
+    empty: "No projects registered. To add the folder you are in: aigentrica-mcp projects add",
+    row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (folder not found)"}`,
+    added: (name: string, id: string, path: string) => `Registered ${name} (${id}) in ${path}.`,
+    exists: (name: string, id: string) => `${name} (${id}) is already registered.`,
+    removed: (name: string) => `Removed ${name} from the registry.`,
+    historyLeft: (sessions: number, id: string) =>
+      `The project's history stays (${sessions} sessions). To delete it: aigentrica-mcp projects remove ${id} --history`,
+    historyCleared: (sessions: number) => `Deleted the project's history (${sessions} sessions) and questions.`,
+    notFound: (target: string) => `No registered project with name or id “${target}”. To see them: aigentrica-mcp projects list`,
+    ambiguous: (target: string) => `More than one project is called “${target}”: use the id shown by aigentrica-mcp projects list.`,
+    badName: (max: number) => `The name must have 1 to ${max} characters, with no control characters.`,
+    refused: {
+      notDir: "Not a folder that exists.",
+      system: "The root of the disk cannot be registered.",
+      home: "The home folder, or a folder that contains it, cannot be registered: choose the project's folder.",
+      data: "~/.aigentrica, or a folder inside it, cannot be registered.",
+    },
+    unknownVersion: (path: string, version: string, mine: string) =>
+      `${path} has format ${version}, which this version (${mine}) does not read: update aigentrica-mcp. The file was not changed.`,
+    registryError: {
+      invalid: (path: string) => `${path} is not valid: fix or delete it. The file was not changed.`,
+      unsafe: (_path: string) => "The ~/.aigentrica folder must be yours and closed to other users (mode 0700): nothing was written.",
+      busy: (path: string) => `${path} is in use by another process: try again shortly.`,
+      full: (_path: string) => "The registry already has 100 projects: remove one before adding more.",
+    },
+  },
+
   doctor: {
     usage: "Usage: aigentrica-mcp doctor [project folder] [--no-update-check]",
-    panelOn: (port: number) => `Panel of this project: running on port ${port}`,
-    panelOff: "Panel of this project: off",
+    panelOn: (port: number) => `Panel: running on port ${port}`,
+    panelOff: "Panel: off. It starts with the first Claude Code session that uses AIgentrica.",
     title: (version: string) => `AIgentrica ${version}: installation check (changes nothing)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: version 22 or later is needed.`,
@@ -689,20 +728,22 @@ export const en: Texts = {
     nothing: "No AIgentrica data to copy in ~/.aigentrica/.",
     insideData: "The destination is inside ~/.aigentrica/: choose another folder.",
     failed: (reason: string) => `Copy failed (${reason}).`,
-    done: (dest: string, config: boolean, evals: number, sessions: number, projects: number, size: string) =>
+    done: (dest: string, config: boolean, registry: boolean, evals: number, sessions: number, projects: number, size: string) =>
       [
         `Copied to ${dest} (${size}, readable only by your user):`,
         `- configuration: ${config ? "yes" : "no"}`,
+        `- registry of projects: ${registry ? "yes" : "no"}`,
         `- eval results: ${evals}`,
         `- history: ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}`,
         `To restore it: aigentrica-mcp backup --restore "${dest}"`,
       ].join("\n"),
     notBackup: (folder: string, marker: string) => `${folder} is not an AIgentrica backup (${marker} is missing).`,
-    dataPresent: (config: boolean, evals: number, sessions: number) =>
-      `~/.aigentrica/ already holds data (configuration: ${config ? "yes" : "no"}, eval: ${evals}, sessions: ${sessions}). With --force files with the same name are overwritten, the others stay.`,
-    restored: (config: boolean, evals: number, sessions: number, projects: number) =>
-      `Restored to ~/.aigentrica/: configuration ${config ? "yes" : "no"}, ${evals} eval ${evals === 1 ? "result" : "results"}, ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}. They apply from the next session.`,
+    dataPresent: (config: boolean, registry: boolean, evals: number, sessions: number) =>
+      `~/.aigentrica/ already holds data (configuration: ${config ? "yes" : "no"}, registry: ${registry ? "yes" : "no"}, eval: ${evals}, sessions: ${sessions}). With --force files with the same name are overwritten, the others stay.`,
+    restored: (config: boolean, registry: boolean, evals: number, sessions: number, projects: number) =>
+      `Restored to ~/.aigentrica/: configuration ${config ? "yes" : "no"}, registry of projects ${registry ? "yes" : "no"}, ${evals} eval ${evals === 1 ? "result" : "results"}, ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}. They apply from the next session.`,
     badConfig: "The backup's configuration is not valid and was not restored.",
+    badRegistry: "The backup's registry of projects is not valid and was not restored: add the projects again with aigentrica-mcp projects add.",
   },
 
   cli: {
@@ -713,7 +754,8 @@ export const en: Texts = {
     panelUsage: "Usage: aigentrica-mcp panel, from the project folder (or one of its subfolders).",
     panelOpened: "Panel opened in the browser.",
     panelUrl: (url: string) => `The browser did not open: open this address (valid only on this computer): ${url}`,
-    panelOff: (folder: string) =>
-      `No panel running for ${folder}. The panel lives with the Claude Code session: open Claude Code in this folder, then try again.`,
+    panelOther: (panel: string, ours: string) =>
+      `Panel: AIgentrica ${panel} is running and does not work with this version (${ours}). Update @aigentrica/mcp to the same version and reconnect AIgentrica in every Claude Code session (/mcp › reconnect); the old panel closes by itself 15 minutes after its last session.`,
+    panelNotStarted: "The panel did not start. `aigentrica-mcp doctor` checks the installation.",
   },
 };

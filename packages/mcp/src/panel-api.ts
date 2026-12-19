@@ -1,0 +1,270 @@
+// The single panel's API (F140-06): the page's reads and writes for every project of the registry, served by the panel
+// process (panel-process.ts). A project is named only by its id (projectKey) in `?project=`, resolved through the
+// registry: no path ever comes from a request, and every read of a project's files goes through readInside
+// (project.ts), as F138-S3 wants. A live session in a folder not in the registry shows its questions only, and the page
+// can propose to register it (§2.6). The live state of the sessions comes from the history (§2.9): with the history off,
+// sessions and questions only (user's choice, 2026-12-19). Contract: aigentrica-site docs/f140-pannello-per-progetto.md.
+import { statSync, type Stats } from "node:fs";
+import type { ServerResponse } from "node:http";
+import { join } from "node:path";
+import { checkProject, formatIssue } from "./check.ts";
+import { aigentricaEntry, stitchScope, type clientWriter, type ConfigResult } from "./client-config.ts";
+import type { Department } from "./catalog.ts";
+import { listDesigns, readRevision } from "./design.ts";
+import { historyDir, lastTaskId, projectKey, MAX_DAYS, MAX_SESSIONS, projectHistory, shownHistoryPath, type PastQuestion } from "./history.ts";
+import { changedAt, PREVIEW_HEADERS, send, type Activity, type CatalogEntry } from "./panel.ts";
+import { isClosedFinding, readAuditFinding, readDecisions, readFullPlan, readPlan, readProject } from "./project.ts";
+import { addProject, readRegistry, rootProblem, type Project } from "./projects.ts";
+import { codeName, VERSION } from "./prompt.ts";
+import { pendingQuestions, type QuestionFile } from "./questions.ts";
+import { liveSessions, otherSessions, type SessionFile } from "./sessions.ts";
+import { clientServers } from "./setup.ts";
+import { T } from "./texts/index.ts";
+import type { InstallKind } from "./update.ts";
+import { claudeProjectDir, subagentRuns, usageReport } from "./usage.ts";
+
+export interface ApiContext {
+  home: string;
+  catalog: readonly CatalogEntry[];
+  /** The history setting of config.json: off, the panel has no agents or activity to show (§2.9). */
+  historyOn: boolean;
+  /** The registry's newer version, once known (the panel's own check, with updateCheck on). */
+  latest: () => string | undefined;
+  update: () => string | undefined;
+  kind: InstallKind;
+  /** The writer of Claude Code's configuration for a project folder, one per folder (SEC-CFG-08). */
+  writer: (root: string) => ReturnType<typeof clientWriter>;
+}
+
+/** The catalogue for the directory (F77-01). `team`: the agents of --agents; the single panel shows them all (ponytail). */
+export function directory(departments: readonly Department[], team?: ReadonlySet<string>): CatalogEntry[] {
+  return departments.flatMap((department) =>
+    department.agents.map((agent) => ({
+      id: agent.id,
+      codeName: codeName(agent),
+      role: agent.role,
+      department: `${department.code} · ${department.short}`,
+      director: agent.number === 1,
+      model: agent.model,
+      team: team?.has(agent.id) ?? true,
+    })),
+  );
+}
+
+const folderMissing = (root: string) => {
+  try {
+    return !statSync(root).isDirectory();
+  } catch {
+    return true;
+  }
+};
+
+export interface Resolved {
+  id: string;
+  name: string;
+  root: string;
+  /** The folder is no longer there (§1.7): history and usage stay readable, the project's files do not. */
+  missing: boolean;
+}
+
+/** The registry's entry with this id; null for an unknown id or a registry that cannot be read. */
+export function resolveProject(home: string, id: string | null): Resolved | null {
+  if (!id) return null;
+  const read = readRegistry(home);
+  const found = "projects" in read ? read.projects.find((p) => p.id === id) : undefined;
+  return found ? { id: found.id, name: found.name, root: found.root, missing: folderMissing(found.root) } : null;
+}
+
+/** A question as the page shows it: the file's fields, with `id` for its qid. */
+export const pageQuestion = ({ qid, version: _v, packageVersion: _p, ...rest }: QuestionFile) => ({ id: qid, ...rest });
+
+/** The size of each live session's history file: it grows with every call, report, question and answer. */
+function historySize(home: string, s: SessionFile): number {
+  let stat: Stats | undefined;
+  try {
+    stat = statSync(join(historyDir(home), s.project, `${s.session}.jsonl`));
+  } catch {
+    return 0;
+  }
+  return stat.size;
+}
+
+/** What makes the page read again (/api/events): live sessions, pending questions and the live sessions' history. */
+export function signature(home: string, now = Date.now()): string {
+  const sessions = liveSessions(home, now).map((s) => `${s.project}-${s.session}:${historySize(home, s)}`);
+  const questions = pendingQuestions(home, now).map((q) => q.qid);
+  return JSON.stringify([sessions.sort(), questions.sort(), readRegistry(home)]);
+}
+
+/**
+ * /api/state: the selector's projects with their signals (§1.2), the questions of every project (§1.7, F140-IA-01), the
+ * live sessions in folders not registered (§2.6) and, for the project of `?project=`, its plan, live sessions and notices.
+ */
+export async function panelState(ctx: ApiContext, id: string | null) {
+  const { home } = ctx;
+  const now = Date.now();
+  const read = readRegistry(home);
+  const projects: Project[] = "projects" in read ? read.projects : [];
+  const sessions = liveSessions(home, now);
+  const questions = pendingQuestions(home, now);
+  const ids = new Set(projects.map((p) => p.id));
+  const count = <T extends { project: string }>(list: readonly T[], project: string) => list.filter((x) => x.project === project).length;
+  const unregistered = [...new Map(sessions.filter((s) => !ids.has(s.project) && s.root).map((s) => [s.project, { project: s.project, name: s.name, root: s.root!, session: s.session }])).values()];
+  const current = resolveProject(home, id);
+  return {
+    version: VERSION,
+    update: ctx.update() ?? null,
+    // F82, PRIV-HIST-06: the page always says whether the history is on, where and for how long.
+    history: { on: ctx.historyOn, path: shownHistoryPath, days: MAX_DAYS, sessions: MAX_SESSIONS },
+    registry: "error" in read ? read.error : "ok",
+    // F140-07: live sessions whose files this panel cannot read, by their package version.
+    otherSessions: otherSessions(home, now),
+    projects: projects
+      .map((p) => ({ id: p.id, name: p.name, missing: folderMissing(p.root), questions: count(questions, p.id), sessions: count(sessions, p.id) }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    unregistered,
+    questions: questions.map(pageQuestion),
+    unknown: id !== null && id !== "" && current === null,
+    current: current ? await projectState(ctx, current, sessions.filter((s) => s.project === current.id)) : null,
+  };
+}
+
+async function projectState(ctx: ApiContext, p: Resolved, live: SessionFile[]) {
+  const history = projectHistory(p.id, ctx.home);
+  const sessions = live
+    .map((s) => ({ session: s.session, startedAt: s.startedAt, packageVersion: s.packageVersion, activity: ctx.historyOn ? (history.session(s.session)?.activity ?? []) : ([] as Activity[]) }))
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
+  const firstStart = Math.min(...live.map((s) => Date.parse(s.startedAt)));
+  // Claude Code's subagents since the oldest live session (F34-06): the project's folder of Claude Code is one for all.
+  const subagents = live.length ? await subagentRuns(claudeProjectDir(p.root), firstStart).catch(() => []) : [];
+  const base = { id: p.id, name: p.name, missing: p.missing, sessions, subagents };
+  if (p.missing) return { ...base, project: null, planAt: 0, designAt: 0, noAgent: false };
+  // F42-04, F44-06: format errors and contradictions from the validator, the same as the check command and tool.
+  const issues = checkProject(p.root);
+  const list = (kind: string) => issues.filter((i) => i.kind === kind).map(formatIssue);
+  const planAt = changedAt(p.root, "plan");
+  // F39-02: plan/ changed while sessions run and none of them loaded an agent.
+  const noAgent = live.length > 0 && ctx.historyOn && sessions.every((s) => s.activity.length === 0) && planAt > firstStart;
+  const project = { ...(await readProject(p.root, lastTaskId(p.root, ctx.home))), root: p.root, problems: list("error"), contradictions: list("contradiction") };
+  return { ...base, project, planAt, designAt: changedAt(p.root, "design"), noAgent };
+}
+
+/** /api/workspace: one card per registered project for the Overview (§1.4); plan, findings and check without git. */
+export function workspace(home: string) {
+  const now = Date.now();
+  const read = readRegistry(home);
+  const sessions = liveSessions(home, now);
+  const questions = pendingQuestions(home, now);
+  return ("projects" in read ? read.projects : []).map((p) => {
+    const base = { id: p.id, name: p.name, questions: questions.filter((q) => q.project === p.id).length, sessions: sessions.filter((s) => s.project === p.id).length };
+    if (folderMissing(p.root)) return { ...base, missing: true, planned: false, phase: null, findings: {}, problems: 0 };
+    const plan = readPlan(p.root, lastTaskId(p.root, home));
+    const findings: Record<string, number> = {};
+    for (const f of plan.findings) if (f.priority && !isClosedFinding(f.status ?? "")) findings[f.priority] = (findings[f.priority] ?? 0) + 1;
+    const problems = checkProject(p.root).filter((i) => i.kind === "error").length;
+    // F140-UXW-04: «no plan» and «between two phases» read differently on the card.
+    return { ...base, missing: false, planned: plan.phases.length > 0, phase: plan.openPhase ? { id: plan.openPhase.id, title: plan.openPhase.title } : null, findings, problems };
+  });
+}
+
+/** The answers given in the project (§1.5), from the history, each with its session; the most recent first. */
+export function projectAnswers(home: string, id: string, max = 100): (PastQuestion & { session: string })[] {
+  const history = projectHistory(id, home);
+  const answered: (PastQuestion & { session: string })[] = [];
+  for (const summary of history.sessions()) {
+    if (answered.length >= max) break;
+    if (summary.questions === 0) continue;
+    for (const q of history.session(summary.id)?.questions ?? []) if (q.answer) answered.push({ ...q, session: summary.id });
+  }
+  return answered.sort((a, b) => ((a.answeredAt ?? "") < (b.answeredAt ?? "") ? 1 : -1)).slice(0, max);
+}
+
+const json = (res: ServerResponse, value: unknown, status = 200) => send(res, status, JSON.stringify(value), "application/json; charset=utf-8");
+
+/**
+ * The GET routes of one project; false if the path is not one of them. The project must be in the registry; one whose
+ * folder is missing answers only from the history and Claude Code's files (§1.7), the rest with 409.
+ */
+export async function projectRoute(ctx: ApiContext, path: string, q: URLSearchParams, res: ServerResponse): Promise<boolean> {
+  const routes = ["/api/finding", "/api/decisions", "/api/plan", "/api/task", "/api/history", "/api/history/session", "/api/design", "/design/preview", "/api/usage", "/api/client"];
+  if (!routes.includes(path)) return false;
+  const p = resolveProject(ctx.home, q.get("project"));
+  if (!p) return send(res, 404, T.panel.unknownProject), true;
+  const history = projectHistory(p.id, ctx.home);
+  // F80-07: the calls for one backlog task, from the history; the id is only compared with the ones recorded.
+  if (path === "/api/task") {
+    const id = (q.get("id") ?? "").toUpperCase();
+    return /^F\d{1,4}-\d{1,4}$/.test(id) ? json(res, history.task(id)) : send(res, 404, T.panel.notFound), true;
+  }
+  // F82-04: the saved sessions, live ones included; one of them by id, compared with the files (PRIV-HIST-09).
+  if (path === "/api/history") return json(res, history.sessions()), true;
+  if (path === "/api/history/session") {
+    const session = history.session(q.get("id") ?? "");
+    return session ? json(res, session) : send(res, 404, T.panel.notFound), true;
+  }
+  // F24: token usage from the project's Claude Code files, also for a folder that is gone.
+  if (path === "/api/usage") return json(res, await usageReport(p.root)), true;
+  if (p.missing) return send(res, 409, T.panel.folderMissing), true;
+  // F78-01: source and id are only compared with the files and findings listed, never used as a path.
+  if (path === "/api/finding") {
+    const detail = await readAuditFinding(p.root, q.get("source") ?? "", q.get("id") ?? "");
+    return detail ? json(res, detail) : send(res, 404, T.panel.notFound), true;
+  }
+  // F81-02: the decision log, with the answers given in the project instead of this session's (§1.5).
+  if (path === "/api/decisions") return json(res, { ...readDecisions(p.root, lastTaskId(p.root, ctx.home)), answered: projectAnswers(ctx.home, p.id) }), true;
+  if (path === "/api/plan") return json(res, await readFullPlan(p.root)), true;
+  if (path === "/api/design") return json(res, listDesigns(p.root)), true;
+  // F108-02: a revision's HTML with its own sandbox headers; the ids are only compared with design.json.
+  if (path === "/design/preview") {
+    const html = readRevision(p.root, q.get("design") ?? "", q.get("screen") ?? "", Number(q.get("n")));
+    if (html === null) return send(res, 404, T.panel.notFound), true;
+    res.writeHead(200, { ...PREVIEW_HEADERS, "Content-Type": "text/html; charset=utf-8" });
+    res.end(html);
+    return true;
+  }
+  // F118-04: Stitch and the version of Claude Code's configuration for this folder; scopes only (SEC-CFG-06).
+  const servers = clientServers(ctx.home, p.root);
+  const latest = ctx.latest();
+  const found = aigentricaEntry(servers);
+  const upgrade = latest ? { latest, kind: ctx.kind, scope: found?.scope ?? null, writable: ctx.kind === "npx" && found?.pinned === true } : null;
+  return json(res, { stitch: stitchScope(servers), upgrade, notice: T.design.notice.question }), true;
+}
+
+/** F118-04: the configuration writes after the confirmation in the page, for the folder of a registered project. */
+export async function clientWrite(ctx: ApiContext, path: string, id: unknown, key: unknown): Promise<{ status: number; result?: ConfigResult; text?: string }> {
+  const p = typeof id === "string" ? resolveProject(ctx.home, id) : null;
+  if (!p) return { status: 404, text: T.panel.unknownProject };
+  if (p.missing) return { status: 409, text: T.panel.folderMissing };
+  const writer = ctx.writer(p.root);
+  const servers = clientServers(ctx.home, p.root);
+  let result: ConfigResult;
+  if (path === "/api/client/stitch") result = await writer.stitch(servers, key);
+  else {
+    const latest = ctx.latest();
+    result = latest && ctx.kind === "npx" ? await writer.upgrade(servers, latest) : { ok: false, reason: "no-update" };
+  }
+  const status = result.ok ? 200 : result.reason === "bad-key" ? 400 : result.reason === "busy" || result.reason === "exists" ? 409 : 422;
+  return { status, result };
+}
+
+/**
+ * «Add to the registry» (§1.7, §2.6): the folder of a live session not registered, after the confirmation in the page that
+ * shows its full path. The path comes from the session file, which is not trusted: it goes through the command's
+ * refusals (rootProblem) and must be the folder of that session's project key.
+ */
+export function registerSession(home: string, project: unknown, session: unknown): { status: number; text?: string; id?: string } {
+  const found = liveSessions(home).find((s) => s.project === project && s.session === session && s.root);
+  if (!found?.root) return { status: 404, text: T.panel.notLive };
+  const checked = rootProblem(found.root, home);
+  if ("problem" in checked) return { status: 422, text: T.projects.refused[checked.problem] };
+  // A file that names a folder other than its project's is not this session's folder: nothing is written.
+  if (projectKey(checked.real) !== found.project) return { status: 422, text: T.panel.notLive };
+  try {
+    const added = addProject(checked.real, undefined, home);
+    if ("problem" in added) return { status: 422, text: T.projects.refused[added.problem] };
+    return { status: 200, id: "added" in added ? added.added.id : added.exists.id };
+  } catch {
+    return { status: 500, text: T.panel.registryFailed };
+  }
+}
+

@@ -6,7 +6,7 @@ import { InspectorSheet } from "@/components/inspector";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
 import { AttentionSheet } from "@/components/sheets";
-import { AppSidebar, PreviousBanner, ProjectBar, SessionBanner, TopBar } from "@/components/shell";
+import { AppSidebar, ProjectBar, SessionBanner, TopBar, VersionBanner } from "@/components/shell";
 import { Toaster } from "@/components/toaster";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -27,8 +27,10 @@ import { Quality } from "@/views/quality";
 import { Roadmap } from "@/views/roadmap";
 import { System } from "@/views/system";
 import { Usage } from "@/views/usage";
+import { FolderMissing, Workspace } from "@/views/workspace";
 
 const VIEW: Record<Exclude<View, "prototypes">, () => React.JSX.Element> = {
+  workspace: () => <Workspace />,
   overview: Overview,
   activity: Activity,
   agents: Agents,
@@ -44,9 +46,13 @@ const VIEW: Record<Exclude<View, "prototypes">, () => React.JSX.Element> = {
   system: System,
 };
 
+/** Views of a project that read only the history and Claude Code's files, still open when its folder is gone (§1.7). */
+const WITHOUT_FOLDER: readonly View[] = ["activity", "usage", "quality", "system"];
+
 function Main({ view }: { view: Exclude<View, "prototypes"> }) {
-  const { route, state } = usePanelContext();
+  const { route, panel, project } = usePanelContext();
   const Current = VIEW[view];
+  const current = panel?.current;
   const first = useRef(true);
 
   // F46: the h1 of the new view takes the focus, except at the first load.
@@ -58,11 +64,22 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
     document.getElementById("view-title")?.focus();
   }, [route.view]);
 
-  // The open questions in the window title, also when the tab is in the background.
-  const waiting = state?.questions.length ?? 0;
+  // The open questions of every project in the window title, also when the tab is in the background; the project's
+  // name tells two tabs apart (§1.2).
+  const waiting = panel?.questions.length ?? 0;
+  const name = current?.name ?? "";
   useEffect(() => {
-    document.title = waiting ? `(${waiting}) ${t.title}` : `${t.views[route.view]} · ${t.title}`;
-  }, [waiting, route.view]);
+    const where = [t.views[route.view], name].filter(Boolean).join(" · ");
+    document.title = waiting ? `(${waiting}) ${where} · ${t.title}` : `${where} · ${t.title}`;
+  }, [waiting, route.view, name]);
+
+  // A missing folder says so (§1.7); an id not in the registry has already led to the Workspace (panel-context).
+  const body = current?.missing && !WITHOUT_FOLDER.includes(view) ? (
+    <FolderMissing name={current.name} />
+  ) : (
+    // A new project mounts the view again, so what a view read for the other project does not stay.
+    <Current key={project} />
+  );
 
   return (
     // min-w-0: a wide table scrolls inside its own box instead of widening the page (F66-UI-06).
@@ -71,8 +88,9 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
       {/* With the bottom Project bar (F118-05) the page ends above it. */}
       <main id="content" className="mx-auto w-full max-w-7xl px-4 py-6 min-[360px]:max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
         <SessionBanner />
-        <PreviousBanner />
-        <Current />
+        <VersionBanner />
+        {current?.missing && WITHOUT_FOLDER.includes(view) && <FolderMissing name={current.name} />}
+        {body}
       </main>
       <ProjectBar />
     </SidebarInset>
@@ -83,7 +101,7 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
 function Page() {
   const { route } = usePanelContext();
   const [last, setLast] = useState("#/");
-  if (route.view === "prototypes") return <Prototypes back={last} />;
+  if (route.view === "prototypes") return <Prototypes key={route.params.get("design") ?? ""} back={last} />;
   const here = href(route.view, route.sub, Object.fromEntries(route.params));
   if (here !== last) setLast(here);
   return (

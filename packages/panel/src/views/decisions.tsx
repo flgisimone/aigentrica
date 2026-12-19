@@ -1,6 +1,6 @@
 // Decisions (F81-02, F81-06): cowork_decisions_topics of Stitch adapted to the plan. The «Decisioni» table of
 // plan/README.md with the status as written, the proposals of the open phase still to decide and the answers given in
-// this session, with search and a state filter in the address. A superseded decision leads to the one that replaces it.
+// the project's sessions (F140-06, §1.5, from the history), with search and a state filter in the address. A superseded decision leads to the one that replaces it.
 // Read-only: no approval from here (F79).
 import { useEffect, useRef, useState } from "react";
 import { Empty, Failed, Filter, Inline, LoadingRows } from "@/components/common";
@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getJson } from "@/lib/api";
 import { t, time } from "@/lib/i18n";
-import { decisionRows, DECISION_STATES, filterDecisions, type DecisionLog, type DecisionRow, type DecisionState } from "@/lib/model";
+import { decisionRows, DECISION_STATES, filterDecisions, type AnsweredQuestion, type DecisionLog, type DecisionRow, type DecisionState } from "@/lib/model";
 import { href, navigate } from "@/lib/route";
 
 const TONE: Record<DecisionState, string> = {
@@ -24,14 +24,17 @@ const TONE: Record<DecisionState, string> = {
   other: "text-muted-foreground",
 };
 
-/** The log, read when the view opens and again when plan/ changes (`planAt` of the state). */
-function useDecisions(at: number | undefined) {
-  const [result, setResult] = useState<{ log: DecisionLog | null } | null>(null);
+/** The log with the project's answers (/api/decisions, F140-06). */
+type Log = DecisionLog & { answered: AnsweredQuestion[] };
+
+/** The log, read when the view opens and again when plan/ changes or a question of the project closes. */
+function useDecisions(at: string | undefined) {
+  const [result, setResult] = useState<{ log: Log | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (at === undefined) return;
     let live = true;
-    void getJson<DecisionLog>("/api/decisions").then((log) => live && setResult((before) => ({ log: log ?? before?.log ?? null })));
+    void getJson<Log>("/api/decisions").then((log) => live && setResult((before) => ({ log: log ?? before?.log ?? null })));
     return () => {
       live = false;
     };
@@ -61,7 +64,7 @@ function StatusCell({ row, rows, onFollow }: { row: DecisionRow; rows: readonly 
 
 export function Decisions() {
   const { state, route } = usePanelContext();
-  const { log, loading, failed, reload } = useDecisions(state?.planAt);
+  const { log, loading, failed, reload } = useDecisions(state ? `${state.planAt}:${state.questions.length}` : undefined);
   const param = (name: string) => route.params.get(name) ?? "";
   const filter = { q: param("q"), state: param("state") };
   const address = (patch: Partial<typeof filter>) => href("decisions", "", { ...filter, ...patch });
@@ -73,7 +76,7 @@ export function Decisions() {
     setQuery(filter.q);
   }
   const focus = useRef<string | null>(null);
-  const rows = log && state ? decisionRows(log, state.answered) : [];
+  const rows = log ? decisionRows(log, log.answered ?? []) : [];
   const shown = filterDecisions(rows, filter);
   const filtered = Boolean(filter.q || filter.state);
   const counts = Object.fromEntries(["", ...DECISION_STATES].map((s) => [s, filterDecisions(rows, { ...filter, state: s }).length]));

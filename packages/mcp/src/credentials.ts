@@ -91,7 +91,8 @@ export async function expiryOf(chain: Keychain | undefined = keychain()): Promis
  * The read token, for the GitHub reader only, at the moment of the call: undefined without a keychain or a valid token.
  * Whoever calls it never returns it, logs it or puts it in an error.
  */
-export async function token(chain: Keychain | undefined = keychain()): Promise<string | undefined> {
+// F143-07: no default keychain: with one, token(undefined) read the real keychain in a test and printed the token in its failure.
+export async function token(chain: Keychain | undefined): Promise<string | undefined> {
   const value = await chain?.read("github");
   return value && TOKEN.test(value) ? value : undefined;
 }

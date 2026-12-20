@@ -4,7 +4,9 @@
 //   registered, unreadable configuration or settings, a broken aigentrica.json, `check` errors or contradictions.
 //   Warnings (exit 0): what `init` writes by default but a project may leave out on purpose (reminder, Stop hook,
 //   permissions.ask), an older pinned version, a newer version on the registry, a configuration others can read.
-//   Its only network request is the existing version check (update.ts), off with --no-update-check or in the configuration.
+//   Its network requests: the version check (update.ts), off with --no-update-check or in the configuration, and since
+//   F143-03, only for a project registered with `projects github` and with a token saved, read-only calls to GitHub's
+//   API on its two repositories (githubChecks): visibility, the token's permissions, labels and open milestones.
 // - status summarises the project: version, language, panel and history, open phase, `check`, last saved sessions.
 //   It writes nothing (the history is read without pruning) and makes no request.
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -12,6 +14,8 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { checkProject, type Issue } from "./check.ts";
+import { daysLeft, EXPIRY_WARN_DAYS, expiryOf, keychain, token, verifyPermissions, type Permission } from "./credentials.ts";
+import { readSetup, Unavailable, type Sources } from "./github.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
 import { lastTaskId, projectKey, realRoot, savedSessions } from "./history.ts";
 import { openBrowser } from "./panel.ts";
@@ -186,6 +190,57 @@ export function diagnose(deps: DoctorDeps): Check[] {
   return out;
 }
 
+const PRIORITIES = ["prio:P0", "prio:P1", "prio:P2", "prio:P3"];
+
+/**
+ * F143-03: the GitHub setup of the project in `root`, if `projects github` registered it; none otherwise, and then no
+ * request. Read only: the token, its expiry and permissions, a private state repository, the `prio:`, `rep:` and `stato:`
+ * labels and the milestone of the phase open in plan/, each with its fix.
+ */
+export async function githubChecks(root: string, home: string, sources: Pick<Sources, "chain" | "get"> = {}): Promise<Check[]> {
+  const read = readRegistry(home);
+  const project = "projects" in read ? read.projects.find((p) => p.id === projectKey(root)) : undefined;
+  if (!project?.github) return [];
+  const { state, code } = project.github;
+  const g = T.doctor.github;
+  // AISA-09: a name with spaces or quotes would break the command once copied; the id always works.
+  const again = `aigentrica-mcp projects github ${/^[\w.-]+$/.test(project.name) ? project.name : project.id} --state ${state} --code ${code}`;
+  const chain = "chain" in sources ? sources.chain : keychain();
+  if (!chain) return [{ level: "warn", text: T.token.noKeychain }];
+  const secret = await token(chain);
+  if (!secret) return [{ level: "warn", text: g.noToken(state), fix: g.fixToken(again) }];
+  const out: Check[] = [];
+  const date = await expiryOf(chain);
+  const days = date ? daysLeft(date) : undefined;
+  if (days !== undefined && days < 0) return [{ level: "warn", text: g.expired(date!), fix: g.fixToken(again) }];
+  out.push(days !== undefined && days <= EXPIRY_WARN_DAYS ? { level: "warn", text: g.expiring(date!, days), fix: g.fixToken(again) } : { level: "ok", text: g.tokenOk(date) });
+
+  const get = sources.get; // undefined: the readers' own default
+  // A refusal is a permission to fix; no network or the rate limit leave the rest unchecked.
+  let setup: Awaited<ReturnType<typeof readSetup>> | undefined;
+  try {
+    setup = await readSetup(state, secret, get);
+  } catch (error) {
+    if (!(error instanceof Unavailable)) throw error;
+    if (error.reason !== "denied") return [...out, { level: "warn", text: g.unreachable }];
+  }
+  const permissions = await verifyPermissions(secret, { state, code }, get);
+  const missing = (Object.keys(permissions) as Permission[]).filter((k) => !permissions[k]);
+  if (missing.length > 0) out.push({ level: "warn", text: g.permissionsMissing(missing.map((k) => g.permission[k]).join(", ")), fix: g.fixPermissions(state, code) });
+  else out.push({ level: "ok", text: g.permissionsOk });
+  if (!setup) return out;
+  if (!setup.private) out.push({ level: "fail", text: g.public(state), fix: g.fixPublic(state) });
+  else out.push({ level: "ok", text: g.private(state) });
+  const labels = [...PRIORITIES.filter((l) => !setup.labels.includes(l)), ...["rep:", "stato:"].filter((prefix) => !setup.labels.some((l) => l.startsWith(prefix)))];
+  out.push(labels.length > 0 ? { level: "warn", text: g.labelsMissing(labels.join(", ")), fix: g.fixLabels(state) } : { level: "ok", text: g.labelsOk });
+  const open = readPlan(root).openPhase;
+  if (open) {
+    const has = setup.milestones.some((m) => /^(F\d{1,4})\b/.exec(m)?.[1] === open.id);
+    out.push(has ? { level: "ok", text: g.milestoneOk(open.id) } : { level: "warn", text: g.milestoneMissing(open.id), fix: g.fixMilestone(state, open.id) });
+  }
+  return out;
+}
+
 const MARK = { ok: "✓", warn: "!", fail: "✗" } as const;
 
 /** The report: one line per check, the fix indented below it, then the totals. */
@@ -227,6 +282,7 @@ export async function runDoctor(args: string[], home = homedir(), latest: (on: b
     panel: (await readLivePanel(home))?.port ?? null,
     otherPanel: otherPanel(home),
   });
+  checks.push(...(await githubChecks(root, home)));
   process.stdout.write(`${doctorText(checks)}\n`);
   return checks.some((c) => c.level === "fail") ? 1 : 0;
 }

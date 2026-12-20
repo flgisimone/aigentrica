@@ -243,6 +243,17 @@ export async function readGitHubState(root: string, repos: { state: string; code
   return { source: "github", phases, notice: null, run, problems, github: true };
 }
 
+/**
+ * F143-03: what `doctor` checks on the state repository, read only: whether it is private, the label names and the
+ * titles of the open milestones. Throws Unavailable, as readGitHubState.
+ */
+export async function readSetup(state: string, secret: string, get: typeof fetch = fetch): Promise<{ private: boolean; labels: string[]; milestones: string[] }> {
+  const call = client(secret, get);
+  const repository = obj(await call(state));
+  const [labels, milestones] = await Promise.all([pages(call, `${state}/labels?`), pages(call, `${state}/milestones?state=open`)]);
+  return { private: repository.private === true, labels: labels.map((l) => title(l.name)), milestones: milestones.map((m) => title(m.title)) };
+}
+
 export interface Sources {
   home?: string;
   /** undefined on purpose: no keychain. */

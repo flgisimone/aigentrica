@@ -11,6 +11,10 @@ const AGENT_NOT_FOUND = "Agente non trovato: usa list_agents per vedere gli id."
 const RESUME =
   "Ogni volta che proponi /clear dai anche, in un blocco da copiare, il messaggio da incollare dopo: fase, task_id e stato da cui ripartire (fatto, prossimo passo).";
 
+/** F143-04: il token di GitHub non passa mai dalla chat; nelle istruzioni del server e nel testo dei direttori. */
+export const TOKEN_RULE =
+  "Mai chiedere né accettare un token di GitHub in chat: dai all'utente il comando per il suo terminale, aigentrica-mcp token set github --expires <AAAA-MM-GG>; se ne incolla uno in chat, digli di revocarlo su GitHub.";
+
 /** Il formato di plan/ (F58-06): nel testo dei direttori e nella descrizione di check, non nelle istruzioni del server. */
 const PLAN_FORMAT =
   "Formato di plan/: README.md con la tabella «## Fasi» (Fase | File | Contenuto | Stato; id F0, F1…; stato da fare, in corso, sospesa o completata; «sospesa» per una fase aperta ma in attesa di qualcun altro; con più fasi in corso il pannello mostra quella del task_id) e un file NN-nome.md per fase con «**Obiettivo**:», «## Backlog» in tabella (# | Attività | Priorità; id FN-NN; facoltative le colonne Stato: da fare, in corso, bloccata, in revisione, fatta, annullata, Reparto: sigle o id di agenti, Dipende da: id di attività di qualsiasi fase) e «## Criteri di accettazione»; «## Fatto» elenca le attività come «- FN-NN:» con l'evidenza (commit, comando con esito, file in audit/<id>/evidenze/). Con GitHub configurato (projects github) le attività stanno nel repository privato dello stato: milestone «FN — …» = fase (chiusa = completata); issue «FN-NN — …» con quella milestone = attività; etichette prio: una sola fra P0–P3, rep: sigle o id di agenti, stato: solo sulle issue aperte (chiusa = fatta, chiusa come non pianificata = annullata); dipendenze dalla relazione «blocked by»; un'attività fatta chiude la descrizione con il link all'evidenza (commit o file in audit/<id>/evidenze/). plan/ tiene README.md (la fase «sospesa») e i file di fase con obiettivo e criteri, senza backlog.";
@@ -58,7 +62,7 @@ export const it = {
       "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
-      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check e pannello)." +
+      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello). " + TOKEN_RULE +
       (o.panel
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte. Quando un agente finisce il suo compito, manda il suo resoconto con report."
         : "") +
@@ -196,7 +200,7 @@ export const it = {
     lead: (code: string) =>
       `Sei il direttore del reparto: per il compito scegli gli specialisti che servono e l'ordine (list_agents con department ${code} li elenca). ` +
       "La sessione li carica con agent uno alla volta, ognuno dal passaggio di consegne del precedente, non dalla sua risposta intera; alla fine consolidi i risultati e li presenti all'utente, che li conferma. " +
-      `${RESUME} ` +
+      `${RESUME} ${TOKEN_RULE} ` +
       PLAN_FORMAT,
     reportsTo: (director: string, id: string) =>
       `Riporti a ${director}, il direttore del reparto: se in questa sessione non è ancora stato caricato, caricalo prima con agent (id ${id}). ` +
@@ -652,8 +656,16 @@ export const it = {
     historyCleared: (sessions: number) => `Cancellate la cronologia (${sessions} sessioni) e le domande del progetto.`,
     notFound: (target: string) => `Nessun progetto registrato con nome o id «${target}». Per vederli: aigentrica-mcp projects list`,
     badRepo: "--state e --code vogliono un repository GitHub come owner/repo. Non è stato cambiato nulla.",
-    githubSet: (name: string, state: string, code: string) =>
-      `${name}: stato letto da ${state}, controlli da ${code}. Il repository dello stato deve essere privato. Per verificare i permessi del token: aigentrica-mcp token set github --expires <AAAA-MM-GG>`,
+    githubSet: (name: string, state: string, code: string, link: string, expires: string, folder: string) =>
+      `${name}: stato letto da ${state}, controlli da ${code}.\nIl repository dello stato deve essere privato: lo verifica aigentrica-mcp doctor.\n\n` +
+      `Passi successivi:\n` +
+      `3. Crea il token a grana fine da questo link: nome, proprietario, scadenza a 90 giorni e permessi di sola lettura sono già scelti.\n   ${link}\n` +
+      `   In «Repository access» scegli «Only select repositories», seleziona ${state} e ${code}, poi «Generate token».\n` +
+      `4. Salva il token da questo terminale, non nella chat di Claude: mentre lo incolli non si vede.\n   aigentrica-mcp token set github --expires ${expires}\n` +
+      `   Se su GitHub hai cambiato la scadenza, scrivi quella data.\n` +
+      `5. Controlla la configurazione di questo progetto (doctor legge il progetto della cartella che gli dai, o di quella in cui sei):\n   aigentrica-mcp doctor ${folder}`,
+    otherOwner: (state: string, code: string) =>
+      `--state e --code devono avere lo stesso proprietario su GitHub (${state.split("/")[0]} e ${code.split("/")[0]}): un token a grana fine legge i repository di un solo proprietario. Non è stato cambiato nulla.`,
     githubRemoved: (name: string) => `${name}: repository GitHub tolti, lo stato si legge da plan/.`,
     ambiguous: (target: string) => `Più progetti si chiamano «${target}»: usa l'id che mostra aigentrica-mcp projects list.`,
     badName: (max: number) => `Il nome deve avere da 1 a ${max} caratteri, senza caratteri di controllo.`,
@@ -698,7 +710,7 @@ export const it = {
   github: {
     /** F141-06: the status of a phase computed from its milestone, in the words of plan/. */
     phaseStatus: { completed: "completata", inProgress: "in corso", todo: "da fare" },
-    noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Per aggiungerlo: aigentrica-mcp token set github --expires <AAAA-MM-GG>",
+    noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Nel tuo terminale, non nella chat: aigentrica-mcp token set github --expires <AAAA-MM-GG>, poi aigentrica-mcp doctor per controllare la configurazione.",
     problems: {
       milestoneNoId: (title: string) => `la milestone «${title}» non ha l'id della fase all'inizio del titolo (F1 — …): lasciata fuori dallo stato.`,
       duplicatePhase: (id: string) => `la fase ${id} ha già un'altra milestone: questa è lasciata fuori dallo stato.`,
@@ -760,6 +772,29 @@ export const it = {
     checkIssues: (errors: number, contradictions: number) => `check di plan/ e audit/: ${errors} ${errors === 1 ? "errore" : "errori"}, ${contradictions} ${contradictions === 1 ? "contraddizione" : "contraddizioni"}.`,
     summary: (fails: number, warns: number) =>
       fails + warns === 0 ? "Tutto a posto." : `${fails} ${fails === 1 ? "problema" : "problemi"}, ${warns} ${warns === 1 ? "avviso" : "avvisi"}.`,
+    /** F143-03: GitHub setup of a project registered with projects github. */
+    github: {
+      noToken: (state: string) => `GitHub: lo stato è su ${state}, ma non c'è il token: lo stato si legge da plan/.`,
+      expired: (date: string) => `GitHub: il token è scaduto il ${date}: lo stato si legge da plan/.`,
+      expiring: (date: string, days: number) => `GitHub: il token scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
+      fixToken: (command: string) => `${command} stampa i passi con il link per creare il token; poi aigentrica-mcp token set github --expires <AAAA-MM-GG> nel terminale, non nella chat`,
+      tokenOk: (date: string | undefined) => `GitHub: token presente${date ? `, scade il ${date}` : ""}.`,
+      unreachable: "GitHub non è raggiungibile o ha raggiunto il limite di chiamate: controlli di GitHub saltati.",
+      permission: { metadata: "Metadata", issues: "Issues", pulls: "Pull requests", actions: "Actions" },
+      permissionsMissing: (names: string) => `GitHub: al token mancano permessi di lettura: ${names}.`,
+      fixPermissions: (state: string, code: string) =>
+        `modifica il token su https://github.com/settings/personal-access-tokens: repository ${state} e ${code}, lettura di Metadata, Issues, Pull requests e Actions`,
+      permissionsOk: "GitHub: il token legge i due repository con i permessi che servono.",
+      public: (state: string) => `GitHub: il repository dello stato ${state} è pubblico, e AIgentrica non lo legge.`,
+      fixPublic: (state: string) => `rendilo privato su https://github.com/${state}/settings (Danger Zone › Change visibility)`,
+      private: (state: string) => `GitHub: il repository dello stato ${state} è privato.`,
+      labelsMissing: (labels: string) => `GitHub: mancano le etichette ${labels}.`,
+      fixLabels: (state: string) => `creale su https://github.com/${state}/labels (prio:P0–P3, rep: con le sigle dei reparti, stato: come in plan/)`,
+      labelsOk: "GitHub: etichette prio:, rep: e stato: presenti.",
+      milestoneMissing: (id: string) => `GitHub: la fase aperta ${id} non ha una milestone aperta «${id} — …».`,
+      fixMilestone: (state: string, id: string) => `creala su https://github.com/${state}/milestones/new con il titolo «${id} — <nome della fase>»`,
+      milestoneOk: (id: string) => `GitHub: la fase aperta ${id} ha la sua milestone.`,
+    },
   },
   status: {
     usage: "Uso: aigentrica-mcp status [cartella del progetto]",

@@ -13,7 +13,7 @@ const RESUME =
 
 /** F143-04: il token di GitHub non passa mai dalla chat; nelle istruzioni del server e nel testo dei direttori. */
 export const TOKEN_RULE =
-  "Mai chiedere né accettare un token di GitHub in chat: dai all'utente il comando per il suo terminale, aigentrica-mcp token set github --expires <AAAA-MM-GG>; se ne incolla uno in chat, digli di revocarlo su GitHub.";
+  "Mai chiedere né accettare un token di GitHub in chat: indica il pannello (Sistema › GitHub › «Salva token») o il comando nel suo terminale, aigentrica-mcp token set github --expires <AAAA-MM-GG>; se ne incolla uno in chat, digli di revocarlo su GitHub.";
 
 /** Il formato di plan/ (F58-06): nel testo dei direttori e nella descrizione di check, non nelle istruzioni del server. */
 const PLAN_FORMAT =
@@ -62,7 +62,7 @@ export const it = {
       "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
-      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello). " + TOKEN_RULE +
+      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello. " + TOKEN_RULE +
       (o.panel
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte. Quando un agente finisce il suo compito, manda il suo resoconto con report."
         : "") +
@@ -323,7 +323,7 @@ export const it = {
     reminderAdded: (file: string) => `Promemoria aggiunto in ${file}: Claude Code lo legge dalla prossima sessione.`,
     reminderPresent: "Il promemoria c'è già in .claude/settings.json: nessuna modifica.",
     reminderBadSettings: ".claude/settings.json non è un oggetto JSON con hooks e UserPromptSubmit nella forma di Claude Code: non l'ho toccato. Correggilo o aggiungi l'hook a mano (vedi «Promemoria» nel README di @aigentrica/mcp).",
-    confirmAdded: (count: number) => `.claude/settings.json: aggiunte ${count} regole di conferma in permissions.ask (push, merge, pubblicazione, deploy); il resto è invariato.`,
+    confirmAdded: (count: number) => `.claude/settings.json: aggiunte ${count} regole in permissions.ask (push, merge, pubblicazione, deploy) e permissions.deny (file di ~/.aigentrica e portachiavi); il resto è invariato.`,
     confirmPresent: "Le regole di conferma sono già in .claude/settings.json: nulla di cambiato.",
     confirmBadSettings: ".claude/settings.json non è un oggetto JSON con permissions.ask nella forma di Claude Code: non l'ho toccato e le regole di conferma non sono state aggiunte (vedi «Conferme» nel README di @aigentrica/mcp).",
     stopCheckAdded: ".claude/settings.json: aggiunto l'hook Stop che fa girare check alla fine di ogni risposta; il resto è invariato.",
@@ -687,30 +687,37 @@ export const it = {
 
   token: {
     usage:
-      "Uso: aigentrica-mcp token status | token set github --expires <AAAA-MM-GG> | token remove github\nIl token è un token GitHub a grana fine (github_pat_…), in sola lettura: Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice. --expires è la scadenza scelta su GitHub.",
+      "Uso: aigentrica-mcp token status | token set github|github.write --expires <AAAA-MM-GG> | token remove github|github.write\ngithub è un token GitHub a grana fine (github_pat_…), in sola lettura: Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice.\ngithub.write è un secondo token a grana fine, solo per le scritture che approvi nel pannello: solo il repository dello stato, Issues in lettura e scrittura (Metadata in lettura viene con esso), nient'altro. --expires è la scadenza scelta su GitHub.",
     badExpiry: (days: number) => `--expires vuole la scadenza del token come AAAA-MM-GG, da domani a ${days} giorni (i token di GitHub durano al massimo un anno). Non è stato salvato nulla.`,
     expires: (date: string, days: number) => (days < 0 ? `, scaduto il ${date}` : days === 0 ? `, scade oggi (${date})` : `, scade il ${date} (fra ${days} ${days === 1 ? "giorno" : "giorni"})`),
-    renew: "  Crea un nuovo token a grana fine con gli stessi permessi di lettura e salvalo di nuovo con: aigentrica-mcp token set github --expires <AAAA-MM-GG>",
+    renew: (tool: string) => `  Crea un nuovo token a grana fine con gli stessi permessi e salvalo di nuovo con: aigentrica-mcp token set ${tool} --expires <AAAA-MM-GG>`,
     prompt: "Token di GitHub (non si vede mentre scrivi): ",
+    promptWrite: "Token di scrittura di GitHub (non si vede mentre scrivi): ",
     invalid: "Non è un token GitHub a grana fine (comincia con github_pat_; i token classici e quello di gh sono rifiutati perché aprono tutti i repository). Non è stato salvato nulla.",
     saved: "Token di GitHub salvato nel portachiavi del sistema. Lo legge solo il lettore GitHub di AIgentrica, al momento della chiamata: il modello, la cronologia e il pannello non lo vedono mai.",
+    savedWrite:
+      "Token di scrittura di GitHub salvato nel portachiavi del sistema, senza app autorizzate a leggerlo. Lo legge solo il pannello, dopo che approvi una scrittura nella sua pagina: allora macOS ti chiede la password del portachiavi. Inseriscila e scegli Consenti, mai Sempre (permetterebbe a qualunque programma di leggerlo senza chiedere). Una richiesta del portachiavi che non segue un tuo clic nel pannello: Rifiuta.",
+    noSecondGesture: "Su questo sistema il portachiavi non chiede nulla prima di ogni lettura: qualunque programma che avvii può leggere il token di scrittura. Tieni breve la sua scadenza e toglilo quando non serve (token remove github.write).",
     failed: "Il salvataggio nel portachiavi del sistema non è riuscito. Non è stato salvato nulla.",
     noKeychain: "Qui non c'è un portachiavi del sistema utilizzabile (Windows, o Linux senza secret-tool): AIgentrica legge lo stato del progetto da plan/.",
     notStored: "Nessun token di GitHub nel portachiavi del sistema.",
+    removeFailed: "Il portachiavi del sistema non ha tolto il token: è ancora lì. Riprova, o toglilo dall'app del portachiavi.",
     removed:
       "Token di GitHub tolto dal portachiavi del sistema.\nSe può essere trapelato, revocalo anche su GitHub (https://github.com/settings/personal-access-tokens), creane uno nuovo e controlla il registro di sicurezza.",
     present: "presente (portachiavi del sistema)",
     absent: "assente",
     verifying: (state: string, code: string) => `Permessi su ${state} (stato) e ${code} (codice):`,
+    verifyingWrite: (state: string) => `Permessi su ${state} (stato; la scrittura la verifica la prima scrittura che approvi):`,
     permission: (name: string, ok: boolean) => `  ${name}: ${ok ? "sì" : "NO"}`,
     missing: "Al token manca un permesso: resta salvato, e finché non lo ha lo stato si legge da plan/. Modifica il token su GitHub (https://github.com/settings/personal-access-tokens) e ripeti token set.",
+    missingWrite: "Al token di scrittura manca un permesso sul repository dello stato: il pannello non può scrivere con esso. Modifica il token su GitHub (https://github.com/settings/personal-access-tokens): Issues in lettura e scrittura, poi ripeti token set github.write.",
     noRepos: "Nessun progetto ha ancora repository GitHub, quindi i permessi non sono stati verificati: aigentrica-mcp projects github <nome o id> --state <owner/repo> --code <owner/repo>",
   },
 
   github: {
     /** F141-06: the status of a phase computed from its milestone, in the words of plan/. */
     phaseStatus: { completed: "completata", inProgress: "in corso", todo: "da fare" },
-    noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Nel tuo terminale, non nella chat: aigentrica-mcp token set github --expires <AAAA-MM-GG>, poi aigentrica-mcp doctor per controllare la configurazione.",
+    noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Salvalo nel pannello, Sistema › GitHub › «Salva token», che controlla anche la configurazione, o nel tuo terminale, non nella chat: aigentrica-mcp token set github --expires <AAAA-MM-GG>, poi aigentrica-mcp doctor.",
     problems: {
       milestoneNoId: (title: string) => `la milestone «${title}» non ha l'id della fase all'inizio del titolo (F1 — …): lasciata fuori dallo stato.`,
       duplicatePhase: (id: string) => `la fase ${id} ha già un'altra milestone: questa è lasciata fuori dallo stato.`,
@@ -727,6 +734,60 @@ export const it = {
       rate: "Raggiunto il limite di chiamate di GitHub: stato letto da plan/ finché non si azzera.",
       denied: "GitHub ha rifiutato la lettura (token scaduto o senza un permesso: aigentrica-mcp token status): stato letto da plan/.",
       network: "GitHub non è raggiungibile: stato letto da plan/.",
+    },
+  },
+
+  /** F142-04: the approved writes on GitHub (writes.ts); the page shows `line` and `notice` before the approval. */
+  writes: {
+    badOperation: "Operazione non riconosciuta: il pannello scrive solo le operazioni dell'elenco chiuso, con i loro soli argomenti. Non è stato scritto nulla.",
+    notConfigured: "Il progetto non ha repository GitHub nel registro: collegali nel pannello, Sistema › GitHub › «Collega i repository», o con aigentrica-mcp projects github. Non è stato scritto nulla.",
+    noWriteToken: "Manca il token di scrittura di GitHub: salvalo nel pannello, Sistema › GitHub › «Salva token», o nel tuo terminale, non nella chat, con aigentrica-mcp token set github.write --expires <AAAA-MM-GG>. Non è stato scritto nulla.",
+    writeExpired: (date: string) => `Il token di scrittura di GitHub è scaduto (${date}): creane uno nuovo e salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github.write --expires <AAAA-MM-GG>. Non è stato scritto nulla.`,
+    badApproval: "Questa approvazione non vale più (già usata, scaduta dopo 10 minuti o diversa da quella mostrata): prepara di nuovo l'operazione. Non è stato scritto nulla.",
+    registryChanged: "Il repository dello stato nel registro è cambiato dopo l'approvazione: prepara di nuovo l'operazione e controlla owner e repository. Non è stato scritto nulla.",
+    keychainRefused: "Il portachiavi non ha dato il token di scrittura (richiesta rifiutata, o nessuna risposta entro 2 minuti). Non è stato scritto nulla; l'approvazione è consumata.",
+    keychainAsks: "Dopo l'approvazione macOS ti chiederà la password del portachiavi per il token di scrittura: inseriscila e scegli Consenti, mai Sempre. Una richiesta del portachiavi che non segue un tuo clic nel pannello: Rifiuta.",
+    keychainSilent: "Su questo sistema il portachiavi non chiede conferma prima di leggere il token di scrittura: l'approvazione in questa pagina è l'unico controllo.",
+    refused: {
+      notInPlan: (id: string) => `${id} non è nel backlog di plan/.`,
+      onGitHub: (id: string) => `${id} ha già una issue su GitHub.`,
+      notOnGitHub: (id: string) => `${id} non ha una issue su GitHub.`,
+      closed: (id: string) => `La issue di ${id} è già chiusa.`,
+      noMilestone: (phase: string) => `Manca la milestone della fase ${phase}: creala prima (operazione «Crea la milestone»).`,
+      priority: (id: string, value: string) => `${id} deve avere una priorità da P0 a P3${value ? ` (ha: ${value})` : ""}.`,
+      department: (id: string, value: string) => `${id}: ${value} non è un agente del catalogo.`,
+      closedRow: (id: string) => `${id} è già fatta o annullata in plan/: aprila e chiudila con le operazioni di chiusura.`,
+      title: (id: string) => `Il titolo di ${id} ha caratteri di controllo o supera 256 caratteri.`,
+      sameState: (id: string, label: string) => `${id} è già in ${label}.`,
+      evidence: "L'evidenza deve essere il link a un commit o a un file di audit/<id>/evidenze/ su github.com.",
+      hasMilestone: (id: string) => `La issue di ${id} ha già una milestone: le attività non si spostano fra fasi.`,
+      noLabels: "Le etichette prio:, rep: e stato: ci sono già.",
+      phaseNotInPlan: (phase: string) => `La fase ${phase} non è in plan/README.md.`,
+      milestoneExists: (phase: string) => `La fase ${phase} ha già una milestone.`,
+      noBacklog: (phase: string) => `La fase ${phase} non ha righe di backlog in plan/.`,
+      tooMany: (phase: string, max: number) => `Il backlog di ${phase} ha più di ${max} righe: portale in più volte.`,
+      otherPhase: (id: string, phase: string) => `${id} è nel backlog di ${phase}, ma il suo id è di un'altra fase.`,
+      allPresent: (phase: string) => `Tutte le attività di ${phase} sono già su GitHub.`,
+      milestoneClosed: (phase: string) => `La milestone di ${phase} è già chiusa.`,
+      openIssues: (phase: string, ids: string) => `La fase ${phase} ha ancora issue aperte: ${ids}.`,
+      noFinding: (id: string) => `Il rilievo ${id} non è in audit/.`,
+      noOrigin: "La cartella del progetto non ha un remote origin su GitHub: il link al rilievo non si può scrivere.",
+    },
+    line: {
+      open: (title: string, phase: string, labels: string) => `Apre la issue «${title}» nella milestone ${phase}, etichette ${labels}`,
+      state: (title: string, from: string, to: string) => `«${title}»: ${from ? `toglie ${from}, ` : ""}mette ${to}`,
+      done: (title: string, link: string, labels: string) => `Chiude «${title}» come completata, aggiunge in fondo alla descrizione ${link}${labels ? `, toglie ${labels}` : ""}`,
+      cancelled: (title: string, labels: string) => `Chiude «${title}» come annullata${labels ? `, toglie ${labels}` : ""}`,
+      milestone: (title: string, phase: string) => `Mette «${title}» nella milestone ${phase}`,
+      labels: (names: string) => `Crea le etichette ${names}`,
+      newMilestone: (title: string) => `Crea la milestone «${title}»`,
+      closeMilestone: (phase: string) => `Chiude la milestone ${phase}`,
+      dependency: (id: string, dep: string) => `${id} bloccata da ${dep}`,
+      present: (id: string) => `${id}: già su GitHub, saltata`,
+      depMissing: (id: string, dep: string) => `${id} bloccata da ${dep}: ${dep} non è su GitHub, dipendenza saltata`,
+      closed: (id: string) => `${id}: già fatta o annullata in plan/, non portata`,
+      depClosed: (id: string, dep: string) => `${id} bloccata da ${dep}: ${dep} è già fatta o annullata, dipendenza tolta`,
+      finding: (title: string, labels: string, link: string) => `Apre la issue «${title}», etichette ${labels}, descrizione ${link}`,
     },
   },
 
@@ -777,8 +838,12 @@ export const it = {
       noToken: (state: string) => `GitHub: lo stato è su ${state}, ma non c'è il token: lo stato si legge da plan/.`,
       expired: (date: string) => `GitHub: il token è scaduto il ${date}: lo stato si legge da plan/.`,
       expiring: (date: string, days: number) => `GitHub: il token scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
-      fixToken: (command: string) => `${command} stampa i passi con il link per creare il token; poi aigentrica-mcp token set github --expires <AAAA-MM-GG> nel terminale, non nella chat`,
+      fixToken: (command: string) => `${command} stampa i passi con il link per creare il token; poi salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github --expires <AAAA-MM-GG> nel terminale, non nella chat`,
       tokenOk: (date: string | undefined) => `GitHub: token presente${date ? `, scade il ${date}` : ""}.`,
+      writeOk: (date: string | undefined) => `GitHub: token di scrittura presente${date ? `, scade il ${date}` : ""}.`,
+      writeExpired: (date: string) => `GitHub: il token di scrittura è scaduto il ${date}: il pannello non può scrivere.`,
+      writeExpiring: (date: string, days: number) => `GitHub: il token di scrittura scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
+      fixWrite: "crea un nuovo token a grana fine (solo il repository dello stato, Issues in lettura e scrittura), poi salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github.write --expires <AAAA-MM-GG> nel terminale, non nella chat",
       unreachable: "GitHub non è raggiungibile o ha raggiunto il limite di chiamate: controlli di GitHub saltati.",
       permission: { metadata: "Metadata", issues: "Issues", pulls: "Pull requests", actions: "Actions" },
       permissionsMissing: (names: string) => `GitHub: al token mancano permessi di lettura: ${names}.`,

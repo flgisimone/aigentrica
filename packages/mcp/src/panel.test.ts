@@ -15,6 +15,7 @@ import { pendingQuestions, writeAnswer } from "./questions.ts";
 import { startSession } from "./sessions.ts";
 import { VERSION } from "./prompt.ts";
 import { T } from "./texts/index.ts";
+import { stopPanel } from "./panel-process.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-")));
 const repo = realpathSync(join(import.meta.dirname, "..", "..", ".."));
@@ -64,20 +65,6 @@ async function answerFile(home: string, choice: string, note = ""): Promise<stri
   // The server removes the question once it has read the answer: the next call waits for the next question.
   for (let i = 0; i < 200 && pendingQuestions(home).some((p) => p.qid === q.qid); i++) await new Promise((resolve) => setTimeout(resolve, 50));
   return q.question;
-}
-
-/**
- * F140-05: a server with the panel starts the single panel in its HOME; the test stops it by the pid in panel.json
- * (waiting for it to be written) instead of leaving it on the panel's port until the idle time.
- */
-async function stopSinglePanel(home: string): Promise<void> {
-  const path = join(home, ".aigentrica", "panel.json");
-  for (let i = 0; i < 50 && !existsSync(path); i++) await new Promise((resolve) => setTimeout(resolve, 100));
-  try {
-    process.kill((JSON.parse(readFileSync(path, "utf8")) as { pid: number }).pid, "SIGTERM");
-  } catch {
-    // Not started (or already closed): nothing to stop.
-  }
 }
 
 const question = {
@@ -265,7 +252,7 @@ test("with --panel: open_panel on the single panel, ask_user answered through th
     assert.equal(savedSessions(repo, home)[0]!.questions, 1);
   } finally {
     await client.close();
-    await stopSinglePanel(home);
+    await stopPanel(home);
     rmSync(home, { recursive: true, force: true });
   }
 });
@@ -323,7 +310,7 @@ test("F108-04: the design tool with a real client: the server asks through the f
     assert.equal(file().screens.home.device, "mobile");
   } finally {
     await client.close();
-    await stopSinglePanel(dir);
+    await stopPanel(dir);
     rmSync(dir, { recursive: true, force: true });
   }
 });

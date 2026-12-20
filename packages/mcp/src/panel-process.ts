@@ -19,13 +19,14 @@ import { readResults } from "./eval.ts";
 import { canUseHistory } from "./history.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
-import { clientWrite, directory, panelState, projectRoute, registerSession, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { clientWrite, directory, panelState, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
+import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
 
 /**
  * The fixed port and the 9 tried after it if it is taken: the last ten of the range 20000-29999 the per-project panels
@@ -93,6 +94,22 @@ export function otherPanel(home = homedir()): string | null {
   const reads = (have: number[], need: readonly number[]) => need.every((v) => have.includes(v));
   if (info && reads(info.contracts.session, SESSION_VERSIONS) && reads(info.contracts.question, QUESTION_VERSIONS)) return null;
   return info || raw.version !== 1 ? raw.packageVersion : null;
+}
+
+/**
+ * For the tests (issue 35): stops the panel a server started in a temporary `home`, waiting up to `wait` ms for its
+ * panel.json (a test can end before the panel is up). Left running, those panels hold the ports PANEL_PORT… and the
+ * last test of the suite to start one finds none free.
+ */
+export async function stopPanel(home: string, wait = START_WAIT_MS): Promise<void> {
+  let info = readPanelJson(home);
+  for (const end = Date.now() + wait; !info && Date.now() < end; info = readPanelJson(home)) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (!info) return;
+  try {
+    process.kill(info.pid, "SIGTERM");
+  } catch {
+    // Already closed.
+  }
 }
 
 /** panel.json if it passes every check and its panel answers (pid alive, port open), else null. */
@@ -177,6 +194,8 @@ export interface ServeOptions {
   /** By default config.json's history and updateCheck, as the servers read them. */
   historyOn?: boolean;
   updateCheck?: boolean;
+  /** F142-04: the tests give a fake keychain and GitHub; by default the system's. */
+  writes?: Pick<WriteContext, "chain" | "get">;
 }
 
 /** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
@@ -218,6 +237,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       return writer;
     },
   };
+  const writeCtx: WriteContext = { home, resolve: (id) => resolveProject(home, id), ...options.writes };
   const viewers = new Set<ServerResponse>();
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
   const server = createServer((req, res) => {
@@ -248,13 +268,23 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       // F60-07: the saved results of the eval tool, from ~/.aigentrica/eval/.
       if (url.pathname === "/api/eval") return json(readResults());
       if (url.pathname === "/api/events") return events(req, res);
+      // F142-08: presence and expiry of the tokens, never a secret.
+      if (url.pathname === "/api/github/token") return json(await tokenStatus(writeCtx, url.searchParams.get("project")));
+      // F142-09 L5: doctor's GitHub checks, read only.
+      if (url.pathname === "/api/github/check") {
+        const { status, result } = await githubCheck(writeCtx, url.searchParams.get("project"));
+        return json(result, status);
+      }
       if (await projectRoute(ctx, url.pathname, url.searchParams, res)) return;
     }
     if (req.method !== "POST") return page(req, res, url.pathname);
     // The writes: fixed Origin and JSON (SEC-CFG-01).
     if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
     if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-    let body: { project?: unknown; session?: unknown; id?: unknown; key?: unknown };
+    let body: {
+      project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
+      tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
+    };
     try {
       body = JSON.parse(await readBody(req));
     } catch {
@@ -264,6 +294,21 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") {
       const { status, result, text } = await clientWrite(ctx, url.pathname, body?.project, body?.key);
       return result ? json(result, status) : send(res, status, text);
+    }
+    // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
+    // macOS's keychain dialog at approve (T1, T3). Answer files are never read here (T2).
+    if (url.pathname === "/api/github/prepare" || url.pathname === "/api/github/approve") {
+      const { status, result, text } = url.pathname.endsWith("/prepare")
+        ? await prepare(writeCtx, body?.project, body?.operation)
+        : await approve(writeCtx, body?.project, body?.approval, body?.fingerprint);
+      return result ? json(result, status) : send(res, status, text ?? T.panel.error);
+    }
+    // F142-08 «Save token»: the token only in this body, saved as `token set` does, never sent back (R1, R2).
+    // F142-09: «Link» and «Unlink» (as projects github), «Remove» a token (as token remove).
+    const setup = { "/api/github/token": tokenSave, "/api/github/link": githubLink, "/api/github/token/remove": tokenRemove }[url.pathname];
+    if (setup) {
+      const { status, result } = await setup(writeCtx, body ?? {});
+      return json(result, status);
     }
     // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.
     if (url.pathname === "/api/projects/add") {

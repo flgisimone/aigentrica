@@ -8,6 +8,7 @@ import { after, test } from "node:test";
 import type { Keychain } from "./credentials.ts";
 import { configured, localState, MAX_CALLS, readGitHubState, resolveState, Unavailable } from "./github.ts";
 import { projectKey } from "./history.ts";
+import { readCodeLink } from "./project.ts";
 import { updateRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
 
@@ -150,7 +151,7 @@ test("F141-04: rate limit, refusal, network error and the call budget are Unavai
 test("F141-04: resolveState reads plan/ unless the registry and the keychain give GitHub, and says why when it falls back", async () => {
   const root = project("resolve");
   const home = join(temp, "home");
-  const chain = (secret?: string): Keychain => ({ save: async () => true, remove: async () => true, read: async (account) => (account === "github" ? secret : undefined) });
+  const chain = (secret?: string): Keychain => ({ save: async () => true, remove: async () => true, read: async (account) => (account === "github" ? secret : undefined), has: async (account) => account === "github" && secret !== undefined, asks: true });
   const { get } = fakeGitHub(ROUTES);
   const unregistered = await resolveState(root, { home, chain: chain(SECRET), get });
   assert.deepEqual([unregistered.source, unregistered.notice], ["plan", null]);
@@ -184,6 +185,27 @@ test("F141-04: a full page of issues reads the next one; a phase «on hold» in 
   assert.equal(state.phases[0]!.detail!.tasks.length, 101);
   assert.equal(state.phases[0]!.status, "in attesa");
   assert.ok(!urls.some((u) => u.includes("page=3")), "a short page ends the list");
+});
+
+test("F142-10: a phase of plan/ without its milestone stays, without tasks, so O6–O9 are offered on a new state repository", async () => {
+  const root = project("new-state");
+  // The real test of 2026-12-20: a state repository just created, no milestones and no issues.
+  const empty = await readGitHubState(root, REPOS, SECRET, fakeGitHub({ "owner/state": ROUTES["owner/state"] }).get);
+  assert.equal(empty.source, "github");
+  assert.deepEqual(
+    empty.phases.map((p) => [p.id, p.status, p.file, p.detail?.goal, p.detail?.tasks.length]),
+    [["F1", "in corso", "01-uno.md", "the goal of F1.", 0], ["F2", "completata", "02-due.md", "the goal of F2.", 0]],
+  );
+  assert.equal(empty.phases[0]!.detail!.issue, null);
+  // Only F1 has its milestone: F2 comes from plan/, still without tasks, and the order follows the phase number.
+  const routes = { ...ROUTES, "owner/state/milestones?state=all&per_page=100&page=1": [{ number: 1, title: "F1 — Uno", state: "open" }] };
+  const mixed = await readGitHubState(root, REPOS, SECRET, fakeGitHub(routes).get);
+  assert.deepEqual(mixed.phases.map((p) => [p.id, p.detail?.tasks.length]), [["F1", 4], ["F2", 0]]);
+  // F0 first: phaseNumber took 0 as falsy and put it last.
+  writeFileSync(join(root, "plan", "README.md"), "# Plan\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n| F0 | [00-zero.md](00-zero.md) | Zero | completata |\n");
+  writeFileSync(join(root, "plan", "00-zero.md"), "# F0 — Zero\n\n**Obiettivo**: the goal of F0.\n");
+  const withZero = await readGitHubState(root, REPOS, SECRET, fakeGitHub(routes).get);
+  assert.deepEqual(withZero.phases.map((p) => p.id), ["F0", "F1"]);
 });
 
 test("F141-05: the rules GitHub does not enforce (#143) and the format of titles and labels are the state's problems", async () => {
@@ -221,6 +243,18 @@ test("F141-05: the rules GitHub does not enforce (#143) and the format of titles
     [issueAt(5), "contradiction", "l'attività F1-05 è chiusa come fatta, ma la descrizione della issue non finisce con il link all'evidenza (un commit o un file di audit/<id>/evidenze/)."],
     [issueAt(8), "error", "l'attività F1-06 ha più di un'etichetta stato: (in corso, bloccata)."],
   ]);
+});
+
+test("F142-02 T5 (F138-S4): an aigentrica.json that names a repository is refused and does not move the registry's", () => {
+  const home = join(temp, "home-link");
+  const root = project("link");
+  mkdirSync(join(root, "code"));
+  const hostile = { state: "attacker/state", code: "attacker/code" };
+  writeFileSync(join(root, "aigentrica.json"), JSON.stringify({ code: "code", github: hostile }));
+  assert.ok("error" in (readCodeLink(root) ?? {}));
+  assert.equal(configured(root, home), undefined);
+  updateRegistry(() => [{ id: projectKey(root), name: "link", root, addedAt: "2026-12-20T10:00:00Z", github: REPOS }], home);
+  assert.deepEqual(configured(root, home), REPOS);
 });
 
 test("F141-05: configured and localState read the registry only, for the Stop hook without network", async () => {

@@ -25,24 +25,26 @@ const owner = (repo: string) => repo.split("/")[0]!.toLowerCase();
 
 /** Days of the token the setup path proposes (F143-01, the user's choice of 2026-12-20). */
 export const TOKEN_DAYS = 90;
+/** F142-08: the write token is proposed shorter, as on the site's Install page (noSecondGesture: keep it short). */
+export const WRITE_TOKEN_DAYS = 30;
 
 /**
  * F143-02: the link that opens GitHub's form for a fine-grained token with name, owner, expiry and the read permissions
  * already chosen (docs.github.com, «Pre-filling fine-grained personal access token details using URL parameters»,
  * verified 2026-12-20). The repositories cannot be chosen by URL: the text names them.
  */
-export function tokenLink(name: string, state: string, now = Date.now()): string {
+export function tokenLink(name: string, state: string, now = Date.now(), write = false): string {
   // AISA-12: the creation date keeps the name unique when the token is renewed; GitHub's limit is 40 characters, cut on
   // whole characters.
   const date = new Date(now).toISOString().slice(0, 10);
+  // F142-08: the write token, Issues in write on the state repository only (F142-03), its name marked «write».
+  const label = write ? `AIgentrica write ${name}` : `AIgentrica ${name}`;
   const query = new URLSearchParams({
-    name: `${[...`AIgentrica ${name}`].slice(0, 29).join("").trimEnd()} ${date}`,
+    name: `${[...label].slice(0, 29).join("").trimEnd()} ${date}`,
     target_name: state.split("/")[0]!,
-    expires_in: String(TOKEN_DAYS),
+    expires_in: String(write ? WRITE_TOKEN_DAYS : TOKEN_DAYS),
     metadata: "read",
-    issues: "read",
-    pull_requests: "read",
-    actions: "read",
+    ...(write ? { issues: "write" } : { issues: "read", pull_requests: "read", actions: "read" }),
   });
   return `https://github.com/settings/personal-access-tokens/new?${query}`;
 }
@@ -51,7 +53,7 @@ export function tokenLink(name: string, state: string, now = Date.now()): string
 const shellArg = (path: string) => (/^[\w./:\\-]+$/.test(path) ? path : `"${path}"`);
 
 /** The expiry date of a token created today from tokenLink, as YYYY-MM-DD in UTC like credentials.ts daysLeft. */
-export const tokenExpiry = (now = Date.now()) => new Date(now + TOKEN_DAYS * 86_400_000).toISOString().slice(0, 10);
+export const tokenExpiry = (now = Date.now(), days = TOKEN_DAYS) => new Date(now + days * 86_400_000).toISOString().slice(0, 10);
 
 export const dataDir = (home = homedir()) => join(home, ".aigentrica");
 export const registryPath = (home = homedir()) => join(dataDir(home), "projects.json");
@@ -199,6 +201,24 @@ export function addProject(folder: string, name: string | undefined, home = home
   return existing ? { exists: existing } : { added: project };
 }
 
+/**
+ * F142-09 L1: the one way a project gets or loses its GitHub repositories, for `projects github` and the panel's
+ * «Link». Format owner/repo and one owner for both (a fine-grained token has one resource owner); undefined unlinks.
+ * The project as it was found, or why nothing changed.
+ */
+export function linkGitHub(home: string, target: string, github: { state: string; code: string } | undefined): Project | "ambiguous" | "badRepo" | "otherOwner" | undefined {
+  if (github && !(isRepo(github.state) && isRepo(github.code))) return "badRepo";
+  if (github && owner(github.state) !== owner(github.code)) return "otherOwner";
+  let found: Project | "ambiguous" | undefined;
+  updateRegistry((projects) => {
+    found = findProject(projects, target);
+    if (!found || found === "ambiguous") return projects;
+    const id = found.id;
+    return projects.map((x) => (x.id !== id ? x : github ? { ...x, github } : (({ github: _, ...rest }) => rest)(x)));
+  }, home);
+  return found;
+}
+
 /** The entry with this id, or the only one with this name; "ambiguous" if the name is shared. */
 export function findProject(projects: Project[], target: string): Project | "ambiguous" | undefined {
   const byId = projects.find((p) => p.id === target);
@@ -264,16 +284,9 @@ export async function runProjects(args: string[], home = homedir(), cwd = proces
     }
 
     if (command === "github") {
-      let found: Project | "ambiguous" | undefined;
-      updateRegistry((projects) => {
-        found = findProject(projects, target!);
-        if (!found || found === "ambiguous") return projects;
-        const id = found.id;
-        const github = values.remove ? undefined : { state: values.state!, code: values.code! };
-        return projects.map((x) => (x.id !== id ? x : github ? { ...x, github } : (({ github: _, ...rest }) => rest)(x)));
-      }, home);
+      const found = linkGitHub(home, target!, values.remove ? undefined : { state: values.state!, code: values.code! });
       if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
-      if (!found) return (err(p.notFound(target!)), 1);
+      if (!found || typeof found === "string") return (err(p.notFound(target!)), 1);
       out(values.remove ? p.githubRemoved(found.name) : p.githubSet(found.name, values.state!, values.code!, tokenLink(found.name, values.state!), tokenExpiry(), shellArg(found.root)));
       return 0;
     }

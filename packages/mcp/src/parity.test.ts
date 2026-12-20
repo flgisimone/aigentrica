@@ -31,7 +31,7 @@ after(() => {
 const SECRET = "github_pat_parity" + "x".repeat(40);
 const REPOS = { state: "owner/state", code: "owner/code" };
 const COMMIT = "a1b2c3d";
-const chain: Keychain = { save: async () => true, remove: async () => true, read: async (account) => (account === "github" ? SECRET : undefined) };
+const chain: Keychain = { save: async () => true, remove: async () => true, read: async (account) => (account === "github" ? SECRET : undefined), has: async (account) => account === "github", asks: true };
 
 // ---- The project, written once ----------------------------------------------------------------------------------------
 

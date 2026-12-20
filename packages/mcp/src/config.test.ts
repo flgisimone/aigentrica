@@ -9,11 +9,13 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { configForm, configPath, DEFAULTS, migrateLegacyConfig, parseConfig, parseConfigForm, readConfig, writeConfig } from "./config.ts";
+import { stopPanel } from "./panel-process.ts";
 
 const root = mkdtempSync(join(tmpdir(), "aigentrica-config-"));
 const clients: Client[] = [];
 after(async () => {
   for (const c of clients) await c.close();
+  await Promise.all(Array.from({ length: homes }, (_, i) => stopPanel(join(root, `home-${i + 1}`)))); // issue 35: the ports go back to the suite
   rmSync(root, { recursive: true, force: true });
 });
 

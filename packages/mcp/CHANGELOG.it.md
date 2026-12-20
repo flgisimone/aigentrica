@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.11.0 — 2026-12-20
+
+### Nuovo
+- Scritture approvate su GitHub dal pannello: un elenco chiuso di operazioni sul repository dello stato (aprire la issue di un'attività o di un rilievo, cambiare lo stato, chiudere come fatta con il link dell'evidenza o come annullata, mettere nella milestone della fase, creare le etichette mancanti, creare o chiudere la milestone di una fase, portare il backlog di una fase con le dipendenze «bloccata da»). Ognuna validata prima, mostrata parola per parola con il repository dello stato del registro, approvata una volta nella pagina del pannello, che la scrive. Nient'altro viene scritto: niente commenti, testo libero, assegnatari, cancellazioni o titoli cambiati. F142.
+- `token set github.write --expires <AAAA-MM-GG>`: un secondo token a grana fine, solo Issues sul repository dello stato, salvato nel portachiavi senza applicazioni autorizzate a leggerlo, così su macOS ogni lettura chiede la tua password; nessun comando lo rilegge. `token status` mostra entrambi i token, `token remove github.write` lo cancella. F142.
+- `init` scrive regole `permissions.deny`: Claude Code non legge né modifica `~/.aigentrica/` e non esegue gli strumenti del portachiavi (`security`, `secret-tool`). F142.
+
+### Cambiato
+- Le istruzioni del server e il README nominano le scritture approvate fra le richieste in uscita. README «Approved writes on GitHub», con la regola: i titoli vanno su GitHub, niente nomi di persone né @menzioni. F142.
+- `learn/phases.md` elenca la fase F142. F142.
+
 ## 2.10.0 — 2026-12-20
 
 ### Nuovo

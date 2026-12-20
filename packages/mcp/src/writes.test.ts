@@ -440,7 +440,7 @@ test("F142-06 G-S, MCP tools: no tool writes on GitHub; only the panel process i
   const server = readFileSync(join(import.meta.dirname, "server.ts"), "utf8");
   const tools = [...server.matchAll(/registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(tools, ["agent", "ask_user", "check", "design", "eval", "library", "list_agents", "open_panel", "report"]);
-  assert.doesNotMatch(server, /github\.write|approve\(|prepare\(|saveToken|tokenSave/, "F142-08: no MCP tool takes a token");
+  assert.doesNotMatch(server, /github\.write|approve\(|prepare\(|saveToken|tokenSave|linkGitHub|githubLink|tokenRemove/, "F142-08, F142-09: no MCP tool takes a token or links a repository");
 });
 
 /** F142-08: a keychain that keeps what it saves, records every read, and can fail a save. */
@@ -544,4 +544,53 @@ test("F142-08 R1, R5: github.write is never read back; a failed save leaves no i
 
   assert.deepEqual((await tokenSave(ctx(undefined), { tool: "github", token: READ, expires: inDays(30) })).result, { ok: false, reason: "noKeychain" });
   assert.equal((await tokenStatus(ctx(undefined), p.id)).keychain, false);
+});
+
+test("F142-09 G-S, «Link», «Unlink», «Remove», «Check»: the page's headers only; the same rules as projects github and token remove", async () => {
+  const p = project("gs-link");
+  const github = fakeGitHub();
+  const keys = storingChain({ items: [["github", READ], ["github.expires", inDays(60)], ["github.write", WRITE], ["github.write.expires", inDays(20)]] });
+  const { served, port, page } = await panel(p, keys.chain, github.get);
+  const send = (path: string, body: object, headers: Record<string, string> = page) => call(port, "POST", `/api/github/${path}`, headers, JSON.stringify({ project: p.id, ...body }));
+  const repos = async () => JSON.parse((await call(port, "GET", `/api/github/token?project=${p.id}`, { cookie: page.cookie })).body).repos;
+  try {
+    // L2: cookie, Origin and JSON before the registry or the keychain change.
+    const { origin: _, ...noOrigin } = page;
+    for (const [path, body] of [["link", { state: "evil/state", code: "evil/code" }], ["link", { remove: true }], ["token/remove", { tool: "github" }]] as const) {
+      assert.equal((await send(path, body, noOrigin)).status, 403, path);
+      assert.equal((await send(path, body, { ...page, "content-type": "text/plain" })).status, 415, path);
+    }
+    assert.deepEqual(await repos(), REPOS);
+    assert.equal(keys.items.size, 4);
+
+    // L1: the rules of projects github.
+    assert.deepEqual(JSON.parse((await send("link", { state: "owner/state", code: "not a repo" })).body), { ok: false, reason: "badRepo" });
+    assert.deepEqual(JSON.parse((await send("link", { state: "owner/state", code: "other/code" })).body), { ok: false, reason: "otherOwner" });
+    assert.equal((await send("link", { project: "f".repeat(16), state: "owner/a", code: "owner/b" })).status, 404);
+    assert.deepEqual(await repos(), REPOS);
+    // L3: the answer is the registry read back.
+    const linked = await send("link", { state: "owner/state2", code: "owner/code2" });
+    assert.deepEqual(JSON.parse(linked.body), { ok: true, repos: { state: "owner/state2", code: "owner/code2" } });
+    assert.deepEqual(await repos(), { state: "owner/state2", code: "owner/code2" });
+
+    // L5: read only, the GitHub items of doctor; nothing written on GitHub.
+    await send("link", { state: REPOS.state, code: REPOS.code });
+    const checked = await call(port, "GET", `/api/github/check?project=${p.id}`, { cookie: page.cookie });
+    const checks = JSON.parse(checked.body).checks as { level: string; text: string }[];
+    assert.ok(checks.length > 0);
+    assert.deepEqual(github.writes, []);
+
+    // L4: the token and its expiry; a second time it is not there.
+    assert.deepEqual(JSON.parse((await send("token/remove", { tool: "github.write" })).body), { ok: true, tool: "github.write" });
+    assert.deepEqual([keys.items.has("github.write"), keys.items.has("github.write.expires")], [false, false]);
+    assert.equal((await send("token/remove", { tool: "github.write" })).status, 404);
+    assert.equal(keys.items.get("github"), READ, "the other token stays");
+
+    // «Unlink», as --remove: the reader goes back to plan/.
+    assert.deepEqual(JSON.parse((await send("link", { remove: true })).body), { ok: true, repos: null });
+    assert.equal(await repos(), null);
+    assert.deepEqual(keys.reads.filter((a) => a === "github.write"), [], "the write token is never read");
+  } finally {
+    await served.close();
+  }
 });

@@ -26,7 +26,7 @@ import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
-import { approve, prepare, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
+import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
 
 /**
  * The fixed port and the 9 tried after it if it is taken: the last ten of the range 20000-29999 the per-project panels
@@ -254,13 +254,21 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       if (url.pathname === "/api/events") return events(req, res);
       // F142-08: presence and expiry of the tokens, never a secret.
       if (url.pathname === "/api/github/token") return json(await tokenStatus(writeCtx, url.searchParams.get("project")));
+      // F142-09 L5: doctor's GitHub checks, read only.
+      if (url.pathname === "/api/github/check") {
+        const { status, result } = await githubCheck(writeCtx, url.searchParams.get("project"));
+        return json(result, status);
+      }
       if (await projectRoute(ctx, url.pathname, url.searchParams, res)) return;
     }
     if (req.method !== "POST") return page(req, res, url.pathname);
     // The writes: fixed Origin and JSON (SEC-CFG-01).
     if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
     if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-    let body: { project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown; tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown };
+    let body: {
+      project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
+      tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
+    };
     try {
       body = JSON.parse(await readBody(req));
     } catch {
@@ -280,8 +288,10 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       return result ? json(result, status) : send(res, status, text ?? T.panel.error);
     }
     // F142-08 «Save token»: the token only in this body, saved as `token set` does, never sent back (R1, R2).
-    if (url.pathname === "/api/github/token") {
-      const { status, result } = await tokenSave(writeCtx, body ?? {});
+    // F142-09: «Link» and «Unlink» (as projects github), «Remove» a token (as token remove).
+    const setup = { "/api/github/token": tokenSave, "/api/github/link": githubLink, "/api/github/token/remove": tokenRemove }[url.pathname];
+    if (setup) {
+      const { status, result } = await setup(writeCtx, body ?? {});
       return json(result, status);
     }
     // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.

@@ -202,6 +202,24 @@ export function addProject(folder: string, name: string | undefined, home = home
 }
 
 /** The entry with this id, or the only one with this name; "ambiguous" if the name is shared. */
+/**
+ * F142-09 L1: the one way a project gets or loses its GitHub repositories, for `projects github` and the panel's
+ * «Link». Format owner/repo and one owner for both (a fine-grained token has one resource owner); undefined unlinks.
+ * The project as it was found, or why nothing changed.
+ */
+export function linkGitHub(home: string, target: string, github: { state: string; code: string } | undefined): Project | "ambiguous" | "badRepo" | "otherOwner" | undefined {
+  if (github && !(isRepo(github.state) && isRepo(github.code))) return "badRepo";
+  if (github && owner(github.state) !== owner(github.code)) return "otherOwner";
+  let found: Project | "ambiguous" | undefined;
+  updateRegistry((projects) => {
+    found = findProject(projects, target);
+    if (!found || found === "ambiguous") return projects;
+    const id = found.id;
+    return projects.map((x) => (x.id !== id ? x : github ? { ...x, github } : (({ github: _, ...rest }) => rest)(x)));
+  }, home);
+  return found;
+}
+
 export function findProject(projects: Project[], target: string): Project | "ambiguous" | undefined {
   const byId = projects.find((p) => p.id === target);
   if (byId) return byId;
@@ -266,16 +284,9 @@ export async function runProjects(args: string[], home = homedir(), cwd = proces
     }
 
     if (command === "github") {
-      let found: Project | "ambiguous" | undefined;
-      updateRegistry((projects) => {
-        found = findProject(projects, target!);
-        if (!found || found === "ambiguous") return projects;
-        const id = found.id;
-        const github = values.remove ? undefined : { state: values.state!, code: values.code! };
-        return projects.map((x) => (x.id !== id ? x : github ? { ...x, github } : (({ github: _, ...rest }) => rest)(x)));
-      }, home);
+      const found = linkGitHub(home, target!, values.remove ? undefined : { state: values.state!, code: values.code! });
       if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
-      if (!found) return (err(p.notFound(target!)), 1);
+      if (!found || typeof found === "string") return (err(p.notFound(target!)), 1);
       out(values.remove ? p.githubRemoved(found.name) : p.githubSet(found.name, values.state!, values.code!, tokenLink(found.name, values.state!), tokenExpiry(), shellArg(found.root)));
       return 0;
     }

@@ -2,7 +2,9 @@
 // tokens, and a Dialog that saves one in the system keychain through POST /api/github/token. The token lives only in
 // this Dialog's state and is emptied after every send, failed or not (R4); the server never sends it back (R2). A token
 // already there is replaced only after a confirmation that shows its expiry (R3). After saving, the permissions on the
-// registry's repositories and doctor's GitHub checks, in the server's language.
+// registry's repositories and doctor's GitHub checks, in the server's language. Since F142-09 the rest of the setup
+// without a shell (plan «Collegamento GitHub dal pannello»): «Link» and «Unlink» the repositories as `projects github`,
+// «Remove» a token as `token remove`, «Check» as doctor's GitHub items; each change after a confirmation in the page.
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, EyeIcon, EyeOffIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "@/components/toaster";
@@ -14,7 +16,8 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useResource } from "@/hooks/use-panel";
-import { post } from "@/lib/api";
+import { usePanelContext } from "@/components/panel-context";
+import { getJson, post } from "@/lib/api";
 import { serverLang, t } from "@/lib/i18n";
 
 type Tool = "github" | "github.write";
@@ -25,6 +28,7 @@ interface TokenStatus {
   keychain: boolean;
   asks: boolean;
   tools: Record<Tool, { present: boolean; expires: string | null }>;
+  repos: { state: string; code: string } | null;
   links: Record<Tool, string> | null;
   expiry: Record<Tool, string>;
 }
@@ -45,6 +49,26 @@ interface Saved {
 const TOKEN = /^github_pat_\w{1,1013}$/;
 const ICON = { ok: CircleCheckIcon, warn: CircleAlertIcon, fail: CircleXIcon } as const;
 const TONE = { ok: "text-ok", warn: "text-warn", fail: "text-destructive" } as const;
+
+/** doctor's GitHub items with their fixes, in the server's language. */
+function Checks({ checks }: { checks: Check[] }) {
+  return (
+    <ul className="mt-1 grid gap-1 text-body-md" lang={serverLang}>
+      {checks.map((c, i) => {
+        const Icon = ICON[c.level];
+        return (
+          <li key={i} className="flex gap-2">
+            <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${TONE[c.level]}`} />
+            <span>
+              {c.text}
+              {c.fix && <span className="block break-all text-muted-foreground">{c.fix}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function Result({ saved }: { saved: Saved }) {
   const g = t.ghToken;
@@ -71,25 +95,9 @@ function Result({ saved }: { saved: Saved }) {
       {saved.checks.length > 0 && (
         <div>
           <p className="font-medium">{g.checksHead}</p>
-          <ul className="mt-1 grid gap-1" lang={serverLang}>
-            {saved.checks.map((c, i) => {
-              const Icon = ICON[c.level];
-              return (
-                <li key={i} className="flex gap-2">
-                  <Icon aria-hidden className={`mt-0.5 size-4 shrink-0 ${TONE[c.level]}`} />
-                  <span>
-                    {c.text}
-                    {c.fix && <span className="block text-muted-foreground">{c.fix}</span>}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <Checks checks={saved.checks} />
         </div>
       )}
-      <p className="text-muted-foreground">
-        {g.removeHint} <code className="font-mono text-mono-sm">aigentrica-mcp token remove {saved.tool}</code>
-      </p>
     </div>
   );
 }
@@ -230,15 +238,183 @@ function SaveDialog({ tool, status, open, onOpenChange, onSaved }: { tool: Tool;
   );
 }
 
-/** The GitHub card of System: one row per token, «Save token» or «Replace», the keychain's limits said where they apply. */
+const REPO = /^[\w.-]+\/[\w.-]+$/;
+
+/** «Link the repositories» (F142-09 L1, L3): two fields, then a confirmation with what goes into the registry. */
+function LinkDialog({ project, repos, open, onOpenChange, onDone }: { project: string; repos: TokenStatus["repos"]; open: boolean; onOpenChange: (open: boolean) => void; onDone: () => void }) {
+  const g = t.ghToken;
+  const [state, setState] = useState(repos?.state ?? "");
+  const [code, setCode] = useState(repos?.code ?? "");
+  const [step, setStep] = useState<"form" | "confirm">("form");
+  const [invalid, setInvalid] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (open) title.current?.focus();
+  }, [open, step]);
+
+  const next = (event: FormEvent) => {
+    event.preventDefault();
+    const s = state.trim();
+    const c = code.trim();
+    if (!REPO.test(s) || !REPO.test(c)) return setInvalid(g.badRepo);
+    if (s.split("/")[0]!.toLowerCase() !== c.split("/")[0]!.toLowerCase()) return setInvalid(g.otherOwner);
+    setInvalid(null);
+    setState(s);
+    setCode(c);
+    setStep("confirm");
+  };
+  const link = async () => {
+    setBusy(true);
+    setFailed(null);
+    const reply = await post("/api/github/link", { state, code });
+    setBusy(false);
+    const result = reply.json as { ok: true; repos: { state: string; code: string } } | { ok: false; reason: string } | null;
+    if (result?.ok) {
+      onOpenChange(false);
+      onDone();
+      toast(g.linked(result.repos.state, result.repos.code));
+    } else setFailed(result?.reason ?? (reply.status === 0 ? "offline" : "failed"));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg" initialFocus={title}>
+        {step === "form" ? (
+          <form onSubmit={next} className="grid gap-4" noValidate>
+            <DialogHeader>
+              <DialogTitle ref={title} tabIndex={-1} className="outline-none">
+                {g.linkTitle(project)}
+              </DialogTitle>
+              <DialogDescription className="text-body-md">{g.linkText}</DialogDescription>
+            </DialogHeader>
+            <Field data-invalid={invalid ? true : undefined}>
+              <FieldLabel htmlFor="gh-state">{g.stateLabel}</FieldLabel>
+              <Input id="gh-state" value={state} onChange={(e) => setState(e.target.value)} placeholder="owner/repo" spellCheck={false} autoCapitalize="off" autoComplete="off" aria-describedby="gh-state-help" className="font-mono" />
+              <FieldDescription id="gh-state-help">{g.stateHelp}</FieldDescription>
+            </Field>
+            <Field data-invalid={invalid ? true : undefined}>
+              <FieldLabel htmlFor="gh-code">{g.codeLabel}</FieldLabel>
+              <Input id="gh-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="owner/repo" spellCheck={false} autoCapitalize="off" autoComplete="off" aria-describedby={invalid ? "gh-code-help gh-link-error" : "gh-code-help"} className="font-mono" />
+              <FieldDescription id="gh-code-help">{g.codeHelp}</FieldDescription>
+              {invalid && <FieldError id="gh-link-error">{invalid}</FieldError>}
+            </Field>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                {g.cancel}
+              </Button>
+              <Button type="submit">{g.next}</Button>
+            </DialogFooter>
+          </form>
+        ) : (
+          <>
+            <DialogHeader>
+              <DialogTitle ref={title} tabIndex={-1} className="outline-none">
+                {g.linkConfirmTitle}
+              </DialogTitle>
+              <DialogDescription className="text-body-md">{g.linkConfirm(project)}</DialogDescription>
+            </DialogHeader>
+            <dl className="grid gap-1 text-body-md">
+              <div className="flex flex-wrap gap-2">
+                <dt className="text-muted-foreground">{g.stateLabel}</dt>
+                <dd className="font-mono break-all">{state}</dd>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <dt className="text-muted-foreground">{g.codeLabel}</dt>
+                <dd className="font-mono break-all">{code}</dd>
+              </div>
+            </dl>
+            {failed && (
+              <p role="alert" className="text-body-md text-destructive">
+                {g.linkFailed(failed)}
+              </p>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setStep("form")} disabled={busy}>
+                {g.back}
+              </Button>
+              <Button onClick={() => void link()} disabled={busy}>
+                {busy && <Spinner aria-hidden />}
+                {g.link}
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A change confirmed in the page (F142-09 L3): «Unlink» and «Remove» say what they change before doing it. */
+function Confirm({ open, onOpenChange, title: heading, text, action, run }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; text: string; action: string; run: () => Promise<string | null> }) {
+  const g = t.ghToken;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg" initialFocus={title}>
+        <DialogHeader>
+          <DialogTitle ref={title} tabIndex={-1} className="outline-none">
+            {heading}
+          </DialogTitle>
+          <DialogDescription className="text-body-md">{text}</DialogDescription>
+        </DialogHeader>
+        {failed && (
+          <p role="alert" className="text-body-md text-destructive">
+            {failed}
+          </p>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+            {g.cancel}
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              const error = await run();
+              setBusy(false);
+              if (error) setFailed(error);
+              else onOpenChange(false);
+            }}
+          >
+            {busy && <Spinner aria-hidden />}
+            {action}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The GitHub card of System: the project's repositories, one row per token, «Check»; each change after a confirmation. */
 export function GitHubTokens() {
   const g = t.ghToken;
+  const { state } = usePanelContext();
   const status = useResource<TokenStatus>("/api/github/token", true);
-  // The Dialog stays mounted, so it closes with its animation; a new opening is a new component (round): empty field.
+  // The Dialogs stay mounted, so they close with their animation; a new opening is a new component (round).
   const [tool, setTool] = useState<Tool>("github");
-  const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState<"save" | "link" | "unlink" | "remove" | null>(null);
   const [round, setRound] = useState(0);
+  const [checks, setChecks] = useState<Check[] | "busy" | "failed" | null>(null);
   const data = status.data;
+  const project = state?.project.name ?? "";
+  const show = (which: NonNullable<typeof dialog>, each: Tool = tool) => {
+    setRound(round + 1);
+    setTool(each);
+    setDialog(which);
+  };
+  const close = (open: boolean) => !open && setDialog(null);
+  const check = async () => {
+    setChecks("busy");
+    const reply = await getJson<{ ok: boolean; checks?: Check[] }>("/api/github/check");
+    setChecks(reply?.checks ?? "failed");
+  };
+  const failure = (reply: { status: number; json: unknown }) => g.changeFailed((reply.json as { reason?: string } | null)?.reason ?? (reply.status === 0 ? "offline" : "failed"));
+
   return (
     <Card className="lg:col-span-2">
       <CardHeader>
@@ -250,39 +426,102 @@ export function GitHubTokens() {
       <CardContent className="grid gap-4">
         {!data ? (
           <p className="text-body-md text-muted-foreground">{status.failed ? g.unreadable : g.loading}</p>
-        ) : !data.keychain ? (
-          <Alert>
-            <CircleAlertIcon aria-hidden className="text-warn" />
-            <AlertDescription className="text-body-md text-foreground">{g.noKeychain}</AlertDescription>
-          </Alert>
         ) : (
           <>
             <dl className="divide-y">
-              {TOOLS.map((each) => {
-                const { present, expires } = data.tools[each];
-                return (
-                  <div key={each} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <div>
-                      <dt className="text-body-md font-medium">{g.names[each]}</dt>
-                      <dd className="text-body-md text-muted-foreground">{present ? g.present(expires) : g.absent}</dd>
-                    </div>
-                    <Button
-                      variant={present ? "outline" : "default"}
-                      size="sm"
-                      onClick={() => {
-                        setRound(round + 1);
-                        setTool(each);
-                        setOpen(true);
-                      }}
-                    >
-                      {present ? g.replaceButton : g.saveButton}
+              <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div className="min-w-0">
+                  <dt className="text-body-md font-medium">{g.reposHead(project)}</dt>
+                  <dd className="text-body-md text-muted-foreground break-all">{data.repos ? g.repos(data.repos.state, data.repos.code) : g.notLinked}</dd>
+                </div>
+                <div className="flex gap-2">
+                  {data.repos && (
+                    <Button variant="ghost" size="sm" onClick={() => show("unlink")}>
+                      {g.unlink}
                     </Button>
-                  </div>
-                );
-              })}
+                  )}
+                  <Button variant={data.repos ? "outline" : "default"} size="sm" onClick={() => show("link")}>
+                    {data.repos ? g.change : g.linkButton}
+                  </Button>
+                </div>
+              </div>
+              {data.keychain &&
+                TOOLS.map((each) => {
+                  const { present, expires } = data.tools[each];
+                  return (
+                    <div key={each} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <div>
+                        <dt className="text-body-md font-medium">{g.names[each]}</dt>
+                        <dd className="text-body-md text-muted-foreground">{present ? g.present(expires) : g.absent}</dd>
+                      </div>
+                      <div className="flex gap-2">
+                        {present && (
+                          <Button variant="ghost" size="sm" onClick={() => show("remove", each)}>
+                            {g.remove}
+                          </Button>
+                        )}
+                        <Button variant={present ? "outline" : "default"} size="sm" onClick={() => show("save", each)}>
+                          {present ? g.replaceButton : g.saveButton}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
             </dl>
-            {!data.asks && <p className="text-body-md text-warn">{g.noSecondGesture}</p>}
-            <SaveDialog key={round} tool={tool} status={data} open={open} onOpenChange={setOpen} onSaved={status.reload} />
+            {!data.keychain && (
+              <Alert>
+                <CircleAlertIcon aria-hidden className="text-warn" />
+                <AlertDescription className="text-body-md text-foreground">{g.noKeychain}</AlertDescription>
+              </Alert>
+            )}
+            {data.keychain && !data.asks && <p className="text-body-md text-warn">{g.noSecondGesture}</p>}
+            {data.repos && (
+              <div className="grid gap-2">
+                <div>
+                  <Button variant="outline" size="sm" onClick={() => void check()} disabled={checks === "busy"}>
+                    {checks === "busy" && <Spinner aria-hidden />}
+                    {g.check}
+                  </Button>
+                </div>
+                <div aria-live="polite">
+                  {checks === "failed" && <p className="text-body-md text-destructive">{g.checkFailed}</p>}
+                  {Array.isArray(checks) && (checks.length > 0 ? <Checks checks={checks} /> : <p className="text-body-md text-muted-foreground">{g.noChecks}</p>)}
+                </div>
+              </div>
+            )}
+            {data.keychain && <SaveDialog key={`save-${round}`} tool={tool} status={data} open={dialog === "save"} onOpenChange={close} onSaved={status.reload} />}
+            <LinkDialog key={`link-${round}`} project={project} repos={data.repos} open={dialog === "link"} onOpenChange={close} onDone={() => (status.reload(), setChecks(null))} />
+            <Confirm
+              key={`unlink-${round}`}
+              open={dialog === "unlink"}
+              onOpenChange={close}
+              title={g.unlinkTitle(project)}
+              text={g.unlinkText}
+              action={g.unlink}
+              run={async () => {
+                const reply = await post("/api/github/link", { remove: true });
+                if (reply.status !== 200) return failure(reply);
+                status.reload();
+                setChecks(null);
+                toast(g.unlinked(project));
+                return null;
+              }}
+            />
+            <Confirm
+              key={`remove-${round}`}
+              open={dialog === "remove"}
+              onOpenChange={close}
+              title={g.removeTitle(g.names[tool])}
+              text={g.removeText}
+              action={g.remove}
+              run={async () => {
+                const reply = await post("/api/github/token/remove", { tool });
+                if (reply.status !== 200) return failure(reply);
+                status.reload();
+                toast(g.removed(g.names[tool]));
+                return null;
+              }}
+            />
           </>
         )}
       </CardContent>

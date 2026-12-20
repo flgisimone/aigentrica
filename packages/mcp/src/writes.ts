@@ -11,14 +11,16 @@
 //   calls in order, stopping at the first failure. A refusal at GitHub reports X-Accepted-GitHub-Permissions.
 // The secret stays in approve's memory for that approval and is never returned, logged or put in an error.
 // Since F142-08 also the tokens saved from the page (tokenStatus, tokenSave; plan «Salva token dal pannello»): the
-// secret only in the POST's body, saved by credentials.ts saveToken as `token set` does, never sent back.
+// secret only in the POST's body, saved by credentials.ts saveToken as `token set` does, never sent back. Since F142-09
+// the rest of the setup (plan «Collegamento GitHub dal pannello»): link and unlink as `projects github` (linkGitHub),
+// remove a token as `token remove`, and doctor's GitHub checks, read only.
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { agentIds } from "./catalog.ts";
 import { daysLeft, expiryOf, keychain, saveToken, token, TOKEN, verifyRegistry, WRITE_READ_MS, type Keychain, type Tool } from "./credentials.ts";
 import { allowed, API, client, configured, EVIDENCE, HEADERS, MAX_CALLS, pages, PHASE_ID, PRIORITIES, TASK_ID, title, Unavailable } from "./github.ts";
 import { readAuditFinding, readGitHubRepo, readState } from "./project.ts";
-import { readRegistry, tokenExpiry, tokenLink, TOKEN_DAYS, WRITE_TOKEN_DAYS } from "./projects.ts";
+import { linkGitHub, readRegistry, tokenExpiry, tokenLink, TOKEN_DAYS, WRITE_TOKEN_DAYS } from "./projects.ts";
 import { TASK_STATES, taskState, type Task, type TaskState } from "./state.ts";
 import { lang, T } from "./texts/index.ts";
 
@@ -446,6 +448,8 @@ export interface TokenStatus {
   /** Whether reading github.write asks the user (macOS); false: the page warns, as noSecondGesture (R5). */
   asks: boolean;
   tools: Record<Tool, { present: boolean; expires: string | null }>;
+  /** The project's repositories as the registry has them (F142-09 L3: the page shows what was read back). */
+  repos: { state: string; code: string } | null;
   /** The prefilled links of F143-02, if the project has its repositories in the registry. */
   links: Record<Tool, string> | null;
   /** The proposed expiry of a token created today from each link (P-03). */
@@ -470,13 +474,14 @@ export async function tokenStatus(ctx: WriteContext, projectId: unknown): Promis
     keychain: chain !== undefined,
     asks: chain?.asks ?? false,
     tools,
+    repos: p?.github ?? null,
     links: p?.github ? { github: tokenLink(p.name, p.github.state, now), "github.write": tokenLink(p.name, p.github.state, now, true) } : null,
     expiry: { github: tokenExpiry(now, TOKEN_DAYS), "github.write": tokenExpiry(now, WRITE_TOKEN_DAYS) },
   };
 }
 
 /** Why a token was not saved; the page has a text for each (R2: the server never echoes the token). */
-export type TokenRefusal = "badRequest" | "noKeychain" | "replace" | "badExpiry" | "invalid" | "failed";
+export type TokenRefusal = "badRequest" | "noKeychain" | "replace" | "badExpiry" | "invalid" | "failed" | "notStored" | "unknownProject" | "badRepo" | "otherOwner";
 
 /**
  * F142-08 «Save token»: R1 the same checks as `token set` (saveToken), R3 a token already there replaced only with
@@ -497,9 +502,46 @@ export async function tokenSave(
   if (outcome !== "saved") return no(422, outcome);
   const permissions = await verifyRegistry(tool, body.token, ctx.home, ctx.get);
   const p = typeof body.project === "string" ? ctx.resolve(body.project) : null;
-  // A dynamic import: doctor.ts imports the panel's process, which imports this file. The token is saved by now: a
-  // check that throws leaves the checks out, so the page never says «nothing was saved» (VEGA-01).
-  const doctor = await import("./doctor.ts");
-  const checks = p && !p.missing ? await doctor.githubChecks(p.root, ctx.home, { chain, ...(ctx.get ? { get: ctx.get } : {}) }).catch(() => []) : [];
+  // The token is saved by now: a check that throws leaves the checks out, so the page never says «nothing was saved» (VEGA-01).
+  const checks = p && !p.missing ? await doctorChecks(ctx, chain, p.root).catch(() => []) : [];
   return { status: 200, result: { ok: true, tool, expires: body.expires, asks: chain.asks, permissions, checks } };
+}
+
+// A dynamic import: doctor.ts imports the panel's process, which imports this file.
+const doctorChecks = async (ctx: WriteContext, chain: Keychain | undefined, root: string) =>
+  (await import("./doctor.ts")).githubChecks(root, ctx.home, { chain, ...(ctx.get ? { get: ctx.get } : {}) });
+
+/** F142-09 L1, L3: «Link» and «Unlink», as `projects github` and `--remove`; the answer is the registry read back. */
+export async function githubLink(ctx: WriteContext, body: { project?: unknown; state?: unknown; code?: unknown; remove?: unknown }): Promise<{ status: number; result: Record<string, unknown> }> {
+  const no = (status: number, reason: TokenRefusal) => ({ status, result: { ok: false, reason } });
+  const remove = body.remove === true;
+  if (typeof body.project !== "string" || (!remove && (typeof body.state !== "string" || typeof body.code !== "string"))) return no(400, "badRequest");
+  if (!registered(ctx.home, body.project)) return no(404, "unknownProject");
+  const found = linkGitHub(ctx.home, body.project, remove ? undefined : { state: body.state as string, code: body.code as string });
+  if (found === "badRepo" || found === "otherOwner") return no(422, found);
+  if (!found || found === "ambiguous") return no(404, "unknownProject"); // ponytail: an id is never ambiguous
+  return { status: 200, result: { ok: true, repos: registered(ctx.home, body.project)?.github ?? null } };
+}
+
+/** F142-09 L4: «Remove», as `token remove`: the token and its expiry; the page reminds to revoke it on GitHub. */
+export async function tokenRemove(ctx: WriteContext, body: { tool?: unknown }): Promise<{ status: number; result: Record<string, unknown> }> {
+  const tool = TOOLS.find((t) => t === body.tool);
+  if (!tool) return { status: 400, result: { ok: false, reason: "badRequest" } };
+  const chain = "chain" in ctx ? ctx.chain : keychain();
+  if (!chain) return { status: 422, result: { ok: false, reason: "noKeychain" } };
+  const had = (await chain.has(tool)) && (await chain.remove(tool));
+  if (await chain.has(`${tool}.expires`)) await chain.remove(`${tool}.expires`);
+  return had ? { status: 200, result: { ok: true, tool } } : { status: 404, result: { ok: false, reason: "notStored" } };
+}
+
+/** F142-09 L5: «Check», doctor's GitHub items with their fixes; read only. */
+export async function githubCheck(ctx: WriteContext, projectId: unknown): Promise<{ status: number; result: Record<string, unknown> }> {
+  const p = typeof projectId === "string" ? ctx.resolve(projectId) : null;
+  if (!p || p.missing) return { status: 404, result: { ok: false, reason: "unknownProject" } };
+  const chain = "chain" in ctx ? ctx.chain : keychain();
+  try {
+    return { status: 200, result: { ok: true, checks: await doctorChecks(ctx, chain, p.root) } };
+  } catch {
+    return { status: 502, result: { ok: false, reason: "failed" } };
+  }
 }

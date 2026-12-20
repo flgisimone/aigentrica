@@ -2,6 +2,18 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.10.0 — 2026-12-20
+
+### Added
+- `doctor` checks the GitHub setup of the project of its folder, if registered with `projects github` and with the token saved: token and expiry, the permissions on the two repositories, a private state repository, the labels `prio:P0`–`P3`, `rep:` and `stato:`, the milestone of the phase open in `plan/`. Each missing item comes with the link where to fix it; read only, without the network a single warning, without GitHub no request. F143.
+- README «Setting up the state on GitHub»: five steps, always in this order (private state repository, `projects github`, token, `token set`, `doctor`). F143.
+
+### Changed
+- `projects github` prints steps 3–5: the fine-grained token link with name, owner, a 90-day expiry and read-only permissions already chosen, the `token set` command with the expiry date, and `doctor` with the project folder. It refuses `--state` and `--code` of two owners: a fine-grained token reads the repositories of one owner only. F143.
+- The server instructions and the directors' text: the token is never asked for or accepted in the chat; the command to run in the user's terminal is given instead. Without a token, the panel's source notice points to `token set` and `doctor`. F143.
+- The promise texts (server instructions, README, the `doctor` line) name the read-only GitHub requests of `doctor`. F143.
+- `learn/phases.md` lists phase F143. F143.
+
 ## 2.9.0 — 2026-12-20
 
 ### Added

@@ -47,6 +47,9 @@ export function tokenLink(name: string, state: string, now = Date.now()): string
   return `https://github.com/settings/personal-access-tokens/new?${query}`;
 }
 
+// ponytail: quotes only when needed, with double quotes, which sh, PowerShell and cmd all read; a root with " or $ is not escaped.
+const shellArg = (path: string) => (/^[\w./:\\-]+$/.test(path) ? path : `"${path}"`);
+
 /** The expiry date of a token created today from tokenLink, as YYYY-MM-DD in UTC like credentials.ts daysLeft. */
 export const tokenExpiry = (now = Date.now()) => new Date(now + TOKEN_DAYS * 86_400_000).toISOString().slice(0, 10);
 
@@ -271,7 +274,7 @@ export async function runProjects(args: string[], home = homedir(), cwd = proces
       }, home);
       if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
       if (!found) return (err(p.notFound(target!)), 1);
-      out(values.remove ? p.githubRemoved(found.name) : p.githubSet(found.name, values.state!, values.code!, tokenLink(found.name, values.state!), tokenExpiry()));
+      out(values.remove ? p.githubRemoved(found.name) : p.githubSet(found.name, values.state!, values.code!, tokenLink(found.name, values.state!), tokenExpiry(), shellArg(found.root)));
       return 0;
     }
 

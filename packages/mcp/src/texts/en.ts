@@ -651,14 +651,14 @@ export const en: Texts = {
     historyCleared: (sessions: number) => `Deleted the project's history (${sessions} sessions) and questions.`,
     notFound: (target: string) => `No registered project with name or id “${target}”. To see them: aigentrica-mcp projects list`,
     badRepo: "--state and --code want a GitHub repository as owner/repo. Nothing was changed.",
-    githubSet: (name: string, state: string, code: string, link: string, expires: string) =>
+    githubSet: (name: string, state: string, code: string, link: string, expires: string, folder: string) =>
       `${name}: state read from ${state}, checks from ${code}.\nThe state repository must be private: aigentrica-mcp doctor checks it.\n\n` +
       `Next steps:\n` +
       `3. Create the fine-grained token from this link: name, owner, a 90-day expiry and read-only permissions are already chosen.\n   ${link}\n` +
       `   Under «Repository access» choose «Only select repositories», select ${state} and ${code}, then «Generate token».\n` +
       `4. Save the token from this terminal, not in Claude's chat: it is not shown while you paste it.\n   aigentrica-mcp token set github --expires ${expires}\n` +
       `   If you changed the expiry on GitHub, write that date.\n` +
-      `5. Check the setup: aigentrica-mcp doctor`,
+      `5. Check the setup for this project (doctor reads the project of the folder it is given, or of the current one):\n   aigentrica-mcp doctor ${folder}`,
     otherOwner: (state: string, code: string) =>
       `--state and --code must have the same owner on GitHub (${state.split("/")[0]} and ${code.split("/")[0]}): a fine-grained token reads the repositories of one owner only. Nothing was changed.`,
     githubRemoved: (name: string) => `${name}: GitHub repositories removed, the state is read from plan/.`,

@@ -297,6 +297,8 @@ test("F143-02: projects github prints steps 3–5 with the prefilled token link,
   assert.ok(set.out.includes(`token set github --expires ${tokenExpiry()}`));
   assert.ok(set.out.indexOf("3.") < set.out.indexOf("4.") && set.out.indexOf("4.") < set.out.indexOf("5. "));
   assert.ok(set.out.includes("acme/demo-state") && set.out.includes("Acme/demo") && set.out.includes("doctor"));
+  // F143-07: the real test ran doctor from another folder and saw no GitHub check; step 5 names the project folder.
+  assert.match(set.out, /5\. .*\n   aigentrica-mcp doctor \S+/);
   assert.equal(new URL(tokenLink("x".repeat(80), "acme/s")).searchParams.get("name")!.length, 40);
   assert.equal(new URL(tokenLink("🙂".repeat(40), "acme/s", Date.parse("2026-12-20T10:00:00Z"))).searchParams.get("name"), `AIgentrica ${"🙂".repeat(18)} 2026-12-20`);
   assert.equal(tokenExpiry(Date.parse("2026-12-20T23:30:00Z")), "2027-03-20");

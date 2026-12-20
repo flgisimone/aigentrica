@@ -11,9 +11,10 @@ import { checkProject, formatIssue } from "./check.ts";
 import { aigentricaEntry, stitchScope, type clientWriter, type ConfigResult } from "./client-config.ts";
 import type { Department } from "./catalog.ts";
 import { listDesigns, readRevision } from "./design.ts";
+import { configured, localState, resolveState } from "./github.ts";
 import { historyDir, lastTaskId, projectKey, MAX_DAYS, MAX_SESSIONS, projectHistory, shownHistoryPath, type PastQuestion } from "./history.ts";
 import { changedAt, PREVIEW_HEADERS, send, type Activity, type CatalogEntry } from "./panel.ts";
-import { isClosedFinding, readAuditFinding, readDecisions, readFullPlan, readPlan, readProject } from "./project.ts";
+import { isClosedFinding, readAuditFinding, readDecisions, readFullPlan, readPlan, readProject, type State } from "./project.ts";
 import { addProject, readRegistry, rootProblem, type Project } from "./projects.ts";
 import { codeName, VERSION } from "./prompt.ts";
 import { pendingQuestions, type QuestionFile } from "./questions.ts";
@@ -75,6 +76,50 @@ export function resolveProject(home: string, id: string | null): Resolved | null
   return found ? { id: found.id, name: found.name, root: found.root, missing: folderMissing(found.root) } : null;
 }
 
+/** F141-06: a GitHub state is read again after STATE_TTL_MS, or on «Refresh» and plan/ changes past REFRESH_MIN_MS. */
+export const STATE_TTL_MS = 5 * 60_000;
+export const REFRESH_MIN_MS = 15_000;
+interface CachedState {
+  planAt: number;
+  readAt: number;
+  github: boolean;
+  /** Shared by the readers: /api/plan and readProject add the «#12» links to it, the same every time. */
+  state: Promise<State>;
+  done?: boolean;
+  /** The read served while this one runs: a GitHub read past the TTL that nobody asked for (AISA-09). */
+  previous?: CachedState;
+}
+// ponytail: one entry per project read since the panel started, never evicted; a registry has a handful of projects.
+const states = new Map<string, CachedState>();
+
+/**
+ * The project's state for the panel (F141-06), from one cache in the panel process: /api/state, /api/plan and check read
+ * the same model. Without GitHub in the registry it is plan/ (resolveState reads no network), read again when plan/
+ * changes. With GitHub, at most one read every REFRESH_MIN_MS, every STATE_TTL_MS without a reason, and then the
+ * previous state is served until the new one arrives.
+ */
+export function cachedState(home: string, root: string, refresh = false, now = Date.now(), read = (at: string) => resolveState(at, { home })): CachedState {
+  const planAt = changedAt(root, "plan");
+  const github = configured(root, home) !== undefined;
+  const hit = states.get(root);
+  const age = hit ? now - hit.readAt : Infinity;
+  const stale = !hit || hit.github !== github || (github ? age >= STATE_TTL_MS || ((refresh || hit.planAt !== planAt) && age >= REFRESH_MIN_MS) : hit.planAt !== planAt);
+  if (!stale) return hit.done ? hit : (hit.previous ?? hit);
+  // AISA-09 (F141-06): past the TTL, with nothing asked and plan/ unchanged, the page is not kept waiting for GitHub.
+  const background = github && !refresh && hit?.done === true && hit.github && hit.planAt === planAt;
+  const entry: CachedState = { planAt, readAt: now, github, state: read(root), ...(background ? { previous: hit } : {}) };
+  states.set(root, entry);
+  entry.state.then(
+    () => {
+      entry.done = true;
+      delete entry.previous;
+    },
+    // A read that throws is not kept: the next request tries again.
+    () => states.get(root) === entry && states.delete(root),
+  );
+  return entry.previous ?? entry;
+}
+
 /** A question as the page shows it: the file's fields, with `id` for its qid. */
 export const pageQuestion = ({ qid, version: _v, packageVersion: _p, ...rest }: QuestionFile) => ({ id: qid, ...rest });
 
@@ -100,7 +145,7 @@ export function signature(home: string, now = Date.now()): string {
  * /api/state: the selector's projects with their signals (§1.2), the questions of every project (§1.7, F140-IA-01), the
  * live sessions in folders not registered (§2.6) and, for the project of `?project=`, its plan, live sessions and notices.
  */
-export async function panelState(ctx: ApiContext, id: string | null) {
+export async function panelState(ctx: ApiContext, id: string | null, refresh = false) {
   const { home } = ctx;
   const now = Date.now();
   const read = readRegistry(home);
@@ -125,11 +170,11 @@ export async function panelState(ctx: ApiContext, id: string | null) {
     unregistered,
     questions: questions.map(pageQuestion),
     unknown: id !== null && id !== "" && current === null,
-    current: current ? await projectState(ctx, current, sessions.filter((s) => s.project === current.id)) : null,
+    current: current ? await projectState(ctx, current, sessions.filter((s) => s.project === current.id), refresh) : null,
   };
 }
 
-async function projectState(ctx: ApiContext, p: Resolved, live: SessionFile[]) {
+async function projectState(ctx: ApiContext, p: Resolved, live: SessionFile[], refresh: boolean) {
   const history = projectHistory(p.id, ctx.home);
   const sessions = live
     .map((s) => ({ session: s.session, startedAt: s.startedAt, packageVersion: s.packageVersion, activity: ctx.historyOn ? (history.session(s.session)?.activity ?? []) : ([] as Activity[]) }))
@@ -138,18 +183,26 @@ async function projectState(ctx: ApiContext, p: Resolved, live: SessionFile[]) {
   // Claude Code's subagents since the oldest live session (F34-06): the project's folder of Claude Code is one for all.
   const subagents = live.length ? await subagentRuns(claudeProjectDir(p.root), firstStart).catch(() => []) : [];
   const base = { id: p.id, name: p.name, missing: p.missing, sessions, subagents };
-  if (p.missing) return { ...base, project: null, planAt: 0, designAt: 0, noAgent: false };
+  if (p.missing) return { ...base, project: null, source: null, planAt: 0, designAt: 0, noAgent: false };
+  const cached = cachedState(ctx.home, p.root, refresh);
+  const state = await cached.state;
   // F42-04, F44-06: format errors and contradictions from the validator, the same as the check command and tool.
-  const issues = checkProject(p.root);
+  const issues = checkProject(p.root, state);
   const list = (kind: string) => issues.filter((i) => i.kind === kind).map(formatIssue);
-  const planAt = changedAt(p.root, "plan");
+  // F141-06: where the state comes from, shown in the Project views; the notice is the reason for a GitHub fallback.
+  const source = { kind: state.source, repo: configured(p.root, ctx.home)?.state ?? null, notice: state.github ? state.notice : null, run: state.run ?? null, readAt: cached.readAt };
+  // The Projects views read /api/plan again when plan/ changes or GitHub is read again (F80-02, F141-06).
+  const planAt = Math.max(cached.planAt, cached.github ? cached.readAt : 0);
   // F39-02: plan/ changed while sessions run and none of them loaded an agent.
   const noAgent = live.length > 0 && ctx.historyOn && sessions.every((s) => s.activity.length === 0) && planAt > firstStart;
-  const project = { ...(await readProject(p.root, lastTaskId(p.root, ctx.home))), root: p.root, problems: list("error"), contradictions: list("contradiction") };
-  return { ...base, project, planAt, designAt: changedAt(p.root, "design"), noAgent };
+  const project = { ...(await readProject(p.root, lastTaskId(p.root, ctx.home), state)), root: p.root, problems: list("error"), contradictions: list("contradiction") };
+  return { ...base, project, source, planAt, designAt: changedAt(p.root, "design"), noAgent };
 }
 
-/** /api/workspace: one card per registered project for the Overview (§1.4); plan, findings and check without git. */
+/**
+ * /api/workspace: one card per registered project for the Overview (§1.4); plan, findings and check without git. F141-06:
+ * from plan/ only (localState), never the network for every project of the registry.
+ */
 export function workspace(home: string) {
   const now = Date.now();
   const read = readRegistry(home);
@@ -158,10 +211,11 @@ export function workspace(home: string) {
   return ("projects" in read ? read.projects : []).map((p) => {
     const base = { id: p.id, name: p.name, questions: questions.filter((q) => q.project === p.id).length, sessions: sessions.filter((s) => s.project === p.id).length };
     if (folderMissing(p.root)) return { ...base, missing: true, planned: false, phase: null, findings: {}, problems: 0 };
-    const plan = readPlan(p.root, lastTaskId(p.root, home));
+    const state = localState(p.root, home);
+    const plan = readPlan(p.root, lastTaskId(p.root, home), state);
     const findings: Record<string, number> = {};
     for (const f of plan.findings) if (f.priority && !isClosedFinding(f.status ?? "")) findings[f.priority] = (findings[f.priority] ?? 0) + 1;
-    const problems = checkProject(p.root).filter((i) => i.kind === "error").length;
+    const problems = checkProject(p.root, state).filter((i) => i.kind === "error").length;
     // F140-UXW-04: «no plan» and «between two phases» read differently on the card.
     return { ...base, missing: false, planned: plan.phases.length > 0, phase: plan.openPhase ? { id: plan.openPhase.id, title: plan.openPhase.title } : null, findings, problems };
   });
@@ -212,7 +266,7 @@ export async function projectRoute(ctx: ApiContext, path: string, q: URLSearchPa
   }
   // F81-02: the decision log, with the answers given in the project instead of this session's (§1.5).
   if (path === "/api/decisions") return json(res, { ...readDecisions(p.root, lastTaskId(p.root, ctx.home)), answered: projectAnswers(ctx.home, p.id) }), true;
-  if (path === "/api/plan") return json(res, await readFullPlan(p.root)), true;
+  if (path === "/api/plan") return json(res, await readFullPlan(p.root, await cachedState(ctx.home, p.root).state)), true;
   if (path === "/api/design") return json(res, listDesigns(p.root)), true;
   // F108-02: a revision's HTML with its own sandbox headers; the ids are only compared with design.json.
   if (path === "/design/preview") {

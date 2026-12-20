@@ -277,6 +277,16 @@ export const en = {
   alsoInProgress: "Also in progress",
   noOpenPhase: "No phase in progress: all phases are completed, on hold or to open.",
   // F128: resume the phase in a new Claude Code session; the messages are read by Claude Code.
+  /** F141-06: where the state of the Project views comes from. */
+  stateSource: {
+    plan: "Source: plan/ files",
+    github: (repo: string) => `Source: GitHub · ${repo}`,
+    readAt: (at: string) => `read at ${at}`,
+    refresh: "Refresh from GitHub",
+    fallback: "GitHub not read: state from plan/",
+    run: (name: string, outcome: string, branch: string, at: string) => `Actions: ${name} ${outcome} on ${branch}, ${at}`,
+    outcome: { success: "succeeded", failure: "failed", cancelled: "cancelled", running: "running", other: "no outcome" },
+  },
   resumeLink: {
     button: "Resume in Claude Code",
     title: "Resume the phase in Claude Code",
@@ -341,6 +351,7 @@ export const en = {
   groupDept: "Department",
   noDept: "No department",
   kanbanReadOnly: "Read-only: to move a task, change its «Status» column in the phase file (or ask Claude to).",
+  kanbanReadOnlyGitHub: "Read-only: to move a task, change its «stato:» label on GitHub; when the task is done, close the issue.",
   kanbanList: "List view of the board",
   kanbanBoard: "Board",
   columnCount: (state: string, n: number) => `${state}, ${n} ${plural(n, "task", "tasks")}`,

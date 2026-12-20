@@ -10,7 +10,7 @@ const texts: ResumeTexts = {
 };
 
 const task = (id: string, state: Task["state"], text = `Task ${id}`): Task =>
-  ({ id, task: text, priority: "P1", done: state === "done", state, departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false });
+  ({ id, task: text, priority: "P1", done: state === "done", state, departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false, at: { file: "plan/128-resume.md" } });
 
 const project = (tasks: Task[], file: string | null = "128-resume.md"): Pick<Project, "openPhase" | "phases"> => ({
   openPhase: { id: "F128", title: "F128 — Resume link", goal: "", issue: null, status: "in progress", tasks, criteria: [] },

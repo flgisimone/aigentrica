@@ -4,9 +4,9 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { checkProject, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
+import { checkProject, checkState, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
 import { authorise, beginReview, decideReview, recordNotice, saveBrief, savePlanned, storeRevision } from "./design.ts";
-import { readAllPhases } from "./project.ts";
+import { readAllPhases, readState, type Task } from "./project.ts";
 
 const dirs: string[] = [];
 after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -250,11 +250,11 @@ test("check output (F96-05): the tasks ready and waiting for dependencies, the s
     "plan/01-uno.md": "# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| # | Attività | Priorità | Stato | Dipende da |\n|---|---|---|---|---|\n| F1-01 | A | P1 | da fare | |\n| F1-02 | B | P1 | da fare | F1-01 |\n| F1-03 | C | P1 | da fare | F1-01, F1-02 |\n",
   });
   assert.equal(
-    checkText(checkProject(root), readAllPhases(root)),
+    checkText(checkProject(root), readState(root)),
     "plan/ e audit/: nessun problema di formato.\nPronte (1): F1-01.\n2 attività in attesa di dipendenze:\n- F1-02: in attesa di F1-01\n- F1-03: in attesa di F1-01, F1-02",
   );
   // Without the «Dipende da» column the output is as before.
-  assert.equal(checkText([], []), "plan/ e audit/: nessun problema di formato.");
+  assert.equal(checkText([]), "plan/ e audit/: nessun problema di formato.");
 });
 
 test("malformed audit: broken JSON with the line when Node gives it, missing fields with the id, duplicate ids", () => {
@@ -487,4 +487,62 @@ test("F121-09: design/ against the plan, only warnings; a folder without design.
   assert.ok(text.some((m) => m.includes("cart (/cart)")));
   assert.ok(text.some((m) => m.startsWith("pay ")));
   assert.ok(text.some((m) => m.startsWith("promo ") && (m.includes("authoris") || m.includes("autorizz"))));
+});
+
+test("checkState: the dependency rules on a model without files, as a source other than plan/ gives it (F141-02)", () => {
+  const task = (id: string, state: Task["state"], dependsOn: string[], extra: Partial<Task> = {}): Task => ({
+    id, task: id, priority: "P1", done: state === "done", state, departments: [], agents: [], dependsOn, blockedBy: [], evidence: false,
+    at: { file: `https://github.com/o/r/issues/${id.slice(-1)}` }, ...extra,
+  });
+  const tasks = [task("F1-01", "inProgress", ["F1-02"]), task("F1-02", "todo", []), task("F1-03", "done", ["F1-09"]), task("F1-04", "todo", ["F1-02"], { unknownState: "boh" })];
+  const issues = checkState({ source: "plan", notice: null, phases: [{ id: "F1", file: null, summary: "", status: "in corso", detail: { id: "F1", title: "", goal: "", issue: null, status: "in corso", tasks, criteria: [] } }] });
+  assert.deepEqual(issues.map((i) => [i.file, i.line, i.kind]), [
+    ["https://github.com/o/r/issues/3", undefined, "error"],
+    ["https://github.com/o/r/issues/1", undefined, "contradiction"],
+  ]);
+  assert.match(formatIssue(issues[1]!), /^https:\/\/github\.com\/o\/r\/issues\/1: .*F1-01/);
+});
+
+test("F141-05: an id in two files or issues is an error of the model; in one file it stays the line check of plan/", () => {
+  const task = (id: string, file: string, line?: number): Task => ({
+    id, task: id, priority: "P1", done: false, state: "todo", departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false, at: line === undefined ? { file } : { file, line },
+  });
+  const phase = (tasks: Task[]) => ({ id: "F1", file: null, summary: "", status: "in corso", detail: { id: "F1", title: "", goal: "", issue: null, status: "in corso", tasks, criteria: [] } });
+  const issues = checkState({ source: "github", notice: null, phases: [phase([task("F1-01", "https://github.com/o/r/issues/1"), task("F1-01", "https://github.com/o/r/issues/2"), task("F1-02", "plan/01-uno.md", 9), task("F1-02", "plan/01-uno.md", 10)])] });
+  assert.deepEqual(where(issues), ["https://github.com/o/r/issues/2: l'id F1-01 è già usato in https://github.com/o/r/issues/1."]);
+  // On plan/ the same id in two phase files is reported once, the same file is already checkPhaseFile's.
+  const root = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n| F2 | [02-due.md](02-due.md) | Due | da fare |"),
+    "plan/01-uno.md": PHASE("| F1-01 | A | P1 |\n| F1-01 | B | P1 |"),
+    "plan/02-due.md": PHASE("| F1-01 | C | P1 |"),
+  });
+  assert.deepEqual(where(checkProject(root)), ["plan/01-uno.md:10: l'id F1-01 compare già alla riga 9.", "plan/02-due.md:9: l'id F1-01 è già usato in plan/01-uno.md."]);
+});
+
+test("F141-05: with GitHub configured a phase file needs no backlog, the source's problems come first, the notice only says why plan/", () => {
+  const root = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
+    "plan/01-uno.md": "# F1 — Uno\n\n**Obiettivo**: fare.\n",
+  });
+  const local = readState(root);
+  assert.deepEqual(where(checkProject(root, local)), ["plan/01-uno.md: manca la sezione «## Backlog» con la tabella (# | Attività | Priorità)."]);
+  const problem: Issue = { file: "https://github.com/o/r/issues/1", message: "x", kind: "error" };
+  assert.deepEqual(checkProject(root, { ...local, github: true, problems: [problem] }), [problem]);
+  // Without network: plan/ with the reason, and no error for the backlog that is on GitHub.
+  const fallback = { ...local, github: true, notice: "GitHub non è raggiungibile: stato letto da plan/." };
+  assert.equal(checkText(checkProject(root, fallback), fallback), "GitHub non è raggiungibile: stato letto da plan/.\nplan/ e audit/: nessun problema di formato.");
+  // plan/'s own notice (no plan) is the panel's, not check's.
+  const empty = project({});
+  assert.equal(checkText(checkProject(empty), readState(empty)), "plan/ e audit/: nessun problema di formato.");
+});
+
+test("F141-05: a backlog row without an id is a format error and not a task, so it is not among the ready ones (AISA-08, P3)", () => {
+  const root = project({
+    "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
+    "plan/01-uno.md": "# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| # | Attività | Priorità | Stato | Dipende da |\n|---|---|---|---|---|\n| F1-01 | A | P1 | da fare | |\n|  | Senza id | P1 | da fare | |\n",
+  });
+  const issues = checkProject(root);
+  assert.deepEqual(where(issues), ["plan/01-uno.md:10: riga del backlog senza id dell'attività."]);
+  assert.match(checkText(issues, readState(root)), /\nPronte \(1\): F1-01\.$/);
+  assert.deepEqual(readAllPhases(root)[0]!.detail!.tasks.map((t) => t.id), ["F1-01"]);
 });

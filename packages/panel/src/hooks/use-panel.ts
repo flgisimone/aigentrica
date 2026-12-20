@@ -20,7 +20,8 @@ export interface PanelData {
   panel: PanelGlobal | null;
   link: Link;
   updatedAt: Date | null;
-  refresh: () => Promise<void>;
+  /** `github`: read the state from GitHub again (F141-06), which the server allows at most every 15 seconds. */
+  refresh: (github?: boolean) => Promise<void>;
 }
 
 /** What changed between two reads, as short notices: a new agent in this project, a new question in any project. */
@@ -49,8 +50,8 @@ export function usePanel(project: string): PanelData {
   }, [project]);
 
   // A new project makes a new callback: the events below open again and their «open» reads the state of that project.
-  const refresh = useCallback(async () => {
-    const next = await getJson<PanelGlobal>(`/api/state?${new URLSearchParams({ project })}`);
+  const refresh = useCallback(async (github = false) => {
+    const next = await getJson<PanelGlobal>(`/api/state?${new URLSearchParams({ project, ...(github ? { refresh: "1" } : {}) })}`);
     if (project !== wanted.current) return;
     if (!next) {
       if (last.current) setLink("lost");

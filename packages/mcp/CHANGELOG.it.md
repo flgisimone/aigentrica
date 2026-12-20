@@ -2,6 +2,20 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.9.0 — 2026-12-20
+
+### Nuovo
+- Lo stato di un progetto si può leggere da GitHub: le milestone `FN — …` sono le fasi, le issue `FN-NN — …` con una milestone le attività, le etichette `prio:`, `rep:` e `stato:` danno priorità, reparti e stato, le relazioni «blocked by» le dipendenze, un link in fondo alla descrizione l'evidenza. `plan/` tiene `README.md` e i file di fase con obiettivo e criteri. Solo un repository dello stato privato, solo issue di proprietari, membri e collaboratori; autori, assegnatari e commenti non si leggono mai. F141.
+- `projects github <nome o id> --state <owner/repo> --code <owner/repo>` (e `--remove`) fissa nel registro il repository dello stato e quello del codice, di cui il pannello mostra l'ultima esecuzione di Actions. Il registro passa alla versione 2 solo finché un progetto ha repository GitHub. F141.
+- `token set github --expires <AAAA-MM-GG>`, `token status` e `token remove github` tengono un token a grana fine di sola lettura (`github_pat_…`) nel portachiavi del sistema (macOS, Linux), mai in un file o in una variabile d'ambiente; `token set` verifica Metadata, Issues, Pull requests e Actions sui repository del registro. F141.
+- `check` segnala ciò che GitHub non impone: una milestone o una issue senza id o in un'altra fase, una `prio:` mancante o ripetuta, una `rep:` o uno `stato:` sconosciuti, uno `stato:` su una issue chiusa, un'attività fatta senza evidenza con la milestone aperta. F141.
+- Nel pannello, Piano, Roadmap, Backlog e Kanban mostrano da dove viene lo stato («Fonte: file plan/» o «Fonte: GitHub · repository» con l'ora della lettura), l'ultima esecuzione di Actions come link e «Aggiorna da GitHub»; lo stato si rilegge ogni 5 minuti. F141.
+
+### Cambiato
+- Senza token o senza rete, lo stato di un progetto registrato con GitHub si legge da `plan/` con un avviso che dice il motivo, senza errori. Lo Stop hook non chiama mai GitHub. F141.
+- Il server si collega a internet in due casi: il registro npm e, solo per un progetto registrato con `projects github` e con un token salvato, richieste di sola lettura a `api.github.com`. F141.
+- `learn/phases.md` elenca la fase F141. F141.
+
 ## 2.8.0 — 2026-12-19
 
 ### Nuovo

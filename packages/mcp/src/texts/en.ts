@@ -11,7 +11,7 @@ const RESUME =
 
 /** The plan/ format (F58-06): in the directors' text and in the check description, not in the server instructions. */
 const PLAN_FORMAT =
-  "plan/ format: README.md with the «## Phases» table (Phase | File | Content | Status; ids F0, F1…; status to do, in progress, on hold or completed; «on hold» for a phase open but waiting for someone else; with more phases in progress the panel shows the one of the task_id) and one NN-name.md file per phase with «**Goal**:», «## Backlog» as a table (# | Task | Priority; ids FN-NN; optional columns Status: to do, in progress, blocked, in review, done, cancelled, Department: acronyms or agent ids, Depends on: task ids of any phase) and «## Acceptance criteria»; «## Done» lists tasks as «- FN-NN:» with evidence (commit, command with outcome, audit/<id>/evidence/ file).";
+  "plan/ format: README.md with the «## Phases» table (Phase | File | Content | Status; ids F0, F1…; status to do, in progress, on hold or completed; «on hold» for a phase open but waiting for someone else; with more phases in progress the panel shows the one of the task_id) and one NN-name.md file per phase with «**Goal**:», «## Backlog» as a table (# | Task | Priority; ids FN-NN; optional columns Status: to do, in progress, blocked, in review, done, cancelled, Department: acronyms or agent ids, Depends on: task ids of any phase) and «## Acceptance criteria»; «## Done» lists tasks as «- FN-NN:» with evidence (commit, command with outcome, audit/<id>/evidence/ file). With GitHub configured (projects github) the tasks are in the private state repository: milestone «FN — …» = phase (closed = completed); issue «FN-NN — …» with that milestone = task; labels prio: exactly one of P0–P3, rep: acronyms or agent ids, stato: only on open issues (closed = done, closed as not planned = cancelled); dependencies from «blocked by»; a task done ends its description with the evidence link (commit or audit/<id>/evidence/ file). plan/ keeps README.md (an «on hold» phase) and the phase files with goal and criteria, without backlog.";
 
 export const en: Texts = {
   locale: "en-GB",
@@ -55,7 +55,7 @@ export const en: Texts = {
       "Work goes by phases in plan/; the directors and check give the format, use check after writing in plan/ or audit/. During a phase pass agent the backlog task_id (e.g. F3-02). If plan/ is missing, offer to create it by reading the code. " +
       "Planning is a session of its own: only plan/, user confirmation, then suggest /clear without developing. One phase per session; at its close suggest /clear. " + RESUME +
       // F39-04: what leaves the computer, for those working under a «nothing leaves» rule.
-      " Data stays on the computer: nothing is sent to AIgentrica; the only outbound request, if on, is the check for new versions on the npm registry." +
+      " Data stays on the computer: nothing is sent to AIgentrica. The only outbound requests are, if on, the check for new versions on the npm registry and, only for a project registered with projects github and with the token saved, reads of its state from the GitHub API (check and the panel)." +
       (o.panel
         ? " The local panel is on: for choices that belong to the user use ask_user, which shows the question in the page; open_panel gives the page URL. The panel shows the agents loaded with agent, in order; Claude Code subagents only in a separate section. When an agent finishes its task, send its report with report."
         : "") +
@@ -396,6 +396,7 @@ export const en: Texts = {
     stateDone: (id: string, state: string, inDone: boolean) =>
       inDone ? `task ${id} is in «Done», but its state is «${state}».` : `task ${id} has the state «${state}», but it is not in «Done».`,
     duplicate: (id: string, first: number) => `id ${id} already appears on line ${first}.`,
+    duplicateIn: (id: string, first: string) => `id ${id} is already used in ${first}.`,
     noChecks: (phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but it has no «Checks» section with the commands run and their outcome.`,
     checksNoOutcome: (phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but «Checks» has no command between backticks with its outcome (e.g. \`npm run verify\`: 120/120).`,
     emptyRetrospective: (phase: string, line: number) =>
@@ -635,7 +636,7 @@ export const en: Texts = {
   },
 
   projects: {
-    usage: "Usage: aigentrica-mcp projects list | add [folder] [--name <name>] | remove <name or id> [--history]",
+    usage: "Usage: aigentrica-mcp projects list | add [folder] [--name <name>] | remove <name or id> [--history] | github <name or id> --state <owner/repo> --code <owner/repo> | github <name or id> --remove",
     empty: "No projects registered. To add the folder you are in: aigentrica-mcp projects add",
     row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (folder not found)"}`,
     added: (name: string, id: string, path: string) => `Registered ${name} (${id}) in ${path}.`,
@@ -645,6 +646,10 @@ export const en: Texts = {
       `The project's history stays (${sessions} sessions). To delete it: aigentrica-mcp projects remove ${id} --history`,
     historyCleared: (sessions: number) => `Deleted the project's history (${sessions} sessions) and questions.`,
     notFound: (target: string) => `No registered project with name or id “${target}”. To see them: aigentrica-mcp projects list`,
+    badRepo: "--state and --code want a GitHub repository as owner/repo. Nothing was changed.",
+    githubSet: (name: string, state: string, code: string) =>
+      `${name}: state read from ${state}, checks from ${code}. The state repository must be private. To check the token's permissions: aigentrica-mcp token set github --expires <YYYY-MM-DD>`,
+    githubRemoved: (name: string) => `${name}: GitHub repositories removed, the state is read from plan/.`,
     ambiguous: (target: string) => `More than one project is called “${target}”: use the id shown by aigentrica-mcp projects list.`,
     badName: (max: number) => `The name must have 1 to ${max} characters, with no control characters.`,
     refused: {
@@ -660,6 +665,51 @@ export const en: Texts = {
       unsafe: (_path: string) => "The ~/.aigentrica folder must be yours and closed to other users (mode 0700): nothing was written.",
       busy: (path: string) => `${path} is in use by another process: try again shortly.`,
       full: (_path: string) => "The registry already has 100 projects: remove one before adding more.",
+    },
+  },
+
+  token: {
+    usage:
+      "Usage: aigentrica-mcp token status | token set github --expires <YYYY-MM-DD> | token remove github\nThe token is a fine-grained GitHub token (github_pat_…), read only: Metadata and Issues on the state repository, Pull requests and Actions on the code one. --expires is the expiry you chose on GitHub.",
+    badExpiry: (days: number) => `--expires wants the token's expiry as YYYY-MM-DD, from tomorrow to ${days} days ahead (GitHub tokens last at most a year). Nothing was saved.`,
+    expires: (date: string, days: number) => (days < 0 ? `, expired on ${date}` : days === 0 ? `, expires today (${date})` : `, expires on ${date} (in ${days} ${days === 1 ? "day" : "days"})`),
+    renew: "  Create a new fine-grained token with the same read permissions and save it again with: aigentrica-mcp token set github --expires <YYYY-MM-DD>",
+    prompt: "GitHub token (it is not shown while you type): ",
+    invalid: "This is not a fine-grained GitHub token (it starts with github_pat_; classic tokens and gh's are refused because they open every repository). Nothing was saved.",
+    saved: "GitHub token saved in the system keychain. Only AIgentrica's GitHub reader reads it, at the moment of the call: the model, the history and the panel never see it.",
+    failed: "Saving in the system keychain failed. Nothing was saved.",
+    noKeychain: "No system keychain usable here (Windows, or Linux without secret-tool): AIgentrica reads the project's state from plan/.",
+    notStored: "No GitHub token in the system keychain.",
+    removed:
+      "GitHub token removed from the system keychain.\nIf it may have leaked, revoke it on GitHub too (https://github.com/settings/personal-access-tokens), create a new one and check the security log.",
+    present: "present (system keychain)",
+    absent: "absent",
+    verifying: (state: string, code: string) => `Permissions on ${state} (state) and ${code} (code):`,
+    permission: (name: string, ok: boolean) => `  ${name}: ${ok ? "yes" : "NO"}`,
+    missing: "The token lacks a permission: it stays saved, and until it has it the state is read from plan/. Edit the token on GitHub (https://github.com/settings/personal-access-tokens) and run token set again.",
+    noRepos: "No project has GitHub repositories yet, so the permissions were not checked: aigentrica-mcp projects github <name or id> --state <owner/repo> --code <owner/repo>",
+  },
+
+  github: {
+    /** F141-06: the status of a phase computed from its milestone, in the words of plan/. */
+    phaseStatus: { completed: "completed", inProgress: "in progress", todo: "to do" },
+    noToken: "The project reads its state from GitHub, but there is no GitHub token: state read from plan/. To add it: aigentrica-mcp token set github --expires <YYYY-MM-DD>",
+    problems: {
+      milestoneNoId: (title: string) => `milestone «${title}» has no phase id at the start of the title (F1 — …): left out of the state.`,
+      duplicatePhase: (id: string) => `phase ${id} already has another milestone: this one is left out of the state.`,
+      taskNoId: (title: string) => `issue «${title}» has no task id at the start of the title (F1-01 — …): left out of the state.`,
+      otherPhase: (id: string, phase: string) => `task ${id} is in the milestone of phase ${phase}, but its id is of another phase.`,
+      priority: (id: string, values: string) => `task ${id} needs exactly one prio: label from P0 to P3${values ? ` (it has: ${values})` : ""}.`,
+      stateOnClosed: (id: string, values: string) => `task ${id} is closed, but it still has the label stato:${values}: remove it, the closed issue gives the state.`,
+      manyStates: (id: string, values: string) => `task ${id} has more than one stato: label (${values}).`,
+      noEvidence: (id: string) => `task ${id} is closed as done, but the issue description does not end with the evidence link (a commit or a file of audit/<id>/evidence/).`,
+    },
+    unavailable: {
+      public: (repo: string) => `${repo} is public: the state is read only from a private repository. State read from plan/.`,
+      budget: (max: number) => `Reading the state from GitHub needs more than ${max} calls: state read from plan/.`,
+      rate: "GitHub's call limit is reached: state read from plan/ until it resets.",
+      denied: "GitHub refused the reading (token expired or without a permission: aigentrica-mcp token status): state read from plan/.",
+      network: "GitHub cannot be reached: state read from plan/.",
     },
   },
 

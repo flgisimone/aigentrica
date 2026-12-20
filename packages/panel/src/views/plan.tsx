@@ -3,7 +3,7 @@
 import { CopyButton, DeptTag, Empty, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge, StatusBadge } from "@/components/common";
 import { PhaseFindings } from "@/components/inspector";
 import { usePanelContext } from "@/components/panel-context";
-import { ViewHeader } from "@/components/shell";
+import { StateSource, ViewHeader } from "@/components/shell";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -301,7 +301,9 @@ export function Plan() {
   const { state } = usePanelContext();
   return (
     <>
-      <ViewHeader view="plan" />
+      <ViewHeader view="plan">
+        <StateSource />
+      </ViewHeader>
       {!state ? (
         <LoadingRows rows={6} />
       ) : (

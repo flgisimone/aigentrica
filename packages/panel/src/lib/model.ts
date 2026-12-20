@@ -4,7 +4,7 @@ import type { EvalResult } from "../../../mcp/src/eval.ts";
 import type { PastQuestion, PastSession, SessionSummary } from "../../../mcp/src/history.ts";
 import type { PastQuestion as HistoryQuestion, TaskCall } from "../../../mcp/src/history.ts";
 import type { Activity, Answer, AnsweredQuestion, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
-import type { Challenge, Decision, DecisionLog, Finding, FindingDetail, Phase, PlanPhase, Project, Task, TaskState } from "../../../mcp/src/project.ts";
+import type { Challenge, Decision, DecisionLog, Finding, FindingDetail, Phase, PlanPhase, Project, Run, Task, TaskState } from "../../../mcp/src/project.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
 export type { PastQuestion, PastSession, SessionSummary };
@@ -28,6 +28,8 @@ export interface PanelState {
   history: HistoryState;
   /** F80-02: the last change in plan/ (ms); the Projects views read /api/plan again when it moves. */
   planAt: number;
+  /** F141-06: plan/ or GitHub, with the notice of a fallback and the latest Actions run. */
+  source: StateSource | null;
   /** F131-06: the last change in design/ (ms); the studio reads /api/design again when it moves. */
   designAt: number;
 }
@@ -38,6 +40,18 @@ export interface LiveSession {
   startedAt: string;
   packageVersion: string;
   activity: Activity[];
+}
+
+/**
+ * F141-06: where the project's state comes from. `repo` is the state repository when the registry gives one; `notice`
+ * says why GitHub was not read and plan/ is used; `run` is the latest Actions run of the code repository.
+ */
+export interface StateSource {
+  kind: "plan" | "github";
+  repo: string | null;
+  notice: string | null;
+  run: Run | null;
+  readAt: number;
 }
 
 /** A project of the selector (§1.2), in alphabetical order. */
@@ -74,6 +88,7 @@ export interface PanelGlobal {
     sessions: LiveSession[];
     subagents: SubagentRun[];
     project: PanelState["project"] | null;
+    source: StateSource | null;
     planAt: number;
     designAt: number;
     noAgent: boolean;
@@ -96,6 +111,7 @@ export function projectState(g: PanelGlobal): PanelState | null {
     version: g.version,
     history: g.history,
     planAt: c.planAt,
+    source: c.source,
     designAt: c.designAt,
   };
 }

@@ -1,0 +1,199 @@
+// GitHub read token (F141-03), ported under MIT from aigentrica-archive 63555ae `credentials.test.ts`. The keychain tools
+// are replaced by a fake that records what they receive, so no test touches the real keychain. The token never travels as
+// an argument, never comes back in an output or an error, and no environment variable is read (F138-S6).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { daysLeft, expiryOf, keychain, runToken, token, verifyPermissions, type Exec } from "./credentials.ts";
+
+const SECRET = "github_pat_11A" + "x".repeat(180) + "Z9"; // longer than 128 characters
+/** A date `days` from today, YYYY-MM-DD. */
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const SET = (days = 90) => ["set", "github", "--expires", inDays(days)];
+
+/** A fake keychain tool: one item store keyed by account; every call recorded with its arguments and stdin. */
+function fakeTool(options: { cut?: number; fail?: boolean } = {}) {
+  const items = new Map<string, string>();
+  const calls: { file: string; args: string[]; input: string }[] = [];
+  const run: Exec = async (file, args, input) => {
+    calls.push({ file, args, input });
+    if (options.fail) return { code: -1, stdout: "" };
+    if (file === "/usr/bin/security") {
+      if (args[0] === "-i") {
+        const [, account, hex] = /-a (\S+) -X ([0-9a-f]+)\n$/.exec(input)!;
+        items.set(account!, Buffer.from(hex!, "hex").toString().slice(0, options.cut));
+        return { code: 0, stdout: "" };
+      }
+      const account = args[args.indexOf("-a") + 1]!;
+      if (!items.has(account)) return { code: 44, stdout: "" };
+      if (args[0] === "delete-generic-password") return (items.delete(account), { code: 0, stdout: "attributes" });
+      return { code: 0, stdout: `${items.get(account)}\n` };
+    }
+    const account = args[args.indexOf("account") + 1]!;
+    if (args[0] === "store") return (items.set(account, input), { code: 0, stdout: "" });
+    if (args[0] === "clear") return (items.delete(account), { code: 0, stdout: "" });
+    return items.has(account) ? { code: 0, stdout: items.get(account)! } : { code: 1, stdout: "" };
+  };
+  return { run, items, calls };
+}
+
+type Deps = Omit<NonNullable<Parameters<typeof runToken>[1]>, "out" | "err">;
+/** runToken with its output collected (stdout is the test runner's channel and is left alone). */
+async function capture(args: string[], deps: Deps) {
+  let out = "";
+  let err = "";
+  const code = await runToken(args, { ...deps, out: (t) => (out += `${t}\n`), err: (t) => (err += `${t}\n`) });
+  return { code, out, err };
+}
+
+test("macOS: the token goes on stdin in hex, never as an argument, and comes back whole", async () => {
+  const tool = fakeTool();
+  const chain = keychain("darwin", tool.run)!;
+  assert.equal(await chain.save("github", SECRET), true);
+  assert.equal(await chain.read("github"), SECRET);
+  assert.ok(!tool.calls.some((c) => c.args.join(" ").includes(SECRET)));
+  assert.deepEqual(tool.calls[0]!.args, ["-i"]);
+  assert.equal(await chain.remove("github"), true);
+  assert.equal(await chain.read("github"), undefined);
+});
+
+test("Linux: secret-tool with the token on stdin; Windows: no keychain", async () => {
+  const tool = fakeTool();
+  const chain = keychain("linux", tool.run)!;
+  assert.equal(await chain.save("github", SECRET), true);
+  assert.deepEqual(tool.calls[0], { file: "secret-tool", args: ["store", "--label", "AIgentrica github", "service", "aigentrica", "account", "github"], input: SECRET });
+  assert.equal(await chain.read("github"), SECRET);
+  assert.equal(keychain("win32", tool.run), undefined);
+});
+
+test("F138-S6: the token comes from the keychain only, never from a variable", async () => {
+  const chain = keychain("darwin", fakeTool().run)!;
+  process.env.AIGENTRICA_GITHUB_TOKEN = SECRET;
+  try {
+    assert.equal(await token(chain), undefined);
+    assert.equal(await token(undefined), undefined);
+    await chain.save("github", SECRET);
+    assert.equal(await token(chain), SECRET);
+    // A classic token left in the keychain by hand is not used (AICA-06 R1).
+    await chain.save("github", "ghp_" + "a".repeat(36));
+    assert.equal(await token(chain), undefined);
+  } finally {
+    delete process.env.AIGENTRICA_GITHUB_TOKEN;
+  }
+});
+
+test("token set, status and remove never print the token", async () => {
+  const tool = fakeTool();
+  const chain = keychain("darwin", tool.run);
+  const deps = { chain, input: async () => SECRET };
+  const set = await capture(SET(), deps);
+  assert.equal(set.code, 0);
+  assert.equal(tool.items.get("github"), SECRET, "saved as typed");
+  assert.equal(tool.items.get("github.expires"), inDays(90));
+  const status = await capture(["status"], deps);
+  assert.match(status.out, /^github: presente \(portachiavi del sistema\), scade il \d{4}-\d{2}-\d{2} \(fra 9[01] giorni\)\n$/);
+  const removed = await capture(["remove", "github"], deps);
+  assert.equal(removed.code, 0);
+  assert.match(removed.out, /github\.com\/settings\/personal-access-tokens/);
+  assert.equal(tool.items.size, 0, "the expiry goes with the token");
+  const again = await capture(["remove", "github"], deps);
+  assert.equal(again.code, 1);
+  assert.equal((await capture(["status"], deps)).out, "github: assente\n");
+  for (const r of [set, status, removed, again]) assert.ok(!(r.out + r.err).includes(SECRET));
+});
+
+test("a keychain that cuts the token or fails leaves nothing behind and does not echo it", async () => {
+  for (const tool of [fakeTool({ cut: 128 }), fakeTool({ fail: true })]) {
+    const r = await capture(SET(), { chain: keychain("darwin", tool.run), input: async () => SECRET });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /Non è stato salvato nulla/);
+    assert.equal(tool.items.size, 0);
+    assert.ok(!(r.out + r.err).includes(SECRET.slice(0, 20)));
+  }
+});
+
+test("AICA-06 R1: a classic, gh or malformed token is refused without saving or echoing it", async () => {
+  const tool = fakeTool();
+  const chain = keychain("linux", tool.run);
+  for (const typed of ["ghp_" + "a".repeat(36), "gho_" + "b".repeat(36), "github_pat_has space", "has a space", "github_pat_ab!"]) {
+    const r = await capture(SET(), { chain, input: async () => typed });
+    assert.equal(r.code, 1, typed);
+    assert.match(r.err, /github_pat_/);
+    assert.ok(!r.err.includes(typed), typed);
+  }
+  assert.equal(tool.calls.filter((c) => c.args[0] === "store").length, 0);
+});
+
+test("no keychain, cancelled input and wrong usage save nothing", async () => {
+  const tool = fakeTool();
+  const chain = keychain("linux", tool.run);
+  const windows = await capture(SET(), { chain: undefined, input: async () => SECRET });
+  assert.equal(windows.code, 1);
+  assert.match(windows.err, /plan\//);
+  assert.match((await capture(["status"], { chain: undefined })).out, /plan\//);
+  assert.equal((await capture(SET(), { chain, input: async () => undefined })).code, 1);
+  const wrong = [[], ["set"], ["set", "github"], [...SET(), SECRET], ["status", "github"], ["status", "--expires", inDays(3)], [...SET(), `--token=${SECRET}`], ["get", "github"], ["set", "gitlab", "--expires", inDays(30)], ["remove", "jira"], [...SET(), "--write"]];
+  for (const args of wrong) {
+    const r = await capture(args, { chain, input: async () => SECRET });
+    assert.equal(r.code, 2, args.join(" "));
+    assert.ok(!r.err.includes(SECRET));
+  }
+  assert.equal(tool.calls.filter((c) => c.args[0] === "store").length, 0);
+});
+
+test("the expiry is required, within a year, and status warns before it", async () => {
+  const tool = fakeTool();
+  const chain = keychain("darwin", tool.run);
+  const deps = { chain, input: async () => SECRET };
+  for (const args of [SET(0), SET(400), ["set", "github", "--expires", "31/12/2027"]]) {
+    assert.equal((await capture(args, deps)).code, 1, args.join(" "));
+  }
+  assert.equal(tool.items.size, 0, "nothing saved by a refused set");
+  assert.equal((await capture(SET(5), deps)).code, 0);
+  assert.match((await capture(["status"], deps)).out, /fra 5 giorni\)\n  Crea un nuovo token/);
+  assert.equal(await expiryOf(chain), inDays(5));
+});
+
+test("the days left", () => {
+  const now = Date.parse("2026-12-09T10:00:00Z");
+  assert.equal(daysLeft("2026-12-09", now), 0);
+  assert.equal(daysLeft("2026-12-10", now), 1);
+  assert.equal(daysLeft("2026-12-01", now), -8);
+});
+
+test("F139-T1: one call per permission, on the right repository, outcome yes or no", async () => {
+  const urls: string[] = [];
+  let auth = "";
+  const get = (async (url: string | URL, init?: RequestInit) => {
+    urls.push(String(url));
+    auth = (init?.headers as Record<string, string>).Authorization!;
+    // The token lacks Actions: GitHub answers 403 there.
+    return new Response(String(url).includes("/actions/") ? "{}" : "[]", { status: String(url).includes("/actions/") ? 403 : 200 });
+  }) as typeof fetch;
+  const result = await verifyPermissions(SECRET, { state: "acme/state", code: "acme/app" }, get);
+  assert.deepEqual(result, { metadata: true, issues: true, pulls: true, actions: false });
+  assert.deepEqual(urls.sort(), [
+    "https://api.github.com/repos/acme/app/actions/runs?per_page=1",
+    "https://api.github.com/repos/acme/app/pulls?state=all&per_page=1",
+    "https://api.github.com/repos/acme/state",
+    "https://api.github.com/repos/acme/state/issues?state=all&per_page=1",
+  ]);
+  assert.equal(auth, `Bearer ${SECRET}`);
+  assert.ok(!urls.some((u) => /\/user\b|collaborators/.test(u)), "never /user or the collaborators (F138-P4, F139-T2)");
+});
+
+test("F139-T1: a network error or an invalid repository is no, without a call", async () => {
+  const urls: string[] = [];
+  const failing = (async (url: string | URL) => {
+    urls.push(String(url));
+    throw new TypeError("fetch failed");
+  }) as typeof fetch;
+  assert.deepEqual(await verifyPermissions(SECRET, { state: "acme/state", code: "acme/app" }, failing), { metadata: false, issues: false, pulls: false, actions: false });
+  urls.length = 0;
+  for (const repos of [{ state: "../user", code: "acme/../../user" }, { state: "acme/.", code: "acme/.." }]) {
+    assert.deepEqual(await verifyPermissions(SECRET, repos, failing), { metadata: false, issues: false, pulls: false, actions: false });
+  }
+  assert.equal(urls.length, 0);
+  // GitHub allows dots inside a name and at its start (.github).
+  await verifyPermissions(SECRET, { state: "acme/.github", code: "acme/a..b" }, failing);
+  assert.equal(urls.length, 4);
+});

@@ -93,6 +93,11 @@ if (process.argv[2] === "projects") {
   const { runProjects } = await import("./projects.ts");
   process.exit(await runProjects(process.argv.slice(3)));
 }
+// `token` (F141-03) saves, shows and removes the GitHub read token in the system keychain, and exits (credentials.ts).
+if (process.argv[2] === "token") {
+  const { runToken } = await import("./credentials.ts");
+  process.exit(await runToken(process.argv.slice(3)));
+}
 // `doctor`, `status` and `backup` (F83): installation check, project summary, copy of the local data; they exit (doctor.ts, backup.ts).
 if (process.argv[2] === "doctor") {
   const { runDoctor } = await import("./doctor.ts");

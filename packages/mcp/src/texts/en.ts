@@ -663,6 +663,24 @@ export const en: Texts = {
     },
   },
 
+  token: {
+    usage:
+      "Usage: aigentrica-mcp token status | token set github --expires <YYYY-MM-DD> | token remove github\nThe token is a fine-grained GitHub token (github_pat_…), read only: Metadata and Issues on the state repository, Pull requests and Actions on the code one. --expires is the expiry you chose on GitHub.",
+    badExpiry: (days: number) => `--expires wants the token's expiry as YYYY-MM-DD, from tomorrow to ${days} days ahead (GitHub tokens last at most a year). Nothing was saved.`,
+    expires: (date: string, days: number) => (days < 0 ? `, expired on ${date}` : days === 0 ? `, expires today (${date})` : `, expires on ${date} (in ${days} ${days === 1 ? "day" : "days"})`),
+    renew: "  Create a new fine-grained token with the same read permissions and save it again with: aigentrica-mcp token set github --expires <YYYY-MM-DD>",
+    prompt: "GitHub token (it is not shown while you type): ",
+    invalid: "This is not a fine-grained GitHub token (it starts with github_pat_; classic tokens and gh's are refused because they open every repository). Nothing was saved.",
+    saved: "GitHub token saved in the system keychain. Only AIgentrica's GitHub reader reads it, at the moment of the call: the model, the history and the panel never see it.",
+    failed: "Saving in the system keychain failed. Nothing was saved.",
+    noKeychain: "No system keychain usable here (Windows, or Linux without secret-tool): AIgentrica reads the project's state from plan/.",
+    notStored: "No GitHub token in the system keychain.",
+    removed:
+      "GitHub token removed from the system keychain.\nIf it may have leaked, revoke it on GitHub too (https://github.com/settings/personal-access-tokens), create a new one and check the security log.",
+    present: "present (system keychain)",
+    absent: "absent",
+  },
+
   doctor: {
     usage: "Usage: aigentrica-mcp doctor [project folder] [--no-update-check]",
     panelOn: (port: number) => `Panel: running on port ${port}`,

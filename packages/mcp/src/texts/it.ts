@@ -668,6 +668,24 @@ export const it = {
     },
   },
 
+  token: {
+    usage:
+      "Uso: aigentrica-mcp token status | token set github --expires <AAAA-MM-GG> | token remove github\nIl token è un token GitHub a grana fine (github_pat_…), in sola lettura: Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice. --expires è la scadenza scelta su GitHub.",
+    badExpiry: (days: number) => `--expires vuole la scadenza del token come AAAA-MM-GG, da domani a ${days} giorni (i token di GitHub durano al massimo un anno). Non è stato salvato nulla.`,
+    expires: (date: string, days: number) => (days < 0 ? `, scaduto il ${date}` : days === 0 ? `, scade oggi (${date})` : `, scade il ${date} (fra ${days} ${days === 1 ? "giorno" : "giorni"})`),
+    renew: "  Crea un nuovo token a grana fine con gli stessi permessi di lettura e salvalo di nuovo con: aigentrica-mcp token set github --expires <AAAA-MM-GG>",
+    prompt: "Token di GitHub (non si vede mentre scrivi): ",
+    invalid: "Non è un token GitHub a grana fine (comincia con github_pat_; i token classici e quello di gh sono rifiutati perché aprono tutti i repository). Non è stato salvato nulla.",
+    saved: "Token di GitHub salvato nel portachiavi del sistema. Lo legge solo il lettore GitHub di AIgentrica, al momento della chiamata: il modello, la cronologia e il pannello non lo vedono mai.",
+    failed: "Il salvataggio nel portachiavi del sistema non è riuscito. Non è stato salvato nulla.",
+    noKeychain: "Qui non c'è un portachiavi del sistema utilizzabile (Windows, o Linux senza secret-tool): AIgentrica legge lo stato del progetto da plan/.",
+    notStored: "Nessun token di GitHub nel portachiavi del sistema.",
+    removed:
+      "Token di GitHub tolto dal portachiavi del sistema.\nSe può essere trapelato, revocalo anche su GitHub (https://github.com/settings/personal-access-tokens), creane uno nuovo e controlla il registro di sicurezza.",
+    present: "presente (portachiavi del sistema)",
+    absent: "assente",
+  },
+
   doctor: {
     usage: "Uso: aigentrica-mcp doctor [cartella del progetto] [--no-update-check]",
     panelOn: (port: number) => `Pannello: acceso sulla porta ${port}`,

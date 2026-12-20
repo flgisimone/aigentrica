@@ -13,7 +13,7 @@ const RESUME =
 
 /** F143-04: il token di GitHub non passa mai dalla chat; nelle istruzioni del server e nel testo dei direttori. */
 export const TOKEN_RULE =
-  "Mai chiedere né accettare un token di GitHub in chat: dai all'utente il comando per il suo terminale, aigentrica-mcp token set github --expires <AAAA-MM-GG>; se ne incolla uno in chat, digli di revocarlo su GitHub.";
+  "Mai chiedere né accettare un token di GitHub in chat: indica il pannello (Sistema › GitHub › «Salva token») o il comando nel suo terminale, aigentrica-mcp token set github --expires <AAAA-MM-GG>; se ne incolla uno in chat, digli di revocarlo su GitHub.";
 
 /** Il formato di plan/ (F58-06): nel testo dei direttori e nella descrizione di check, non nelle istruzioni del server. */
 const PLAN_FORMAT =
@@ -716,7 +716,7 @@ export const it = {
   github: {
     /** F141-06: the status of a phase computed from its milestone, in the words of plan/. */
     phaseStatus: { completed: "completata", inProgress: "in corso", todo: "da fare" },
-    noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Nel tuo terminale, non nella chat: aigentrica-mcp token set github --expires <AAAA-MM-GG>, poi aigentrica-mcp doctor per controllare la configurazione.",
+    noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Salvalo nel pannello, Sistema › GitHub › «Salva token», che controlla anche la configurazione, o nel tuo terminale, non nella chat: aigentrica-mcp token set github --expires <AAAA-MM-GG>, poi aigentrica-mcp doctor.",
     problems: {
       milestoneNoId: (title: string) => `la milestone «${title}» non ha l'id della fase all'inizio del titolo (F1 — …): lasciata fuori dallo stato.`,
       duplicatePhase: (id: string) => `la fase ${id} ha già un'altra milestone: questa è lasciata fuori dallo stato.`,
@@ -739,9 +739,9 @@ export const it = {
   /** F142-04: the approved writes on GitHub (writes.ts); the page shows `line` and `notice` before the approval. */
   writes: {
     badOperation: "Operazione non riconosciuta: il pannello scrive solo le operazioni dell'elenco chiuso, con i loro soli argomenti. Non è stato scritto nulla.",
-    notConfigured: "Il progetto non ha repository GitHub nel registro: collegali con aigentrica-mcp projects github. Non è stato scritto nulla.",
-    noWriteToken: "Manca il token di scrittura di GitHub. Nel tuo terminale, non nella chat: aigentrica-mcp token set github.write --expires <AAAA-MM-GG>. Non è stato scritto nulla.",
-    writeExpired: (date: string) => `Il token di scrittura di GitHub è scaduto (${date}): creane uno nuovo e salvalo con aigentrica-mcp token set github.write --expires <AAAA-MM-GG>. Non è stato scritto nulla.`,
+    notConfigured: "Il progetto non ha repository GitHub nel registro: collegali nel pannello, Sistema › GitHub › «Collega i repository», o con aigentrica-mcp projects github. Non è stato scritto nulla.",
+    noWriteToken: "Manca il token di scrittura di GitHub: salvalo nel pannello, Sistema › GitHub › «Salva token», o nel tuo terminale, non nella chat, con aigentrica-mcp token set github.write --expires <AAAA-MM-GG>. Non è stato scritto nulla.",
+    writeExpired: (date: string) => `Il token di scrittura di GitHub è scaduto (${date}): creane uno nuovo e salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github.write --expires <AAAA-MM-GG>. Non è stato scritto nulla.`,
     badApproval: "Questa approvazione non vale più (già usata, scaduta dopo 10 minuti o diversa da quella mostrata): prepara di nuovo l'operazione. Non è stato scritto nulla.",
     registryChanged: "Il repository dello stato nel registro è cambiato dopo l'approvazione: prepara di nuovo l'operazione e controlla owner e repository. Non è stato scritto nulla.",
     keychainRefused: "Il portachiavi non ha dato il token di scrittura (richiesta rifiutata, o nessuna risposta entro 2 minuti). Non è stato scritto nulla; l'approvazione è consumata.",
@@ -835,12 +835,12 @@ export const it = {
       noToken: (state: string) => `GitHub: lo stato è su ${state}, ma non c'è il token: lo stato si legge da plan/.`,
       expired: (date: string) => `GitHub: il token è scaduto il ${date}: lo stato si legge da plan/.`,
       expiring: (date: string, days: number) => `GitHub: il token scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
-      fixToken: (command: string) => `${command} stampa i passi con il link per creare il token; poi aigentrica-mcp token set github --expires <AAAA-MM-GG> nel terminale, non nella chat`,
+      fixToken: (command: string) => `${command} stampa i passi con il link per creare il token; poi salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github --expires <AAAA-MM-GG> nel terminale, non nella chat`,
       tokenOk: (date: string | undefined) => `GitHub: token presente${date ? `, scade il ${date}` : ""}.`,
       writeOk: (date: string | undefined) => `GitHub: token di scrittura presente${date ? `, scade il ${date}` : ""}.`,
       writeExpired: (date: string) => `GitHub: il token di scrittura è scaduto il ${date}: il pannello non può scrivere.`,
       writeExpiring: (date: string, days: number) => `GitHub: il token di scrittura scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
-      fixWrite: "crea un nuovo token a grana fine (solo il repository dello stato, Issues in lettura e scrittura), poi aigentrica-mcp token set github.write --expires <AAAA-MM-GG> nel terminale, non nella chat",
+      fixWrite: "crea un nuovo token a grana fine (solo il repository dello stato, Issues in lettura e scrittura), poi salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github.write --expires <AAAA-MM-GG> nel terminale, non nella chat",
       unreachable: "GitHub non è raggiungibile o ha raggiunto il limite di chiamate: controlli di GitHub saltati.",
       permission: { metadata: "Metadata", issues: "Issues", pulls: "Pull requests", actions: "Actions" },
       permissionsMissing: (names: string) => `GitHub: al token mancano permessi di lettura: ${names}.`,

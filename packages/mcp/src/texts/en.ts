@@ -11,7 +11,7 @@ const RESUME =
 
 /** F143-04: the GitHub token never passes through the chat; in the server instructions and the directors' text. */
 export const TOKEN_RULE =
-  "Never ask for or accept a GitHub token in the chat: give the user the command for their own terminal, aigentrica-mcp token set github --expires <YYYY-MM-DD>; if one is pasted in the chat, tell them to revoke it on GitHub.";
+  "Never ask for or accept a GitHub token in the chat: point to the panel (System › GitHub › «Save token») or the command in their own terminal, aigentrica-mcp token set github --expires <YYYY-MM-DD>; if one is pasted in the chat, tell them to revoke it on GitHub.";
 
 /** The plan/ format (F58-06): in the directors' text and in the check description, not in the server instructions. */
 const PLAN_FORMAT =
@@ -711,7 +711,7 @@ export const en: Texts = {
   github: {
     /** F141-06: the status of a phase computed from its milestone, in the words of plan/. */
     phaseStatus: { completed: "completed", inProgress: "in progress", todo: "to do" },
-    noToken: "The project reads its state from GitHub, but there is no GitHub token: state read from plan/. In your terminal, not in the chat: aigentrica-mcp token set github --expires <YYYY-MM-DD>, then aigentrica-mcp doctor to check the setup.",
+    noToken: "The project reads its state from GitHub, but there is no GitHub token: state read from plan/. Save it in the panel, System › GitHub › «Save token», which also checks the setup, or in your terminal, not in the chat: aigentrica-mcp token set github --expires <YYYY-MM-DD>, then aigentrica-mcp doctor.",
     problems: {
       milestoneNoId: (title: string) => `milestone «${title}» has no phase id at the start of the title (F1 — …): left out of the state.`,
       duplicatePhase: (id: string) => `phase ${id} already has another milestone: this one is left out of the state.`,
@@ -734,9 +734,9 @@ export const en: Texts = {
   /** F142-04: the approved writes on GitHub (writes.ts); the page shows `line` and `notice` before the approval. */
   writes: {
     badOperation: "Unknown operation: the panel writes only the operations of the closed list, with their own arguments. Nothing was written.",
-    notConfigured: "The project has no GitHub repositories in the registry: link them with aigentrica-mcp projects github. Nothing was written.",
-    noWriteToken: "The GitHub write token is missing. In your terminal, not in the chat: aigentrica-mcp token set github.write --expires <YYYY-MM-DD>. Nothing was written.",
-    writeExpired: (date: string) => `The GitHub write token expired (${date}): create a new one and save it with aigentrica-mcp token set github.write --expires <YYYY-MM-DD>. Nothing was written.`,
+    notConfigured: "The project has no GitHub repositories in the registry: link them in the panel, System › GitHub › «Link the repositories», or with aigentrica-mcp projects github. Nothing was written.",
+    noWriteToken: "The GitHub write token is missing: save it in the panel, System › GitHub › «Save token», or in your terminal, not in the chat, with aigentrica-mcp token set github.write --expires <YYYY-MM-DD>. Nothing was written.",
+    writeExpired: (date: string) => `The GitHub write token expired (${date}): create a new one and save it in the panel, System › GitHub › «Save token», or with aigentrica-mcp token set github.write --expires <YYYY-MM-DD>. Nothing was written.`,
     badApproval: "This approval is no longer valid (already used, expired after 10 minutes or different from the one shown): prepare the operation again. Nothing was written.",
     registryChanged: "The state repository in the registry changed after the approval: prepare the operation again and check owner and repository. Nothing was written.",
     keychainRefused: "The keychain did not give the write token (request denied, or no answer within 2 minutes). Nothing was written; the approval is used up.",
@@ -830,12 +830,12 @@ export const en: Texts = {
       noToken: (state: string) => `GitHub: the state is on ${state}, but there is no token: the state is read from plan/.`,
       expired: (date: string) => `GitHub: the token expired on ${date}: the state is read from plan/.`,
       expiring: (date: string, days: number) => `GitHub: the token expires on ${date} (${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}).`,
-      fixToken: (command: string) => `${command} prints the steps with the link to create the token; then aigentrica-mcp token set github --expires <YYYY-MM-DD> in the terminal, not in the chat`,
+      fixToken: (command: string) => `${command} prints the steps with the link to create the token; then save it in the panel, System › GitHub › «Save token», or with aigentrica-mcp token set github --expires <YYYY-MM-DD> in the terminal, not in the chat`,
       tokenOk: (date: string | undefined) => `GitHub: token present${date ? `, expires on ${date}` : ""}.`,
       writeOk: (date: string | undefined) => `GitHub: write token present${date ? `, expires on ${date}` : ""}.`,
       writeExpired: (date: string) => `GitHub: the write token expired on ${date}: the panel cannot write.`,
       writeExpiring: (date: string, days: number) => `GitHub: the write token expires on ${date} (${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}).`,
-      fixWrite: "create a new fine-grained token (state repository only, Issues read and write), then aigentrica-mcp token set github.write --expires <YYYY-MM-DD> in the terminal, not in the chat",
+      fixWrite: "create a new fine-grained token (state repository only, Issues read and write), then save it in the panel, System › GitHub › «Save token», or with aigentrica-mcp token set github.write --expires <YYYY-MM-DD> in the terminal, not in the chat",
       unreachable: "GitHub cannot be reached or its rate limit was hit: GitHub checks skipped.",
       permission: { metadata: "Metadata", issues: "Issues", pulls: "Pull requests", actions: "Actions" },
       permissionsMissing: (names: string) => `GitHub: the token lacks read permissions: ${names}.`,

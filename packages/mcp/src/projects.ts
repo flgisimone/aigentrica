@@ -201,7 +201,6 @@ export function addProject(folder: string, name: string | undefined, home = home
   return existing ? { exists: existing } : { added: project };
 }
 
-/** The entry with this id, or the only one with this name; "ambiguous" if the name is shared. */
 /**
  * F142-09 L1: the one way a project gets or loses its GitHub repositories, for `projects github` and the panel's
  * «Link». Format owner/repo and one owner for both (a fine-grained token has one resource owner); undefined unlinks.
@@ -220,6 +219,7 @@ export function linkGitHub(home: string, target: string, github: { state: string
   return found;
 }
 
+/** The entry with this id, or the only one with this name; "ambiguous" if the name is shared. */
 export function findProject(projects: Project[], target: string): Project | "ambiguous" | undefined {
   const byId = projects.find((p) => p.id === target);
   if (byId) return byId;

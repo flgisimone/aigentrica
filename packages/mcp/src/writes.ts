@@ -152,14 +152,18 @@ function issueForRow(s: Snapshot, task: Task): Refusal | { title: string; labels
   const phase = task.id.split("-")[0]!;
   const milestone = milestoneOf(s, phase);
   if (!milestone) return refuse(422, w.noMilestone(phase));
-  if (!/^P[0-3]$/.test(task.priority)) return refuse(422, w.priority(task.id, task.priority));
+  // F142-10: the plan writes a priority with its reason («P1 — base del catalogo», as check accepts it); the label takes
+  // the one priority in the cell, and a cell with none or two is still refused (real test, 2026-12-20).
+  const found = [...new Set(task.priority.match(/\bP[0-3]\b/g))];
+  if (found.length !== 1) return refuse(422, w.priority(task.id, task.priority));
+  const priority = found[0]!;
   const reps = departmentsOf(task);
   const bad = reps.find((r) => r.includes("-") && !agentIds().has(r));
   if (bad) return refuse(422, w.department(task.id, bad));
   if (task.state === "done" || task.state === "cancelled") return refuse(422, w.closedRow(task.id));
   const name = `${task.id} — ${task.task}`;
   if (!clean(name)) return refuse(422, w.title(task.id));
-  const labels = [`prio:${task.priority}`, ...reps.map((r) => `rep:${r}`), ...(task.state === "todo" ? [] : [stateLabel(s, task.state)])];
+  const labels = [`prio:${priority}`, ...reps.map((r) => `rep:${r}`), ...(task.state === "todo" ? [] : [stateLabel(s, task.state)])];
   return { title: name, labels, milestone: milestone.number };
 }
 
@@ -253,6 +257,12 @@ async function build(root: string, s: Snapshot, op: Operation): Promise<Refusal 
           continue;
         }
         if (!task.id.startsWith(`${op.phase}-`)) return refuse(422, r.otherPhase(task.id, op.phase));
+        // F142-10 (the user's choice of 2026-12-20): a row done or cancelled in plan/ is not brought, and shown; O1 alone
+        // still refuses it. Before, the first such row refused the whole backlog of a phase in progress.
+        if (task.state === "done" || task.state === "cancelled") {
+          skipped.push(w.line.closed(task.id));
+          continue;
+        }
         const made = issueForRow(s, task);
         if (isRefusal(made)) return made;
         fresh.add(task.id);
@@ -262,6 +272,11 @@ async function build(root: string, s: Snapshot, op: Operation): Promise<Refusal 
       for (const task of rows.filter((t) => fresh.has(t.id))) {
         for (const dep of task.dependsOn ?? []) {
           const existing = issueOf(s, dep);
+          // A dependency on a row closed in plan/ blocks nothing: dropped and shown.
+          if (!existing && rows.some((t) => t.id === dep && (t.state === "done" || t.state === "cancelled"))) {
+            skipped.push(w.line.depClosed(task.id, dep));
+            continue;
+          }
           if (!existing && !fresh.has(dep)) {
             skipped.push(w.line.depMissing(task.id, dep));
             continue;

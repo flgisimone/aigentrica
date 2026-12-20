@@ -15,11 +15,10 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { post } from "@/lib/api";
+import { operation as body, type WriteArgs } from "@/lib/operation";
 import { serverLang, t } from "@/lib/i18n";
 
 export type WriteOp = keyof typeof t.gh.ops;
-/** The ids an operation names (writes.ts, `Operation`): a task, a phase, a finding or nothing (O6). */
-export type WriteArgs = { task: string } | { phase: string } | { source: string; finding: string } | Record<string, never>;
 
 const OPEN_STATES = ["todo", "inProgress", "blocked", "inReview"] as const;
 
@@ -71,7 +70,7 @@ function WriteDialog({ op, args, what, onClose }: { op: WriteOp; args: WriteArgs
 
   // Every setState after the answer, so the first request can start from an effect.
   const request = async () => {
-    const operation = { op, ...args, ...(op === "O2" ? { state: newState } : op === "O3" ? { evidence: evidence.trim() } : {}) };
+    const operation = body(op, args, op === "O2" ? { state: newState } : op === "O3" ? { evidence: evidence.trim() } : {});
     const reply = await post("/api/github/prepare", { operation });
     if (reply.status === 200) return setStep({ at: "review", prepared: reply.json as Prepared });
     const text = reply.status === 0 ? t.noResponse : reply.text || t.noResponse;

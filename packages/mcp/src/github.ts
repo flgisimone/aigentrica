@@ -55,7 +55,11 @@ const str = (value: unknown) => (typeof value === "string" ? value : "");
 export const title = (value: unknown) => str(value).replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, MAX_TITLE);
 // AISA-09: a link the panel may open is a github.com page, nothing else.
 const link = (value: unknown) => (/^https:\/\/github\.com\//.test(str(value)) ? str(value) : "");
-const phaseNumber = (id: string) => Number(id.slice(1)) || Number.MAX_SAFE_INTEGER;
+// F142-10: F0 is 0, not falsy: with `||` it went last (seen in the real test, plan/ phases without milestone).
+const phaseNumber = (id: string) => {
+  const n = Number(id.slice(1));
+  return Number.isInteger(n) ? n : Number.MAX_SAFE_INTEGER;
+};
 // F141-10: GitHub lists the newest issue first; plan/ lists the tasks by id, and so do the views.
 const byId = (a: Task, b: Task) => {
   const [pa = "", na = ""] = a.id.split("-");

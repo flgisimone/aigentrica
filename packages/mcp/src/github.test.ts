@@ -201,6 +201,11 @@ test("F142-10: a phase of plan/ without its milestone stays, without tasks, so O
   const routes = { ...ROUTES, "owner/state/milestones?state=all&per_page=100&page=1": [{ number: 1, title: "F1 — Uno", state: "open" }] };
   const mixed = await readGitHubState(root, REPOS, SECRET, fakeGitHub(routes).get);
   assert.deepEqual(mixed.phases.map((p) => [p.id, p.detail?.tasks.length]), [["F1", 4], ["F2", 0]]);
+  // F0 first: phaseNumber took 0 as falsy and put it last.
+  writeFileSync(join(root, "plan", "README.md"), "# Plan\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n| F0 | [00-zero.md](00-zero.md) | Zero | completata |\n");
+  writeFileSync(join(root, "plan", "00-zero.md"), "# F0 — Zero\n\n**Obiettivo**: the goal of F0.\n");
+  const withZero = await readGitHubState(root, REPOS, SECRET, fakeGitHub(routes).get);
+  assert.deepEqual(withZero.phases.map((p) => p.id), ["F0", "F1"]);
 });
 
 test("F141-05: the rules GitHub does not enforce (#143) and the format of titles and labels are the state's problems", async () => {

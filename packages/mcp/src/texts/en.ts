@@ -780,6 +780,8 @@ export const en: Texts = {
       dependency: (id: string, dep: string) => `${id} blocked by ${dep}`,
       present: (id: string) => `${id}: already on GitHub, skipped`,
       depMissing: (id: string, dep: string) => `${id} blocked by ${dep}: ${dep} is not on GitHub, dependency skipped`,
+      closed: (id: string) => `${id}: already done or cancelled in plan/, not brought`,
+      depClosed: (id: string, dep: string) => `${id} blocked by ${dep}: ${dep} is already done or cancelled, dependency dropped`,
       finding: (title: string, labels: string, link: string) => `Opens the issue «${title}», labels ${labels}, description ${link}`,
     },
   },

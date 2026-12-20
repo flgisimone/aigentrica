@@ -15,7 +15,8 @@ import { resolveProject } from "./panel-api.ts";
 import { servePanel } from "./panel-process.ts";
 import { questionsDir, updateRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
-import { APPROVAL_MS, approve, prepare, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
+import { APPROVAL_MS, Operation, approve, prepare, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
+import { operation } from "../../panel/src/lib/operation.ts";
 
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-writes-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -244,12 +245,12 @@ test("F142-04 O8: one approval for the whole backlog, present ids skipped, depen
   const github = fakeGitHub();
   const keys = fakeChain({ write: WRITE });
   const ctx = context(p, keys.chain, github.get);
-  const prepared = await prepare(ctx, p.id, { op: "O8", phase: "F1" });
-  assert.equal(prepared.status, 422, "the done row F1-04 is refused, not dropped");
-  assert.equal(prepared.text, T.writes.refused.closedRow("F1-04"));
-  writeFileSync(join(p.root, "plan", "01-uno.md"), readFileSync(join(p.root, "plan", "01-uno.md"), "utf8").replace("| F1-04 | Done row | P2 | AISA | — | fatta |\n", ""));
+  // F142-10 (the user's choice of 2026-12-20): the done row F1-04 is skipped and shown, and so is a dependency on it;
+  // until then it refused the whole backlog. O1 alone still refuses it (closedRow).
+  const file = join(p.root, "plan", "01-uno.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("| AIWDA | F1-02, F9-01 |", "| AIWDA | F1-02, F1-04, F9-01 |"));
   const ok = (await prepare(ctx, p.id, { op: "O8", phase: "F1" })).result!;
-  assert.deepEqual(ok.skipped, [T.writes.line.present("F1-01"), T.writes.line.depMissing("F1-03", "F9-01")]);
+  assert.deepEqual(ok.skipped, [T.writes.line.present("F1-01"), T.writes.line.closed("F1-04"), T.writes.line.depClosed("F1-03", "F1-04"), T.writes.line.depMissing("F1-03", "F9-01")]);
   assert.equal(ok.lines.length, 4);
   const done = await approve(ctx, p.id, ok.approval, ok.fingerprint);
   assert.equal(done.result!.done, 4);
@@ -592,5 +593,36 @@ test("F142-09 G-S, «Link», «Unlink», «Remove», «Check»: the page's heade
     assert.deepEqual(keys.reads.filter((a) => a === "github.write"), [], "the write token is never read");
   } finally {
     await served.close();
+  }
+});
+
+test("F142-10: what the page sends for every operation it offers is a shape of the closed list (O6 without the phase)", () => {
+  // As the inspector calls them (inspector.tsx): the phase's four, the task's five with the fields O2 and O3 ask, the finding's.
+  const sent = [
+    ...(["O7", "O8", "O9", "O6"] as const).map((op) => operation(op, { phase: "F1" })),
+    ...(["O1", "O4", "O5"] as const).map((op) => operation(op, { task: "F1-01" })),
+    operation("O2", { task: "F1-01" }, { state: "inProgress" }),
+    operation("O3", { task: "F1-01" }, { evidence: "https://github.com/owner/code/commit/32d94f0" }),
+    operation("O10", { source: "audit/2026-11-20/x.json", finding: "F1-UX-01" }),
+  ];
+  for (const body of sent) assert.ok(Operation.safeParse(body).success, JSON.stringify(body));
+  assert.deepEqual(operation("O6", { phase: "F1" }), { op: "O6" });
+});
+
+test("F142-10: a priority written with its reason («P2 — reason») is the label; none or two in the cell are refused", async () => {
+  const p = project("priority-reason");
+  const file = join(p.root, "plan", "01-uno.md");
+  const keys = fakeChain({ write: WRITE });
+  const github = fakeGitHub();
+  const ctx = context(p, keys.chain, github.get);
+  const backlog = readFileSync(file, "utf8");
+  writeFileSync(file, backlog.replace("| F1-02 | Second | P2 |", "| F1-02 | Second | P2 — base del catalogo |"));
+  const prepared = await prepare(ctx, p.id, { op: "O1", task: "F1-02" });
+  assert.equal(prepared.status, 200, prepared.text ?? "");
+  assert.deepEqual(prepared.result!.lines, [T.writes.line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA")]);
+  for (const cell of ["P1 o P2", "alta"]) {
+    writeFileSync(file, backlog.replace("| F1-02 | Second | P2 |", `| F1-02 | Second | ${cell} |`));
+    const refused = await prepare(ctx, p.id, { op: "O1", task: "F1-02" });
+    assert.deepEqual([refused.status, refused.text], [422, T.writes.refused.priority("F1-02", cell)], cell);
   }
 });

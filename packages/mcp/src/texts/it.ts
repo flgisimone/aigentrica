@@ -785,6 +785,8 @@ export const it = {
       dependency: (id: string, dep: string) => `${id} bloccata da ${dep}`,
       present: (id: string) => `${id}: già su GitHub, saltata`,
       depMissing: (id: string, dep: string) => `${id} bloccata da ${dep}: ${dep} non è su GitHub, dipendenza saltata`,
+      closed: (id: string) => `${id}: già fatta o annullata in plan/, non portata`,
+      depClosed: (id: string, dep: string) => `${id} bloccata da ${dep}: ${dep} è già fatta o annullata, dipendenza tolta`,
       finding: (title: string, labels: string, link: string) => `Apre la issue «${title}», etichette ${labels}, descrizione ${link}`,
     },
   },

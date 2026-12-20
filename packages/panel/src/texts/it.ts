@@ -604,6 +604,8 @@ export const it: Texts = {
       github: "Solo i repository di questo progetto, in lettura: Metadata e Issues su quello dello stato, Pull requests e Actions su quello del codice.",
       "github.write": "Solo il repository dello stato, Issues in lettura e scrittura; nient'altro.",
     } as Record<"github" | "github.write", string>,
+    pick: (repos: string[]) =>
+      `Il link non sceglie i repository: su GitHub, in «Repository access», scegli «Only select repositories» e seleziona ${repos.length > 1 ? `tutti e due: ${repos.join(" e ")}` : `solo ${repos[0]}`}.`,
     tokenLabel: "Token",
     tokenHelp: "Comincia con github_pat_. I token classici e quello di gh sono rifiutati perché aprono tutti i repository.",
     show: "Mostra il token",

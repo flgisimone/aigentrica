@@ -622,6 +622,8 @@ export const en = {
       github: "Only this project's repositories, read only: Metadata and Issues on the state one, Pull requests and Actions on the code one.",
       "github.write": "Only the state repository, Issues read and write; nothing else.",
     } as Record<"github" | "github.write", string>,
+    pick: (repos: string[]) =>
+      `The link does not choose the repositories: on GitHub, under «Repository access», choose «Only select repositories» and select ${repos.length > 1 ? `both: ${repos.join(" and ")}` : `only ${repos[0]}`}.`,
     tokenLabel: "Token",
     tokenHelp: "It starts with github_pat_. Classic tokens and gh's are refused because they open every repository.",
     show: "Show the token",

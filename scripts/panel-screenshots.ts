@@ -390,6 +390,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
       await save("avvisi", 800);
       if (lang === "it") await checkMotion(page, base);
       if (lang === "it") await checkConversation(page, base);
+      if (lang === "it") await checkQuestion(page, base);
     } finally {
       await client.close();
       // F140-09: the single panel is a detached process that outlives the session: stop the one this run started.
@@ -489,6 +490,28 @@ async function checkConversation(page: Page, base: string) {
   if (overflow > 0) fail(`a 320 px la pagina scorre in orizzontale di ${overflow} px`);
   await page.setViewportSize({ width: 1280, height: 800 });
   console.log("Conversazione e ricerca: apertura in fondo, conteggio, evidenziazione e header a 320 px verificati");
+}
+
+/**
+ * F142-07: a question with a word longer than the card (a URL) wraps inside it. A fieldset is never narrower than its
+ * longest word, so before the fix the options and the note ran over the next column. The word is put in the page here,
+ * after the screenshots, so they keep the fixture's text. Throws on failure, like checkMotion.
+ */
+async function checkQuestion(page: Page, base: string) {
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${base}/#/`);
+    const legend = page.locator("form legend").first();
+    await legend.waitFor({ state: "visible", timeout: 20_000 });
+    const out = await legend.evaluate((el: HTMLElement) => {
+      el.lastChild!.textContent = `Apri http://127.0.0.1:29991/?t=${"0123456789abcdef".repeat(4)}#/system e rispondi.`;
+      const card = el.closest("form")!.parentElement!.getBoundingClientRect().right;
+      return Math.round(Math.max(...[...el.closest("fieldset")!.querySelectorAll("*")].map((x) => x.getBoundingClientRect().right)) - card);
+    });
+    if (out > 0) throw new Error(`Domanda con un URL lungo (F142-07): a ${width} px il testo esce dalla scheda di ${out} px`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  console.log("Domanda con un URL lungo: a capo nella scheda a 1280 e 320 px verificato");
 }
 
 if (values.serve === "it" || values.serve === "en") {

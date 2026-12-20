@@ -179,6 +179,13 @@ function SaveDialog({ tool, status, open, onOpenChange, onSaved }: { tool: Tool;
               )}{" "}
               {g.scope[tool]}
             </p>
+            {/* F142-07: GitHub's link cannot preselect repositories, and a read token on the state repository only passed unnoticed in the real test. */}
+            {status.repos && (
+              <Alert>
+                <CircleAlertIcon aria-hidden className="text-warn" />
+                <AlertDescription className="text-body-md wrap-anywhere text-foreground">{g.pick(tool === "github" ? [status.repos.state, status.repos.code] : [status.repos.state])}</AlertDescription>
+              </Alert>
+            )}
             <Field data-invalid={invalid ? true : undefined}>
               <FieldLabel htmlFor="gh-token">{g.tokenLabel}</FieldLabel>
               <div className="flex gap-2">

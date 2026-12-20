@@ -8,6 +8,7 @@ import { after, test } from "node:test";
 import type { Keychain } from "./credentials.ts";
 import { configured, localState, MAX_CALLS, readGitHubState, resolveState, Unavailable } from "./github.ts";
 import { projectKey } from "./history.ts";
+import { readCodeLink } from "./project.ts";
 import { updateRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
 
@@ -221,6 +222,18 @@ test("F141-05: the rules GitHub does not enforce (#143) and the format of titles
     [issueAt(5), "contradiction", "l'attività F1-05 è chiusa come fatta, ma la descrizione della issue non finisce con il link all'evidenza (un commit o un file di audit/<id>/evidenze/)."],
     [issueAt(8), "error", "l'attività F1-06 ha più di un'etichetta stato: (in corso, bloccata)."],
   ]);
+});
+
+test("F142-02 T5 (F138-S4): an aigentrica.json that names a repository is refused and does not move the registry's", () => {
+  const home = join(temp, "home-link");
+  const root = project("link");
+  mkdirSync(join(root, "code"));
+  const hostile = { state: "attacker/state", code: "attacker/code" };
+  writeFileSync(join(root, "aigentrica.json"), JSON.stringify({ code: "code", github: hostile }));
+  assert.ok("error" in (readCodeLink(root) ?? {}));
+  assert.equal(configured(root, home), undefined);
+  updateRegistry(() => [{ id: projectKey(root), name: "link", root, addedAt: "2026-12-20T10:00:00Z", github: REPOS }], home);
+  assert.deepEqual(configured(root, home), REPOS);
 });
 
 test("F141-05: configured and localState read the registry only, for the Stop hook without network", async () => {

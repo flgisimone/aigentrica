@@ -2,7 +2,7 @@
 // are replaced by a fake that records what they receive, so no test touches the real keychain. The token never travels as
 // an argument, never comes back in an output or an error, and no environment variable is read (F138-S6).
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -89,6 +89,16 @@ test("F138-S6: the token comes from the keychain only, never from a variable", a
   } finally {
     delete process.env.AIGENTRICA_GITHUB_TOKEN;
   }
+});
+
+test("F142-02 T4 (F138-S6): the sources read only the environment variables on this list, none of them a token", () => {
+  // A new variable fails here and goes through a security review: a write token must never have one.
+  const allowed = ["AIGENTRICA_REGISTRY_URL", "CLAUDE_CONFIG_DIR", "CLAUDE_PROJECT_DIR", "LANG", "LC_ALL", "LC_MESSAGES"];
+  const dir = import.meta.dirname;
+  const read = new Set<string>();
+  for (const name of readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((n) => n.endsWith(".ts") && !n.endsWith(".test.ts")))
+    for (const match of readFileSync(join(dir, name), "utf8").matchAll(/(?:\bprocess\.|(?<![.\w]))env(?:\.([A-Za-z_]\w*)|\[\s*["'`]([^"'`]+)["'`]\s*\])/g)) read.add(match[1] ?? match[2]!);
+  assert.deepEqual([...read].sort(), allowed);
 });
 
 test("token set, status and remove never print the token", async () => {

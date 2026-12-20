@@ -63,7 +63,7 @@ test("four read-only tools and eval, which writes only locally; no tool opens a 
   assert.deepEqual([evalTool.annotations?.readOnlyHint, evalTool.annotations?.openWorldHint], [false, false]);
   for (const name of ["rate_agent", "share_usage", "submit_project"]) assert.ok(!(client.getInstructions() ?? "").includes(name), name);
   // F39-04: what leaves the computer; F141-08: GitHub reads too.
-  assert.match(client.getInstructions() ?? "", /I dati restano sul computer: ad AIgentrica non parte niente\. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub \(check e pannello\)\./);
+  assert.match(client.getInstructions() ?? "", /I dati restano sul computer: ad AIgentrica non parte niente\. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub \(check, doctor e pannello\)\./);
   // F35: phases in plan/ and sessions per phase also in projects installed with add. F58-06: the format is in the
   // check description and in the directors' text, the instructions point there.
   assert.match(client.getInstructions() ?? "", /Il lavoro va per fasi in plan\/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan\/ o audit\/\. Durante una fase passa ad agent il task_id dell'attività del backlog \(es\. F3-02\)\. Se plan\/ manca, proponi di crearlo leggendo il codice\./);
@@ -81,6 +81,22 @@ test("four read-only tools and eval, which writes only locally; no tool opens a 
   assert.match(client.getInstructions() ?? "", resume);
   assert.match(text(director), resume);
   assert.doesNotMatch(text(specialist), resume);
+  // F143-04: the GitHub token never in the chat, in the instructions and in the director's text.
+  const { TOKEN_RULE } = await import("./texts/it.ts");
+  assert.ok((client.getInstructions() ?? "").includes(TOKEN_RULE));
+  assert.ok(text(director).includes(TOKEN_RULE));
+  assert.match(TOKEN_RULE, /Mai chiedere né accettare un token di GitHub in chat.+suo terminale.+token set github.+revocarlo/);
+});
+
+test("F143-04: the token rule in both languages: no token in the chat, the command for the user's own terminal", async () => {
+  const it = await import("./texts/it.ts");
+  const en = await import("./texts/en.ts");
+  const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", panel: false };
+  assert.match(en.TOKEN_RULE, /Never ask for or accept a GitHub token in the chat.+their own terminal.+token set github.+revoke/);
+  for (const [texts, rule] of [[it.it, it.TOKEN_RULE], [en.en, en.TOKEN_RULE]] as const) {
+    assert.ok(texts.server.instructions(o).includes(rule));
+    assert.match(texts.github.noToken, /token set github.+doctor/);
+  }
 });
 
 test("server instructions within 4096 characters in both languages, with the panel (F35-R1)", async () => {

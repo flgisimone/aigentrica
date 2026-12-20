@@ -39,7 +39,7 @@ Per ogni tool, comando e pagina, se resta sul tuo computer o cosa esce, verso ch
 | `history` | niente: mostra o cancella lo [storico delle sessioni](#storico-delle-sessioni) |
 | `projects` | niente: elenca, aggiunge o toglie progetti in `~/.aigentrica/projects.json`, il registro che il [pannello](#un-pannello-per-tutti-i-progetti) legge; `projects github` vi scrive i nomi dei due repository di GitHub |
 | `token` | `token set` verifica i permessi del token con poche richieste di lettura a `api.github.com` sui repository del registro; il token resta nel portachiavi del sistema (macOS, Linux), mai in un file o in una variabile d'ambiente; `token status` e `token remove` non inviano niente |
-| `doctor`, `status` | niente: leggono l'installazione, `~/.aigentrica/`, `plan/` e `audit/`; `doctor` fa anche il controllo della versione qui sotto, salvo `--no-update-check` |
+| `doctor`, `status` | niente: leggono l'installazione, `~/.aigentrica/`, `plan/` e `audit/`; `doctor` fa anche il controllo della versione qui sotto, salvo `--no-update-check`; dalla 2.10.0, per un progetto registrato con `projects github` e con il token salvato, poche richieste di sola lettura a `api.github.com` con il tuo token sui suoi due repository (se lo stato è privato, permessi del token, nomi delle etichette, titoli delle milestone aperte); non scrive e non conserva niente |
 | `backup` | niente: copia `~/.aigentrica/` in una cartella del tuo computer, o la riporta con `--restore` |
 | `/mcp__aigentrica__configure` | niente: scrive solo `~/.aigentrica/config.json` |
 | controllo della versione | all'avvio una richiesta senza dati al registro npm; `--no-update-check` la spegne |
@@ -57,7 +57,7 @@ Serve Node 22 o successivo, con npm. I comandi sono gli stessi su Mac, Windows (
 **Su tutto il computer (consigliato)**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 install
+npx -y @aigentrica/mcp@2.10.0 install
 ```
 
 Installa il pacchetto con `npm install -g` e lo registra in Claude Code con ambito `user`: ogni progetto che apri ha già AIgentrica. Il server parte con `node` dalla cartella globale di npm: parte in fretta e funziona anche offline. Riavvia Claude Code e controlla con `claude mcp list`.
@@ -65,13 +65,13 @@ Installa il pacchetto con `npm install -g` e lo registra in Claude Code con ambi
 **Senza installare nulla**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 add
+npx -y @aigentrica/mcp@2.10.0 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache. L'ambito è `user`, tutti i tuoi progetti; con `--project` scrive `.mcp.json` nella cartella corrente, da condividere con il team (vale per il sistema su cui l'hai creato), con `--local` vale solo per il progetto corrente e solo per te. Per il team, dalla cartella del progetto:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 add --project
+npx -y @aigentrica/mcp@2.10.0 add --project
 ```
 
 Le opzioni del server (`--lang`, `--agents`, `--no-panel`, `--no-update-check`) si aggiungono in fondo a `install` e `add`, che le passano al server. Lanciati di nuovo, sostituiscono la registrazione di AIgentrica nello stesso ambito. Se mancano Node 22, npm o il comando `claude`, lo dicono e stampano i comandi da lanciare a mano.
@@ -81,10 +81,10 @@ La versione resta quella indicata finché non la cambi tu: un aggiornamento dei 
 **A mano in Claude Code**, senza `install` né `add`:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.9.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.10.0
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.9.0`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.10.0`.
 
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
@@ -93,7 +93,7 @@ Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.9.0"]
+      "args": ["-y", "@aigentrica/mcp@2.10.0"]
     }
   }
 }
@@ -106,7 +106,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.9.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.10.0"]
     }
   }
 }
@@ -115,7 +115,7 @@ Su Windows:
 **Permessi minimi (consigliato).** Installa il pacchetto in una cartella sua e avvialo con il permission model di Node: il server può solo leggere quella cartella, e Node blocca scritture su file, connessioni di rete e processi figli. Il server non ne ha bisogno, quindi funziona uguale; i permessi limitano i danni di un eventuale difetto futuro. Con questi permessi il controllo della versione non parte: aggiungi `--no-update-check` in fondo al comando. Il [pannello](#pannello-locale) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.9.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.10.0
 npm root -g
 ```
 
@@ -150,7 +150,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 **Squadra.** Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.10.0 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.
@@ -200,10 +200,10 @@ I file degli agenti, i testi del server e il pannello esistono in italiano e in 
 Gli stessi testi di `list_agents`, `agent` e `library` sono anche comandi, da usare fuori da un client MCP: in uno script, o passati alla riga di comando di un altro assistente. Stampano su stdout e terminano, senza avviare il server né inviare nulla:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 list [REPARTO]
-npx -y @aigentrica/mcp@2.9.0 agent AISA-12 [--task "Rivedi il diff"]
-npx -y @aigentrica/mcp@2.9.0 library AICA-02 owasp-top-10-2025
-npx -y @aigentrica/mcp@2.9.0 agent aisa-12 --task "Rivedi il diff" | claude -p
+npx -y @aigentrica/mcp@2.10.0 list [REPARTO]
+npx -y @aigentrica/mcp@2.10.0 agent AISA-12 [--task "Rivedi il diff"]
+npx -y @aigentrica/mcp@2.10.0 library AICA-02 owasp-top-10-2025
+npx -y @aigentrica/mcp@2.10.0 agent aisa-12 --task "Rivedi il diff" | claude -p
 ```
 
 `agent` stampa sempre regole comuni e indice della biblioteca interi, perché ogni comando è una sessione a sé; non c'è il resoconto, che resta al server. Il codice d'uscita è 0 se riesce, 1 per un agente, un reparto o una scheda che non esistono, 2 per argomenti sbagliati.
@@ -215,12 +215,12 @@ Rispetto al server non risparmiano contesto: il testo dell'agente è lo stesso, 
 Da 1.20.0 tre comandi, dalla 2.4.0 `panel` e dalla 2.8.0 `projects`, aiutano con l'installazione e i dati locali, senza modelli; lanciali dalla cartella del progetto (o passala come primo argomento):
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 doctor [--no-update-check]
-npx -y @aigentrica/mcp@2.9.0 panel
-npx -y @aigentrica/mcp@2.9.0 projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history]
-npx -y @aigentrica/mcp@2.9.0 status
-npx -y @aigentrica/mcp@2.9.0 backup [cartella di destinazione]
-npx -y @aigentrica/mcp@2.9.0 backup --restore <cartella> [--force]
+npx -y @aigentrica/mcp@2.10.0 doctor [--no-update-check]
+npx -y @aigentrica/mcp@2.10.0 panel
+npx -y @aigentrica/mcp@2.10.0 projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history]
+npx -y @aigentrica/mcp@2.10.0 status
+npx -y @aigentrica/mcp@2.10.0 backup [cartella di destinazione]
+npx -y @aigentrica/mcp@2.10.0 backup --restore <cartella> [--force]
 ```
 
 - **`doctor`** controlla Node (22 o successiva), se è uscita una versione più recente (la stessa richiesta del [controllo della versione](#aggiornare-e-disinstallare), spenta con `--no-update-check` o nella [configurazione](#configurazione)), la registrazione in Claude Code, la [configurazione](#configurazione) e, in una cartella di progetto, `aigentrica.json`, la lingua del progetto (da 1.21.0: `--lang` in `.mcp.json`, altrimenti quella salvata; un avviso se segue il sistema), la versione fissata in `.mcp.json`, le voci di [promemoria](#promemoria), [check alla fine della risposta](#check-alla-fine-della-risposta) e [conferme](#conferme) in `.claude/settings.json` e il [controllo del formato](#controllo-del-formato) di `plan/` e `audit/`; dalla 2.4.0 anche se il [pannello](#riaprire-il-pannello) del progetto è acceso, e su quale porta. Per ogni voce stampa la causa e il comando o la modifica che la risolve; non scrive e non corregge nulla. Un problema (Node vecchio, server non registrato, configurazione o impostazioni illeggibili, errori o contraddizioni di `check`) dà codice d'uscita 1, per la CI; un avviso (una voce che `init` scrive ma che puoi aver tolto, una versione fissata più vecchia, una versione nuova) no.
@@ -229,6 +229,28 @@ npx -y @aigentrica/mcp@2.9.0 backup --restore <cartella> [--force]
 - **`projects`** gestisce il registro del [pannello unico](#un-pannello-per-tutti-i-progetti): `list` mostra nome, id e cartella di ogni progetto (e segna una cartella che non c'è più), `add` registra la cartella in cui sei o quella che indichi, con `--name` per il nome mostrato, `remove` toglie un progetto dal registro per nome o id; con `--history` cancella anche il suo [storico delle sessioni](#storico-delle-sessioni) e le sue domande. `projects github <progetto> --state <owner/repo> --code <owner/repo>` fa leggere al progetto il suo stato da GitHub: le attività dalle issue del repository dello stato, che deve essere privato, e l'ultima esecuzione di Actions dal repository del codice (vedi «Stato su GitHub» in «Formato di `plan/` e `audit/`», sotto [Pannello locale](#pannello-locale)); `projects github <progetto> --remove` torna al solo `plan/`.
 - **`token`** tiene il token di GitHub con cui si legge lo stato: `token set github --expires <AAAA-MM-GG>` chiede un token a grana fine (`github_pat_…`) con permessi di sola lettura, Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice, li verifica sui repository del registro e lo salva nel portachiavi del sistema (macOS, Linux) con la scadenza che hai scelto su GitHub; `token status` dice se c'è e quando scade, `token remove github` lo cancella. Senza token, o senza rete, lo stato si legge da `plan/` con un avviso.
 - **`backup`** copia i dati di AIgentrica, `~/.aigentrica/` (configurazione, dalla 2.8.0 il registro dei progetti, risultati di `eval`, storico delle sessioni), in `aigentrica-backup-<data>-<ora>/` nella cartella che indichi, di predefinito la tua cartella home, leggibile solo dal tuo utente (0700, file 0600); elenca cosa ha copiato. Si spostano solo i file di AIgentrica, mai i collegamenti, e la destinazione non può stare dentro `~/.aigentrica/`. `backup --restore <cartella>` li riporta; rifiuta se `~/.aigentrica/` ha già dati, salvo `--force`, che sovrascrive i file con lo stesso nome e lascia gli altri; una configurazione o un registro non validi restano fuori, e lo dice. La copia contiene ciò che hai scritto in compiti e note, e il registro i percorsi delle cartelle dei tuoi progetti: custodiscila come lo storico. Le sessioni aperte, le domande e l'indirizzo del pannello non si copiano: durano solo finché una sessione è aperta.
+
+### Configurare lo stato su GitHub
+
+Dalla 2.9.0 lo stato di un progetto (fasi e attività) si può leggere da un repository privato di GitHub invece che da `plan/`: vedi «Stato su GitHub» in [Formato di `plan/` e `audit/`](#pannello-locale). Dalla 2.10.0 la configurazione si fa in cinque passi, sempre in quest'ordine, nel tuo terminale:
+
+1. Crea su GitHub il repository dello stato, privato e vuoto: <https://github.com/new?visibility=private&name=mio-progetto-stato> (per un'organizzazione aggiungi `&owner=<organizzazione>`). Deve avere lo stesso proprietario del repository del codice, perché un token a grana fine legge i repository di un solo proprietario.
+2. Registra i due repository; il comando stampa i passi 3–5 con il link del token già compilato e la data di scadenza:
+   ```sh
+   npx -y @aigentrica/mcp@2.10.0 projects github <nome o id> --state <proprietario>/mio-progetto-stato --code <proprietario>/mio-progetto
+   ```
+3. Crea il token a grana fine dal link: nome, proprietario, scadenza a 90 giorni e permessi di sola lettura (Metadata, Issues, Pull requests, Actions) sono già scelti. I repository invece li scegli tu: in «Repository access» scegli «Only select repositories», seleziona i due repository, poi «Generate token».
+4. Salva il token dal tuo terminale, non nella chat di Claude: mentre lo incolli non si vede, e resta nel portachiavi del sistema.
+   ```sh
+   npx -y @aigentrica/mcp@2.10.0 token set github --expires <AAAA-MM-GG>
+   ```
+5. Controlla la configurazione con `doctor`, dalla cartella del progetto o dandogli la cartella, come nel comando che stampa il passo 2:
+   ```sh
+   npx -y @aigentrica/mcp@2.10.0 doctor <cartella del progetto>
+   ```
+   Per un progetto registrato con `projects github` verifica che il repository dello stato sia privato, che il token ci sia e non stia per scadere, che abbia i permessi, che esistano le etichette `prio:P0`–`P3`, `rep:` e `stato:` e la milestone della fase aperta in `plan/`. Per ogni voce mancante dà il link dove rimediare; non scrive niente su GitHub.
+
+Il token non va mai incollato nella chat: gli agenti non lo chiedono e, se lo trovano, ti dicono di revocarlo su GitHub e crearne uno nuovo.
 
 ## Configurazione
 
@@ -305,9 +327,9 @@ I modelli consigliati vengono dalle nostre misure. Con `eval` puoi ripeterle nel
 Il valutatore gira sul modello del tuo client: il server non chiama modelli e non invia nulla. Client, modello, effort e token sono quelli che dichiari. Lo stesso rapporto con gli stessi verdetti dà sempre gli stessi conteggi. Dal terminale i passi prendono dei file:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 eval start aisa-warehouse-manager AISA-04
-npx -y @aigentrica/mcp@2.9.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
-npx -y @aigentrica/mcp@2.9.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
+npx -y @aigentrica/mcp@2.10.0 eval start aisa-warehouse-manager AISA-04
+npx -y @aigentrica/mcp@2.10.0 eval submit aisa-warehouse-manager AISA-04 rapporto.md
+npx -y @aigentrica/mcp@2.10.0 eval judge aisa-warehouse-manager AISA-04 rapporto.md verdetti.json --model sonnet
 ```
 
 Il codice di uscita è 1 se il rapporto o i verdetti non si possono usare, 2 per argomenti sbagliati.
@@ -333,7 +355,7 @@ Le conoscenze di un modello si fermano alla sua data di addestramento. Ogni repa
 Il server apre anche una pagina sul tuo computer da cui segui i tuoi progetti e prendi le scelte che l'agente ti chiede, invece di rispondere nel terminale. Dalla 2.8.0 è [una pagina sola per tutti i progetti](#un-pannello-per-tutti-i-progetti), condivisa da tutte le tue sessioni di Claude Code. Da 0.8.0 è acceso di predefinito: chiedi «apri il pannello di AIgentrica». Da 1.21.0 la pagina si apre nel browser alla prima chiamata di AIgentrica della sessione, una volta sola, se nessuno la sta guardando; prima, alla prima scelta da fare. Per spegnerlo scegli nel modulo della [configurazione](#configurazione) o aggiungi `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 install --no-panel
+npx -y @aigentrica/mcp@2.10.0 install --no-panel
 ```
 
 Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si apre nel browser. Dalla 1.8.0 è fatta con React e ha l'aspetto del sito. A sinistra una barra (sul telefono un menu in alto) con le viste in cinque gruppi, Sessione, Cowork (dalla 1.19.0), Progetto, Andamento e Sistema, che si aprono e si chiudono (dalla 1.18.0, ricordati nel browser), e che si comprime alle icone; un badge solo dove qualcosa aspetta te (domande, rilievi P0–P1); in fondo la fase in corso, le cartelle che il pannello legge con il branch e i file modificati di ciascuna (piano e codice, quando stanno in due cartelle) e lo stato del collegamento con l'ora dell'ultimo aggiornamento. Una barra in alto in ogni vista (dalla 1.13.0) ha dove ti trovi, lo stato del collegamento, **Cerca** (⌘K o Ctrl K: viste, canali della conversazione, agenti, fasi, rilievi e le azioni che funzionano nella sessione), la lingua (italiano o inglese), il tema (scuro o chiaro) e l'attenzione. Lingua e tema sono preferenze del browser, tenute nella sua memoria e mai mandate al server. Una riga di un agente, una chiamata, una fase, un'attività o un rilievo apre l'**inspector**, un pannello laterale tenuto nell'indirizzo che si chiude con Esc o Indietro. Il pulsante **Serve la tua attenzione**, in ogni vista, apre un pannello laterale con le scelte da prendere, con le opzioni e le motivazioni, la cui risposta, con una nota facoltativa, torna all'agente; poi gli avvisi (versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni, con i punti `file:riga` da copiare). Le viste:
@@ -419,7 +441,7 @@ Da 1.16.0 le chiamate agli agenti (con il compito intero), i resoconti, le doman
 - **Cancellarlo.** Dalla cartella del progetto: `history` ne mostra lo stato, `history --clear` elenca cosa cancellerebbe e `history --clear --yes` lo cancella; `--all` vale per tutti i progetti. Dalla 2.8.0 cancella anche i file delle sessioni finite e le loro domande; `projects remove <progetto> --history` cancella storico e domande di un progetto che togli dal registro.
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 history --clear
+npx -y @aigentrica/mcp@2.10.0 history --clear
 ```
 
 Ciò che scrivi in un compito o in una nota resta com'è: se incolli un segreto per errore, `history --clear --yes` lo toglie.
@@ -439,7 +461,7 @@ Ciò che scrivi in un compito o in una nota resta com'è: se incolli un segreto 
 Dalla 0.15.0 il server controlla, senza modelli, la forma dei file di `plan/` e `audit/`: tabelle e sezioni del formato qui sopra, campi obbligatori, id univoci, file delle fasi che esistono, priorità `P0`–`P3` dove il backlog ha la colonna «Priorità» e, per un rilievo chiuso, l'evidenza (`evidenza`, `evidence`). Dalla 1.18.0 controlla i valori delle colonne facoltative `Stato` e `Reparto` (uno stato dell'elenco, una sigla o un id di agente del catalogo) e segnala una settima contraddizione: un'attività con `Stato` fatta che non è in «Fatto», o il contrario, confrontati solo quando «Fatto» nomina le attività con l'id in grassetto. Segnala anche sei contraddizioni, con entrambe le posizioni e senza scegliere quale vale: lo stesso id di rilievo in due file con titolo, priorità o stato diversi; un rilievo chiuso senza evidenza; un rilievo chiuso con una contestazione aperta, con l'evidenza di entrambi; una fase `completata` con attività `P0` che non compaiono in «Fatto»; dalla 1.9.0, una fase `completata` con le verifiche assenti, vuote o senza un comando fra backtick con il suo esito sulla stessa riga (`## Verifiche`, `## Checks`, o le forme più vecchie `## Esito`, `## Outcome`, `## Verifica`; es. `` - `npm run verify`: 120/120 ``); dalla 1.10.0, una fase `completata` con la sezione «Retrospettiva» presente ma vuota, o con il solo commento del template (una fase senza la sezione non è segnalata). Se il comando sia stato eseguito davvero non si può sapere dal file. Dalla 1.10.0 una decisione `sostituita da` un tema che non c'è nella tabella «Decisioni» è un errore di formato. Una contestazione (dalla 1.6.0) sta nel rilievo contestato: `contestazioni` (`challenges`), un elenco di `{ da, evidenza, stato, deciso_da, motivo }` con stato `aperta`, `accolta` o `respinta` (`open`, `accepted`, `rejected`); una contestazione decisa senza `deciso_da`, o senza evidenza, è un errore di formato. Controlla la struttura, non il contenuto, e non modifica nulla. Lo stesso controllo si usa in tre modi: il tool `check`, che le istruzioni del server chiedono di usare dopo aver scritto in `plan/` o `audit/`; il pannello, che mostra errori e contraddizioni nella zona degli avvisi, con il conteggio, cosa fare e i punti `file:riga`; il comando, per la CI, che stampa `file:riga: causa` ed esce con 1 se trova qualcosa. Da 1.21.0 dà anche avvisi, che non sono errori e non lo fanno uscire con 1: più fasi in corso, con quella che mostra il pannello:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 check [cartella del progetto]
+npx -y @aigentrica/mcp@2.10.0 check [cartella del progetto]
 ```
 
 Dalla 1.11.0 `check --hook` è l'hook `Stop` di Claude Code che scrive `init`: blocca la fine di una risposta solo sulle contraddizioni ([Check alla fine della risposta](#check-alla-fine-della-risposta)).
@@ -463,7 +485,7 @@ Ogni controllo dice chi lo impone e se è un blocco tecnico (dalla 1.24.0 anche 
 `init` crea un progetto con il metodo di lavoro di AIgentrica, pronto per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 init mio-progetto --name "Mio progetto" --lang it
+npx -y @aigentrica/mcp@2.10.0 init mio-progetto --name "Mio progetto" --lang it
 ```
 
 Senza cartella usa quella corrente; senza `--name` il nome è quello della cartella. Scrive nella lingua del progetto: da 1.21.0 `init` la chiede (italiano o inglese) in un terminale; senza, come quando lo lancia Claude Code, serve `--lang it` o `--lang en`, e la lingua del sistema non si usa mai in modo implicito. La lingua va in `.mcp.json` (`--lang` fra gli argomenti del server, così server, agenti e pannello restano in quella) e in una riga di `AGENTS.md` che chiede al modello di rispondere in quella. Scrive:
@@ -486,7 +508,7 @@ Le istruzioni del server arrivano al modello una volta, all'avvio della sessione
 - Se `.claude/settings.json` esiste già, `init --existing` non aggiunge l'hook (aggiunge solo le [regole di conferma](#conferme)) e lo dice. Con [`add`](#installazione) o `install`, senza `init`, il promemoria non c'è. In entrambi i casi lo aggiunge `reminder`, dalla cartella del progetto:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 reminder [cartella del progetto]
+npx -y @aigentrica/mcp@2.10.0 reminder [cartella del progetto]
 ```
 
   Crea `.claude/settings.json` se manca; se c'è, aggiunge l'hook a `hooks.UserPromptSubmit` e lascia com'è tutto il resto, rientro e fine riga compresi. Se il promemoria c'è già (in italiano o in inglese) non lo ripete; se il file non è un JSON nella forma di Claude Code non lo tocca e lo dice. La lingua è quella del server (`--lang`). A mano, la parte `hooks` è questa (la riga in inglese è nel README inglese):
@@ -535,7 +557,7 @@ Le regole chiedono di lanciare [`check`](#pannello-locale) dopo aver scritto in 
   "hooks": {
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "npx -y --prefer-offline @aigentrica/mcp@2.9.0 check --hook", "timeout": 30 }]
+        "hooks": [{ "type": "command", "command": "npx -y --prefer-offline @aigentrica/mcp@2.10.0 check --hook", "timeout": 30 }]
       }
     ]
   }
@@ -553,7 +575,7 @@ Le regole chiedono di lanciare [`check`](#pannello-locale) dopo aver scritto in 
 In un progetto che esiste già (per esempio installato con [`add`](#installazione)) `init --existing` aggiunge le regole di AIgentrica senza toccare i tuoi file:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 init --existing
+npx -y @aigentrica/mcp@2.10.0 init --existing
 ```
 
 Scrive solo i file che mancano e salta quelli presenti, con l'elenco nell'output: un tuo `AGENTS.md` o `CLAUDE.md` resta com'è (se hai già `CLAUDE.md`, aggiungi una riga `@AGENTS.md`). Non fa commit e non copia la base tecnica di un progetto nuovo: niente F0 «base tecnica», CI, `.nvmrc` ed `.env.example`. Il `plan/README.md` parte senza fasi: chiedi a Claude «Crea le fasi del progetto dal codice esistente». Anche senza `init --existing` le istruzioni del server descrivono il formato di `plan/` e, se il piano manca, Claude propone di crearlo.
@@ -565,7 +587,7 @@ Scrive solo i file che mancano e salta quelli presenti, con l'elenco nell'output
 Per tenere il metodo fuori dal repository del codice, `init --for` crea una cartella d'appoggio accanto al codice, un repository git a sé, e non scrive nulla nella cartella del codice:
 
 ```sh
-npx -y @aigentrica/mcp@2.9.0 init mio-progetto-piano --for ../mio-progetto
+npx -y @aigentrica/mcp@2.10.0 init mio-progetto-piano --for ../mio-progetto
 ```
 
 La cartella d'appoggio riceve i file di `--existing` (`plan/`, `audit/`, `agents/`, `CONVENTIONS.md`, `AGENTS.md`, `.mcp.json`), un primo commit suo e tre cose in più:

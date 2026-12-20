@@ -2,6 +2,18 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.10.0 — 2026-12-20
+
+### Nuovo
+- `doctor` controlla la configurazione di GitHub del progetto della sua cartella, se registrato con `projects github` e con il token salvato: token e scadenza, permessi sui due repository, repository dello stato privato, etichette `prio:P0`–`P3`, `rep:` e `stato:`, milestone della fase aperta in `plan/`. Ogni voce mancante ha il link dove rimediare; sola lettura, senza rete un solo avviso, senza GitHub nessuna richiesta. F143.
+- README «Configurare lo stato su GitHub»: cinque passi, sempre in quest'ordine (repository dello stato privato, `projects github`, token, `token set`, `doctor`). F143.
+
+### Cambiato
+- `projects github` stampa i passi 3–5: il link del token a grana fine con nome, proprietario, scadenza a 90 giorni e permessi di sola lettura già scelti, il comando `token set` con la data di scadenza e `doctor` con la cartella del progetto. Rifiuta `--state` e `--code` di due proprietari: un token a grana fine legge i repository di un solo proprietario. F143.
+- Istruzioni del server e testo dei direttori: il token non si chiede né si accetta in chat; si dà il comando da lanciare nel terminale dell'utente. Senza token, l'avviso della fonte nel pannello rimanda a `token set` e `doctor`. F143.
+- I testi della promessa (istruzioni del server, README, riga di `doctor`) nominano le richieste di sola lettura a GitHub di `doctor`. F143.
+- `learn/phases.md` elenca la fase F143. F143.
+
 ## 2.9.0 — 2026-12-20
 
 ### Nuovo

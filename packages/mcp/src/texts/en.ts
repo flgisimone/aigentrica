@@ -9,6 +9,10 @@ const AGENT_NOT_FOUND = "Agent not found: use list_agents to see the ids.";
 const RESUME =
   "Every time you suggest /clear also give, in a block to copy, the message to paste after it: phase, task_id and state to resume from (done, next step).";
 
+/** F143-04: the GitHub token never passes through the chat; in the server instructions and the directors' text. */
+export const TOKEN_RULE =
+  "Never ask for or accept a GitHub token in the chat: give the user the command for their own terminal, aigentrica-mcp token set github --expires <YYYY-MM-DD>; if one is pasted in the chat, tell them to revoke it on GitHub.";
+
 /** The plan/ format (F58-06): in the directors' text and in the check description, not in the server instructions. */
 const PLAN_FORMAT =
   "plan/ format: README.md with the «## Phases» table (Phase | File | Content | Status; ids F0, F1…; status to do, in progress, on hold or completed; «on hold» for a phase open but waiting for someone else; with more phases in progress the panel shows the one of the task_id) and one NN-name.md file per phase with «**Goal**:», «## Backlog» as a table (# | Task | Priority; ids FN-NN; optional columns Status: to do, in progress, blocked, in review, done, cancelled, Department: acronyms or agent ids, Depends on: task ids of any phase) and «## Acceptance criteria»; «## Done» lists tasks as «- FN-NN:» with evidence (commit, command with outcome, audit/<id>/evidence/ file). With GitHub configured (projects github) the tasks are in the private state repository: milestone «FN — …» = phase (closed = completed); issue «FN-NN — …» with that milestone = task; labels prio: exactly one of P0–P3, rep: acronyms or agent ids, stato: only on open issues (closed = done, closed as not planned = cancelled); dependencies from «blocked by»; a task done ends its description with the evidence link (commit or audit/<id>/evidence/ file). plan/ keeps README.md (an «on hold» phase) and the phase files with goal and criteria, without backlog.";
@@ -55,7 +59,7 @@ export const en: Texts = {
       "Work goes by phases in plan/; the directors and check give the format, use check after writing in plan/ or audit/. During a phase pass agent the backlog task_id (e.g. F3-02). If plan/ is missing, offer to create it by reading the code. " +
       "Planning is a session of its own: only plan/, user confirmation, then suggest /clear without developing. One phase per session; at its close suggest /clear. " + RESUME +
       // F39-04: what leaves the computer, for those working under a «nothing leaves» rule.
-      " Data stays on the computer: nothing is sent to AIgentrica. The only outbound requests are, if on, the check for new versions on the npm registry and, only for a project registered with projects github and with the token saved, reads of its state from the GitHub API (check and the panel)." +
+      " Data stays on the computer: nothing is sent to AIgentrica. The only outbound requests are, if on, the check for new versions on the npm registry and, only for a project registered with projects github and with the token saved, reads of its state from the GitHub API (check, doctor and the panel). " + TOKEN_RULE +
       (o.panel
         ? " The local panel is on: for choices that belong to the user use ask_user, which shows the question in the page; open_panel gives the page URL. The panel shows the agents loaded with agent, in order; Claude Code subagents only in a separate section. When an agent finishes its task, send its report with report."
         : "") +
@@ -193,7 +197,7 @@ export const en: Texts = {
     lead: (code: string) =>
       `You are the director of the department: for the task choose the specialists needed and the order (list_agents with department ${code} lists them). ` +
       "The session loads them with agent one at a time, each from the previous one's handover, not their whole answer; at the end you consolidate the results and present them to the user, who confirms them. " +
-      `${RESUME} ` +
+      `${RESUME} ${TOKEN_RULE} ` +
       PLAN_FORMAT,
     reportsTo: (director: string, id: string) =>
       `You report to ${director}, the director of the department: if they have not been loaded yet in this session, load them first with agent (id ${id}). ` +
@@ -647,8 +651,16 @@ export const en: Texts = {
     historyCleared: (sessions: number) => `Deleted the project's history (${sessions} sessions) and questions.`,
     notFound: (target: string) => `No registered project with name or id “${target}”. To see them: aigentrica-mcp projects list`,
     badRepo: "--state and --code want a GitHub repository as owner/repo. Nothing was changed.",
-    githubSet: (name: string, state: string, code: string) =>
-      `${name}: state read from ${state}, checks from ${code}. The state repository must be private. To check the token's permissions: aigentrica-mcp token set github --expires <YYYY-MM-DD>`,
+    githubSet: (name: string, state: string, code: string, link: string, expires: string, folder: string) =>
+      `${name}: state read from ${state}, checks from ${code}.\nThe state repository must be private: aigentrica-mcp doctor checks it.\n\n` +
+      `Next steps:\n` +
+      `3. Create the fine-grained token from this link: name, owner, a 90-day expiry and read-only permissions are already chosen.\n   ${link}\n` +
+      `   Under «Repository access» choose «Only select repositories», select ${state} and ${code}, then «Generate token».\n` +
+      `4. Save the token from this terminal, not in Claude's chat: it is not shown while you paste it.\n   aigentrica-mcp token set github --expires ${expires}\n` +
+      `   If you changed the expiry on GitHub, write that date.\n` +
+      `5. Check the setup for this project (doctor reads the project of the folder it is given, or of the current one):\n   aigentrica-mcp doctor ${folder}`,
+    otherOwner: (state: string, code: string) =>
+      `--state and --code must have the same owner on GitHub (${state.split("/")[0]} and ${code.split("/")[0]}): a fine-grained token reads the repositories of one owner only. Nothing was changed.`,
     githubRemoved: (name: string) => `${name}: GitHub repositories removed, the state is read from plan/.`,
     ambiguous: (target: string) => `More than one project is called “${target}”: use the id shown by aigentrica-mcp projects list.`,
     badName: (max: number) => `The name must have 1 to ${max} characters, with no control characters.`,
@@ -693,7 +705,7 @@ export const en: Texts = {
   github: {
     /** F141-06: the status of a phase computed from its milestone, in the words of plan/. */
     phaseStatus: { completed: "completed", inProgress: "in progress", todo: "to do" },
-    noToken: "The project reads its state from GitHub, but there is no GitHub token: state read from plan/. To add it: aigentrica-mcp token set github --expires <YYYY-MM-DD>",
+    noToken: "The project reads its state from GitHub, but there is no GitHub token: state read from plan/. In your terminal, not in the chat: aigentrica-mcp token set github --expires <YYYY-MM-DD>, then aigentrica-mcp doctor to check the setup.",
     problems: {
       milestoneNoId: (title: string) => `milestone «${title}» has no phase id at the start of the title (F1 — …): left out of the state.`,
       duplicatePhase: (id: string) => `phase ${id} already has another milestone: this one is left out of the state.`,
@@ -755,6 +767,29 @@ export const en: Texts = {
     checkIssues: (errors: number, contradictions: number) => `check of plan/ and audit/: ${errors} ${errors === 1 ? "error" : "errors"}, ${contradictions} ${contradictions === 1 ? "contradiction" : "contradictions"}.`,
     summary: (fails: number, warns: number) =>
       fails + warns === 0 ? "All good." : `${fails} ${fails === 1 ? "problem" : "problems"}, ${warns} ${warns === 1 ? "warning" : "warnings"}.`,
+    /** F143-03: GitHub setup of a project registered with projects github. */
+    github: {
+      noToken: (state: string) => `GitHub: the state is on ${state}, but there is no token: the state is read from plan/.`,
+      expired: (date: string) => `GitHub: the token expired on ${date}: the state is read from plan/.`,
+      expiring: (date: string, days: number) => `GitHub: the token expires on ${date} (${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}).`,
+      fixToken: (command: string) => `${command} prints the steps with the link to create the token; then aigentrica-mcp token set github --expires <YYYY-MM-DD> in the terminal, not in the chat`,
+      tokenOk: (date: string | undefined) => `GitHub: token present${date ? `, expires on ${date}` : ""}.`,
+      unreachable: "GitHub cannot be reached or its rate limit was hit: GitHub checks skipped.",
+      permission: { metadata: "Metadata", issues: "Issues", pulls: "Pull requests", actions: "Actions" },
+      permissionsMissing: (names: string) => `GitHub: the token lacks read permissions: ${names}.`,
+      fixPermissions: (state: string, code: string) =>
+        `edit the token on https://github.com/settings/personal-access-tokens: repositories ${state} and ${code}, read access to Metadata, Issues, Pull requests and Actions`,
+      permissionsOk: "GitHub: the token reads both repositories with the permissions needed.",
+      public: (state: string) => `GitHub: the state repository ${state} is public, and AIgentrica does not read it.`,
+      fixPublic: (state: string) => `make it private on https://github.com/${state}/settings (Danger Zone › Change visibility)`,
+      private: (state: string) => `GitHub: the state repository ${state} is private.`,
+      labelsMissing: (labels: string) => `GitHub: labels missing: ${labels}.`,
+      fixLabels: (state: string) => `create them on https://github.com/${state}/labels (prio:P0–P3, rep: with the department acronyms, stato: as in plan/)`,
+      labelsOk: "GitHub: prio:, rep: and stato: labels present.",
+      milestoneMissing: (id: string) => `GitHub: the open phase ${id} has no open milestone «${id} — …».`,
+      fixMilestone: (state: string, id: string) => `create it on https://github.com/${state}/milestones/new titled «${id} — <phase name>»`,
+      milestoneOk: (id: string) => `GitHub: the open phase ${id} has its milestone.`,
+    },
   },
   status: {
     usage: "Usage: aigentrica-mcp status [project folder]",

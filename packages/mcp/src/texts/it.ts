@@ -58,7 +58,7 @@ export const it = {
       "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
-      " I dati restano sul computer: ad AIgentrica non parte niente; fuori va solo, se attivo, il controllo delle versioni nuove sul registro npm." +
+      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check e pannello)." +
       (o.panel
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte. Quando un agente finisce il suo compito, manda il suo resoconto con report."
         : "") +

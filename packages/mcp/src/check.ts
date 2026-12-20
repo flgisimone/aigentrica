@@ -7,10 +7,10 @@ import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { cellsOf } from "./cases.ts";
 import { loadCatalog } from "./catalog.ts";
+import { cellsOf } from "./cases.ts";
 import { approvedRevisions, listDesigns } from "./design.ts";
-import { ASSIGNEE, assignees, blockingDependencies, CHECK_OUTCOME, COLUMNS, doneEntry, hasEvidence, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readAllPhases, readiness, readInside, section, supersededBy, taskState, type PlanPhase, type TaskState } from "./project.ts";
+import { ASSIGNEE, assignees, blockingDependencies, CHECK_OUTCOME, COLUMNS, doneEntry, hasEvidence, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readAllPhases, readiness, readInside, readState, section, supersededBy, tableAt, taskState, type PlanPhase, type State, type TaskState } from "./project.ts";
 import { T } from "./texts/index.ts";
 
 export interface Issue {
@@ -46,33 +46,21 @@ function why(e: unknown): string {
 
 export { cellsOf };
 
-/** The first table under the `## …` heading: the header and the data rows with their line number (from 1). */
-function tableAt(lines: readonly string[], headings: readonly string[]): { header: string[]; rows: { line: number; cells: string[] }[] } | null {
-  const wanted = new Set(headings.map((h) => `## ${h}`));
-  const start = lines.findIndex((line) => wanted.has(line.trim()));
-  if (start === -1) return null;
-  const rows: { line: number; cells: string[] }[] = [];
-  for (let i = start + 1; i < lines.length && !lines[i]!.startsWith("## "); i++) {
-    if (lines[i]!.trim().startsWith("|")) rows.push({ line: i + 1, cells: cellsOf(lines[i]!) });
-  }
-  return { header: rows[0]?.cells ?? [], rows: rows.slice(2) };
-}
-
 // The agent ids of the whole catalogue, read once and only when a backlog has the «Reparto» column.
 let ids: Set<string> | undefined;
 const agentIds = () => (ids ??= new Set(loadCatalog().flatMap((d) => d.agents.map((a) => a.id))));
 
-/** A backlog task with its «Dipende da» cell (F96-01), checked against the whole plan after every phase is read. */
+/** A task with its dependencies (F96-01), checked against the whole plan; from the model since F141-02. */
 interface Dependent {
   id: string;
   file: string;
-  line: number;
+  line?: number | undefined;
   dependsOn: string[];
-  /** From «Stato», else from «Fatto» as the panel reads it; null when the «Stato» value is not a state. */
+  /** The model's state; null when the written state is not one (`unknownState`). */
   state: TaskState | null;
 }
 
-function checkPhaseFile(root: string, file: string, phase: { id: string; status: string; line: number }, issues: Issue[], tasks: Dependent[]) {
+function checkPhaseFile(root: string, file: string, phase: { id: string; status: string; line: number }, issues: Issue[]) {
   const path = `plan/${file}`;
   let text: string;
   try {
@@ -101,7 +89,6 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   // F80-01: optional columns, found by header; a backlog without them is checked as before.
   const stateColumn = backlog.header.findIndex((h) => COLUMNS.state.test(h));
   const departmentColumn = backlog.header.findIndex((h) => COLUMNS.department.test(h));
-  const dependsOnColumn = backlog.header.findIndex((h) => COLUMNS.dependsOn.test(h));
   // «Stato» is compared with «Fatto» only when «Fatto» names tasks by id: a «Fatto» written as prose (F26 of
   // AIgentrica's plan) says nothing about each task, and the column alone counts. F96-03: a phase not completed with
   // the column is always compared, and each task done needs evidence in its entry (GOV-06); a completed phase keeps
@@ -124,11 +111,6 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
     if (priorityColumn !== -1 && !PRIORITY.test(priority)) error(T.check.taskPriority(id), line);
     const entry = entryOf(id);
     const inDone = entry !== null;
-    // Every id is collected, also without the column: another phase may depend on this task.
-    const dependsOn = dependsOnColumn === -1 ? [] : assignees(cells[dependsOnColumn] ?? "");
-    // The state of a dependency reads «Fatto» in both forms in every phase, as the panel does: it is a new rule.
-    const fromDone = doneEntry(done, id) !== null ? "done" : "todo";
-    tasks.push({ id, file: path, line, dependsOn, state: stateColumn === -1 ? fromDone : taskState(cells[stateColumn] ?? "") });
     if (stateColumn !== -1) {
       const value = (cells[stateColumn] ?? "").trim();
       const state = taskState(value);
@@ -256,7 +238,6 @@ function checkPlan(root: string, issues: Issue[]) {
   const rows = tableAt(lines, HEADINGS.phases)?.rows;
   if (!rows) return issues.push({ file: "plan/README.md", message: T.check.noPhases, kind: "error" });
   const seen = new Map<string, number>();
-  const tasks: Dependent[] = [];
   // F87-02: more phases in progress are allowed, with a warning that names the one the panel shows.
   const inProgress = rows.filter(({ cells }) => cells[0] && isInProgress(cells[3] ?? ""));
   if (inProgress.length > 1) {
@@ -280,9 +261,23 @@ function checkPlan(root: string, issues: Issue[]) {
       error(T.check.badLink(target, id));
       continue;
     }
-    checkPhaseFile(root, target, { id, status, line }, issues, tasks);
+    checkPhaseFile(root, target, { id, status, line }, issues);
   }
+}
+
+/**
+ * The rules on the model (F141-02), the same whatever the source: today the dependencies. A phase or a task without
+ * an id is left out, as the format checks report it. Every id counts, also in a backlog without the column.
+ */
+export function checkState(state: State): Issue[] {
+  const issues: Issue[] = [];
+  const tasks = state.phases
+    .filter((phase) => phase.id)
+    .flatMap((phase) => phase.detail?.tasks ?? [])
+    .filter((task) => task.id)
+    .map((task): Dependent => ({ id: task.id, file: task.at.file, line: task.at.line, dependsOn: task.dependsOn ?? [], state: task.unknownState === undefined ? task.state : null }));
   checkDependencies(tasks, issues);
+  return issues;
 }
 
 // The schema of a findings file, on keys already brought to one language (normalize): Italian (rilievi, agente,
@@ -492,6 +487,7 @@ function checkDesign(root: string, issues: Issue[]) {
 export function checkProject(root: string): Issue[] {
   const issues: Issue[] = [];
   checkPlan(root, issues);
+  issues.push(...checkState(readState(root)));
   checkAudit(root, issues);
   checkDesign(root, issues);
   return issues;

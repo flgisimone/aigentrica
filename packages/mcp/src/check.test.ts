@@ -4,9 +4,9 @@ import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { checkProject, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
+import { checkProject, checkState, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
 import { authorise, beginReview, decideReview, recordNotice, saveBrief, savePlanned, storeRevision } from "./design.ts";
-import { readAllPhases } from "./project.ts";
+import { readAllPhases, type Task } from "./project.ts";
 
 const dirs: string[] = [];
 after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -487,4 +487,18 @@ test("F121-09: design/ against the plan, only warnings; a folder without design.
   assert.ok(text.some((m) => m.includes("cart (/cart)")));
   assert.ok(text.some((m) => m.startsWith("pay ")));
   assert.ok(text.some((m) => m.startsWith("promo ") && (m.includes("authoris") || m.includes("autorizz"))));
+});
+
+test("checkState: the dependency rules on a model without files, as a source other than plan/ gives it (F141-02)", () => {
+  const task = (id: string, state: Task["state"], dependsOn: string[], extra: Partial<Task> = {}): Task => ({
+    id, task: id, priority: "P1", done: state === "done", state, departments: [], agents: [], dependsOn, blockedBy: [], evidence: false,
+    at: { file: `https://github.com/o/r/issues/${id.slice(-1)}` }, ...extra,
+  });
+  const tasks = [task("F1-01", "inProgress", ["F1-02"]), task("F1-02", "todo", []), task("F1-03", "done", ["F1-09"]), task("F1-04", "todo", ["F1-02"], { unknownState: "boh" })];
+  const issues = checkState({ source: "plan", notice: null, phases: [{ id: "F1", file: null, summary: "", status: "in corso", detail: { id: "F1", title: "", goal: "", issue: null, status: "in corso", tasks, criteria: [] } }] });
+  assert.deepEqual(issues.map((i) => [i.file, i.line, i.kind]), [
+    ["https://github.com/o/r/issues/3", undefined, "error"],
+    ["https://github.com/o/r/issues/1", undefined, "contradiction"],
+  ]);
+  assert.match(formatIssue(issues[1]!), /^https:\/\/github\.com\/o\/r\/issues\/1: .*F1-01/);
 });

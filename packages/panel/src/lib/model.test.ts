@@ -326,6 +326,7 @@ test("projects (F80): tasks of every phase, progress without cancelled, filters,
     dependsOn: null,
     blockedBy: [],
     evidence: false,
+    at: { file: "plan/x.md" },
   });
   const phase = (id: string, status: string, tasks: ReturnType<typeof task>[] | null): PlanPhase => ({
     id,

@@ -110,8 +110,8 @@ test("phases, open phase with backlog and criteria, findings from phases and aud
     issue: null,
     status: "aperta",
     tasks: [
-      { id: "F1-01", task: "Scrivere `a`", priority: "P1", done: true, state: "done", departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false },
-      { id: "F1-02", task: "Scrivere b", priority: "P2", done: false, state: "todo", departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false },
+      { id: "F1-01", task: "Scrivere `a`", priority: "P1", done: true, state: "done", departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false, at: { file: "plan/01-uno.md", line: 6 } },
+      { id: "F1-02", task: "Scrivere b", priority: "P2", done: false, state: "todo", departments: [], agents: [], dependsOn: null, blockedBy: [], evidence: false, at: { file: "plan/01-uno.md", line: 7 } },
     ],
     criteria: ["Funziona."],
   });

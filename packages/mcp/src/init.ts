@@ -87,6 +87,10 @@ export const DENY_RULES = [
   "Bash(security delete-generic-password:*)",
   "Bash(security add-generic-password:*)",
   "Bash(security -i:*)",
+  // F142-06 BETELGEUSE-01: the same on Linux, where secret-tool asks nothing (W11).
+  "Bash(secret-tool lookup:*)",
+  "Bash(secret-tool clear:*)",
+  "Bash(secret-tool store:*)",
 ];
 
 /**

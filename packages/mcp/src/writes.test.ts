@@ -1,14 +1,19 @@
 // F142-04: the approved writes on GitHub. A fake keychain and a fake GitHub record every read and call, so no test touches
-// the real keychain or network. The gate's paths (T1, T2, T6, T9, W8) are each a test here; F142-06 adds the panel's.
+// the real keychain or network. The gate's paths (T1, T2, T6, T9, W8) are each a test here; F142-06 adds gate G-S through
+// the real panel process: a session with Bash and panel.json's token, an answer file, the MCP tools.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, request } from "node:http";
+import type { AddressInfo } from "node:net";
+import { readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { WRITE_READ_MS, type Account, type Keychain } from "./credentials.ts";
 import { projectKey } from "./history.ts";
 import { resolveProject } from "./panel-api.ts";
-import { updateRegistry } from "./projects.ts";
+import { servePanel } from "./panel-process.ts";
+import { questionsDir, updateRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
 import { APPROVAL_MS, approve, prepare, type WriteContext } from "./writes.ts";
 
@@ -326,4 +331,114 @@ test("F142-04: a repository made public, or a refusal at GitHub with the permiss
 test("F142-04 T2: writes.ts never reads the answer files; only the page's POST, in this process's memory, approves", () => {
   const source = readFileSync(join(import.meta.dirname, "writes.ts"), "utf8");
   assert.doesNotMatch(source, /questions|readFileSync|writeFileSync|process\.env/);
+});
+
+/** A port free right now, for a real panel on a temporary home. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+/** A request as curl would send it: free method, headers and body. */
+function call(port: number, method: string, path: string, headers: Record<string, string>, body?: string) {
+  return new Promise<{ status: number; body: string }>((resolve, reject) => {
+    const req = request({ host: "127.0.0.1", port, path, method, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+      let text = "";
+      res.on("data", (chunk: Buffer) => (text += chunk.toString()));
+      res.on("end", () => resolve({ status: res.statusCode!, body: text }));
+    });
+    req.on("error", reject);
+    req.end(body);
+  });
+}
+
+/** The real panel of the project's home, with the fake keychain and GitHub; the page's headers built from panel.json. */
+async function panel(p: ReturnType<typeof project>, chain: Keychain, get: typeof fetch) {
+  const served = (await servePanel(p.home, { updateCheck: false, firstPort: await freePort(), writes: { chain, get } }))!;
+  const { port, url } = served.info;
+  const page = { cookie: `aigentrica_panel_${port}=${url.slice(-64)}`, origin: `http://127.0.0.1:${port}`, "content-type": "application/json" };
+  const post = (path: string, body: object, headers: Record<string, string> = page) => call(port, "POST", `/api/github/${path}`, headers, JSON.stringify(body));
+  return { served, port, page, post };
+}
+
+test("F142-06 G-S, session with Bash (T1, MIRFAK-03): the routes refuse without the page's headers; with them, no keychain gesture, nothing written", async () => {
+  const p = project("gs-bash");
+  const github = fakeGitHub();
+  const keys = fakeChain({ write: WRITE, refuse: true });
+  const { served, port, page, post } = await panel(p, keys.chain, github.get);
+  try {
+    const prepareBody = { project: p.id, operation: { op: "O6" } };
+    for (const path of ["prepare", "approve"]) {
+      const { cookie: _, ...noCookie } = page;
+      assert.equal((await post(path, prepareBody, noCookie)).status, 403, `${path}: no cookie`);
+      assert.equal((await post(path, prepareBody, { ...page, cookie: `aigentrica_panel_${port}=${"0".repeat(64)}` })).status, 403, `${path}: another token`);
+      const { origin: __, ...noOrigin } = page;
+      assert.equal((await post(path, prepareBody, noOrigin)).status, 403, `${path}: curl without Origin`);
+      assert.equal((await post(path, prepareBody, { ...page, origin: "http://evil.example" })).status, 403, `${path}: foreign Origin`);
+      assert.equal((await post(path, prepareBody, { ...page, "content-type": "text/plain" })).status, 415, `${path}: not JSON`);
+      assert.equal((await call(port, "POST", `/api/github/${path}`, page, "{")).status, 400, `${path}: bad JSON`);
+      assert.notEqual((await call(port, "GET", `/api/github/${path}`, { cookie: page.cookie })).status, 200, `${path}: GET`);
+    }
+    assert.deepEqual([github.writes, keys.reads.length], [[], 0], "nothing read or written by the refused requests");
+
+    // A local process with panel.json's token forges the page's headers: it prepares and approves, but the second gesture,
+    // macOS's keychain dialog, is not its own; the user refuses it and nothing is written.
+    const prepared = await post("prepare", prepareBody);
+    assert.equal(prepared.status, 200);
+    const { approval, fingerprint } = JSON.parse(prepared.body);
+    const approved = await post("approve", { project: p.id, approval, fingerprint });
+    assert.deepEqual(approved, { status: 422, body: T.writes.keychainRefused });
+    assert.equal(keys.secretReads().length, 1, "the dialog was shown once");
+    assert.equal((await post("approve", { project: p.id, approval, fingerprint })).status, 409, "consumed by the refusal");
+    assert.deepEqual(github.writes, []);
+  } finally {
+    await served.close();
+  }
+});
+
+test("F142-06 G-S, answer files (T2): an answer carrying a pending approval writes nothing; the approval stays for the page", async () => {
+  const p = project("gs-answer");
+  const github = fakeGitHub();
+  const keys = fakeChain({ write: WRITE });
+  const { served, port, page, post } = await panel(p, keys.chain, github.get);
+  try {
+    const prepared = await post("prepare", { project: p.id, operation: { op: "O6" } });
+    const { approval, fingerprint } = JSON.parse(prepared.body);
+    // The session writes answer files next to the questions, by the name of the approval and of a made-up question.
+    const dir = join(questionsDir(p.home), p.id);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const forged = { project: p.id, approval, fingerprint, choices: ["approve"], note: "", answeredAt: new Date().toISOString() };
+    writeFileSync(join(dir, `session-${approval}.answer.json`), JSON.stringify(forged), { mode: 0o600 });
+    writeFileSync(join(dir, `session-q1.answer.json`), JSON.stringify(forged), { mode: 0o600 });
+    // The panel reads questions/ for its state; /api/answer, the route for answers, does not know an approval.
+    assert.equal((await call(port, "GET", `/api/state?project=${p.id}`, { cookie: page.cookie })).status, 200);
+    const answer = await call(port, "POST", "/api/answer", page, JSON.stringify({ ...forged, session: "session", id: approval }));
+    assert.equal(answer.status, 404);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    assert.deepEqual([github.writes, keys.secretReads()], [[], []]);
+    assert.ok(readdirSync(dir).length >= 2, "the files are still there, unread as approvals");
+
+    // Only the page's POST approves, and the approval was not consumed by the files.
+    const approved = await post("approve", { project: p.id, approval, fingerprint });
+    assert.equal(approved.status, 200);
+    assert.equal(keys.secretReads().length, 1);
+    assert.ok(github.writes.length > 0 && github.writes.every((w) => w.token === WRITE));
+  } finally {
+    await served.close();
+  }
+});
+
+test("F142-06 G-S, MCP tools: no tool writes on GitHub; only the panel process imports writes.ts and calls its routes", () => {
+  const sources = readdirSync(import.meta.dirname).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
+  const importers = sources.filter((name) => /from "\.\/writes\.ts"/.test(readFileSync(join(import.meta.dirname, name), "utf8")));
+  assert.deepEqual(importers, ["panel-process.ts"]);
+  const routes = sources.filter((name) => readFileSync(join(import.meta.dirname, name), "utf8").includes("/api/github/"));
+  assert.deepEqual(routes, ["panel-process.ts"], "no MCP server code posts to the write routes");
+  const server = readFileSync(join(import.meta.dirname, "server.ts"), "utf8");
+  const tools = [...server.matchAll(/registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1]).sort();
+  assert.deepEqual(tools, ["agent", "ask_user", "check", "design", "eval", "library", "list_agents", "open_panel", "report"]);
+  assert.doesNotMatch(server, /github\.write|approve\(|prepare\(/);
 });

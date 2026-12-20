@@ -264,9 +264,9 @@ test("confirmations (F69-01): permissions.ask with the irreversible actions in a
     assert.deepEqual(settings.permissions, { ask: CONFIRM_RULES, deny: DENY_RULES }, lang);
   }
   for (const rule of ["git push", "git merge", "gh pr merge", "npm publish", "vercel"]) assert.ok(CONFIRM_RULES.includes(`Bash(${rule}:*)`), rule);
-  // F142-03 W10: the panel's files and the keychain tool's reads and changes.
+  // F142-03 W10: the panel's files and the keychain tool's reads and changes; F142-06: secret-tool on Linux too.
   const home = "~/.aigentrica/" + "*".repeat(2); // written apart: scripts/language.test.ts reads a slash and a star as a comment
-  for (const rule of [`Read(${home})`, `Edit(${home})`, ...["find-generic-password", "dump-keychain", "delete-generic-password", "add-generic-password", "-i"].map((c) => `Bash(security ${c}:*)`)])
+  for (const rule of [`Read(${home})`, `Edit(${home})`, ...["find-generic-password", "dump-keychain", "delete-generic-password", "add-generic-password", "-i"].map((c) => `Bash(security ${c}:*)`), ...["lookup", "clear", "store"].map((c) => `Bash(secret-tool ${c}:*)`)])
     assert.ok(DENY_RULES.includes(rule), rule);
   const onlyReminder = JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, true, false).get(".claude/settings.json")!);
   assert.equal(onlyReminder.permissions, undefined);

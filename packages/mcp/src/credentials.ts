@@ -104,7 +104,8 @@ const HEADERS = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version":
 /**
  * One call per permission (F139-T1): true if GitHub answers 2xx. The body is never read, only the status; a network error,
  * a timeout or an invalid repository name is false. Never /user or the collaborators endpoint (F138-P4, F139-T2). On a
- * public repository a read passes even without the permission (AICA-06 R4).
+ * public repository a read passes even without the permission (AICA-06 R4). A redirect (a renamed or moved repository) is no, as
+ * for the reader (AICA-03-01, F141-10).
  */
 export async function verifyPermissions(
   secret: string,
@@ -120,7 +121,7 @@ export async function verifyPermissions(
   const one = async ([repo, path]: [string, string]) => {
     if (!isRepo(repo)) return false;
     try {
-      const response = await get(`${API}${repo}${path}`, { headers: { ...HEADERS, Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(10_000) });
+      const response = await get(`${API}${repo}${path}`, { headers: { ...HEADERS, Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(10_000), redirect: "error" });
       await response.body?.cancel();
       return response.ok;
     } catch {

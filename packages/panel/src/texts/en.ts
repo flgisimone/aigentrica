@@ -351,6 +351,7 @@ export const en = {
   groupDept: "Department",
   noDept: "No department",
   kanbanReadOnly: "Read-only: to move a task, change its «Status» column in the phase file (or ask Claude to).",
+  kanbanReadOnlyGitHub: "Read-only: to move a task, change its «stato:» label on GitHub; when the task is done, close the issue.",
   kanbanList: "List view of the board",
   kanbanBoard: "Board",
   columnCount: (state: string, n: number) => `${state}, ${n} ${plural(n, "task", "tasks")}`,

@@ -54,6 +54,12 @@ const title = (value: unknown) => str(value).replace(/[\p{Cc}\p{Cf}]/gu, "").sli
 // AISA-09: a link the panel may open is a github.com page, nothing else.
 const link = (value: unknown) => (/^https:\/\/github\.com\//.test(str(value)) ? str(value) : "");
 const phaseNumber = (id: string) => Number(id.slice(1)) || Number.MAX_SAFE_INTEGER;
+// F141-10: GitHub lists the newest issue first; plan/ lists the tasks by id, and so do the views.
+const byId = (a: Task, b: Task) => {
+  const [pa = "", na = ""] = a.id.split("-");
+  const [pb = "", nb = ""] = b.id.split("-");
+  return phaseNumber(pa) - phaseNumber(pb) || Number(na) - Number(nb);
+};
 
 /** A GET on api.github.com/repos/…, counted against MAX_CALLS; any failure is an Unavailable. The token never leaves here. */
 function client(secret: string, get: typeof fetch) {
@@ -213,7 +219,7 @@ export async function readGitHubState(root: string, repos: { state: string; code
       const name = title(m.title);
       const id = phaseOf.get(m.number)!.id;
       const document = documents.get(id);
-      const own = byMilestone.get(m.number) ?? [];
+      const own = (byMilestone.get(m.number) ?? []).sort(byId);
       // F141-06: in the server's language, as plan/ writes it; check and the panel read both languages.
       const words = T.github.phaseStatus;
       const status = document && HELD.test(document.status.trim()) ? document.status : m.state === "closed" ? words.completed : own.some((t) => t.state !== "todo") ? words.inProgress : words.todo;

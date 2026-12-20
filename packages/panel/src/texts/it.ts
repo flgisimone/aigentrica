@@ -343,6 +343,7 @@ export const it: Texts = {
   groupDept: "Reparto",
   noDept: "Senza reparto",
   kanbanReadOnly: "In sola lettura: per spostare un'attività cambia la sua colonna «Stato» nel file della fase (o chiedilo a Claude).",
+  kanbanReadOnlyGitHub: "In sola lettura: per spostare un'attività cambia la sua etichetta «stato:» su GitHub; quando l'attività è fatta, chiudi la issue.",
   kanbanList: "Vista a elenco della bacheca",
   kanbanBoard: "Bacheca",
   columnCount: (state, n) => `${state}, ${n} attività`,

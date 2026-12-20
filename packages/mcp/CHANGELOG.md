@@ -2,6 +2,20 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.9.0 — 2026-12-20
+
+### Added
+- The state of a project can be read from GitHub: milestones `FN — …` are the phases, issues `FN-NN — …` with a milestone are the tasks, the labels `prio:`, `rep:` and `stato:` give priority, departments and state, the «blocked by» relations the dependencies, a link at the end of the description the evidence. `plan/` keeps `README.md` and the phase files with goal and criteria. Only a private state repository, only issues of owners, members and collaborators; authors, assignees and comments are never read. F141.
+- `projects github <name or id> --state <owner/repo> --code <owner/repo>` (and `--remove`) fixes in the registry the state repository and the code one, whose latest Actions run the panel shows. The registry becomes version 2 only while a project has GitHub repositories. F141.
+- `token set github --expires <YYYY-MM-DD>`, `token status` and `token remove github` keep a fine-grained read-only token (`github_pat_…`) in the system keychain (macOS, Linux), never in a file or an environment variable; `token set` checks Metadata, Issues, Pull requests and Actions on the repositories in the registry. F141.
+- `check` reports what GitHub does not enforce: a milestone or an issue without its id or in another phase, a missing or repeated `prio:`, an unknown `rep:` or `stato:`, a `stato:` on a closed issue, a task done without evidence while its milestone is open. F141.
+- In the panel, Plan, Roadmap, Backlog and Kanban show where the state comes from («Source: plan/ files» or «Source: GitHub · repository» with the time of the read), the latest Actions run as a link, and «Refresh from GitHub»; the state is read again every 5 minutes. F141.
+
+### Changed
+- Without a token or without the network, the state of a project registered with GitHub is read from `plan/` with a notice that says why, without errors. The Stop hook never calls GitHub. F141.
+- The server connects to the internet in two cases: the npm registry and, only for a project registered with `projects github` and a saved token, read-only requests to `api.github.com`. F141.
+- `learn/phases.md` lists phase F141. F141.
+
 ## 2.8.0 — 2026-12-19
 
 ### Added

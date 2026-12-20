@@ -173,8 +173,10 @@ test("the days left", () => {
 test("F139-T1: one call per permission, on the right repository, outcome yes or no", async () => {
   const urls: string[] = [];
   let auth = "";
+  const redirects: (string | undefined)[] = [];
   const get = (async (url: string | URL, init?: RequestInit) => {
     urls.push(String(url));
+    redirects.push(init?.redirect);
     auth = (init?.headers as Record<string, string>).Authorization!;
     // The token lacks Actions: GitHub answers 403 there.
     return new Response(String(url).includes("/actions/") ? "{}" : "[]", { status: String(url).includes("/actions/") ? 403 : 200 });
@@ -188,6 +190,7 @@ test("F139-T1: one call per permission, on the right repository, outcome yes or 
     "https://api.github.com/repos/acme/state/issues?state=all&per_page=1",
   ]);
   assert.equal(auth, `Bearer ${SECRET}`);
+  assert.deepEqual(redirects, ["error", "error", "error", "error"], "a redirect is no, never followed (AICA-03-01)");
   assert.ok(!urls.some((u) => /\/user\b|collaborators/.test(u)), "never /user or the collaborators (F138-P4, F139-T2)");
 });
 

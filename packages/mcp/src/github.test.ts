@@ -68,6 +68,7 @@ const ROUTES: Record<string, unknown> = {
     { number: 2, title: "F2 — Due", state: "closed", description: "not read", creator: { login: "someone" } },
     { number: 1, title: "F1 — Uno", state: "open" },
   ],
+  // Newest first, as GitHub lists them (F141-10): the state gives the tasks by id.
   "owner/state/issues?state=all&milestone=*&per_page=100&page=1": [
     issue(10, "F1-01 — Started", 1, { labels: labels("prio:P1", "rep:AISA-04", "stato:in corso") }),
     issue(11, "F1-02 — Waits for F1-01", 1, { labels: labels("prio:P2", "rep:AISA") }),
@@ -79,7 +80,7 @@ const ROUTES: Record<string, unknown> = {
     issue(30, "F1-09 — From a stranger", 1, { author_association: "NONE" }),
     issue(31, "F1-08 — A pull request", 1, { pull_request: { url: "x" } }),
     issue(32, "F1-07 — No milestone", null),
-  ],
+  ].reverse(),
   "owner/state/issues/11/dependencies/blocked_by?per_page=100": [{ number: 10, title: "F1-01 — Started", state: "open", author_association: "OWNER" }],
   "owner/state/issues/12/dependencies/blocked_by?per_page=100": [
     { number: 20, title: "F2-01 — Done", state: "closed", author_association: "MEMBER" },
@@ -204,7 +205,7 @@ test("F141-05: the rules GitHub does not enforce (#143) and the format of titles
     ],
   };
   const state = await readGitHubState(project("rules"), REPOS, SECRET, fakeGitHub(routes).get);
-  assert.deepEqual(state.phases.map((p) => [p.id, p.detail!.tasks.map((t) => t.id)]), [["F1", ["F1-01", "F1-02", "F1-03", "F1-04", "F1-05", "F2-01", "F1-06"]], ["F2", ["F2-02"]]]);
+  assert.deepEqual(state.phases.map((p) => [p.id, p.detail!.tasks.map((t) => t.id)]), [["F1", ["F1-01", "F1-02", "F1-03", "F1-04", "F1-05", "F1-06", "F2-01"]], ["F2", ["F2-02"]]]);
   const issueAt = (n: number) => `https://github.com/owner/state/issues/${n}`;
   assert.deepEqual(state.problems!.map((p) => [p.file, p.kind, p.message]), [
     ["https://github.com/owner/state/milestone/2", "error", "la milestone «Senza id» non ha l'id della fase all'inizio del titolo (F1 — …): lasciata fuori dallo stato."],

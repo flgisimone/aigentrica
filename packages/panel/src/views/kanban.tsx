@@ -98,7 +98,7 @@ export function Kanban() {
       <ViewHeader view="kanban">
         <StateSource />
       </ViewHeader>
-      <p className="mb-4 text-sm text-muted-foreground">{t.kanbanReadOnly}</p>
+      <p className="mb-4 text-sm text-muted-foreground">{state?.source?.kind === "github" ? t.kanbanReadOnlyGitHub : t.kanbanReadOnly}</p>
       <div className="mb-6 flex flex-col gap-3">
         <Filter
           label={t.phaseFilter}

@@ -237,7 +237,8 @@ export async function runToken(args: string[], deps: TokenDeps = {}): Promise<nu
   }
 
   if (action === "remove") {
-    const had = chain !== undefined && (await chain.has(tool!)) && (await chain.remove(tool!));
+    const had = chain !== undefined && (await chain.has(tool!));
+    if (had && !(await chain.remove(tool!))) return (err(T.token.removeFailed), 1); // VEGA-02
     if (chain && (await chain.has(`${tool!}.expires`))) await chain.remove(`${tool!}.expires`);
     if (!had) return (err(T.token.notStored), 1);
     out(T.token.removed);

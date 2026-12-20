@@ -96,6 +96,22 @@ export function otherPanel(home = homedir()): string | null {
   return info || raw.version !== 1 ? raw.packageVersion : null;
 }
 
+/**
+ * For the tests (issue 35): stops the panel a server started in a temporary `home`, waiting up to `wait` ms for its
+ * panel.json (a test can end before the panel is up). Left running, those panels hold the ports PANEL_PORT… and the
+ * last test of the suite to start one finds none free.
+ */
+export async function stopPanel(home: string, wait = START_WAIT_MS): Promise<void> {
+  let info = readPanelJson(home);
+  for (const end = Date.now() + wait; !info && Date.now() < end; info = readPanelJson(home)) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (!info) return;
+  try {
+    process.kill(info.pid, "SIGTERM");
+  } catch {
+    // Already closed.
+  }
+}
+
 /** panel.json if it passes every check and its panel answers (pid alive, port open), else null. */
 export async function readLivePanel(home = homedir()): Promise<PanelInfo | null> {
   const info = readPanelJson(home);

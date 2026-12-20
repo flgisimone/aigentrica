@@ -529,7 +529,9 @@ export async function tokenRemove(ctx: WriteContext, body: { tool?: unknown }): 
   if (!tool) return { status: 400, result: { ok: false, reason: "badRequest" } };
   const chain = "chain" in ctx ? ctx.chain : keychain();
   if (!chain) return { status: 422, result: { ok: false, reason: "noKeychain" } };
-  const had = (await chain.has(tool)) && (await chain.remove(tool));
+  // VEGA-02: a token there that the keychain does not remove is a failure, not «already gone»; its expiry stays with it.
+  const had = await chain.has(tool);
+  if (had && !(await chain.remove(tool))) return { status: 500, result: { ok: false, reason: "failed" } };
   if (await chain.has(`${tool}.expires`)) await chain.remove(`${tool}.expires`);
   return had ? { status: 200, result: { ok: true, tool } } : { status: 404, result: { ok: false, reason: "notStored" } };
 }

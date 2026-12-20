@@ -256,6 +256,24 @@ test("AISA-08 (F141-03): token remove with only the expiry left removes it and s
   assert.equal(tool.items.has("github.expires"), false);
 });
 
+test("VEGA-02: a token the keychain does not remove is a failure, not «no token», and its expiry stays (CLI and page)", async () => {
+  const items = new Map<string, string>([["github", "x"], ["github.expires", inDays(30)]]);
+  const chain = {
+    asks: true,
+    save: async () => true,
+    read: async (id: string) => items.get(id),
+    has: async (id: string) => items.has(id),
+    remove: async (id: string) => id !== "github" && items.delete(id),
+  };
+  const r = await capture(["remove", "github"], { chain });
+  assert.equal(r.code, 1);
+  assert.equal(r.err.trim(), T.token.removeFailed);
+  assert.equal(items.has("github.expires"), true);
+  const { tokenRemove } = await import("./writes.ts");
+  assert.deepEqual(await tokenRemove({ home: "/nowhere", chain, resolve: () => null }, { tool: "github" }), { status: 500, result: { ok: false, reason: "failed" } });
+  assert.equal(items.has("github.expires"), true);
+});
+
 // ---- F142-03: the write token -------------------------------------------------------------------------------------------
 
 /** Whether a call reads the secret of `account` (find-generic-password -w, or secret-tool lookup). */

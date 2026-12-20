@@ -701,6 +701,7 @@ export const it = {
     failed: "Il salvataggio nel portachiavi del sistema non è riuscito. Non è stato salvato nulla.",
     noKeychain: "Qui non c'è un portachiavi del sistema utilizzabile (Windows, o Linux senza secret-tool): AIgentrica legge lo stato del progetto da plan/.",
     notStored: "Nessun token di GitHub nel portachiavi del sistema.",
+    removeFailed: "Il portachiavi del sistema non ha tolto il token: è ancora lì. Riprova, o toglilo dall'app del portachiavi.",
     removed:
       "Token di GitHub tolto dal portachiavi del sistema.\nSe può essere trapelato, revocalo anche su GitHub (https://github.com/settings/personal-access-tokens), creane uno nuovo e controlla il registro di sicurezza.",
     present: "presente (portachiavi del sistema)",

@@ -696,6 +696,7 @@ export const en: Texts = {
     failed: "Saving in the system keychain failed. Nothing was saved.",
     noKeychain: "No system keychain usable here (Windows, or Linux without secret-tool): AIgentrica reads the project's state from plan/.",
     notStored: "No GitHub token in the system keychain.",
+    removeFailed: "The system keychain did not remove the token: it is still there. Try again, or remove it from the keychain app.",
     removed:
       "GitHub token removed from the system keychain.\nIf it may have leaked, revoke it on GitHub too (https://github.com/settings/personal-access-tokens), create a new one and check the security log.",
     present: "present (system keychain)",

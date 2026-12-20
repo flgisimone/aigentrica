@@ -18,7 +18,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { useResource } from "@/hooks/use-panel";
 import { usePanelContext } from "@/components/panel-context";
 import { getJson, post } from "@/lib/api";
-import { serverLang, t } from "@/lib/i18n";
+import { currentProject } from "@/lib/route";
+import { day, serverLang, t } from "@/lib/i18n";
 
 type Tool = "github" | "github.write";
 const TOOLS: readonly Tool[] = ["github", "github.write"];
@@ -152,7 +153,7 @@ function SaveDialog({ tool, status, open, onOpenChange, onSaved }: { tool: Tool;
           <>
             <DialogHeader>
               {head(g.replaceTitle(g.names[tool]))}
-              <DialogDescription className="text-body-md">{g.replaceText(status.tools[tool].expires)}</DialogDescription>
+              <DialogDescription className="text-body-md">{g.replaceText(status.tools[tool].expires && day(status.tools[tool].expires))}</DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -225,7 +226,7 @@ function SaveDialog({ tool, status, open, onOpenChange, onSaved }: { tool: Tool;
           <>
             <DialogHeader>
               {head(g.savedTitle(g.names[tool]))}
-              <DialogDescription className="text-body-md">{g.savedText(saved.expires)}</DialogDescription>
+              <DialogDescription className="text-body-md">{g.savedText(day(saved.expires))}</DialogDescription>
             </DialogHeader>
             <Result saved={saved} />
             <DialogFooter>
@@ -291,12 +292,12 @@ function LinkDialog({ project, repos, open, onOpenChange, onDone }: { project: s
             </DialogHeader>
             <Field data-invalid={invalid ? true : undefined}>
               <FieldLabel htmlFor="gh-state">{g.stateLabel}</FieldLabel>
-              <Input id="gh-state" value={state} onChange={(e) => setState(e.target.value)} placeholder="owner/repo" spellCheck={false} autoCapitalize="off" autoComplete="off" aria-describedby="gh-state-help" className="font-mono" />
+              <Input id="gh-state" value={state} onChange={(e) => setState(e.target.value)} placeholder="owner/repo" spellCheck={false} autoCapitalize="off" autoComplete="off" aria-invalid={invalid ? true : undefined} aria-describedby={invalid ? "gh-state-help gh-link-error" : "gh-state-help"} className="font-mono" />
               <FieldDescription id="gh-state-help">{g.stateHelp}</FieldDescription>
             </Field>
             <Field data-invalid={invalid ? true : undefined}>
               <FieldLabel htmlFor="gh-code">{g.codeLabel}</FieldLabel>
-              <Input id="gh-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="owner/repo" spellCheck={false} autoCapitalize="off" autoComplete="off" aria-describedby={invalid ? "gh-code-help gh-link-error" : "gh-code-help"} className="font-mono" />
+              <Input id="gh-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="owner/repo" spellCheck={false} autoCapitalize="off" autoComplete="off" aria-invalid={invalid ? true : undefined} aria-describedby={invalid ? "gh-code-help gh-link-error" : "gh-code-help"} className="font-mono" />
               <FieldDescription id="gh-code-help">{g.codeHelp}</FieldDescription>
               {invalid && <FieldError id="gh-link-error">{invalid}</FieldError>}
             </Field>
@@ -402,6 +403,13 @@ export function GitHubTokens() {
   const [checks, setChecks] = useState<Check[] | "busy" | "failed" | null>(null);
   const data = status.data;
   const project = state?.project.name ?? "";
+  // AISA-12: another project in the address, so the last «Check» is not its own.
+  const id = currentProject();
+  const [checked, setChecked] = useState(id);
+  if (checked !== id) {
+    setChecked(id);
+    setChecks(null);
+  }
   const show = (which: NonNullable<typeof dialog>, each: Tool = tool) => {
     setRound(round + 1);
     setTool(each);
@@ -411,7 +419,7 @@ export function GitHubTokens() {
   const check = async () => {
     setChecks("busy");
     const reply = await getJson<{ ok: boolean; checks?: Check[] }>("/api/github/check");
-    setChecks(reply?.checks ?? "failed");
+    if (currentProject() === id) setChecks(reply?.checks ?? "failed"); // a late answer for the project left
   };
   const failure = (reply: { status: number; json: unknown }) => g.changeFailed((reply.json as { reason?: string } | null)?.reason ?? (reply.status === 0 ? "offline" : "failed"));
 
@@ -452,7 +460,7 @@ export function GitHubTokens() {
                     <div key={each} className="flex flex-wrap items-center justify-between gap-2 py-2">
                       <div>
                         <dt className="text-body-md font-medium">{g.names[each]}</dt>
-                        <dd className="text-body-md text-muted-foreground">{present ? g.present(expires) : g.absent}</dd>
+                        <dd className="text-body-md text-muted-foreground">{present ? g.present(expires && day(expires)) : g.absent}</dd>
                       </div>
                       <div className="flex gap-2">
                         {present && (

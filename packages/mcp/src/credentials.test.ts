@@ -2,7 +2,12 @@
 // are replaced by a fake that records what they receive, so no test touches the real keychain. The token never travels as
 // an argument, never comes back in an output or an error, and no environment variable is read (F138-S6).
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { projectKey } from "./history.ts";
+import { updateRegistry } from "./projects.ts";
 import { daysLeft, expiryOf, keychain, runToken, token, verifyPermissions, type Exec } from "./credentials.ts";
 
 const SECRET = "github_pat_11A" + "x".repeat(180) + "Z9"; // longer than 128 characters
@@ -37,11 +42,16 @@ function fakeTool(options: { cut?: number; fail?: boolean } = {}) {
 }
 
 type Deps = Omit<NonNullable<Parameters<typeof runToken>[1]>, "out" | "err">;
+// A temporary home, so `token set` never reads the real registry (F141-04).
+const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-credentials-")));
+after(() => rmSync(temp, { recursive: true, force: true }));
+const EMPTY_HOME = join(temp, "empty");
+
 /** runToken with its output collected (stdout is the test runner's channel and is left alone). */
 async function capture(args: string[], deps: Deps) {
   let out = "";
   let err = "";
-  const code = await runToken(args, { ...deps, out: (t) => (out += `${t}\n`), err: (t) => (err += `${t}\n`) });
+  const code = await runToken(args, { home: EMPTY_HOME, ...deps, out: (t) => (out += `${t}\n`), err: (t) => (err += `${t}\n`) });
   return { code, out, err };
 }
 
@@ -196,4 +206,38 @@ test("F139-T1: a network error or an invalid repository is no, without a call", 
   // GitHub allows dots inside a name and at its start (.github).
   await verifyPermissions(SECRET, { state: "acme/.github", code: "acme/a..b" }, failing);
   assert.equal(urls.length, 4);
+});
+
+test("F141-04: token set verifies every distinct pair of the registry, keeps the token when a permission is missing", async () => {
+  const home = join(temp, "registry");
+  const github = { state: "owner/state", code: "owner/code" };
+  updateRegistry(() => [
+    { id: projectKey("/a"), name: "a", root: "/a", addedAt: "2026-12-20T10:00:00Z", github },
+    { id: projectKey("/b"), name: "b", root: "/b", addedAt: "2026-12-20T10:00:00Z", github },
+    { id: projectKey("/c"), name: "c", root: "/c", addedAt: "2026-12-20T10:00:00Z" },
+  ], home);
+  const urls: string[] = [];
+  const get = (async (url: string) => (urls.push(url), new Response(null, { status: url.includes("/actions/") ? 403 : 200 }))) as typeof fetch;
+  const tool = fakeTool();
+  const r = await capture(SET(), { chain: keychain("darwin", tool.run), input: async () => SECRET, home, get });
+  assert.equal(r.code, 1);
+  assert.equal(urls.length, 4, "one pair, one call per permission");
+  assert.match(r.out, /owner\/state.*owner\/code/);
+  assert.match(r.out, /actions: NO/);
+  assert.equal(tool.items.get("github"), SECRET, "the token stays");
+  assert.ok(!r.out.includes(SECRET) && !r.err.includes(SECRET));
+  const all = (async () => new Response(null, { status: 200 })) as unknown as typeof fetch;
+  assert.equal((await capture(SET(), { chain: keychain("darwin", fakeTool().run), input: async () => SECRET, home, get: all })).code, 0);
+  const none = await capture(SET(), { chain: keychain("darwin", fakeTool().run), input: async () => SECRET, get: all });
+  assert.equal(none.code, 0);
+  assert.match(none.out, /projects github/);
+});
+
+test("AISA-08 (F141-03): token remove with only the expiry left removes it and says there was no token", async () => {
+  const tool = fakeTool();
+  const chain = keychain("darwin", tool.run)!;
+  await chain.save("github.expires", inDays(30));
+  const r = await capture(["remove", "github"], { chain });
+  assert.equal(r.code, 1);
+  assert.equal(tool.items.has("github.expires"), false);
 });

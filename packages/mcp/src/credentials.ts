@@ -7,12 +7,15 @@
 // - No environment variable (F138-S6): the token goes in with the local `token` command only, never with an MCP tool,
 //   and lives nowhere else (not in ~/.aigentrica, the project, the history, the panel or an error).
 // - Fine-grained tokens only (AICA-06 R1, user's choice 2026-12-20): a classic token or gh's opens every repository.
-// - verifyPermissions (F139-T1, AICA-06 R4): one call per permission, outcome yes or no, the body never read. It is wired
-//   to `token set` in F141-04, when the registry holds the state and code repositories (user's choice 2026-12-20).
+// - verifyPermissions (F139-T1, AICA-06 R4): one call per permission, outcome yes or no, the body never read. Since F141-04
+//   `token set` runs it on every state and code pair of the registry; a missing permission keeps the token (user's choice
+//   2026-12-20): the reader then falls back to plan/.
 // ponytail: no Windows keychain (PowerShell DPAPI) until someone uses it there: without a token the state comes from plan/.
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { parseArgs } from "node:util";
+import { isRepo, readRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
 
 const SERVICE = "aigentrica";
@@ -95,7 +98,6 @@ export async function token(chain: Keychain | undefined = keychain()): Promise<s
 
 /** The permissions the read token needs (F139-A1): Metadata and Issues on the state repository, Pull requests and Actions on the code one. */
 export type Permission = "metadata" | "issues" | "pulls" | "actions";
-const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 const API = "https://api.github.com/repos/";
 const HEADERS = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aigentrica" };
 
@@ -116,8 +118,7 @@ export async function verifyPermissions(
     actions: [repos.code, "/actions/runs?per_page=1"],
   };
   const one = async ([repo, path]: [string, string]) => {
-    // «.» and «..» are valid for the pattern, but the URL would resolve them to another path.
-    if (!REPO.test(repo) || /\/\.\.?$/.test(repo)) return false;
+    if (!isRepo(repo)) return false;
     try {
       const response = await get(`${API}${repo}${path}`, { headers: { ...HEADERS, Authorization: `Bearer ${secret}` }, signal: AbortSignal.timeout(10_000) });
       await response.body?.cancel();
@@ -163,6 +164,9 @@ export interface TokenDeps {
   input?: (prompt: string) => Promise<string | undefined>;
   out?: (text: string) => void;
   err?: (text: string) => void;
+  /** The home of the registry, for the repositories to verify (F141-04). */
+  home?: string;
+  get?: typeof fetch;
 }
 
 /** `token status | set github --expires <date> | remove github`: 0 done, 1 refused or failed, 2 wrong usage. Never prints a token. */
@@ -215,5 +219,18 @@ export async function runToken(args: string[], deps: TokenDeps = {}): Promise<nu
     return (err(T.token.failed), 1);
   }
   out(T.token.saved);
-  return 0;
+  // F141-04: the permissions on every distinct pair of the registry, one line each; exit 1 if one is missing.
+  const read = readRegistry(deps.home ?? homedir());
+  const pairs = new Map(("projects" in read ? read.projects : []).flatMap((p) => (p.github ? [[`${p.github.state} ${p.github.code}`, p.github] as const] : [])));
+  if (pairs.size === 0) return (out(T.token.noRepos), 0);
+  let complete = true;
+  for (const repos of pairs.values()) {
+    out(T.token.verifying(repos.state, repos.code));
+    for (const [name, ok] of Object.entries(await verifyPermissions(secret, repos, deps.get))) {
+      out(T.token.permission(name, ok));
+      complete &&= ok;
+    }
+  }
+  if (!complete) out(T.token.missing);
+  return complete ? 0 : 1;
 }

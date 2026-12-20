@@ -635,7 +635,7 @@ export const en: Texts = {
   },
 
   projects: {
-    usage: "Usage: aigentrica-mcp projects list | add [folder] [--name <name>] | remove <name or id> [--history]",
+    usage: "Usage: aigentrica-mcp projects list | add [folder] [--name <name>] | remove <name or id> [--history] | github <name or id> --state <owner/repo> --code <owner/repo> | github <name or id> --remove",
     empty: "No projects registered. To add the folder you are in: aigentrica-mcp projects add",
     row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (folder not found)"}`,
     added: (name: string, id: string, path: string) => `Registered ${name} (${id}) in ${path}.`,
@@ -645,6 +645,10 @@ export const en: Texts = {
       `The project's history stays (${sessions} sessions). To delete it: aigentrica-mcp projects remove ${id} --history`,
     historyCleared: (sessions: number) => `Deleted the project's history (${sessions} sessions) and questions.`,
     notFound: (target: string) => `No registered project with name or id “${target}”. To see them: aigentrica-mcp projects list`,
+    badRepo: "--state and --code want a GitHub repository as owner/repo. Nothing was changed.",
+    githubSet: (name: string, state: string, code: string) =>
+      `${name}: state read from ${state}, checks from ${code}. The state repository must be private. To check the token's permissions: aigentrica-mcp token set github --expires <YYYY-MM-DD>`,
+    githubRemoved: (name: string) => `${name}: GitHub repositories removed, the state is read from plan/.`,
     ambiguous: (target: string) => `More than one project is called “${target}”: use the id shown by aigentrica-mcp projects list.`,
     badName: (max: number) => `The name must have 1 to ${max} characters, with no control characters.`,
     refused: {
@@ -679,6 +683,21 @@ export const en: Texts = {
       "GitHub token removed from the system keychain.\nIf it may have leaked, revoke it on GitHub too (https://github.com/settings/personal-access-tokens), create a new one and check the security log.",
     present: "present (system keychain)",
     absent: "absent",
+    verifying: (state: string, code: string) => `Permissions on ${state} (state) and ${code} (code):`,
+    permission: (name: string, ok: boolean) => `  ${name}: ${ok ? "yes" : "NO"}`,
+    missing: "The token lacks a permission: it stays saved, and until it has it the state is read from plan/. Edit the token on GitHub (https://github.com/settings/personal-access-tokens) and run token set again.",
+    noRepos: "No project has GitHub repositories yet, so the permissions were not checked: aigentrica-mcp projects github <name or id> --state <owner/repo> --code <owner/repo>",
+  },
+
+  github: {
+    noToken: "The project reads its state from GitHub, but there is no GitHub token: state read from plan/. To add it: aigentrica-mcp token set github --expires <YYYY-MM-DD>",
+    unavailable: {
+      public: (repo: string) => `${repo} is public: the state is read only from a private repository. State read from plan/.`,
+      budget: (max: number) => `Reading the state from GitHub needs more than ${max} calls: state read from plan/.`,
+      rate: "GitHub's call limit is reached: state read from plan/ until it resets.",
+      denied: "GitHub refused the reading (token expired or without a permission: aigentrica-mcp token status): state read from plan/.",
+      network: "GitHub cannot be reached: state read from plan/.",
+    },
   },
 
   doctor: {

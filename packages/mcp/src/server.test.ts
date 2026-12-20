@@ -113,14 +113,19 @@ test("eval: submit gives the evaluator's task; missing report or unknown agent o
   assert.match(text(other), /AISA-04, AISA-05/);
 });
 
-test("F120, F141: the outbound requests are the npm version check (update.ts) and GitHub's API (credentials.ts)", () => {
+test("F120, F141: the outbound requests are the npm version check (update.ts) and GitHub's API (credentials.ts, github.ts)", () => {
   const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
   const calling = sources.filter((f) => /\bfetch\b|node:https?["']|\bnet\.connect\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")));
   // panel.ts and panel-process.ts (F140-04) listen on 127.0.0.1 (node:http server), panel-api.ts (F140-06) answers its
-  // requests, update.ts asks the npm registry, credentials.ts (F141-03) GitHub's API with the user's read token.
-  assert.deepEqual(calling.sort(), ["credentials.ts", "panel-api.ts", "panel-process.ts", "panel.ts", "update.ts"]);
-  const github = readFileSync(join(import.meta.dirname, "credentials.ts"), "utf8");
-  assert.deepEqual([...new Set(github.match(/https:\/\/[^/"'`\s]+/g))], ["https://api.github.com"], "credentials.ts calls GitHub's API only");
+  // requests, update.ts asks the npm registry, credentials.ts (F141-03) and github.ts (F141-04) GitHub's API with the
+  // user's read token.
+  assert.deepEqual(calling.sort(), ["credentials.ts", "github.ts", "panel-api.ts", "panel-process.ts", "panel.ts", "update.ts"]);
+  for (const f of ["credentials.ts", "github.ts"]) {
+    const source = readFileSync(join(import.meta.dirname, f), "utf8");
+    assert.deepEqual([...new Set(source.match(/https:\/\/[^/"'`\s]+/g))], ["https://api.github.com"], `${f} calls GitHub's API only`);
+    const code = source.replace(/^\s*(?:\/\/|\/\*\*|\*).*$/gm, "");
+    assert.ok(!/\/user\b|\/collaborators|\/comments|\/reactions|\/check-runs|\/check-suites/.test(code), `${f}: never /user, collaborators, comments, reactions or the Checks API`);
+  }
   for (const f of ["panel.ts", "panel-process.ts", "panel-api.ts"]) assert.ok(!/\bfetch\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")), `${f}: the panel opens no connection`);
   for (const f of sources) assert.ok(!/https:\/\/aigentrica\.it\/api/.test(readFileSync(join(import.meta.dirname, f), "utf8")), f);
 });

@@ -1,5 +1,5 @@
 // The model of the project's state (F141-02): phases, tasks, state, priority, department, dependencies and evidence,
-// whatever the source. Today the only source is plan/ in Markdown (project.ts, `readState`); since F141-04 GitHub too.
+// whatever the source. plan/ in Markdown (project.ts, `readState`) and, since F141-04, GitHub (github.ts, `resolveState`).
 // `check`, the Stop hook and the panel read this model, never the source. Pure: no files and no network here.
 
 export interface Phase {
@@ -91,9 +91,21 @@ export interface PlanPhase extends Phase {
   detail: OpenPhase | null;
 }
 
+/** The latest GitHub Actions run of the code repository (F141-04, F138-S9): never its actor or commit author. */
+export interface Run {
+  name: string;
+  status: string;
+  conclusion: string | null;
+  branch: string;
+  createdAt: string;
+  url: string;
+}
+
 /** The state of a project as read from one source (F141-02). `notice` is information, not an error (F35). */
 export interface State {
-  source: "plan";
+  source: "plan" | "github";
   phases: PlanPhase[];
   notice: string | null;
+  /** Since F141-04, GitHub only: the latest Actions run, null when the code repository has none. */
+  run?: Run | null;
 }

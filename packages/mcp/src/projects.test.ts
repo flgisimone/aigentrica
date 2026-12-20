@@ -112,13 +112,13 @@ test("refused: disk root, home, an ancestor of home, ~/.aigentrica and inside it
 test("an unknown version is refused and the file is not changed (F138-S8)", async () => {
   const { home, root } = place();
   mkdirSync(dataDir(home), { mode: 0o700 });
-  const text = `${JSON.stringify({ version: 2, packageVersion: "9.0.0", projects: [], future: true })}\n`;
+  const text = `${JSON.stringify({ version: 3, packageVersion: "9.0.0", projects: [], future: true })}\n`;
   writeFileSync(registryPath(home), text, { mode: 0o600 });
-  assert.deepEqual(readRegistry(home), { error: "version", version: "2" });
+  assert.deepEqual(readRegistry(home), { error: "version", version: "3" });
   for (const args of [["add", root], ["list"], ["remove", "x"]]) {
     const result = await run(args, home, temp);
     assert.equal(result.code, 1);
-    assert.match(result.err, /formato 2, che questa versione .* non legge/);
+    assert.match(result.err, /formato 3, che questa versione .* non legge/);
   }
   assert.equal(readFileSync(registryPath(home), "utf8"), text);
 });
@@ -248,4 +248,38 @@ test("usage errors exit 2 and write nothing", async () => {
 test("updateRegistry refuses more than 100 projects", async () => {
   const { home } = place();
   assert.throws(() => updateRegistry(() => Array.from({ length: 101 }, (_, i) => ({ id: projectKey(`/p${i}`), name: `p${i}`, root: `/p${i}`, addedAt: "2026-12-18T10:00:00Z" })), home), /full/);
+});
+
+test("F141-04: projects github sets and removes the repositories; version 2 only while a project has them", async () => {
+  const { home, root } = place();
+  assert.equal((await run(["add", root, "--name", "demo"], home, temp)).code, 0);
+  const set = await run(["github", "demo", "--state", "owner/state", "--code", "owner/code"], home, temp);
+  assert.equal(set.code, 0, set.err);
+  let file = JSON.parse(readFileSync(registryPath(home), "utf8"));
+  assert.equal(file.version, 2);
+  assert.deepEqual(file.projects[0].github, { state: "owner/state", code: "owner/code" });
+  assert.deepEqual((readRegistry(home) as { projects: { github?: unknown }[] }).projects[0]!.github, { state: "owner/state", code: "owner/code" });
+  assert.equal((await run(["github", projectKey(root), "--remove"], home, temp)).code, 0);
+  file = JSON.parse(readFileSync(registryPath(home), "utf8"));
+  assert.equal(file.version, 1);
+  assert.ok(!("github" in file.projects[0]));
+  assert.equal((await run(["github", "nobody", "--remove"], home, temp)).code, 1);
+  for (const args of [
+    ["github", "demo"],
+    ["github", "demo", "--state", "owner/state"],
+    ["github", "demo", "--remove", "--state", "owner/state"],
+    ["github", "--state", "owner/state", "--code", "owner/code"],
+    ["github", "demo", "--state", "owner/..", "--code", "owner/code"],
+    ["github", "demo", "--state", "https://github.com/owner/state", "--code", "owner/code"],
+    ["add", root, "--state", "owner/state"],
+    ["list", "--remove"],
+  ]) assert.equal((await run(args, home, temp)).code, 2, args.join(" "));
+});
+
+test("F141-04: a repository that is not owner/repo makes the registry invalid", () => {
+  const { home, root } = place();
+  mkdirSync(dataDir(home), { mode: 0o700 });
+  const project = { id: projectKey(root), name: "a", root, addedAt: "2026-12-20T10:00:00Z", github: { state: "owner/..", code: "owner/code" } };
+  writeFileSync(registryPath(home), JSON.stringify({ version: 2, packageVersion: "2.9.0", projects: [project] }), { mode: 0o600 });
+  assert.deepEqual(readRegistry(home), { error: "invalid" });
 });

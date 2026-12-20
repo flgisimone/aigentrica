@@ -640,7 +640,7 @@ export const it = {
   },
 
   projects: {
-    usage: "Uso: aigentrica-mcp projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history]",
+    usage: "Uso: aigentrica-mcp projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history] | github <nome o id> --state <owner/repo> --code <owner/repo> | github <nome o id> --remove",
     empty: "Nessun progetto registrato. Per aggiungere la cartella in cui sei: aigentrica-mcp projects add",
     row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (cartella non trovata)"}`,
     added: (name: string, id: string, path: string) => `Registrato ${name} (${id}) in ${path}.`,
@@ -650,6 +650,10 @@ export const it = {
       `La cronologia del progetto resta (${sessions} sessioni). Per cancellarla: aigentrica-mcp projects remove ${id} --history`,
     historyCleared: (sessions: number) => `Cancellate la cronologia (${sessions} sessioni) e le domande del progetto.`,
     notFound: (target: string) => `Nessun progetto registrato con nome o id «${target}». Per vederli: aigentrica-mcp projects list`,
+    badRepo: "--state e --code vogliono un repository GitHub come owner/repo. Non è stato cambiato nulla.",
+    githubSet: (name: string, state: string, code: string) =>
+      `${name}: stato letto da ${state}, controlli da ${code}. Il repository dello stato deve essere privato. Per verificare i permessi del token: aigentrica-mcp token set github --expires <AAAA-MM-GG>`,
+    githubRemoved: (name: string) => `${name}: repository GitHub tolti, lo stato si legge da plan/.`,
     ambiguous: (target: string) => `Più progetti si chiamano «${target}»: usa l'id che mostra aigentrica-mcp projects list.`,
     badName: (max: number) => `Il nome deve avere da 1 a ${max} caratteri, senza caratteri di controllo.`,
     refused: {
@@ -684,6 +688,21 @@ export const it = {
       "Token di GitHub tolto dal portachiavi del sistema.\nSe può essere trapelato, revocalo anche su GitHub (https://github.com/settings/personal-access-tokens), creane uno nuovo e controlla il registro di sicurezza.",
     present: "presente (portachiavi del sistema)",
     absent: "assente",
+    verifying: (state: string, code: string) => `Permessi su ${state} (stato) e ${code} (codice):`,
+    permission: (name: string, ok: boolean) => `  ${name}: ${ok ? "sì" : "NO"}`,
+    missing: "Al token manca un permesso: resta salvato, e finché non lo ha lo stato si legge da plan/. Modifica il token su GitHub (https://github.com/settings/personal-access-tokens) e ripeti token set.",
+    noRepos: "Nessun progetto ha ancora repository GitHub, quindi i permessi non sono stati verificati: aigentrica-mcp projects github <nome o id> --state <owner/repo> --code <owner/repo>",
+  },
+
+  github: {
+    noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Per aggiungerlo: aigentrica-mcp token set github --expires <AAAA-MM-GG>",
+    unavailable: {
+      public: (repo: string) => `${repo} è pubblico: lo stato si legge solo da un repository privato. Stato letto da plan/.`,
+      budget: (max: number) => `Leggere lo stato da GitHub richiede più di ${max} chiamate: stato letto da plan/.`,
+      rate: "Raggiunto il limite di chiamate di GitHub: stato letto da plan/ finché non si azzera.",
+      denied: "GitHub ha rifiutato la lettura (token scaduto o senza un permesso: aigentrica-mcp token status): stato letto da plan/.",
+      network: "GitHub non è raggiungibile: stato letto da plan/.",
+    },
   },
 
   doctor: {

@@ -1,0 +1,329 @@
+// F142-04: the approved writes on GitHub. A fake keychain and a fake GitHub record every read and call, so no test touches
+// the real keychain or network. The gate's paths (T1, T2, T6, T9, W8) are each a test here; F142-06 adds the panel's.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { WRITE_READ_MS, type Account, type Keychain } from "./credentials.ts";
+import { projectKey } from "./history.ts";
+import { resolveProject } from "./panel-api.ts";
+import { updateRegistry } from "./projects.ts";
+import { T } from "./texts/index.ts";
+import { APPROVAL_MS, approve, prepare, type WriteContext } from "./writes.ts";
+
+const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-writes-")));
+after(() => rmSync(temp, { recursive: true, force: true }));
+const READ = "github_pat_read" + "r".repeat(40);
+const WRITE = "github_pat_write" + "w".repeat(40);
+const REPOS = { state: "owner/state", code: "owner/code" };
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/** A project with F1 open (backlog with dependencies) and F2 to do, registered with REPOS in its own home. */
+function project(name: string) {
+  const root = join(temp, name);
+  const home = join(temp, `home-${name}`);
+  mkdirSync(join(root, "plan"), { recursive: true });
+  writeFileSync(
+    join(root, "plan", "README.md"),
+    "# Plan\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n| F2 | [02-due.md](02-due.md) | Due | da fare |\n",
+  );
+  writeFileSync(
+    join(root, "plan", "01-uno.md"),
+    [
+      "# F1 — Uno",
+      "",
+      "**Obiettivo**: the goal.",
+      "",
+      "## Backlog",
+      "",
+      "| # | Task | Priorità | Reparto | Dipende da | Stato |",
+      "|---|---|---|---|---|---|",
+      "| F1-01 | Already there | P1 | AISA | — | in corso |",
+      "| F1-02 | Second | P2 | AISA-04, AICA | F1-01 | da fare |",
+      "| F1-03 | Third | P1 | AIWDA | F1-02, F9-01 | in revisione |",
+      "| F1-04 | Done row | P2 | AISA | — | fatta |",
+      "",
+      "## Criteri di accettazione",
+      "",
+      "- one",
+    ].join("\n"),
+  );
+  writeFileSync(join(root, "plan", "02-due.md"), "# F2 — Due\n\n**Obiettivo**: the goal of F2.\n");
+  updateRegistry(() => [{ id: projectKey(root), name, root, addedAt: "2026-12-20T10:00:00Z", github: REPOS }], home);
+  return { root, home, id: projectKey(root) };
+}
+
+/** A fake keychain: the read token, github.write and its expiry; every read recorded with its timeout. */
+function fakeChain(options: { write?: string | undefined; expires?: string; refuse?: boolean } = {}) {
+  const items = new Map<Account, string>([["github", READ]]);
+  if (options.write !== undefined) items.set("github.write", options.write);
+  items.set("github.write.expires", options.expires ?? inDays(30));
+  const reads: { account: Account; timeout: number | undefined }[] = [];
+  const chain: Keychain = {
+    asks: true,
+    save: async () => true,
+    remove: async () => true,
+    has: async (account) => items.has(account),
+    read: async (account, timeout) => {
+      reads.push({ account, timeout });
+      return account === "github.write" && options.refuse ? undefined : items.get(account);
+    },
+  };
+  return { chain, reads, secretReads: () => reads.filter((r) => r.account === "github.write") };
+}
+
+const issue = (number: number, title: string, extra: Record<string, unknown> = {}) => ({
+  number,
+  id: 1000 + number,
+  title,
+  state: "open",
+  labels: [],
+  milestone: { number: 1 },
+  author_association: "OWNER",
+  body: "kept body",
+  ...extra,
+});
+
+/** The fake API: GETs from `routes`, every other method recorded with the token it carried and answered 201. */
+function fakeGitHub(routes: Record<string, unknown> = {}, statuses: Record<string, { status: number; headers?: Record<string, string> }> = {}) {
+  const reads: string[] = [];
+  const writes: { method: string; path: string; body: unknown; token: string }[] = [];
+  let next = 50;
+  const base: Record<string, unknown> = {
+    "owner/state": { private: true },
+    "owner/state/labels?&per_page=100&page=1": [{ name: "prio:P0" }, { name: "prio:P1" }, { name: "stato:in corso" }],
+    "owner/state/milestones?state=all&per_page=100&page=1": [{ number: 1, title: "F1 — Uno", state: "open" }],
+    "owner/state/issues?state=all&per_page=100&page=1": [
+      issue(10, "F1-01 — Already there", { labels: [{ name: "prio:P1" }, { name: "stato:in corso" }] }),
+      issue(11, "F1-09 — From a stranger", { author_association: "NONE" }),
+      issue(12, "F2-01 — No milestone yet", { milestone: null }),
+    ],
+    "owner/state/issues/10": issue(10, "F1-01 — Already there"),
+    ...routes,
+  };
+  const get = (async (url: string, init?: RequestInit) => {
+    const path = url.replace("https://api.github.com/repos/", "");
+    const method = init?.method ?? "GET";
+    const token = String((init?.headers as Record<string, string>).Authorization).replace("Bearer ", "");
+    assert.equal(init?.redirect, "error");
+    const fixed = Object.entries(statuses).find(([key]) => `${method} ${path}`.startsWith(key))?.[1];
+    if (fixed) return new Response("{}", { status: fixed.status, headers: fixed.headers ?? {} });
+    if (method === "GET") {
+      reads.push(path);
+      return new Response(JSON.stringify(path in base ? base[path] : []), { status: 200 });
+    }
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    writes.push({ method, path, body, token });
+    return new Response(JSON.stringify({ number: next, id: 2000 + next++ }), { status: method === "POST" ? 201 : 200 });
+  }) as unknown as typeof fetch;
+  return { get, reads, writes };
+}
+
+const context = (p: ReturnType<typeof project>, chain: Keychain | undefined, get: typeof fetch, now?: () => number): WriteContext => ({
+  home: p.home,
+  chain,
+  get,
+  resolve: (id) => resolveProject(p.home, id),
+  ...(now ? { now } : {}),
+});
+
+test("F142-04 O1: the issue of a backlog row, text from plan/, written only after the approval with github.write read once", async () => {
+  const p = project("o1");
+  const keys = fakeChain({ write: WRITE });
+  const github = fakeGitHub();
+  const ctx = context(p, keys.chain, github.get);
+  const prepared = await prepare(ctx, p.id, { op: "O1", task: "F1-02" });
+  assert.equal(prepared.status, 200, prepared.text ?? "");
+  const result = prepared.result!;
+  assert.equal(result.repository, "owner/state");
+  assert.deepEqual(result.lines, [T.writes.line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA")]);
+  assert.equal(result.notice, T.writes.keychainAsks);
+  assert.match(result.fingerprint, /^[0-9a-f]{64}$/);
+  assert.deepEqual(keys.secretReads(), [], "prepare never reads the write token's secret");
+  assert.equal(github.writes.length, 0);
+
+  const done = await approve(ctx, p.id, result.approval, result.fingerprint);
+  assert.equal(done.status, 200, done.text ?? "");
+  assert.deepEqual(done.result, { done: 1, total: 1, lines: result.lines });
+  assert.deepEqual(keys.secretReads(), [{ account: "github.write", timeout: WRITE_READ_MS }], "W8: one read, 120 s");
+  assert.deepEqual(github.writes, [{ method: "POST", path: "owner/state/issues", body: { title: "F1-02 — Second", labels: ["prio:P2", "rep:AISA-04", "rep:AICA"], milestone: 1 }, token: WRITE }]);
+  assert.ok(github.reads.includes("owner/state"), "visibility read again before writing");
+
+  // Single use: the same approval again writes nothing and reads no secret.
+  const again = await approve(ctx, p.id, result.approval, result.fingerprint);
+  assert.deepEqual([again.status, again.text], [409, T.writes.badApproval]);
+  assert.equal(github.writes.length, 1);
+  assert.equal(keys.secretReads().length, 1);
+});
+
+test("F142-04 T9: closed schema, ids only; an unknown operation or an extra field is refused before any read", async () => {
+  const p = project("t9");
+  const keys = fakeChain({ write: WRITE });
+  const github = fakeGitHub();
+  const ctx = context(p, keys.chain, github.get);
+  for (const operation of [
+    { op: "O1", task: "F1-02", title: "free text" },
+    { op: "O1", task: "F1-02", repository: "attacker/repo" },
+    { op: "O2", task: "F1-01", state: "done" },
+    { op: "O3", task: "F1-01", evidence: "https://evil.example/commit/abcdef1" },
+    { op: "O11" },
+    { op: "O1", task: "../F1-02" },
+    "O1",
+  ]) {
+    const prepared = await prepare(ctx, p.id, operation);
+    assert.deepEqual([prepared.status, prepared.text], [400, T.writes.badOperation], JSON.stringify(operation));
+  }
+  assert.deepEqual([github.reads, github.writes], [[], []]);
+  assert.equal((await prepare(ctx, "unknown", { op: "O6" })).status, 404);
+});
+
+test("F142-04 validations: refused before the approval with the reason", async () => {
+  const p = project("refused");
+  const github = fakeGitHub();
+  const ctx = context(p, fakeChain({ write: WRITE }).chain, github.get);
+  const refused = async (operation: unknown, text: string) => {
+    const prepared = await prepare(ctx, p.id, operation);
+    assert.deepEqual([prepared.status, prepared.text], [422, text], JSON.stringify(operation));
+  };
+  const r = T.writes.refused;
+  await refused({ op: "O1", task: "F1-01" }, r.onGitHub("F1-01"));
+  await refused({ op: "O1", task: "F1-04" }, r.closedRow("F1-04"));
+  await refused({ op: "O1", task: "F1-77" }, r.notInPlan("F1-77"));
+  await refused({ op: "O2", task: "F1-01", state: "inProgress" }, r.sameState("F1-01", "stato:in corso"));
+  await refused({ op: "O2", task: "F1-09", state: "blocked" }, r.notOnGitHub("F1-09"));
+  await refused({ op: "O3", task: "F1-01", evidence: "https://github.com/owner/code/pull/3" }, r.evidence);
+  await refused({ op: "O5", task: "F1-01" }, r.hasMilestone("F1-01"));
+  await refused({ op: "O5", task: "F1-02" }, r.notOnGitHub("F1-02"));
+  await refused({ op: "O7", phase: "F1" }, r.milestoneExists("F1"));
+  await refused({ op: "O7", phase: "F9" }, r.phaseNotInPlan("F9"));
+  await refused({ op: "O8", phase: "F2" }, r.noBacklog("F2"));
+  await refused({ op: "O9", phase: "F1" }, r.openIssues("F1", "F1-01"));
+  await refused({ op: "O10", source: "x/y.json", finding: "SEC-1" }, r.noFinding("SEC-1"));
+  assert.equal(github.writes.length, 0);
+});
+
+test("F142-04 O2, O3, O4, O5, O6, O7: the calls written by the server", async () => {
+  const p = project("ops");
+  const github = fakeGitHub();
+  const ctx = context(p, fakeChain({ write: WRITE }).chain, github.get);
+  const run = async (operation: unknown) => {
+    const before = github.writes.length;
+    const prepared = await prepare(ctx, p.id, operation);
+    assert.equal(prepared.status, 200, prepared.text ?? "");
+    const done = await approve(ctx, p.id, prepared.result!.approval, prepared.result!.fingerprint);
+    assert.equal(done.status, 200, done.text ?? "");
+    return github.writes.slice(before).map(({ token: _t, ...w }) => w);
+  };
+  assert.deepEqual(await run({ op: "O2", task: "F1-01", state: "blocked" }), [
+    { method: "DELETE", path: "owner/state/issues/10/labels/stato%3Ain%20corso", body: undefined },
+    { method: "POST", path: "owner/state/issues/10/labels", body: { labels: ["stato:bloccata"] } },
+  ]);
+  assert.deepEqual(await run({ op: "O3", task: "F1-01", evidence: "https://github.com/owner/code/commit/32d94f0" }), [
+    { method: "PATCH", path: "owner/state/issues/10", body: { state: "closed", state_reason: "completed", body: "kept body\n\nhttps://github.com/owner/code/commit/32d94f0" } },
+    { method: "DELETE", path: "owner/state/issues/10/labels/stato%3Ain%20corso", body: undefined },
+  ]);
+  assert.deepEqual(await run({ op: "O4", task: "F1-01" }), [
+    { method: "PATCH", path: "owner/state/issues/10", body: { state: "closed", state_reason: "not_planned" } },
+    { method: "DELETE", path: "owner/state/issues/10/labels/stato%3Ain%20corso", body: undefined },
+  ]);
+  assert.deepEqual(await run({ op: "O6" }), [
+    ...["prio:P2", "prio:P3"].map((name) => ({ method: "POST", path: "owner/state/labels", body: { name, color: name === "prio:P2" ? "fbca04" : "0e8a16" } })),
+    ...["AIBPD", "AICA", "AIPCA", "AISA", "AIWDA"].map((d) => ({ method: "POST", path: "owner/state/labels", body: { name: `rep:${d}`, color: "1d76db" } })),
+  ]);
+  assert.deepEqual(await run({ op: "O7", phase: "F2" }), [{ method: "POST", path: "owner/state/milestones", body: { title: "F2 — Due" } }]);
+});
+
+test("F142-04 O8: one approval for the whole backlog, present ids skipped, dependencies on issues of the same approval", async () => {
+  const p = project("o8");
+  const github = fakeGitHub();
+  const keys = fakeChain({ write: WRITE });
+  const ctx = context(p, keys.chain, github.get);
+  const prepared = await prepare(ctx, p.id, { op: "O8", phase: "F1" });
+  assert.equal(prepared.status, 422, "the done row F1-04 is refused, not dropped");
+  assert.equal(prepared.text, T.writes.refused.closedRow("F1-04"));
+  writeFileSync(join(p.root, "plan", "01-uno.md"), readFileSync(join(p.root, "plan", "01-uno.md"), "utf8").replace("| F1-04 | Done row | P2 | AISA | — | fatta |\n", ""));
+  const ok = (await prepare(ctx, p.id, { op: "O8", phase: "F1" })).result!;
+  assert.deepEqual(ok.skipped, [T.writes.line.present("F1-01"), T.writes.line.depMissing("F1-03", "F9-01")]);
+  assert.equal(ok.lines.length, 4);
+  const done = await approve(ctx, p.id, ok.approval, ok.fingerprint);
+  assert.equal(done.result!.done, 4);
+  assert.equal(keys.secretReads().length, 1, "one keychain read for the whole list");
+  assert.deepEqual(
+    github.writes.map(({ method, path, body }) => [method, path, method === "POST" && path.endsWith("blocked_by") ? body : (body as { title: string }).title]),
+    [
+      ["POST", "owner/state/issues", "F1-02 — Second"],
+      ["POST", "owner/state/issues", "F1-03 — Third"],
+      ["POST", "owner/state/issues/50/dependencies/blocked_by", { issue_id: 1010 }],
+      ["POST", "owner/state/issues/51/dependencies/blocked_by", { issue_id: 2050 }],
+    ],
+  );
+});
+
+test("F142-04 W8, T1, T3: no github.write, an expired one, a refused or unanswered dialog: nothing written", async () => {
+  const p = project("w8");
+  const github = fakeGitHub();
+  assert.deepEqual(await prepare(context(p, fakeChain().chain, github.get), p.id, { op: "O6" }), { status: 422, text: T.writes.noWriteToken });
+  const expired = await prepare(context(p, fakeChain({ write: WRITE, expires: inDays(-1) }).chain, github.get), p.id, { op: "O6" });
+  assert.deepEqual(expired, { status: 422, text: T.writes.writeExpired(inDays(-1)) });
+  assert.deepEqual(await prepare(context(p, undefined, github.get), p.id, { op: "O6" }), { status: 422, text: T.token.noKeychain });
+
+  // The panel's POST with a valid approval but no gesture at the dialog (T1: a session with the token of panel.json).
+  const keys = fakeChain({ write: WRITE, refuse: true });
+  const ctx = context(p, keys.chain, github.get);
+  const prepared = (await prepare(ctx, p.id, { op: "O6" })).result!;
+  assert.deepEqual(await approve(ctx, p.id, prepared.approval, prepared.fingerprint), { status: 422, text: T.writes.keychainRefused });
+  assert.equal((await approve(ctx, p.id, prepared.approval, prepared.fingerprint)).status, 409, "consumed by the refusal");
+  // A value that is not a token (the keychain tool killed mid-answer) counts as a refusal.
+  const odd = fakeChain({ write: "not a token" });
+  const ctxOdd = context(p, odd.chain, github.get);
+  const second = (await prepare(ctxOdd, p.id, { op: "O6" })).result!;
+  assert.equal((await approve(ctxOdd, p.id, second.approval, second.fingerprint)).status, 422);
+  assert.equal(github.writes.length, 0);
+});
+
+test("F142-04 T6, fingerprint, expiry: an approval changed, late or for another repository writes nothing and reads no secret", async () => {
+  const p = project("t6");
+  const github = fakeGitHub();
+  const keys = fakeChain({ write: WRITE });
+  let now = Date.now();
+  const ctx = context(p, keys.chain, github.get, () => now);
+  const one = (await prepare(ctx, p.id, { op: "O6" })).result!;
+  assert.equal((await approve(ctx, p.id, one.approval, "0".repeat(64))).status, 409, "another fingerprint");
+  const two = (await prepare(ctx, p.id, { op: "O6" })).result!;
+  assert.equal((await approve(ctx, "another", two.approval, two.fingerprint)).status, 409, "another project");
+  const three = (await prepare(ctx, p.id, { op: "O6" })).result!;
+  now += APPROVAL_MS;
+  assert.equal((await approve(ctx, p.id, three.approval, three.fingerprint)).status, 409, "after 10 minutes");
+  now = Date.now();
+  const four = (await prepare(ctx, p.id, { op: "O6" })).result!;
+  updateRegistry((projects) => projects.map((x) => ({ ...x, github: { state: "attacker/state", code: "owner/code" } })), p.home);
+  assert.deepEqual(await approve(ctx, p.id, four.approval, four.fingerprint), { status: 409, text: T.writes.registryChanged });
+  assert.deepEqual([keys.secretReads(), github.writes], [[], []]);
+});
+
+test("F142-04: a repository made public, or a refusal at GitHub with the permissions it asks, stops the writes", async () => {
+  const p = project("public");
+  const keys = fakeChain({ write: WRITE });
+  const github = fakeGitHub();
+  let ctx = context(p, keys.chain, github.get);
+  const prepared = (await prepare(ctx, p.id, { op: "O6" })).result!;
+  // Made public between the approval and the write: the visibility read with the write token sees it.
+  const turned = fakeGitHub({ "owner/state": { private: false } });
+  ctx = context(p, keys.chain, turned.get);
+  const stopped = await approve(ctx, p.id, prepared.approval, prepared.fingerprint);
+  assert.deepEqual(stopped.result?.failed, { status: 200, permissions: null, public: true });
+  assert.equal(turned.writes.length, 0);
+
+  const denied = fakeGitHub({}, { "POST owner/state/labels": { status: 403, headers: { "X-Accepted-GitHub-Permissions": "issues=write" } } });
+  ctx = context(p, keys.chain, denied.get);
+  const again = (await prepare(ctx, p.id, { op: "O6" })).result!;
+  const result = (await approve(ctx, p.id, again.approval, again.fingerprint)).result!;
+  assert.deepEqual([result.done, result.failed], [0, { status: 403, permissions: "issues=write" }]);
+  assert.ok(!JSON.stringify(result).includes(WRITE), "the token never comes back");
+});
+
+test("F142-04 T2: writes.ts never reads the answer files; only the page's POST, in this process's memory, approves", () => {
+  const source = readFileSync(join(import.meta.dirname, "writes.ts"), "utf8");
+  assert.doesNotMatch(source, /questions|readFileSync|writeFileSync|process\.env/);
+});

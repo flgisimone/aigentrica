@@ -28,12 +28,20 @@ const MAX_EXPIRY_DAYS = 366;
 /** The days before the expiry from which `token status` warns. */
 export const EXPIRY_WARN_DAYS = 14;
 
-/** Runs a keychain tool with `input` on stdin: the exit code (-1 if it does not start) and stdout. stderr is never read. */
-export type Exec = (file: string, args: string[], input: string) => Promise<{ code: number; stdout: string }>;
+/** The time a keychain tool has, except the read of github.write after an approval (WRITE_READ_MS). */
+const EXEC_MS = 10_000;
+/** F142-04 W8: the read of github.write waits for the user at macOS's dialog, up to 120 seconds. */
+export const WRITE_READ_MS = 120_000;
 
-const exec: Exec = (file, args, input) =>
+/**
+ * Runs a keychain tool with `input` on stdin, killed after `timeout` ms: the exit code (-1 if it does not start or is
+ * killed) and stdout. stderr is never read.
+ */
+export type Exec = (file: string, args: string[], input: string, timeout?: number) => Promise<{ code: number; stdout: string }>;
+
+const exec: Exec = (file, args, input, timeout = EXEC_MS) =>
   new Promise((resolve) => {
-    const child = execFile(file, args, { timeout: 10_000, maxBuffer: 64 * 1024 }, (error, stdout) =>
+    const child = execFile(file, args, { timeout, maxBuffer: 64 * 1024 }, (error, stdout) =>
       resolve({ code: !error ? 0 : typeof error.code === "number" ? error.code : -1, stdout }),
     );
     child.stdin?.on("error", () => {}); // a tool that exits before reading
@@ -46,7 +54,8 @@ export type Account = Tool | `${Tool}.expires`;
 
 export interface Keychain {
   save(account: Account, value: string): Promise<boolean>;
-  read(account: Account): Promise<string | undefined>;
+  /** `timeout` only for github.write after an approval (W8); the other reads keep EXEC_MS. */
+  read(account: Account, timeout?: number): Promise<string | undefined>;
   remove(account: Account): Promise<boolean>;
   /** Whether the item exists, without reading its secret: on macOS no dialog even for github.write (F142-03 W5). */
   has(account: Account): Promise<boolean>;
@@ -70,8 +79,8 @@ export function keychain(platform: NodeJS.Platform = process.platform, run: Exec
         await remove(id);
         return (await run(security, ["-i"], `add-generic-password -s ${SERVICE} -a ${id} -T "" -X ${hex}\n`)).code === 0;
       },
-      read: async (id) => {
-        const { code, stdout } = await run(security, ["find-generic-password", "-s", SERVICE, "-a", id, "-w"], "");
+      read: async (id, timeout) => {
+        const { code, stdout } = await run(security, ["find-generic-password", "-s", SERVICE, "-a", id, "-w"], "", timeout);
         return code === 0 ? stored(stdout.replace(/\n$/, "")) : undefined;
       },
       remove,
@@ -83,8 +92,8 @@ export function keychain(platform: NodeJS.Platform = process.platform, run: Exec
     const attributes = (id: Account) => ["service", SERVICE, "account", id];
     return {
       save: async (id, value) => (await run("secret-tool", ["store", "--label", `AIgentrica ${id}`, ...attributes(id)], value)).code === 0,
-      read: async (id) => {
-        const { code, stdout } = await run("secret-tool", ["lookup", ...attributes(id)], "");
+      read: async (id, timeout) => {
+        const { code, stdout } = await run("secret-tool", ["lookup", ...attributes(id)], "", timeout);
         return code === 0 ? stored(stdout) : undefined;
       },
       remove: async (id) => (await run("secret-tool", ["clear", ...attributes(id)], "")).code === 0,

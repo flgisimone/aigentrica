@@ -326,8 +326,8 @@ test("SEC-122-04: no GET route changes state; the only writes are the POSTs afte
   const source = readFileSync(join(import.meta.dirname, "panel-process.ts"), "utf8");
   const handle = source.slice(source.indexOf("async function handle("), source.indexOf("\n  function page("));
   const [reads, writes] = handle.split('if (req.method !== "POST")');
-  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"/g)].map((m) => m[1]).sort(), ["/api/answer", "/api/client/stitch", "/api/client/upgrade", "/api/projects/add"]);
+  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"/g)].map((m) => m[1]).sort(), ["/api/answer", "/api/client/stitch", "/api/client/upgrade", "/api/github/approve", "/api/github/prepare", "/api/projects/add"]);
   assert.ok(writes!.indexOf("badOrigin") < writes!.indexOf("needJson") && writes!.indexOf("needJson") < writes!.indexOf("/api/client/upgrade"));
-  assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite/);
+  assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite|prepare\(|approve\(/);
   assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);
 });

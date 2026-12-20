@@ -1,0 +1,436 @@
+// The approved writes on GitHub (F142-04): the closed list O1–O10 of aigentrica-site plan/142-scritture-approvate.md
+// («Operazioni (F142-01)»), prepared and executed by the panel only.
+// - The arguments are ids only (T9): the text written on GitHub comes from plan/, audit/ and fixed names, written here,
+//   never from the request. Only title, state, priority, department, milestone and a link; never comments, assignees,
+//   deletions of issues, renames or another repository.
+// - prepare validates and returns the exact lines and calls with a fingerprint; the approval lives in this process's
+//   memory only (never a file: a session cannot write one, T2), single use, for APPROVAL_MS.
+// - approve consumes it first, then: same project and fingerprint, the registry's state repository still the approved
+//   one (T6, F138-S4), github.write present and not expired (its expiry, no dialog), the secret read once with
+//   WRITE_READ_MS for macOS's dialog, the second gesture (W8, T1, T3), the visibility read again (private only), then the
+//   calls in order, stopping at the first failure. A refusal at GitHub reports X-Accepted-GitHub-Permissions.
+// The secret stays in approve's memory for that approval and is never returned, logged or put in an error.
+import { createHash, randomBytes } from "node:crypto";
+import { z } from "zod";
+import { agentIds } from "./catalog.ts";
+import { daysLeft, expiryOf, keychain, token, TOKEN, WRITE_READ_MS, type Keychain } from "./credentials.ts";
+import { allowed, API, client, configured, EVIDENCE, HEADERS, MAX_CALLS, pages, PHASE_ID, PRIORITIES, TASK_ID, title, Unavailable } from "./github.ts";
+import { readAuditFinding, readGitHubRepo, readState } from "./project.ts";
+import { TASK_STATES, taskState, type Task, type TaskState } from "./state.ts";
+import { lang, T } from "./texts/index.ts";
+
+/** How long an approval prepared and not approved stays valid. */
+export const APPROVAL_MS = 10 * 60_000;
+const MAX_PENDING = 20;
+/** The rows of one backlog brought to GitHub with one approval (O8). */
+export const MAX_ROWS = 100;
+const MAX_GITHUB_TITLE = 256;
+const DEPARTMENTS = ["AIBPD", "AICA", "AIPCA", "AISA", "AIWDA"];
+/** The states an open issue carries as `stato:`; done and cancelled are the issue closed (O3, O4). */
+const OPEN_STATES = ["todo", "inProgress", "blocked", "inReview"] as const;
+const COLOURS = { "prio:P0": "b60205", "prio:P1": "d93f0b", "prio:P2": "fbca04", "prio:P3": "0e8a16", rep: "1d76db", stato: "c5def5" } as const;
+const CONTROL = /[\p{Cc}\p{Cf}]/u;
+const TASK = z.string().regex(/^F\d{1,4}-\d{1,4}$/);
+const PHASE = z.string().regex(/^F\d{1,4}$/);
+
+/** The closed list (F142-01): one shape per operation, no other field (T9). */
+export const Operation = z.discriminatedUnion("op", [
+  z.strictObject({ op: z.literal("O1"), task: TASK }),
+  z.strictObject({ op: z.literal("O2"), task: TASK, state: z.enum(OPEN_STATES) }),
+  z.strictObject({ op: z.literal("O3"), task: TASK, evidence: z.string().max(500).regex(/^https:\/\/github\.com\/[^\s)>\]]+$/) }),
+  z.strictObject({ op: z.literal("O4"), task: TASK }),
+  z.strictObject({ op: z.literal("O5"), task: TASK }),
+  z.strictObject({ op: z.literal("O6") }),
+  z.strictObject({ op: z.literal("O7"), phase: PHASE }),
+  z.strictObject({ op: z.literal("O8"), phase: PHASE }),
+  z.strictObject({ op: z.literal("O9"), phase: PHASE }),
+  z.strictObject({ op: z.literal("O10"), source: z.string().max(300), finding: z.string().min(1).max(100) }),
+]);
+export type Operation = z.infer<typeof Operation>;
+
+/**
+ * One call on the state repository, relative to repos/<owner>/<repo>/. `ref` names the issue a POST creates (O8);
+ * `{F1-02}` in a path and `"{F1-02}"` as issue_id are issues created earlier in the same approval. `append` adds a
+ * link to the issue's body as it is at the moment of the write (O3).
+ */
+export interface WriteCall {
+  method: "POST" | "PATCH" | "DELETE";
+  path: string;
+  body?: Record<string, unknown>;
+  ref?: string;
+  append?: string;
+}
+
+interface Snapshot {
+  private: boolean;
+  labels: string[];
+  milestones: { number: number; id: string; open: boolean }[];
+  issues: { number: number; dbId: number; title: string; open: boolean; labels: string[]; milestone: number | null }[];
+}
+
+interface Pending {
+  project: string;
+  root: string;
+  state: string;
+  operation: Operation;
+  calls: WriteCall[];
+  lines: string[];
+  fingerprint: string;
+  expiresAt: number;
+}
+
+export interface WriteContext {
+  home: string;
+  /** undefined on purpose: no keychain. */
+  chain?: Keychain | undefined;
+  get?: typeof fetch;
+  now?: () => number;
+  /** The registry's project with its folder, or null (panel-api.ts resolveProject). */
+  resolve: (id: string) => { id: string; root: string; missing: boolean } | null;
+}
+
+/** The approvals waiting in this process, by their random id. */
+const pending = new Map<string, Pending>();
+
+type Refusal = { status: number; text: string };
+const refuse = (status: number, text: string): Refusal => ({ status, text });
+const isRefusal = (value: unknown): value is Refusal => typeof value === "object" && value !== null && "text" in value && "status" in value;
+
+type Json = Record<string, unknown>;
+const obj = (value: unknown): Json => (value && typeof value === "object" && !Array.isArray(value) ? (value as Json) : {});
+const list = (value: unknown): Json[] => (Array.isArray(value) ? value.map(obj) : []);
+
+/** The state repository as the panel writes on it: private, labels, milestones and issues of allowed authors. */
+async function snapshot(state: string, secret: string, get: typeof fetch): Promise<Snapshot> {
+  const call = client(secret, get);
+  const repository = obj(await call(state));
+  const [labels, milestones, issues] = await Promise.all([pages(call, `${state}/labels?`), pages(call, `${state}/milestones?state=all`), pages(call, `${state}/issues?state=all`)]);
+  return {
+    private: repository.private === true,
+    labels: labels.map((l) => title(l.name)),
+    milestones: milestones.flatMap((m) => {
+      const id = PHASE_ID.exec(title(m.title))?.[1];
+      return id ? [{ number: Number(m.number), id, open: m.state !== "closed" }] : [];
+    }),
+    issues: issues
+      .filter((i) => !("pull_request" in i) && allowed(i))
+      .map((i) => ({
+        number: Number(i.number),
+        dbId: Number(i.id),
+        title: title(i.title),
+        open: i.state !== "closed",
+        labels: list(i.labels).map((l) => title(l.name)),
+        milestone: typeof obj(i.milestone).number === "number" ? (obj(i.milestone).number as number) : null,
+      })),
+  };
+}
+
+/** The issue whose title starts with `id` and the separator, as the reader and the title of O1 and O10 write it. */
+const issueOf = (s: Snapshot, id: string) => s.issues.find((i) => i.title === id || new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[—–:-]\\s`).test(i.title));
+const milestoneOf = (s: Snapshot, phase: string) => s.milestones.find((m) => m.id === phase);
+const stateLabels = (labels: readonly string[]) => labels.filter((l) => l.startsWith("stato:"));
+/** The repository's own label for a state, in either language, or the server's word for it. */
+const stateLabel = (s: Snapshot, state: TaskState) =>
+  s.labels.find((l) => l.startsWith("stato:") && taskState(l.slice(6)) === state) ?? `stato:${TASK_STATES[state][lang === "it" ? 0 : 1]}`;
+const clean = (text: string) => !CONTROL.test(text) && text.length <= MAX_GITHUB_TITLE;
+const del = (number: number, label: string): WriteCall => ({ method: "DELETE", path: `issues/${number}/labels/${encodeURIComponent(label)}` });
+
+/** The `rep:` values of a backlog row: its agents and the departments none of them belongs to. */
+function departmentsOf(task: Task): string[] {
+  const covered = new Set(task.agents.map((a) => a.split("-")[0]));
+  return [...task.agents, ...task.departments.filter((d) => !covered.has(d))];
+}
+
+/** O1 for one backlog row: the refusal, or the label list and the title. */
+function issueForRow(s: Snapshot, task: Task): Refusal | { title: string; labels: string[]; milestone: number } {
+  const w = T.writes.refused;
+  const phase = task.id.split("-")[0]!;
+  const milestone = milestoneOf(s, phase);
+  if (!milestone) return refuse(422, w.noMilestone(phase));
+  if (!/^P[0-3]$/.test(task.priority)) return refuse(422, w.priority(task.id, task.priority));
+  const reps = departmentsOf(task);
+  const bad = reps.find((r) => r.includes("-") && !agentIds().has(r));
+  if (bad) return refuse(422, w.department(task.id, bad));
+  if (task.state === "done" || task.state === "cancelled") return refuse(422, w.closedRow(task.id));
+  const name = `${task.id} — ${task.task}`;
+  if (!clean(name)) return refuse(422, w.title(task.id));
+  const labels = [`prio:${task.priority}`, ...reps.map((r) => `rep:${r}`), ...(task.state === "todo" ? [] : [stateLabel(s, task.state)])];
+  return { title: name, labels, milestone: milestone.number };
+}
+
+const rowOf = (root: string, id: string) => readState(root).phases.flatMap((p) => p.detail?.tasks ?? []).find((t) => t.id === id);
+
+/** The calls and lines of one operation, or why it is refused (F142-01, «Validazioni prima dell'approvazione»). */
+async function build(root: string, s: Snapshot, op: Operation): Promise<Refusal | { calls: WriteCall[]; lines: string[]; skipped: string[] }> {
+  const w = T.writes;
+  const r = w.refused;
+  const one = (calls: WriteCall[], lines: string[]) => ({ calls, lines, skipped: [] });
+  const openIssue = (id: string) => {
+    const found = issueOf(s, id);
+    return !found ? refuse(422, r.notOnGitHub(id)) : !found.open ? refuse(422, r.closed(id)) : found;
+  };
+  switch (op.op) {
+    case "O1": {
+      const task = rowOf(root, op.task);
+      if (!task) return refuse(422, r.notInPlan(op.task));
+      if (issueOf(s, op.task)) return refuse(422, r.onGitHub(op.task));
+      const made = issueForRow(s, task);
+      if (isRefusal(made)) return made;
+      return one([{ method: "POST", path: "issues", body: made }], [w.line.open(made.title, op.task.split("-")[0]!, made.labels.join(", "))]);
+    }
+    case "O2": {
+      const found = openIssue(op.task);
+      if (isRefusal(found)) return found;
+      const current = stateLabels(found.labels);
+      const label = stateLabel(s, op.state);
+      if (current.length === 1 && taskState(current[0]!.slice(6)) === op.state) return refuse(422, r.sameState(op.task, label));
+      return one([...current.map((l) => del(found.number, l)), { method: "POST", path: `issues/${found.number}/labels`, body: { labels: [label] } }], [w.line.state(found.title, current.join(", "), label)]);
+    }
+    case "O3": {
+      if (!EVIDENCE.test(op.evidence)) return refuse(422, r.evidence);
+      const found = openIssue(op.task);
+      if (isRefusal(found)) return found;
+      const current = stateLabels(found.labels);
+      return one(
+        [{ method: "PATCH", path: `issues/${found.number}`, body: { state: "closed", state_reason: "completed" }, append: op.evidence }, ...current.map((l) => del(found.number, l))],
+        [w.line.done(found.title, op.evidence, current.join(", "))],
+      );
+    }
+    case "O4": {
+      const found = openIssue(op.task);
+      if (isRefusal(found)) return found;
+      const current = stateLabels(found.labels);
+      return one([{ method: "PATCH", path: `issues/${found.number}`, body: { state: "closed", state_reason: "not_planned" } }, ...current.map((l) => del(found.number, l))], [w.line.cancelled(found.title, current.join(", "))]);
+    }
+    case "O5": {
+      const found = issueOf(s, op.task);
+      if (!found) return refuse(422, r.notOnGitHub(op.task));
+      if (found.milestone !== null) return refuse(422, r.hasMilestone(op.task));
+      const phase = op.task.split("-")[0]!;
+      const milestone = milestoneOf(s, phase);
+      if (!milestone) return refuse(422, r.noMilestone(phase));
+      return one([{ method: "PATCH", path: `issues/${found.number}`, body: { milestone: milestone.number } }], [w.line.milestone(found.title, phase)]);
+    }
+    case "O6": {
+      // The labels `doctor` reports missing (F143-03): each priority; the departments and the states if none is there.
+      const missing = [
+        ...PRIORITIES.filter((l) => !s.labels.includes(l)),
+        ...(s.labels.some((l) => l.startsWith("rep:")) ? [] : DEPARTMENTS.map((d) => `rep:${d}`)),
+        ...(s.labels.some((l) => l.startsWith("stato:")) ? [] : OPEN_STATES.map((state) => stateLabel(s, state))),
+      ];
+      if (missing.length === 0) return refuse(422, r.noLabels);
+      const colour = (name: string) => (name in COLOURS ? COLOURS[name as keyof typeof COLOURS] : COLOURS[name.startsWith("rep:") ? "rep" : "stato"]);
+      return one(
+        missing.map((name) => ({ method: "POST", path: "labels", body: { name, color: colour(name) } })),
+        [w.line.labels(missing.join(", "))],
+      );
+    }
+    case "O7": {
+      const phase = readState(root).phases.find((p) => p.id === op.phase);
+      if (!phase) return refuse(422, r.phaseNotInPlan(op.phase));
+      if (milestoneOf(s, op.phase)) return refuse(422, r.milestoneExists(op.phase));
+      const name = `${op.phase} — ${phase.summary}`;
+      if (!clean(name)) return refuse(422, r.title(op.phase));
+      return one([{ method: "POST", path: "milestones", body: { title: name } }], [w.line.newMilestone(name)]);
+    }
+    case "O8": {
+      const phase = readState(root).phases.find((p) => p.id === op.phase);
+      const rows = phase?.detail?.tasks ?? [];
+      if (rows.length === 0) return refuse(422, r.noBacklog(op.phase));
+      if (rows.length > MAX_ROWS) return refuse(422, r.tooMany(op.phase, MAX_ROWS));
+      const calls: WriteCall[] = [];
+      const lines: string[] = [];
+      const skipped: string[] = [];
+      const fresh = new Set<string>();
+      for (const task of rows) {
+        if (fresh.has(task.id) || issueOf(s, task.id)) {
+          skipped.push(w.line.present(task.id));
+          continue;
+        }
+        if (!task.id.startsWith(`${op.phase}-`)) return refuse(422, r.otherPhase(task.id, op.phase));
+        const made = issueForRow(s, task);
+        if (isRefusal(made)) return made;
+        fresh.add(task.id);
+        calls.push({ method: "POST", path: "issues", body: made, ref: task.id });
+        lines.push(w.line.open(made.title, op.phase, made.labels.join(", ")));
+      }
+      for (const task of rows.filter((t) => fresh.has(t.id))) {
+        for (const dep of task.dependsOn ?? []) {
+          const existing = issueOf(s, dep);
+          if (!existing && !fresh.has(dep)) {
+            skipped.push(w.line.depMissing(task.id, dep));
+            continue;
+          }
+          calls.push({ method: "POST", path: `issues/{${task.id}}/dependencies/blocked_by`, body: { issue_id: existing ? existing.dbId : `{${dep}}` } });
+          lines.push(w.line.dependency(task.id, dep));
+        }
+      }
+      if (calls.length === 0) return refuse(422, r.allPresent(op.phase));
+      return { calls, lines, skipped };
+    }
+    case "O9": {
+      const milestone = milestoneOf(s, op.phase);
+      if (!milestone) return refuse(422, r.noMilestone(op.phase));
+      if (!milestone.open) return refuse(422, r.milestoneClosed(op.phase));
+      const open = s.issues.filter((i) => i.milestone === milestone.number && i.open);
+      if (open.length > 0) return refuse(422, r.openIssues(op.phase, open.map((i) => TASK_ID.exec(i.title)?.[1] ?? `#${i.number}`).join(", ")));
+      return one([{ method: "PATCH", path: `milestones/${milestone.number}`, body: { state: "closed" } }], [w.line.closeMilestone(op.phase)]);
+    }
+    case "O10": {
+      const finding = await readAuditFinding(root, op.source, op.finding);
+      if (!finding) return refuse(422, r.noFinding(op.finding));
+      if (issueOf(s, op.finding)) return refuse(422, r.onGitHub(op.finding));
+      if (!/^P[0-3]$/.test(finding.priority)) return refuse(422, r.priority(op.finding, finding.priority));
+      const repo = await readGitHubRepo(root);
+      if (!repo) return refuse(422, r.noOrigin);
+      const name = `${op.finding} — ${finding.title}`;
+      if (!clean(name) || CONTROL.test(op.source)) return refuse(422, r.title(op.finding));
+      const link = `${repo}/blob/HEAD/audit/${op.source.split("/").map(encodeURIComponent).join("/")}`;
+      const labels = [`prio:${finding.priority}`, ...(finding.department ? [`rep:${finding.department}`] : [])];
+      return one([{ method: "POST", path: "issues", body: { title: name, labels, body: link } }], [w.line.finding(name, labels.join(", "), link)]);
+    }
+  }
+}
+
+const fingerprintOf = (p: Omit<Pending, "fingerprint" | "expiresAt">) =>
+  createHash("sha256").update(JSON.stringify([p.project, p.state, p.operation, p.calls, p.lines])).digest("hex");
+
+/** The page's reply to prepare: what the approval shows, word for word. */
+export interface Prepared {
+  approval: string;
+  fingerprint: string;
+  /** owner/repo of the state repository, from the registry. */
+  repository: string;
+  lines: string[];
+  skipped: string[];
+  /** W9: what the user will see next and what to answer. */
+  notice: string;
+}
+
+/** Validates an operation and keeps its approval: the reply, or why it is refused before any approval. */
+export async function prepare(ctx: WriteContext, projectId: unknown, raw: unknown): Promise<{ status: number; result?: Prepared; text?: string }> {
+  const w = T.writes;
+  const project = typeof projectId === "string" ? ctx.resolve(projectId) : null;
+  if (!project) return { status: 404, text: T.panel.unknownProject };
+  if (project.missing) return { status: 409, text: T.panel.folderMissing };
+  const parsed = Operation.safeParse(raw);
+  if (!parsed.success) return { status: 400, text: w.badOperation };
+  const repos = configured(project.root, ctx.home);
+  if (!repos) return { status: 409, text: w.notConfigured };
+  const chain = "chain" in ctx ? ctx.chain : keychain();
+  const ready = await writeReady(chain, ctx.now?.() ?? Date.now());
+  if (ready) return ready;
+  const secret = await token(chain);
+  if (!secret) return { status: 422, text: T.github.noToken };
+  let s: Snapshot;
+  try {
+    s = await snapshot(repos.state, secret, ctx.get ?? fetch);
+  } catch (error) {
+    if (!(error instanceof Unavailable)) throw error;
+    return { status: 503, text: error.reason === "public" ? T.github.unavailable.public(repos.state) : error.reason === "budget" ? T.github.unavailable.budget(MAX_CALLS) : T.github.unavailable[error.reason] };
+  }
+  if (!s.private) return { status: 422, text: T.github.unavailable.public(repos.state) };
+  const built = await build(project.root, s, parsed.data);
+  if (isRefusal(built)) return built;
+  const now = ctx.now?.() ?? Date.now();
+  for (const [id, p] of pending) if (p.expiresAt <= now) pending.delete(id);
+  while (pending.size >= MAX_PENDING) pending.delete(pending.keys().next().value!);
+  const base = { project: project.id, root: project.root, state: repos.state, operation: parsed.data, calls: built.calls, lines: built.lines };
+  const fingerprint = fingerprintOf(base);
+  const approval = randomBytes(16).toString("hex");
+  pending.set(approval, { ...base, fingerprint, expiresAt: now + APPROVAL_MS });
+  return { status: 200, result: { approval, fingerprint, repository: repos.state, lines: built.lines, skipped: built.skipped, notice: chain?.asks ? w.keychainAsks : w.keychainSilent } };
+}
+
+/** github.write present and not expired, read from its expiry only (no dialog): null if ready, else the refusal. */
+async function writeReady(chain: Keychain | undefined, now: number): Promise<Refusal | null> {
+  if (!chain) return refuse(422, T.token.noKeychain);
+  if (!(await chain.has("github.write"))) return refuse(422, T.writes.noWriteToken);
+  const until = await expiryOf(chain, "github.write");
+  if (!until || daysLeft(until, now) < 0) return refuse(422, T.writes.writeExpired(until ?? "?"));
+  return null;
+}
+
+/** One line per call executed, and the first failure with the permissions GitHub says it needs. */
+export interface Executed {
+  done: number;
+  total: number;
+  lines: string[];
+  /** status 0: no answer; `public`: the repository is no longer private, nothing written. */
+  failed?: { status: number; permissions: string | null; public?: true };
+}
+
+/** Executes an approval prepared in this process: once, and only as it was shown. */
+export async function approve(ctx: WriteContext, projectId: unknown, approvalId: unknown, fingerprint: unknown): Promise<{ status: number; result?: Executed; text?: string }> {
+  const w = T.writes;
+  const found = typeof approvalId === "string" ? pending.get(approvalId) : undefined;
+  // Single use: consumed before any check, so a refusal or a failure needs a new approval (W8).
+  if (found) pending.delete(approvalId as string);
+  const now = ctx.now?.() ?? Date.now();
+  if (!found || found.expiresAt <= now || found.project !== projectId || found.fingerprint !== fingerprint)
+    return { status: 409, text: w.badApproval };
+  const project = ctx.resolve(found.project);
+  // T6: the registry is read again; a repository changed after the approval is not written.
+  if (!project || project.missing || project.root !== found.root || configured(project.root, ctx.home)?.state !== found.state) return { status: 409, text: w.registryChanged };
+  const chain = "chain" in ctx ? ctx.chain : keychain();
+  const ready = await writeReady(chain, now);
+  if (ready) return ready;
+  // W8: the one read of the secret for this approval; on macOS the dialog, refused or left unanswered: nothing written.
+  const read = await chain!.read("github.write", WRITE_READ_MS);
+  const secret = read && TOKEN.test(read) ? read : undefined;
+  if (!secret) return { status: 422, text: w.keychainRefused };
+  return { status: 200, result: await execute(found, secret, ctx.get ?? fetch) };
+}
+
+const PERMISSIONS = "x-accepted-github-permissions";
+
+async function execute(p: Pending, secret: string, get: typeof fetch): Promise<Executed> {
+  const headers = { ...HEADERS, Authorization: `Bearer ${secret}` };
+  const send = async (method: string, path: string, body?: unknown) => {
+    try {
+      return await get(`${API}${p.state}/${path}`.replace(/\/$/, ""), {
+        method,
+        headers: body === undefined ? headers : { ...headers, "Content-Type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal: AbortSignal.timeout(10_000),
+        redirect: "error",
+      });
+    } catch {
+      return undefined;
+    }
+  };
+  const result: Executed = { done: 0, total: p.calls.length, lines: p.lines };
+  const fail = async (response: Response | undefined) => {
+    await response?.body?.cancel().catch(() => {});
+    result.failed = { status: response?.status ?? 0, permissions: response?.headers.get(PERMISSIONS) ?? null };
+    return result;
+  };
+  // The visibility, read again with the write token right before writing (F142-01, common rules).
+  const repository = await send("GET", "");
+  if (!repository?.ok) return fail(repository);
+  if (obj(await repository.json().catch(() => null)).private !== true) return { ...result, failed: { status: repository.status, permissions: null, public: true } };
+  const created = new Map<string, { number: number; dbId: number }>();
+  const ref = (text: string) => text.replace(/\{(F\d{1,4}-\d{1,4})\}/g, (_, id: string) => String(created.get(id)?.number ?? "0"));
+  for (const call of p.calls) {
+    let body = call.body;
+    if (body && typeof body.issue_id === "string") body = { ...body, issue_id: created.get(body.issue_id.slice(1, -1))?.dbId ?? 0 };
+    if (call.append !== undefined) {
+      // The body as it is now, with the evidence link as its last line (the reader's rule, F141-01); never replaced blind.
+      const current = await send("GET", ref(call.path));
+      if (!current?.ok) return fail(current);
+      const text = obj(await current.json().catch(() => null)).body;
+      body = { ...body, body: typeof text === "string" && text.trim() !== "" ? `${text.trimEnd()}\n\n${call.append}` : call.append };
+    }
+    const response = await send(call.method, ref(call.path), body);
+    if (!response?.ok && !(call.method === "DELETE" && response?.status === 404)) return fail(response);
+    if (call.ref) {
+      const made = obj(await response!.json().catch(() => null));
+      created.set(call.ref, { number: Number(made.number), dbId: Number(made.id) });
+    } else await response!.body?.cancel().catch(() => {});
+    result.done++;
+  }
+  return result;
+}
+
+/** For the tests: the approvals waiting. */
+export const pendingCount = () => pending.size;

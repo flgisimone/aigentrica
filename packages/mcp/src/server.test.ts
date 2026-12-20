@@ -129,13 +129,13 @@ test("eval: submit gives the evaluator's task; missing report or unknown agent o
   assert.match(text(other), /AISA-04, AISA-05/);
 });
 
-test("F120, F141: the outbound requests are the npm version check (update.ts) and GitHub's API (credentials.ts, github.ts)", () => {
+test("F120, F141, F142: the outbound requests are the npm version check (update.ts) and GitHub's API (credentials.ts, github.ts, writes.ts)", () => {
   const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
   const calling = sources.filter((f) => /\bfetch\b|node:https?["']|\bnet\.connect\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")));
   // panel.ts and panel-process.ts (F140-04) listen on 127.0.0.1 (node:http server), panel-api.ts (F140-06) answers its
   // requests, update.ts asks the npm registry, credentials.ts (F141-03) and github.ts (F141-04) GitHub's API with the
-  // user's read token.
-  assert.deepEqual(calling.sort(), ["credentials.ts", "github.ts", "panel-api.ts", "panel-process.ts", "panel.ts", "update.ts"]);
+  // user's read token, writes.ts (F142-04) the approved writes with github.write.
+  assert.deepEqual(calling.sort(), ["credentials.ts", "github.ts", "panel-api.ts", "panel-process.ts", "panel.ts", "update.ts", "writes.ts"]);
   for (const f of ["credentials.ts", "github.ts"]) {
     const source = readFileSync(join(import.meta.dirname, f), "utf8");
     assert.deepEqual([...new Set(source.match(/https:\/\/[^/"'`\s]+/g))], ["https://api.github.com"], `${f} calls GitHub's API only`);
@@ -259,7 +259,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-api.ts", "panel-process.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "state.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-api.ts", "panel-process.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "state.ts", "update.ts", "usage.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "texts"));
     for (const file of ["index.ts", "it.ts", "en.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
     const catalogSrc = join(import.meta.dirname, "..", "..", "catalog", "src");

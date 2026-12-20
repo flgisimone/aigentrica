@@ -18,21 +18,23 @@ import { ASSIGNEE, markBlocked, readState, taskState, type Issue, type PlanPhase
 import { readRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
 
-const API = "https://api.github.com/repos/";
-const HEADERS = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aigentrica" };
+export const API = "https://api.github.com/repos/";
+export const HEADERS = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "aigentrica" };
 /** About 25 phases or 80 open tasks; F139-05 needed 46 calls for 23 tasks, with comments that are no longer read. */
 export const MAX_CALLS = 100;
+/** The priority labels (F139 mapping), checked by `doctor` and created by the panel (F142-04, O6). */
+export const PRIORITIES = ["prio:P0", "prio:P1", "prio:P2", "prio:P3"];
 const PARALLEL = 4;
 const PER_PAGE = 100;
 const TIMEOUT_MS = 10_000;
 const MAX_TITLE = 300;
 const ALLOWED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-const PHASE_ID = /^(F\d{1,4})\b/;
-const TASK_ID = /^(F\d{1,4}-\d{1,4})\b/;
+export const PHASE_ID = /^(F\d{1,4})\b/;
+export const TASK_ID = /^(F\d{1,4}-\d{1,4})\b/;
 const ID_PREFIX = /^F\d{1,4}(?:-\d{1,4})?\s*[—–:-]?\s*/;
 // The evidence (F141-01): the body's last github.com link is a commit or a file of audit/<id>/evidenze/.
 const LINK = /https:\/\/github\.com\/[^\s)>\]]+/g;
-const EVIDENCE = /\/commit\/[0-9a-f]{7,40}\b|\/audit\/[^/\s]+\/(?:evidenze|evidence)\//;
+export const EVIDENCE = /\/commit\/[0-9a-f]{7,40}\b|\/audit\/[^/\s]+\/(?:evidenze|evidence)\//;
 const HELD = /^(in attesa|on hold|sospesa|suspended)\b/i;
 
 export type Unavailability = keyof typeof T.github.unavailable;
@@ -50,7 +52,7 @@ const obj = (value: unknown): Json => (value && typeof value === "object" && !Ar
 const list = (value: unknown): Json[] => (Array.isArray(value) ? value.map(obj) : []);
 const str = (value: unknown) => (typeof value === "string" ? value : "");
 // AISA-09: no control or format characters (bidi marks would change how the panel shows the text around), as for names.
-const title = (value: unknown) => str(value).replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, MAX_TITLE);
+export const title = (value: unknown) => str(value).replace(/[\p{Cc}\p{Cf}]/gu, "").slice(0, MAX_TITLE);
 // AISA-09: a link the panel may open is a github.com page, nothing else.
 const link = (value: unknown) => (/^https:\/\/github\.com\//.test(str(value)) ? str(value) : "");
 const phaseNumber = (id: string) => Number(id.slice(1)) || Number.MAX_SAFE_INTEGER;
@@ -62,7 +64,7 @@ const byId = (a: Task, b: Task) => {
 };
 
 /** A GET on api.github.com/repos/…, counted against MAX_CALLS; any failure is an Unavailable. The token never leaves here. */
-function client(secret: string, get: typeof fetch) {
+export function client(secret: string, get: typeof fetch) {
   let calls = 0;
   return async (path: string): Promise<unknown> => {
     if (++calls > MAX_CALLS) throw new Unavailable("budget");
@@ -90,10 +92,10 @@ function client(secret: string, get: typeof fetch) {
     throw new Unavailable("network");
   };
 }
-type Call = ReturnType<typeof client>;
+export type Call = ReturnType<typeof client>;
 
 /** Every page of a list endpoint (`path` already has a query). */
-async function pages(call: Call, path: string): Promise<Json[]> {
+export async function pages(call: Call, path: string): Promise<Json[]> {
   const items: Json[] = [];
   for (let page = 1; ; page++) {
     const batch = list(await call(`${path}&per_page=${PER_PAGE}&page=${page}`));
@@ -116,7 +118,7 @@ async function pool<I, R>(items: readonly I[], fn: (item: I) => Promise<R>): Pro
   return results;
 }
 
-const allowed = (issue: Json) => ALLOWED.has(str(issue.author_association));
+export const allowed = (issue: Json) => ALLOWED.has(str(issue.author_association));
 const evidenceIn = (body: string) => EVIDENCE.test(body.match(LINK)?.at(-1) ?? "");
 
 /** A task from an issue (F139 mapping); `dependsOn` are the ids of its «blocked by» issues. */

@@ -19,13 +19,14 @@ import { readResults } from "./eval.ts";
 import { canUseHistory } from "./history.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
-import { clientWrite, directory, panelState, projectRoute, registerSession, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { clientWrite, directory, panelState, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
+import { approve, prepare, type WriteContext } from "./writes.ts";
 
 /**
  * The fixed port and the 9 tried after it if it is taken: the last ten of the range 20000-29999 the per-project panels
@@ -177,6 +178,8 @@ export interface ServeOptions {
   /** By default config.json's history and updateCheck, as the servers read them. */
   historyOn?: boolean;
   updateCheck?: boolean;
+  /** F142-04: the tests give a fake keychain and GitHub; by default the system's. */
+  writes?: Pick<WriteContext, "chain" | "get">;
 }
 
 /** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
@@ -218,6 +221,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       return writer;
     },
   };
+  const writeCtx: WriteContext = { home, resolve: (id) => resolveProject(home, id), ...options.writes };
   const viewers = new Set<ServerResponse>();
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
   const server = createServer((req, res) => {
@@ -254,7 +258,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     // The writes: fixed Origin and JSON (SEC-CFG-01).
     if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
     if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-    let body: { project?: unknown; session?: unknown; id?: unknown; key?: unknown };
+    let body: { project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown };
     try {
       body = JSON.parse(await readBody(req));
     } catch {
@@ -264,6 +268,14 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") {
       const { status, result, text } = await clientWrite(ctx, url.pathname, body?.project, body?.key);
       return result ? json(result, status) : send(res, status, text);
+    }
+    // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
+    // macOS's keychain dialog at approve (T1, T3). Answer files are never read here (T2).
+    if (url.pathname === "/api/github/prepare" || url.pathname === "/api/github/approve") {
+      const { status, result, text } = url.pathname.endsWith("/prepare")
+        ? await prepare(writeCtx, body?.project, body?.operation)
+        : await approve(writeCtx, body?.project, body?.approval, body?.fingerprint);
+      return result ? json(result, status) : send(res, status, text ?? T.panel.error);
     }
     // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.
     if (url.pathname === "/api/projects/add") {

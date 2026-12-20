@@ -244,6 +244,7 @@ Dalla 2.9.0 lo stato di un progetto (fasi e attività) si può leggere da un rep
    ```sh
    npx -y @aigentrica/mcp@2.11.0 token set github --expires <AAAA-MM-GG>
    ```
+   Oppure, dalla 2.11.0, nel pannello: Sistema › GitHub › «Salva token». Il token va solo nel corpo di quella richiesta e nel portachiavi del sistema, con gli stessi controlli di `token set`; la pagina non lo mostra più e la cronologia non lo tiene.
 5. Controlla la configurazione con `doctor`, dalla cartella del progetto o dandogli la cartella, come nel comando che stampa il passo 2:
    ```sh
    npx -y @aigentrica/mcp@2.11.0 doctor <cartella del progetto>
@@ -262,6 +263,7 @@ Dalla 2.11.0 il pannello può anche scrivere sul repository dello stato, con un 
    npx -y @aigentrica/mcp@2.11.0 token set github.write --expires <AAAA-MM-GG>
    ```
    Verifica che il token legga il repository dello stato; la scrittura la verifica la prima che approvi, e un rifiuto mostra i permessi che GitHub dice mancanti.
+   Oppure nel pannello: Sistema › GitHub › Token di scrittura › «Salva token», con il link precompilato per questo progetto.
 3. Nel pannello scegli l'azione. Il dialogo mostra il repository dello stato preso dal registro, mai da `aigentrica.json`, e le righe esatte che verranno scritte; non si scrive niente prima di «Approva e scrivi». Un'approvazione dura 10 minuti e vale una volta.
 4. Su macOS il portachiavi chiede poi la sua password, perché il token di scrittura è salvato senza applicazioni autorizzate a leggerlo: inseriscila e scegli «Consenti», mai «Consenti sempre». Una richiesta del portachiavi che non segue un tuo clic nel pannello: «Rifiuta». Su Linux `secret-tool` non chiede nulla, quindi l'approvazione nella pagina è l'unico controllo: tieni breve la scadenza e togli il token quando non serve.
 

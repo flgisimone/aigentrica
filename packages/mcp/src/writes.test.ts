@@ -15,7 +15,7 @@ import { resolveProject } from "./panel-api.ts";
 import { servePanel } from "./panel-process.ts";
 import { questionsDir, updateRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
-import { APPROVAL_MS, approve, prepare, type WriteContext } from "./writes.ts";
+import { APPROVAL_MS, approve, prepare, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
 
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-writes-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -440,5 +440,108 @@ test("F142-06 G-S, MCP tools: no tool writes on GitHub; only the panel process i
   const server = readFileSync(join(import.meta.dirname, "server.ts"), "utf8");
   const tools = [...server.matchAll(/registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(tools, ["agent", "ask_user", "check", "design", "eval", "library", "list_agents", "open_panel", "report"]);
-  assert.doesNotMatch(server, /github\.write|approve\(|prepare\(/);
+  assert.doesNotMatch(server, /github\.write|approve\(|prepare\(|saveToken|tokenSave/, "F142-08: no MCP tool takes a token");
+});
+
+/** F142-08: a keychain that keeps what it saves, records every read, and can fail a save. */
+function storingChain(options: { items?: [Account, string][]; asks?: boolean; failSave?: boolean } = {}) {
+  const items = new Map<Account, string>(options.items ?? []);
+  const reads: Account[] = [];
+  const chain: Keychain = {
+    asks: options.asks ?? true,
+    save: async (account, value) => (options.failSave && !account.endsWith(".expires") ? false : (items.set(account, value), true)),
+    remove: async (account) => items.delete(account),
+    has: async (account) => items.has(account),
+    read: async (account) => (reads.push(account), items.get(account)),
+  };
+  return { chain, items, reads };
+}
+
+/** Every file under `dir`, read as text: the token must be in none of them (history, panel.json, events). */
+const filesUnder = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => readFileSync(join(e.parentPath, e.name), "utf8"));
+
+test("F142-08 G-S, «Save token»: the page's headers only; the token saved as token set does, never sent back or written elsewhere", async () => {
+  const p = project("gs-token");
+  const github = fakeGitHub();
+  const keys = storingChain();
+  const { served, port, page } = await panel(p, keys.chain, github.get);
+  const SECRET = "github_pat_sentinel" + "s".repeat(40);
+  const save = (body: object, headers: Record<string, string> = page) => call(port, "POST", "/api/github/token", headers, JSON.stringify(body));
+  const body = { project: p.id, tool: "github", token: SECRET, expires: inDays(90) };
+  const answers: string[] = [];
+  try {
+    // R2: cookie, Origin and JSON, as the approved writes; nothing saved by a refused request.
+    const { cookie: _, ...noCookie } = page;
+    const { origin: __, ...noOrigin } = page;
+    for (const [headers, status] of [[noCookie, 403], [noOrigin, 403], [{ ...page, origin: "http://evil.example" }, 403], [{ ...page, "content-type": "text/plain" }, 415]] as const) {
+      const r = await save(body, headers);
+      answers.push(r.body);
+      assert.equal(r.status, status);
+    }
+    assert.equal(keys.items.size, 0);
+
+    // R1: what token set refuses, the page cannot save either.
+    for (const [bad, reason] of [
+      [{ token: "ghp_" + "c".repeat(36) }, "invalid"],
+      [{ token: `${SECRET}\nsecond` }, "invalid"],
+      [{ expires: inDays(400) }, "badExpiry"],
+      [{ expires: "tomorrow" }, "badExpiry"],
+      [{ tool: "github.admin" }, "badRequest"],
+    ] as const) {
+      const r = await save({ ...body, ...bad });
+      answers.push(r.body);
+      assert.equal(JSON.parse(r.body).reason, reason, JSON.stringify(Object.keys(bad)));
+    }
+    assert.equal(keys.items.size, 0);
+
+    // Saved: read back, permissions on the registry's repositories, the project's GitHub checks; never the token.
+    const saved = await save(body);
+    answers.push(saved.body);
+    assert.equal(saved.status, 200);
+    const result = JSON.parse(saved.body);
+    assert.deepEqual([result.ok, result.tool, result.expires], [true, "github", inDays(90)]);
+    assert.deepEqual(result.permissions, [{ ...REPOS, permissions: { metadata: true, issues: true, pulls: true, actions: true } }]);
+    assert.ok(result.checks.length > 0 && result.checks.every((c: { text: string }) => typeof c.text === "string"));
+    assert.equal(keys.items.get("github"), SECRET);
+
+    // R3: a token already there is replaced only with the page's confirmation.
+    const again = await save({ ...body, token: READ });
+    answers.push(again.body);
+    assert.equal(again.status, 409);
+    assert.deepEqual(JSON.parse(again.body), { ok: false, reason: "replace", expires: inDays(90) });
+    assert.equal(keys.items.get("github"), SECRET);
+
+    // The status: presence and expiry, no secret read (W5).
+    const reads = keys.reads.length;
+    const status = await call(port, "GET", `/api/github/token?project=${p.id}`, { cookie: page.cookie });
+    answers.push(status.body);
+    const shown = JSON.parse(status.body);
+    assert.deepEqual(shown.tools, { github: { present: true, expires: inDays(90) }, "github.write": { present: false, expires: null } });
+    assert.match(shown.links["github.write"], /issues=write/);
+    assert.doesNotMatch(shown.links["github.write"], /pull_requests|actions/);
+    assert.deepEqual(keys.reads.slice(reads).filter((a) => a === "github" || a === "github.write"), []);
+
+    for (const text of [...answers, ...filesUnder(p.home)]) assert.ok(!text.includes(SECRET) && !text.includes("sentinel"), "the token is in no answer and no file");
+  } finally {
+    await served.close();
+  }
+});
+
+test("F142-08 R1, R5: github.write is never read back; a failed save leaves no item; no keychain is said, not tried", async () => {
+  const p = project("gs-token-write");
+  const ctx = (chain: Keychain | undefined): WriteContext => ({ home: p.home, chain, get: fakeGitHub().get, resolve: (id) => resolveProject(p.home, id) });
+  const keys = storingChain({ asks: false });
+  const saved = await tokenSave(ctx(keys.chain), { project: p.id, tool: "github.write", token: WRITE, expires: inDays(30) });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.result.asks, false, "the page warns: no second gesture here");
+  assert.deepEqual(keys.reads.filter((a) => a === "github.write"), [], "never read back");
+  assert.deepEqual((saved.result.permissions as { permissions: object }[])[0]!.permissions, { metadata: true, issues: true });
+
+  const failing = storingChain({ failSave: true });
+  const failed = await tokenSave(ctx(failing.chain), { tool: "github", token: READ, expires: inDays(30) });
+  assert.deepEqual([failed.status, failed.result.reason, failing.items.size], [422, "failed", 0]);
+
+  assert.deepEqual((await tokenSave(ctx(undefined), { tool: "github", token: READ, expires: inDays(30) })).result, { ok: false, reason: "noKeychain" });
+  assert.equal((await tokenStatus(ctx(undefined), p.id)).keychain, false);
 });

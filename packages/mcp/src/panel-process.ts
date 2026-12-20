@@ -26,7 +26,7 @@ import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
-import { approve, prepare, type WriteContext } from "./writes.ts";
+import { approve, prepare, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
 
 /**
  * The fixed port and the 9 tried after it if it is taken: the last ten of the range 20000-29999 the per-project panels
@@ -252,13 +252,15 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       // F60-07: the saved results of the eval tool, from ~/.aigentrica/eval/.
       if (url.pathname === "/api/eval") return json(readResults());
       if (url.pathname === "/api/events") return events(req, res);
+      // F142-08: presence and expiry of the tokens, never a secret.
+      if (url.pathname === "/api/github/token") return json(await tokenStatus(writeCtx, url.searchParams.get("project")));
       if (await projectRoute(ctx, url.pathname, url.searchParams, res)) return;
     }
     if (req.method !== "POST") return page(req, res, url.pathname);
     // The writes: fixed Origin and JSON (SEC-CFG-01).
     if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
     if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-    let body: { project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown };
+    let body: { project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown; tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown };
     try {
       body = JSON.parse(await readBody(req));
     } catch {
@@ -276,6 +278,11 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
         ? await prepare(writeCtx, body?.project, body?.operation)
         : await approve(writeCtx, body?.project, body?.approval, body?.fingerprint);
       return result ? json(result, status) : send(res, status, text ?? T.panel.error);
+    }
+    // F142-08 «Save token»: the token only in this body, saved as `token set` does, never sent back (R1, R2).
+    if (url.pathname === "/api/github/token") {
+      const { status, result } = await tokenSave(writeCtx, body ?? {});
+      return json(result, status);
     }
     // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.
     if (url.pathname === "/api/projects/add") {

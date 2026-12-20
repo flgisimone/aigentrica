@@ -10,12 +10,15 @@
 //   WRITE_READ_MS for macOS's dialog, the second gesture (W8, T1, T3), the visibility read again (private only), then the
 //   calls in order, stopping at the first failure. A refusal at GitHub reports X-Accepted-GitHub-Permissions.
 // The secret stays in approve's memory for that approval and is never returned, logged or put in an error.
+// Since F142-08 also the tokens saved from the page (tokenStatus, tokenSave; plan «Salva token dal pannello»): the
+// secret only in the POST's body, saved by credentials.ts saveToken as `token set` does, never sent back.
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { agentIds } from "./catalog.ts";
-import { daysLeft, expiryOf, keychain, token, TOKEN, WRITE_READ_MS, type Keychain } from "./credentials.ts";
+import { daysLeft, expiryOf, keychain, saveToken, token, TOKEN, verifyRegistry, WRITE_READ_MS, type Keychain, type Tool } from "./credentials.ts";
 import { allowed, API, client, configured, EVIDENCE, HEADERS, MAX_CALLS, pages, PHASE_ID, PRIORITIES, TASK_ID, title, Unavailable } from "./github.ts";
 import { readAuditFinding, readGitHubRepo, readState } from "./project.ts";
+import { readRegistry, tokenExpiry, tokenLink, TOKEN_DAYS, WRITE_TOKEN_DAYS } from "./projects.ts";
 import { TASK_STATES, taskState, type Task, type TaskState } from "./state.ts";
 import { lang, T } from "./texts/index.ts";
 
@@ -434,3 +437,69 @@ async function execute(p: Pending, secret: string, get: typeof fetch): Promise<E
 
 /** For the tests: the approvals waiting. */
 export const pendingCount = () => pending.size;
+
+const TOOLS: readonly Tool[] = ["github", "github.write"];
+
+/** F142-08: what the page shows before «Save token»: presence and expiry only (W5: no secret read, no dialog). */
+export interface TokenStatus {
+  keychain: boolean;
+  /** Whether reading github.write asks the user (macOS); false: the page warns, as noSecondGesture (R5). */
+  asks: boolean;
+  tools: Record<Tool, { present: boolean; expires: string | null }>;
+  /** The prefilled links of F143-02, if the project has its repositories in the registry. */
+  links: Record<Tool, string> | null;
+  /** The proposed expiry of a token created today from each link (P-03). */
+  expiry: Record<Tool, string>;
+}
+
+const registered = (home: string, id: unknown) => {
+  const read = readRegistry(home);
+  return typeof id === "string" && "projects" in read ? read.projects.find((p) => p.id === id) : undefined;
+};
+
+export async function tokenStatus(ctx: WriteContext, projectId: unknown): Promise<TokenStatus> {
+  const chain = "chain" in ctx ? ctx.chain : keychain();
+  const now = ctx.now?.() ?? Date.now();
+  const tools = {} as TokenStatus["tools"];
+  for (const tool of TOOLS) {
+    const present = (await chain?.has(tool)) ?? false;
+    tools[tool] = { present, expires: (present && (await expiryOf(chain, tool))) || null };
+  }
+  const p = registered(ctx.home, projectId);
+  return {
+    keychain: chain !== undefined,
+    asks: chain?.asks ?? false,
+    tools,
+    links: p?.github ? { github: tokenLink(p.name, p.github.state, now), "github.write": tokenLink(p.name, p.github.state, now, true) } : null,
+    expiry: { github: tokenExpiry(now, TOKEN_DAYS), "github.write": tokenExpiry(now, WRITE_TOKEN_DAYS) },
+  };
+}
+
+/** Why a token was not saved; the page has a text for each (R2: the server never echoes the token). */
+export type TokenRefusal = "badRequest" | "noKeychain" | "replace" | "badExpiry" | "invalid" | "failed";
+
+/**
+ * F142-08 «Save token»: R1 the same checks as `token set` (saveToken), R3 a token already there replaced only with
+ * `replace: true` (the page asks first), then the permissions on the registry's repositories and the project's GitHub
+ * checks of doctor. The answer carries tool, expiry and those outcomes, never the token.
+ */
+export async function tokenSave(
+  ctx: WriteContext,
+  body: { project?: unknown; tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown },
+): Promise<{ status: number; result: Record<string, unknown> }> {
+  const no = (status: number, reason: TokenRefusal, extra: Record<string, unknown> = {}) => ({ status, result: { ok: false, reason, ...extra } });
+  const tool = TOOLS.find((t) => t === body.tool);
+  if (!tool || typeof body.token !== "string" || typeof body.expires !== "string") return no(400, "badRequest");
+  const chain = "chain" in ctx ? ctx.chain : keychain();
+  if (!chain) return no(422, "noKeychain");
+  if (body.replace !== true && (await chain.has(tool))) return no(409, "replace", { expires: (await expiryOf(chain, tool)) ?? null });
+  const outcome = await saveToken(chain, tool, body.token, body.expires);
+  if (outcome !== "saved") return no(422, outcome);
+  const permissions = await verifyRegistry(tool, body.token, ctx.home, ctx.get);
+  const p = typeof body.project === "string" ? ctx.resolve(body.project) : null;
+  // A dynamic import: doctor.ts imports the panel's process, which imports this file. The token is saved by now: a
+  // check that throws leaves the checks out, so the page never says «nothing was saved» (VEGA-01).
+  const doctor = await import("./doctor.ts");
+  const checks = p && !p.missing ? await doctor.githubChecks(p.root, ctx.home, { chain, ...(ctx.get ? { get: ctx.get } : {}) }).catch(() => []) : [];
+  return { status: 200, result: { ok: true, tool, expires: body.expires, asks: chain.asks, permissions, checks } };
+}

@@ -4,8 +4,9 @@
 //   the process list; no dependency. A keychain tool's stderr is never read: `security -i` repeats the command line,
 //   secret included, when it fails. macOS: `security -i` reads «add-generic-password … -X <hex>» from stdin (with `-w` the
 //   secret on stdin is cut at 128 characters, tried on 2026-12-09). Linux: `secret-tool`, the secret on stdin.
-// - No environment variable (F138-S6): the token goes in with the local `token` command only, never with an MCP tool,
-//   and lives nowhere else (not in ~/.aigentrica, the project, the history, the panel or an error).
+// - No environment variable (F138-S6): the token goes in with the local `token` command or, since F142-08, the panel's
+//   page (saveToken, one path for both), never with an MCP tool, and lives nowhere else (not in ~/.aigentrica, the
+//   project, the history, the panel's answers or an error).
 // - Fine-grained tokens only (AICA-06 R1, user's choice 2026-12-20): a classic token or gh's opens every repository.
 // - verifyPermissions (F139-T1, AICA-06 R4): one call per permission, outcome yes or no, the body never read. Since F141-04
 //   `token set` runs it on every state and code pair of the registry; a missing permission keeps the token (user's choice
@@ -243,38 +244,63 @@ export async function runToken(args: string[], deps: TokenDeps = {}): Promise<nu
     return 0;
   }
 
-  const days = DATE.test(expires!) ? daysLeft(expires!) : Number.NaN;
-  if (!(days >= 1 && days <= MAX_EXPIRY_DAYS)) return (err(T.token.badExpiry(MAX_EXPIRY_DAYS)), 1);
+  if (!validExpiry(expires!)) return (err(T.token.badExpiry(MAX_EXPIRY_DAYS)), 1);
   if (!chain) return (err(T.token.noKeychain), 1);
   const write = tool === "github.write";
   const secret = await input(write ? T.token.promptWrite : T.token.prompt);
   if (secret === undefined) return 1;
-  if (!TOKEN.test(secret)) return (err(T.token.invalid), 1);
-  // Read back: a keychain tool that cut or changed the token must not leave a token that does not work. The write token
-  // is never read back, since that read opens macOS's dialog (F142-03 W5): its presence only, and its permissions below.
-  const saved = (await chain.save(tool!, secret)) && (write ? await chain.has(tool!) : (await chain.read(tool!)) === secret);
-  if (!saved || !(await chain.save(`${tool!}.expires`, expires!))) {
-    await chain.remove(tool!);
-    await chain.remove(`${tool!}.expires`);
-    return (err(T.token.failed), 1);
-  }
+  const outcome = await saveToken(chain, tool!, secret, expires!);
+  if (outcome !== "saved") return (err(outcome === "invalid" ? T.token.invalid : T.token.failed), 1);
   out(write ? T.token.savedWrite : T.token.saved);
   if (write && !chain.asks) out(T.token.noSecondGesture); // W11
-  // F141-04: the permissions on every distinct pair of the registry, one line each; exit 1 if one is missing. The write
-  // token on the state repository only, with the read half of its permissions: writing is checked by the first approved write.
-  const read = readRegistry(deps.home ?? homedir());
-  const pairs = new Map(
-    ("projects" in read ? read.projects : []).flatMap((p) => (p.github ? [[write ? p.github.state : `${p.github.state} ${p.github.code}`, p.github] as const] : [])),
-  );
-  if (pairs.size === 0) return (out(T.token.noRepos), 0);
+  const checked = await verifyRegistry(tool!, secret, deps.home ?? homedir(), deps.get);
+  if (checked.length === 0) return (out(T.token.noRepos), 0);
   let complete = true;
-  for (const repos of pairs.values()) {
-    out(write ? T.token.verifyingWrite(repos.state) : T.token.verifying(repos.state, repos.code));
-    for (const [perm, ok] of Object.entries(await verifyPermissions(secret, repos, deps.get, write ? ["metadata", "issues"] : undefined))) {
+  for (const { state, code, permissions } of checked) {
+    out(write ? T.token.verifyingWrite(state) : T.token.verifying(state, code));
+    for (const [perm, ok] of Object.entries(permissions)) {
       out(T.token.permission(perm, ok));
       complete &&= ok;
     }
   }
   if (!complete) out(write ? T.token.missingWrite : T.token.missing);
   return complete ? 0 : 1;
+}
+
+/** An expiry the keychain takes: YYYY-MM-DD, from tomorrow to MAX_EXPIRY_DAYS. */
+export const validExpiry = (date: string) => {
+  const days = DATE.test(date) ? daysLeft(date) : Number.NaN;
+  return days >= 1 && days <= MAX_EXPIRY_DAYS;
+};
+
+/**
+ * F142-08 R1: the one way a token enters the keychain, for `token set` and the panel's «Save token». Fine-grained only,
+ * expiry required; the read token read back, the write token never (its read opens macOS's dialog, F142-03 W5); on a
+ * failure both items are removed, so no half-saved token is left.
+ */
+export async function saveToken(chain: Keychain | undefined, tool: Tool, secret: string, expires: string): Promise<"saved" | "badExpiry" | "noKeychain" | "invalid" | "failed"> {
+  if (!validExpiry(expires)) return "badExpiry";
+  if (!chain) return "noKeychain";
+  if (!TOKEN.test(secret)) return "invalid";
+  // Read back: a keychain tool that cut or changed the token must not leave a token that does not work.
+  const saved = (await chain.save(tool, secret)) && (tool === "github.write" ? await chain.has(tool) : (await chain.read(tool)) === secret);
+  if (saved && (await chain.save(`${tool}.expires`, expires))) return "saved";
+  await chain.remove(tool);
+  await chain.remove(`${tool}.expires`);
+  return "failed";
+}
+
+/**
+ * F141-04: the permissions of `secret` on every distinct pair of the registry. The write token on the state repository
+ * only, with the read half of its permissions: writing is checked by the first approved write. Status codes only (P-02).
+ */
+export async function verifyRegistry(tool: Tool, secret: string, home: string, get?: typeof fetch): Promise<{ state: string; code: string; permissions: Partial<Record<Permission, boolean>> }[]> {
+  const write = tool === "github.write";
+  const read = readRegistry(home);
+  const pairs = new Map(
+    ("projects" in read ? read.projects : []).flatMap((p) => (p.github ? [[write ? p.github.state : `${p.github.state} ${p.github.code}`, p.github] as const] : [])),
+  );
+  const out = [];
+  for (const repos of pairs.values()) out.push({ ...repos, permissions: await verifyPermissions(secret, repos, get, write ? ["metadata", "issues"] : undefined) });
+  return out;
 }

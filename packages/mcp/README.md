@@ -246,6 +246,7 @@ From 2.9.0 a project's state (phases and tasks) can be read from a private GitHu
    ```sh
    npx -y @aigentrica/mcp@2.11.0 token set github --expires <YYYY-MM-DD>
    ```
+   Or, from 2.11.0, in the panel: System › GitHub › «Save token». The token goes only into the body of that request and into the system keychain, with the same checks as `token set`; the page never shows it again and the history does not keep it.
 5. Check the setup with `doctor`, from the project folder or giving it the folder, as in the command that step 2 prints:
    ```sh
    npx -y @aigentrica/mcp@2.11.0 doctor <project folder>
@@ -264,6 +265,7 @@ From 2.11.0 the panel can also write on the state repository, with a closed list
    npx -y @aigentrica/mcp@2.11.0 token set github.write --expires <YYYY-MM-DD>
    ```
    It checks that the token reads the state repository; the write itself is checked by the first one you approve, and a refusal shows the permissions GitHub says are missing.
+   Or in the panel: System › GitHub › Write token › «Save token», with the prefilled link for this project.
 3. In the panel choose the action. The dialog shows the state repository taken from the registry, never from `aigentrica.json`, and the exact lines that will be written; nothing is written before «Approve and write». An approval lasts 10 minutes and works once.
 4. On macOS the keychain then asks for its password, because the write token is saved with no application allowed to read it: enter it and choose «Allow», never «Always Allow». A keychain request that does not follow a click of yours in the panel: «Deny». On Linux `secret-tool` asks nothing, so the approval in the page is the only check: keep the expiry short and remove the token when you do not need it.
 

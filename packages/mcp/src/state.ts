@@ -101,6 +101,17 @@ export interface Run {
   url: string;
 }
 
+/** A report of `check` (F42), with its place: moved here in F141-05, so a source reports its own format problems. */
+export interface Issue {
+  /** Path relative to the project folder, with «/»; on GitHub the link of the issue or milestone. */
+  file: string;
+  /** Line (from 1), if the place is found. */
+  line?: number | undefined;
+  message: string;
+  /** A warning (F87-02) is information: it does not make `check` fail and the Stop hook ignores it. */
+  kind: "error" | "contradiction" | "warning";
+}
+
 /** The state of a project as read from one source (F141-02). `notice` is information, not an error (F35). */
 export interface State {
   source: "plan" | "github";
@@ -108,4 +119,8 @@ export interface State {
   notice: string | null;
   /** Since F141-04, GitHub only: the latest Actions run, null when the code repository has none. */
   run?: Run | null;
+  /** F141-05: the format problems of the source that the model cannot show (GitHub labels and titles, #143). */
+  problems?: Issue[];
+  /** F141-05: the registry gives the project GitHub repositories, read or not: its phase files then need no backlog. */
+  github?: boolean;
 }

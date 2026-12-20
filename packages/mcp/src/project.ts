@@ -244,9 +244,10 @@ function readOpenPhase(root: string, plan: string, phase: Phase): OpenPhase | nu
   // Priority by header, else the third column as before F80; «Stato» and «Reparto» only by header.
   const at = (name: keyof typeof COLUMNS) => backlog.header.findIndex((h) => COLUMNS[name].test(h));
   const [priorityAt, stateAt, departmentAt, dependsOnAt] = [at("priority") === -1 ? 2 : at("priority"), at("state"), at("department"), at("dependsOn")];
-  const tasks = backlog.rows.map(({ line, cells }): Task => {
-    const id = cells[0] ?? "";
-    const entry = id === "" ? null : doneEntry(done, id);
+  // F141-05: a row without an id is not a task (check reports it); before, it was among the ready ones (AISA-08, P3).
+  const tasks = backlog.rows.filter(({ cells }) => cells[0]).map(({ line, cells }): Task => {
+    const id = cells[0]!;
+    const entry = doneEntry(done, id);
     const inDone = entry !== null;
     const written = stateAt === -1 ? null : (cells[stateAt] ?? "").trim();
     const known = written === null ? null : taskState(written);

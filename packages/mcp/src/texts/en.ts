@@ -396,6 +396,7 @@ export const en: Texts = {
     stateDone: (id: string, state: string, inDone: boolean) =>
       inDone ? `task ${id} is in «Done», but its state is «${state}».` : `task ${id} has the state «${state}», but it is not in «Done».`,
     duplicate: (id: string, first: number) => `id ${id} already appears on line ${first}.`,
+    duplicateIn: (id: string, first: string) => `id ${id} is already used in ${first}.`,
     noChecks: (phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but it has no «Checks» section with the commands run and their outcome.`,
     checksNoOutcome: (phase: string, line: number) => `phase ${phase} is completed (plan/README.md:${line}), but «Checks» has no command between backticks with its outcome (e.g. \`npm run verify\`: 120/120).`,
     emptyRetrospective: (phase: string, line: number) =>
@@ -691,6 +692,16 @@ export const en: Texts = {
 
   github: {
     noToken: "The project reads its state from GitHub, but there is no GitHub token: state read from plan/. To add it: aigentrica-mcp token set github --expires <YYYY-MM-DD>",
+    problems: {
+      milestoneNoId: (title: string) => `milestone «${title}» has no phase id at the start of the title (F1 — …): left out of the state.`,
+      duplicatePhase: (id: string) => `phase ${id} already has another milestone: this one is left out of the state.`,
+      taskNoId: (title: string) => `issue «${title}» has no task id at the start of the title (F1-01 — …): left out of the state.`,
+      otherPhase: (id: string, phase: string) => `task ${id} is in the milestone of phase ${phase}, but its id is of another phase.`,
+      priority: (id: string, values: string) => `task ${id} needs exactly one prio: label from P0 to P3${values ? ` (it has: ${values})` : ""}.`,
+      stateOnClosed: (id: string, values: string) => `task ${id} is closed, but it still has the label stato:${values}: remove it, the closed issue gives the state.`,
+      manyStates: (id: string, values: string) => `task ${id} has more than one stato: label (${values}).`,
+      noEvidence: (id: string) => `task ${id} is closed as done, but the issue description does not end with the evidence link (a commit or a file of audit/<id>/evidence/).`,
+    },
     unavailable: {
       public: (repo: string) => `${repo} is public: the state is read only from a private repository. State read from plan/.`,
       budget: (max: number) => `Reading the state from GitHub needs more than ${max} calls: state read from plan/.`,

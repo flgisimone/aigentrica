@@ -401,6 +401,7 @@ export const it = {
     stateDone: (id: string, state: string, inDone: boolean) =>
       inDone ? `l'attività ${id} è in «Fatto», ma il suo stato è «${state}».` : `l'attività ${id} ha lo stato «${state}», ma non è in «Fatto».`,
     duplicate: (id: string, first: number) => `l'id ${id} compare già alla riga ${first}.`,
+    duplicateIn: (id: string, first: string) => `l'id ${id} è già usato in ${first}.`,
     noChecks: (phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma non ha la sezione «Verifiche» con i comandi eseguiti e il loro esito.`,
     checksNoOutcome: (phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma «Verifiche» non riporta un comando fra backtick con il suo esito (es. \`npm run verify\`: 120/120).`,
     emptyRetrospective: (phase: string, line: number) =>
@@ -696,6 +697,16 @@ export const it = {
 
   github: {
     noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Per aggiungerlo: aigentrica-mcp token set github --expires <AAAA-MM-GG>",
+    problems: {
+      milestoneNoId: (title: string) => `la milestone «${title}» non ha l'id della fase all'inizio del titolo (F1 — …): lasciata fuori dallo stato.`,
+      duplicatePhase: (id: string) => `la fase ${id} ha già un'altra milestone: questa è lasciata fuori dallo stato.`,
+      taskNoId: (title: string) => `la issue «${title}» non ha l'id dell'attività all'inizio del titolo (F1-01 — …): lasciata fuori dallo stato.`,
+      otherPhase: (id: string, phase: string) => `l'attività ${id} è nella milestone della fase ${phase}, ma il suo id è di un'altra fase.`,
+      priority: (id: string, values: string) => `l'attività ${id} deve avere una sola etichetta prio: da P0 a P3${values ? ` (ha: ${values})` : ""}.`,
+      stateOnClosed: (id: string, values: string) => `l'attività ${id} è chiusa, ma ha ancora l'etichetta stato:${values}: toglila, lo stato lo dà la issue chiusa.`,
+      manyStates: (id: string, values: string) => `l'attività ${id} ha più di un'etichetta stato: (${values}).`,
+      noEvidence: (id: string) => `l'attività ${id} è chiusa come fatta, ma la descrizione della issue non finisce con il link all'evidenza (un commit o un file di audit/<id>/evidenze/).`,
+    },
     unavailable: {
       public: (repo: string) => `${repo} è pubblico: lo stato si legge solo da un repository privato. Stato letto da plan/.`,
       budget: (max: number) => `Leggere lo stato da GitHub richiede più di ${max} chiamate: stato letto da plan/.`,

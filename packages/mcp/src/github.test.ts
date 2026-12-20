@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Keychain } from "./credentials.ts";
-import { MAX_CALLS, readGitHubState, resolveState, Unavailable } from "./github.ts";
+import { configured, localState, MAX_CALLS, readGitHubState, resolveState, Unavailable } from "./github.ts";
 import { projectKey } from "./history.ts";
 import { updateRegistry } from "./projects.ts";
 
@@ -182,4 +182,55 @@ test("F141-04: a full page of issues reads the next one; a phase «on hold» in 
   assert.equal(state.phases[0]!.detail!.tasks.length, 101);
   assert.equal(state.phases[0]!.status, "in attesa");
   assert.ok(!urls.some((u) => u.includes("page=3")), "a short page ends the list");
+});
+
+test("F141-05: the rules GitHub does not enforce (#143) and the format of titles and labels are the state's problems", async () => {
+  const milestone = (number: number, title: string, state = "open") => ({ number, title, state, html_url: `https://github.com/owner/state/milestone/${number}` });
+  const routes = {
+    ...ROUTES,
+    "owner/state/milestones?state=all&per_page=100&page=1": [milestone(1, "F1 — Uno"), milestone(2, "Senza id"), milestone(3, "F1 — Doppia"), milestone(4, "F2 — Due", "closed")],
+    "owner/state/issues?state=all&milestone=*&per_page=100&page=1": [
+      issue(1, "F1-01 — Good", 1, { labels: labels("prio:P1", "rep:AISA-04", "stato:in corso") }),
+      issue(2, "F1-02 — Two priorities", 1, { labels: labels("prio:P1", "prio:P2") }),
+      issue(3, "F1-03 — Bad values", 1, { labels: labels("prio:alta", "rep:AISA-99", "rep:XYZ", "stato:boh") }),
+      issue(4, "F1-04 — Closed with a state", 1, { state: "closed", state_reason: "completed", labels: labels("prio:P2", "stato:in corso"), body: "Evidence: https://github.com/owner/code/commit/32d94f0" }),
+      issue(5, "F1-05 — Done without evidence", 1, { state: "closed", state_reason: "completed", labels: labels("prio:P2") }),
+      issue(6, "Without an id", 1, { labels: labels("prio:P2") }),
+      issue(7, "F2-01 — In the wrong milestone", 1, { labels: labels("prio:P2") }),
+      issue(8, "F1-06 — Two states", 1, { labels: labels("prio:P3", "stato:in corso", "stato:bloc\u202ecata\u0007") }),
+      issue(9, "F2-02 — Done without evidence in a closed phase", 4, { state: "closed", state_reason: "completed", labels: labels("prio:P2") }),
+      issue(10, "F9-01 — In a milestone without id", 2, { labels: labels("prio:P2") }),
+    ],
+  };
+  const state = await readGitHubState(project("rules"), REPOS, SECRET, fakeGitHub(routes).get);
+  assert.deepEqual(state.phases.map((p) => [p.id, p.detail!.tasks.map((t) => t.id)]), [["F1", ["F1-01", "F1-02", "F1-03", "F1-04", "F1-05", "F2-01", "F1-06"]], ["F2", ["F2-02"]]]);
+  const issueAt = (n: number) => `https://github.com/owner/state/issues/${n}`;
+  assert.deepEqual(state.problems!.map((p) => [p.file, p.kind, p.message]), [
+    ["https://github.com/owner/state/milestone/2", "error", "la milestone «Senza id» non ha l'id della fase all'inizio del titolo (F1 — …): lasciata fuori dallo stato."],
+    ["https://github.com/owner/state/milestone/3", "error", "la fase F1 ha già un'altra milestone: questa è lasciata fuori dallo stato."],
+    [issueAt(6), "error", "la issue «Without an id» non ha l'id dell'attività all'inizio del titolo (F1-01 — …): lasciata fuori dallo stato."],
+    [issueAt(7), "error", "l'attività F2-01 è nella milestone della fase F1, ma il suo id è di un'altra fase."],
+    [issueAt(2), "error", "l'attività F1-02 deve avere una sola etichetta prio: da P0 a P3 (ha: P1, P2)."],
+    [issueAt(3), "error", "l'attività F1-03 deve avere una sola etichetta prio: da P0 a P3 (ha: alta)."],
+    [issueAt(3), "error", "attività F1-03: «AISA-99» non è una sigla di reparto né un id di agente del catalogo (AISA, AISA-02)."],
+    [issueAt(3), "error", "attività F1-03: «XYZ» non è una sigla di reparto né un id di agente del catalogo (AISA, AISA-02)."],
+    [issueAt(3), "error", "attività F1-03: «boh» non è uno stato (da fare, in corso, bloccata, in revisione, fatta, annullata)."],
+    [issueAt(4), "error", "l'attività F1-04 è chiusa, ma ha ancora l'etichetta stato:in corso: toglila, lo stato lo dà la issue chiusa."],
+    [issueAt(5), "contradiction", "l'attività F1-05 è chiusa come fatta, ma la descrizione della issue non finisce con il link all'evidenza (un commit o un file di audit/<id>/evidenze/)."],
+    [issueAt(8), "error", "l'attività F1-06 ha più di un'etichetta stato: (in corso, bloccata)."],
+  ]);
+});
+
+test("F141-05: configured and localState read the registry only, for the Stop hook without network", async () => {
+  const home = join(temp, "home-local");
+  const root = project("local");
+  assert.equal(configured(root, home), undefined);
+  assert.equal(localState(root, home).github, false);
+  updateRegistry(() => [{ id: projectKey(root), name: "local", root, addedAt: "2026-12-20T10:00:00Z", github: REPOS }], home);
+  assert.deepEqual(configured(root, home), REPOS);
+  const local = localState(root, home);
+  assert.deepEqual([local.source, local.github, local.notice], ["plan", true, null]);
+  // resolveState without a token: plan/ with the reason, and the project still counts as configured.
+  const fallback = await resolveState(root, { home, chain: undefined });
+  assert.deepEqual([fallback.source, fallback.github], ["plan", true]);
 });

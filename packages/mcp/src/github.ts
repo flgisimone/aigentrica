@@ -9,10 +9,11 @@
 // - Checks from the Actions runs, not the Checks API (F138-S9): the latest run, without actor or commit author.
 // - At most MAX_CALLS calls, PARALLEL at a time; past them, on GitHub's rate limit, a refusal or no network: plan/ with a
 //   notice (resolveState). Nothing is written to disk.
-// ponytail: no cache; the long-lived panel and server add one in memory when they read it (F141-05, F141-06).
+// ponytail: no cache; `check` reads on demand and the Stop hook reads no network (F141-05); the panel adds one in F141-06.
+import { agentIds } from "./catalog.ts";
 import { keychain, token, type Keychain } from "./credentials.ts";
 import { projectKey } from "./history.ts";
-import { ASSIGNEE, markBlocked, readState, taskState, type PlanPhase, type Run, type State, type Task, type TaskState } from "./project.ts";
+import { ASSIGNEE, markBlocked, readState, taskState, type Issue, type PlanPhase, type Run, type State, type Task, type TaskState } from "./project.ts";
 import { readRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
 
@@ -112,8 +113,7 @@ const allowed = (issue: Json) => ALLOWED.has(str(issue.author_association));
 const evidenceIn = (body: string) => EVIDENCE.test(body.match(LINK)?.at(-1) ?? "");
 
 /** A task from an issue (F139 mapping); `dependsOn` are the ids of its «blocked by» issues. */
-function toTask(issue: Json, dependsOn: string[]): Task {
-  const labels = list(issue.labels).map((label) => str(label.name));
+function toTask(issue: Json, dependsOn: string[], labels: string[]): Task {
   const values = (prefix: string) => labels.filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length).trim());
   const name = title(issue.title);
   const closed = issue.state === "closed";
@@ -137,6 +137,29 @@ function toTask(issue: Json, dependsOn: string[]): Task {
   };
 }
 
+/**
+ * The rules GitHub does not enforce (F139-C5, #143), on what an issue writes: exactly one `prio:` from P0 to P3, `rep:`
+ * an acronym or an agent of the catalogue, one known `stato:` and none on a closed issue, the evidence of a task done
+ * while its milestone is open (GOV-06, as `check` asks of plan/). A unique id is a rule of the model (checkState).
+ */
+function taskProblems(task: Task, labels: string[], closed: boolean, phaseOpen: boolean): Issue[] {
+  const problems: Issue[] = [];
+  const error = (message: string) => problems.push({ file: task.at.file, message, kind: "error" });
+  const values = (prefix: string) => labels.filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length).trim());
+  const priorities = values("prio:");
+  if (priorities.length !== 1 || !/^P[0-3]$/.test(priorities[0]!)) error(T.github.problems.priority(task.id, priorities.join(", ")));
+  for (const value of values("rep:")) {
+    const match = ASSIGNEE.exec(value);
+    if (!match || (match[2] && !agentIds().has(value))) error(T.check.taskAssignee(task.id, value));
+  }
+  const states = values("stato:");
+  if (closed && states.length > 0) error(T.github.problems.stateOnClosed(task.id, states.join(", ")));
+  else if (states.length > 1) error(T.github.problems.manyStates(task.id, states.join(", ")));
+  else if (task.unknownState !== undefined) error(T.check.taskState(task.id, task.unknownState));
+  if (phaseOpen && task.state === "done" && !task.evidence) problems.push({ file: task.at.file, message: T.github.problems.noEvidence(task.id), kind: "contradiction" });
+  return problems;
+}
+
 /** The state from GitHub; throws Unavailable when it cannot be read whole. `root` gives the phase documents in plan/. */
 export async function readGitHubState(root: string, repos: { state: string; code: string }, secret: string, get: typeof fetch = fetch): Promise<State> {
   const call = client(secret, get);
@@ -146,7 +169,23 @@ export async function readGitHubState(root: string, repos: { state: string; code
     pages(call, `${repos.state}/issues?state=all&milestone=*`),
     call(`${repos.code}/actions/runs?per_page=1`),
   ]);
-  const tasks = issues.filter((i) => !("pull_request" in i) && allowed(i) && obj(i.milestone).number !== undefined);
+  const problems: Issue[] = [];
+  // F141-05: a milestone or an issue without its id is reported and left out of the model, as a backlog row without id.
+  const phaseOf = new Map<unknown, { id: string; open: boolean }>();
+  for (const m of milestones) {
+    const id = PHASE_ID.exec(title(m.title))?.[1];
+    if (!id) problems.push({ file: link(m.html_url), message: T.github.problems.milestoneNoId(title(m.title)), kind: "error" });
+    else if ([...phaseOf.values()].some((p) => p.id === id)) problems.push({ file: link(m.html_url), message: T.github.problems.duplicatePhase(id), kind: "error" });
+    else phaseOf.set(m.number, { id, open: m.state !== "closed" });
+  }
+  const tasks = issues.filter((i) => {
+    if ("pull_request" in i || !allowed(i) || !phaseOf.has(obj(i.milestone).number)) return false;
+    const id = TASK_ID.exec(title(i.title))?.[1];
+    const phase = phaseOf.get(obj(i.milestone).number)!.id;
+    if (!id) problems.push({ file: link(i.html_url), message: T.github.problems.taskNoId(title(i.title)), kind: "error" });
+    else if (!id.startsWith(`${phase}-`)) problems.push({ file: link(i.html_url), message: T.github.problems.otherPhase(id, phase), kind: "error" });
+    return id !== undefined;
+  });
   // Dependencies only for open tasks: a closed one is neither ready nor blocked (F139 §7.4).
   const dependencies = await pool(tasks, async (issue) =>
     issue.state === "closed"
@@ -159,14 +198,19 @@ export async function readGitHubState(root: string, repos: { state: string; code
   const byMilestone = new Map<unknown, Task[]>();
   tasks.forEach((issue, i) => {
     const key = obj(issue.milestone).number;
-    byMilestone.set(key, [...(byMilestone.get(key) ?? []), toTask(issue, dependencies[i]!)]);
+    // AISA-09 (F141-05): label names reach the model and check's messages, so they are cleaned as titles are.
+    const labels = list(issue.labels).map((label) => title(label.name));
+    const task = toTask(issue, dependencies[i]!, labels);
+    problems.push(...taskProblems(task, labels, issue.state === "closed", phaseOf.get(key)!.open));
+    byMilestone.set(key, [...(byMilestone.get(key) ?? []), task]);
   });
 
   const documents = new Map(readState(root).phases.map((p) => [p.id, p]));
   const phases = milestones
+    .filter((m) => phaseOf.has(m.number))
     .map((m): PlanPhase => {
       const name = title(m.title);
-      const id = PHASE_ID.exec(name)?.[1] ?? "";
+      const id = phaseOf.get(m.number)!.id;
       const document = documents.get(id);
       const own = byMilestone.get(m.number) ?? [];
       // ponytail: computed states in English, which check and the panel read like the Italian ones; localise with F141-06.
@@ -188,7 +232,7 @@ export async function readGitHubState(root: string, repos: { state: string; code
   const run: Run | null = latest
     ? { name: title(latest.name), status: str(latest.status), conclusion: typeof latest.conclusion === "string" ? latest.conclusion : null, branch: title(latest.head_branch), createdAt: str(latest.created_at), url: link(latest.html_url) }
     : null;
-  return { source: "github", phases, notice: null, run };
+  return { source: "github", phases, notice: null, run, problems, github: true };
 }
 
 export interface Sources {
@@ -198,16 +242,27 @@ export interface Sources {
   get?: typeof fetch;
 }
 
+/** The repositories the registry gives the project (F138-S4), or undefined: no network, no keychain. */
+export function configured(root: string, home?: string): { state: string; code: string } | undefined {
+  const read = readRegistry(home);
+  return "projects" in read ? read.projects.find((p) => p.id === projectKey(root))?.github : undefined;
+}
+
+/**
+ * The state from plan/ only, knowing whether GitHub is configured (F141-05): for the Stop hook, which runs at every
+ * answer and reads no network (the user's choice, 2026-12-20).
+ */
+export const localState = (root: string, home?: string): State => ({ ...readState(root), github: configured(root, home) !== undefined });
+
 /**
  * The project's state from its source (F141-04): GitHub when the registry gives the project repositories and the keychain
  * a token, else plan/. A configured GitHub that cannot be read gives plan/ with a notice saying why. `root` is the real
  * path of the project folder, as for the registry's id.
  */
 export async function resolveState(root: string, sources: Sources = {}): Promise<State> {
-  const read = readRegistry(sources.home);
-  const repos = "projects" in read ? read.projects.find((p) => p.id === projectKey(root))?.github : undefined;
+  const repos = configured(root, sources.home);
   if (!repos) return readState(root);
-  const fallback = (notice: string): State => ({ ...readState(root), notice });
+  const fallback = (notice: string): State => ({ ...readState(root), notice, github: true });
   const chain = "chain" in sources ? sources.chain : keychain();
   const secret = chain ? await token(chain) : undefined;
   if (!secret) return fallback(T.github.noToken);

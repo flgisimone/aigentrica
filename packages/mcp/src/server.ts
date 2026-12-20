@@ -20,6 +20,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
+import { resolveState } from "./github.ts";
 import { EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
 import { AGENTS_DIR, loadCatalog, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
@@ -31,7 +32,7 @@ import { canUseHistory, newSessionId, openHistory, projectKey, realRoot, type Hi
 import { openBrowser, sessionPanel, type Panel } from "./panel.ts";
 import { ensurePanel, otherPanel } from "./panel-process.ts";
 import { startSession } from "./sessions.ts";
-import { readAllPhases, readCodeLink } from "./project.ts";
+import { readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
@@ -66,7 +67,7 @@ if (process.argv[2] === "init") {
 // `check` (F42) checks the format of plan/ and audit/ and exits: 1 if it finds problems, for CI (check.ts).
 if (process.argv[2] === "check") {
   const { runCheck } = await import("./check.ts");
-  process.exit(runCheck(process.argv.slice(3)));
+  process.exit(await runCheck(process.argv.slice(3)));
 }
 // `eval` (F60) runs a step of an agent's evaluation on a test case and exits (eval.ts).
 if (process.argv[2] === "eval") {
@@ -510,15 +511,18 @@ server.registerTool(
 // F42: the format of plan/ and audit/ of the project folder, without models; it only reads.
 server.registerTool(
   "check",
-  { title: T.server.check.title, description: T.server.check.description, annotations: READ_ONLY },
-  () => {
+  // F141-05: it reads GitHub when the project is configured, so the world is open.
+  { title: T.server.check.title, description: T.server.check.description, annotations: { ...READ_ONLY, openWorldHint: true } },
+  async () => {
     let root: string;
     try {
       root = realpathSync(process.cwd());
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: T.server.check.unreadable(reason(error)) }] };
     }
-    return remind({ content: [{ type: "text", text: checkText(checkProject(root), readAllPhases(root)) }] });
+    // F141-05: the state from its source, as the check command.
+    const state = await resolveState(root);
+    return remind({ content: [{ type: "text", text: checkText(checkProject(root, state), state) }] });
   },
 );
 

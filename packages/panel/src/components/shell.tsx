@@ -3,7 +3,7 @@
 // are, search (palette), language, theme, System (F118), «Share the token totals» and attention, the same on the phone,
 // where the sidebar opens in a Sheet and, from 360 px, the Project views are also in a bar at the bottom (F118-05).
 // A banner when the session is closed (F66-UX-05).
-import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, TriangleAlertIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
+import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, FileTextIcon, PlayIcon, RefreshCwIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, TriangleAlertIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark, Inline, Wordmark } from "@/components/common";
 import { PaletteButton } from "@/components/palette-button";
@@ -13,6 +13,7 @@ import { AttentionButton } from "@/components/sheets";
 import { UpgradeButton } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -29,7 +30,7 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { currentLang, t, time } from "@/lib/i18n";
+import { currentLang, date, t, time } from "@/lib/i18n";
 import { countByPriority, type PanelState } from "@/lib/model";
 import { resolvedTheme, setPrefs, usePrefs } from "@/lib/prefs";
 import type { GitState } from "../../../mcp/src/project.ts";
@@ -427,6 +428,67 @@ export function TopBar() {
         <AttentionButton compact />
       </div>
     </header>
+  );
+}
+
+const OUTCOMES = ["success", "failure", "cancelled"] as const;
+
+/**
+ * F141-06: where the state of the Project views comes from (plan/ files or the GitHub state repository), the reason when a
+ * configured GitHub was not read, and the latest Actions run, which opens on GitHub. «Refresh from GitHub» reads it again.
+ */
+export function StateSource() {
+  const { state, refresh } = usePanelContext();
+  const [busy, setBusy] = useState(false);
+  const source = state?.source;
+  if (!source) return null;
+  const { run } = source;
+  const outcome = !run ? "" : run.status !== "completed" ? t.stateSource.outcome.running : t.stateSource.outcome[OUTCOMES.find((o) => o === run.conclusion) ?? "other"];
+  const runText = run ? t.stateSource.run(run.name, outcome, run.branch, `${date(run.createdAt)} ${time(run.createdAt)}`) : "";
+  const github = source.kind === "github" && source.repo;
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline">
+          {github ? <CloudIcon aria-hidden /> : <FileTextIcon aria-hidden />}
+          {github ? t.stateSource.github(source.repo!) : t.stateSource.plan}
+        </Badge>
+        {github && <span className="text-body-sm text-muted-foreground">{t.stateSource.readAt(time(new Date(source.readAt)))}</span>}
+        {run &&
+          (run.url ? (
+            <a href={run.url} target="_blank" rel="noreferrer" className={badgeVariants({ variant: "outline" })}>
+              <PlayIcon aria-hidden />
+              {runText}
+            </a>
+          ) : (
+            <Badge variant="outline">
+              <PlayIcon aria-hidden />
+              {runText}
+            </Badge>
+          ))}
+        {source.repo && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void refresh(true).finally(() => setBusy(false));
+            }}
+          >
+            <RefreshCwIcon aria-hidden className={busy ? "motion-safe:animate-spin" : undefined} />
+            {t.stateSource.refresh}
+          </Button>
+        )}
+      </div>
+      {source.notice && (
+        <Alert className="border-warn/50 motion-safe:animate-in motion-safe:fade-in-0">
+          <TriangleAlertIcon aria-hidden className="text-warn" />
+          <AlertTitle>{t.stateSource.fallback}</AlertTitle>
+          <AlertDescription>{source.notice}</AlertDescription>
+        </Alert>
+      )}
+    </div>
   );
 }
 

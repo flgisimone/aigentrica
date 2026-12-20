@@ -9,6 +9,7 @@ import type { Keychain } from "./credentials.ts";
 import { configured, localState, MAX_CALLS, readGitHubState, resolveState, Unavailable } from "./github.ts";
 import { projectKey } from "./history.ts";
 import { updateRegistry } from "./projects.ts";
+import { T } from "./texts/index.ts";
 
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-github-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -98,7 +99,7 @@ test("F141-04: phases from milestones, tasks from issues, dependencies from «bl
   const state = await readGitHubState(root, REPOS, SECRET, get);
   assert.equal(state.source, "github");
   assert.equal(state.notice, null);
-  assert.deepEqual(state.phases.map((p) => [p.id, p.status, p.file]), [["F1", "in progress", "01-uno.md"], ["F2", "completed", "02-due.md"]]);
+  assert.deepEqual(state.phases.map((p) => [p.id, p.status, p.file]), [["F1", T.github.phaseStatus.inProgress, "01-uno.md"], ["F2", T.github.phaseStatus.completed, "02-due.md"]]);
   const [f1, f2] = state.phases.map((p) => p.detail!);
   assert.equal(f1!.goal, "the goal of F1.");
   assert.deepEqual(f1!.criteria, ["first criterion"]);

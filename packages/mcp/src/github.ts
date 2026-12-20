@@ -9,7 +9,8 @@
 // - Checks from the Actions runs, not the Checks API (F138-S9): the latest run, without actor or commit author.
 // - At most MAX_CALLS calls, PARALLEL at a time; past them, on GitHub's rate limit, a refusal or no network: plan/ with a
 //   notice (resolveState). Nothing is written to disk.
-// ponytail: no cache; `check` reads on demand and the Stop hook reads no network (F141-05); the panel adds one in F141-06.
+// No cache here: `check` reads on demand, the Stop hook reads no network (F141-05), the panel keeps its own (F141-06,
+// panel-api.ts `cachedState`).
 import { agentIds } from "./catalog.ts";
 import { keychain, token, type Keychain } from "./credentials.ts";
 import { projectKey } from "./history.ts";
@@ -213,8 +214,9 @@ export async function readGitHubState(root: string, repos: { state: string; code
       const id = phaseOf.get(m.number)!.id;
       const document = documents.get(id);
       const own = byMilestone.get(m.number) ?? [];
-      // ponytail: computed states in English, which check and the panel read like the Italian ones; localise with F141-06.
-      const status = document && HELD.test(document.status.trim()) ? document.status : m.state === "closed" ? "completed" : own.some((t) => t.state !== "todo") ? "in progress" : "to do";
+      // F141-06: in the server's language, as plan/ writes it; check and the panel read both languages.
+      const words = T.github.phaseStatus;
+      const status = document && HELD.test(document.status.trim()) ? document.status : m.state === "closed" ? words.completed : own.some((t) => t.state !== "todo") ? words.inProgress : words.todo;
       const summary = name.replace(ID_PREFIX, "");
       return {
         id,

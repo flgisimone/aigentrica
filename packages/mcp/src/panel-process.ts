@@ -241,7 +241,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     if (!sameSecret(given, token)) return refuse(req, res, given === undefined ? T.panel.openFromTool : T.panel.staleSession);
     const json = (value: unknown, status = 200) => send(res, status, JSON.stringify(value), "application/json; charset=utf-8");
     if (req.method === "GET") {
-      if (url.pathname === "/api/state") return json(await panelState(ctx, url.searchParams.get("project")));
+      if (url.pathname === "/api/state") return json(await panelState(ctx, url.searchParams.get("project"), url.searchParams.get("refresh") === "1"));
       if (url.pathname === "/api/workspace") return json(workspace(home));
       // F77-01: the catalogue for the directory, fixed while the panel runs.
       if (url.pathname === "/api/catalog") return json(ctx.catalog);

@@ -277,6 +277,16 @@ export const en = {
   alsoInProgress: "Also in progress",
   noOpenPhase: "No phase in progress: all phases are completed, on hold or to open.",
   // F128: resume the phase in a new Claude Code session; the messages are read by Claude Code.
+  /** F141-06: where the state of the Project views comes from. */
+  stateSource: {
+    plan: "Source: plan/ files",
+    github: (repo: string) => `Source: GitHub · ${repo}`,
+    readAt: (at: string) => `read at ${at}`,
+    refresh: "Refresh from GitHub",
+    fallback: "GitHub not read: state from plan/",
+    run: (name: string, outcome: string, branch: string, at: string) => `Actions: ${name} ${outcome} on ${branch}, ${at}`,
+    outcome: { success: "succeeded", failure: "failed", cancelled: "cancelled", running: "running", other: "no outcome" },
+  },
   resumeLink: {
     button: "Resume in Claude Code",
     title: "Resume the phase in Claude Code",

@@ -691,6 +691,8 @@ export const en: Texts = {
   },
 
   github: {
+    /** F141-06: the status of a phase computed from its milestone, in the words of plan/. */
+    phaseStatus: { completed: "completed", inProgress: "in progress", todo: "to do" },
     noToken: "The project reads its state from GitHub, but there is no GitHub token: state read from plan/. To add it: aigentrica-mcp token set github --expires <YYYY-MM-DD>",
     problems: {
       milestoneNoId: (title: string) => `milestone «${title}» has no phase id at the start of the title (F1 — …): left out of the state.`,

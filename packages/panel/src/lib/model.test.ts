@@ -69,6 +69,7 @@ const state = (extra: Partial<PanelState> = {}): PanelState => ({
   version: "1.9.0",
   history: { on: true, path: "~/.aigentrica/history/", days: 90, sessions: 50 },
   planAt: 0,
+  source: null,
   designAt: 0,
   ...extra,
 });
@@ -466,6 +467,7 @@ test("projectState (F140-06): the chosen project's live sessions together, its q
       subagents: [],
       project: base.project,
       planAt: 1,
+      source: null,
       designAt: 2,
       noAgent: false,
     },

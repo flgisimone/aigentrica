@@ -470,26 +470,19 @@ export function readCodeLink(root: string): { path: string } | { error: string }
   }
 }
 
-/** Reads plan/ and audit/ of `root` (the project folder, already resolved with realpath). */
-export function readPlan(root: string, taskId?: string): Omit<Project, "git" | "code" | "codeNotice"> {
-  let notice: string | null = null;
-  const plan = join(root, "plan");
-  const phases = readPhases(root, plan, (text) => (notice = text));
-  const open = pickOpenPhase(phases, taskId);
-  const openPhase = open ? readOpenPhase(root, plan, open) : null;
-  if (openPhase) {
-    // The other phase files are read only when a dependency is outside the open phase (F96-05).
-    const own = new Set(openPhase.tasks.map((task) => task.id));
-    const outside = openPhase.tasks.some((task) => task.dependsOn?.some((id) => !own.has(id)));
-    const all = outside ? phases.flatMap((phase) => (phase === open ? openPhase.tasks : (readOpenPhase(root, plan, phase)?.tasks ?? []))) : openPhase.tasks;
-    markBlocked(openPhase.tasks, all);
-  }
+/**
+ * The project's plan for the panel: phases and open phase from the state model (F141-06: `state` from the panel's
+ * cache, plan/ by default), findings from the phase files and audit/, which the model does not carry. `notice` is the
+ * plan's (missing or empty) only when the state comes from plan/ alone: the reason for a GitHub fallback is the source's.
+ */
+export function readPlan(root: string, taskId?: string, state: State = readState(root)): Omit<Project, "git" | "code" | "codeNotice"> {
+  const phases = state.phases.map(({ detail: _detail, ...phase }): Phase => phase);
   return {
     name: basename(root),
     phases,
-    openPhase,
-    findings: [...readPhaseFindings(root, plan, phases), ...readAuditFindings(root)],
-    notice,
+    openPhase: pickOpenPhase(state.phases, taskId)?.detail ?? null,
+    findings: [...readPhaseFindings(root, join(root, "plan"), phases), ...readAuditFindings(root)],
+    notice: state.github ? null : state.notice,
   };
 }
 
@@ -561,11 +554,11 @@ export function readState(root: string): State {
 /** The whole plan for the panel's Projects views (F80-02); nothing comes from the request. */
 export const readAllPhases = (root: string): PlanPhase[] => readState(root).phases;
 
-/** `readAllPhases` with the GitHub address of the «#12» issues, for the panel. */
-export async function readFullPlan(root: string): Promise<PlanPhase[]> {
+/** The state's phases with the GitHub address of the «#12» issues, for the panel (`state`: plan/ by default). */
+export async function readFullPlan(root: string, state: State = readState(root)): Promise<PlanPhase[]> {
   const link = readCodeLink(root);
   let repo: string | null | undefined;
-  const result = readAllPhases(root);
+  const result = state.phases;
   for (const { detail } of result) {
     if (detail?.issue && !detail.issue.url) {
       // One git call for the whole plan, and only if a phase has a «#12» issue.
@@ -576,10 +569,10 @@ export async function readFullPlan(root: string): Promise<PlanPhase[]> {
   return result;
 }
 
-export async function readProject(root: string, taskId?: string): Promise<Project> {
+export async function readProject(root: string, taskId?: string, state?: State): Promise<Project> {
   const link = readCodeLink(root);
   const code = link && "path" in link ? { path: link.path, git: await readGit(link.path) } : null;
-  const plan = readPlan(root, taskId);
+  const plan = readPlan(root, taskId, state);
   // «#12» is an issue of the code repository: the linked one (F65) or this folder's.
   const issue = plan.openPhase?.issue;
   if (issue && !issue.url) {

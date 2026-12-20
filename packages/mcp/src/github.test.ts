@@ -151,7 +151,7 @@ test("F141-04: rate limit, refusal, network error and the call budget are Unavai
 test("F141-04: resolveState reads plan/ unless the registry and the keychain give GitHub, and says why when it falls back", async () => {
   const root = project("resolve");
   const home = join(temp, "home");
-  const chain = (secret?: string): Keychain => ({ save: async () => true, remove: async () => true, read: async (account) => (account === "github" ? secret : undefined) });
+  const chain = (secret?: string): Keychain => ({ save: async () => true, remove: async () => true, read: async (account) => (account === "github" ? secret : undefined), has: async (account) => account === "github" && secret !== undefined, asks: true });
   const { get } = fakeGitHub(ROUTES);
   const unregistered = await resolveState(root, { home, chain: chain(SECRET), get });
   assert.deepEqual([unregistered.source, unregistered.notice], ["plan", null]);

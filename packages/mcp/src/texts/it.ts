@@ -687,13 +687,17 @@ export const it = {
 
   token: {
     usage:
-      "Uso: aigentrica-mcp token status | token set github --expires <AAAA-MM-GG> | token remove github\nIl token è un token GitHub a grana fine (github_pat_…), in sola lettura: Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice. --expires è la scadenza scelta su GitHub.",
+      "Uso: aigentrica-mcp token status | token set github|github.write --expires <AAAA-MM-GG> | token remove github|github.write\ngithub è un token GitHub a grana fine (github_pat_…), in sola lettura: Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice.\ngithub.write è un secondo token a grana fine, solo per le scritture che approvi nel pannello: solo il repository dello stato, Issues in lettura e scrittura (Metadata in lettura viene con esso), nient'altro. --expires è la scadenza scelta su GitHub.",
     badExpiry: (days: number) => `--expires vuole la scadenza del token come AAAA-MM-GG, da domani a ${days} giorni (i token di GitHub durano al massimo un anno). Non è stato salvato nulla.`,
     expires: (date: string, days: number) => (days < 0 ? `, scaduto il ${date}` : days === 0 ? `, scade oggi (${date})` : `, scade il ${date} (fra ${days} ${days === 1 ? "giorno" : "giorni"})`),
-    renew: "  Crea un nuovo token a grana fine con gli stessi permessi di lettura e salvalo di nuovo con: aigentrica-mcp token set github --expires <AAAA-MM-GG>",
+    renew: (tool: string) => `  Crea un nuovo token a grana fine con gli stessi permessi e salvalo di nuovo con: aigentrica-mcp token set ${tool} --expires <AAAA-MM-GG>`,
     prompt: "Token di GitHub (non si vede mentre scrivi): ",
+    promptWrite: "Token di scrittura di GitHub (non si vede mentre scrivi): ",
     invalid: "Non è un token GitHub a grana fine (comincia con github_pat_; i token classici e quello di gh sono rifiutati perché aprono tutti i repository). Non è stato salvato nulla.",
     saved: "Token di GitHub salvato nel portachiavi del sistema. Lo legge solo il lettore GitHub di AIgentrica, al momento della chiamata: il modello, la cronologia e il pannello non lo vedono mai.",
+    savedWrite:
+      "Token di scrittura di GitHub salvato nel portachiavi del sistema, senza app autorizzate a leggerlo. Lo legge solo il pannello, dopo che approvi una scrittura nella sua pagina: allora macOS ti chiede la password del portachiavi. Inseriscila e scegli Consenti, mai Sempre (permetterebbe a qualunque programma di leggerlo senza chiedere). Una richiesta del portachiavi che non segue un tuo clic nel pannello: Rifiuta.",
+    noSecondGesture: "Su questo sistema il portachiavi non chiede nulla prima di ogni lettura: qualunque programma che avvii può leggere il token di scrittura. Tieni breve la sua scadenza e toglilo quando non serve (token remove github.write).",
     failed: "Il salvataggio nel portachiavi del sistema non è riuscito. Non è stato salvato nulla.",
     noKeychain: "Qui non c'è un portachiavi del sistema utilizzabile (Windows, o Linux senza secret-tool): AIgentrica legge lo stato del progetto da plan/.",
     notStored: "Nessun token di GitHub nel portachiavi del sistema.",
@@ -702,8 +706,10 @@ export const it = {
     present: "presente (portachiavi del sistema)",
     absent: "assente",
     verifying: (state: string, code: string) => `Permessi su ${state} (stato) e ${code} (codice):`,
+    verifyingWrite: (state: string) => `Permessi su ${state} (stato; la scrittura la verifica la prima scrittura che approvi):`,
     permission: (name: string, ok: boolean) => `  ${name}: ${ok ? "sì" : "NO"}`,
     missing: "Al token manca un permesso: resta salvato, e finché non lo ha lo stato si legge da plan/. Modifica il token su GitHub (https://github.com/settings/personal-access-tokens) e ripeti token set.",
+    missingWrite: "Al token di scrittura manca un permesso sul repository dello stato: il pannello non può scrivere con esso. Modifica il token su GitHub (https://github.com/settings/personal-access-tokens): Issues in lettura e scrittura, poi ripeti token set github.write.",
     noRepos: "Nessun progetto ha ancora repository GitHub, quindi i permessi non sono stati verificati: aigentrica-mcp projects github <nome o id> --state <owner/repo> --code <owner/repo>",
   },
 
@@ -779,6 +785,10 @@ export const it = {
       expiring: (date: string, days: number) => `GitHub: il token scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
       fixToken: (command: string) => `${command} stampa i passi con il link per creare il token; poi aigentrica-mcp token set github --expires <AAAA-MM-GG> nel terminale, non nella chat`,
       tokenOk: (date: string | undefined) => `GitHub: token presente${date ? `, scade il ${date}` : ""}.`,
+      writeOk: (date: string | undefined) => `GitHub: token di scrittura presente${date ? `, scade il ${date}` : ""}.`,
+      writeExpired: (date: string) => `GitHub: il token di scrittura è scaduto il ${date}: il pannello non può scrivere.`,
+      writeExpiring: (date: string, days: number) => `GitHub: il token di scrittura scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
+      fixWrite: "crea un nuovo token a grana fine (solo il repository dello stato, Issues in lettura e scrittura), poi aigentrica-mcp token set github.write --expires <AAAA-MM-GG> nel terminale, non nella chat",
       unreachable: "GitHub non è raggiungibile o ha raggiunto il limite di chiamate: controlli di GitHub saltati.",
       permission: { metadata: "Metadata", issues: "Issues", pulls: "Pull requests", actions: "Actions" },
       permissionsMissing: (names: string) => `GitHub: al token mancano permessi di lettura: ${names}.`,

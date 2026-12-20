@@ -214,6 +214,16 @@ export async function githubChecks(root: string, home: string, sources: Pick<Sou
   const days = date ? daysLeft(date) : undefined;
   if (days !== undefined && days < 0) return [{ level: "warn", text: g.expired(date!), fix: g.fixToken(again) }];
   out.push(days !== undefined && days <= EXPIRY_WARN_DAYS ? { level: "warn", text: g.expiring(date!, days), fix: g.fixToken(again) } : { level: "ok", text: g.tokenOk(date) });
+  // F142-03 W5, W6: the write token by presence and expiry only, never its secret, whose read opens macOS's dialog.
+  if (await chain.has("github.write")) {
+    const until = await expiryOf(chain, "github.write");
+    const left = until ? daysLeft(until) : undefined;
+    out.push(
+      left !== undefined && left <= EXPIRY_WARN_DAYS
+        ? { level: "warn", text: left < 0 ? g.writeExpired(until!) : g.writeExpiring(until!, left), fix: g.fixWrite }
+        : { level: "ok", text: g.writeOk(until) },
+    );
+  }
 
   const get = sources.get; // undefined: the readers' own default
   // A refusal is a permission to fix; no network or the rate limit leave the rest unchecked.

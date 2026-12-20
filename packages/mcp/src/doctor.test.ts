@@ -13,6 +13,7 @@ import type { PanelInfo } from "./panel-process.ts";
 import { readPlan } from "./project.ts";
 import { addProject, updateRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
+import { T } from "./texts/index.ts";
 
 // F140-09: the native call, as realRoot: on Windows the temporary folder can have an 8.3 name.
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-doctor-")));
@@ -221,7 +222,7 @@ test("F140-07: a running panel of a version this package cannot use is a warning
 // F143-03: doctor's GitHub checks, with a made-up keychain and a fake GitHub; no network.
 const SECRET = "github_pat_test" + "x".repeat(40);
 function chainOf(values: Partial<Record<Account, string>>): Keychain {
-  return { save: async () => true, read: async (account) => values[account], remove: async () => true };
+  return { save: async () => true, read: async (account) => values[account], remove: async () => true, has: async (account) => values[account] !== undefined, asks: true };
 }
 /** A fake api.github.com: `routes` maps a path (without query) to a JSON body or an HTTP status. */
 function fakeGitHub(routes: Record<string, unknown>, seen: string[] = []): typeof fetch {
@@ -266,6 +267,22 @@ test("F143-03: a healthy setup is all ok; the token never appears in the report"
   assert.deepEqual(checks.filter((c) => c.level !== "ok"), [], JSON.stringify(checks));
   assert.ok(checks.length >= 4);
   assert.ok(!doctorText(checks).includes(SECRET));
+});
+
+test("F142-03 W5, W6: the write token by presence and expiry, its secret never read; a warning near the expiry", async () => {
+  const { home, root, open } = registered();
+  const later = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+  const reads: string[] = [];
+  const chain = (until: string): Keychain => {
+    const values: Partial<Record<Account, string>> = { github: SECRET, "github.expires": later, "github.write": SECRET, "github.write.expires": until };
+    return { ...chainOf(values), read: async (account) => (reads.push(account), values[account]) };
+  };
+  const ok = await githubChecks(root, home, { chain: chain(later), get: fakeGitHub(healthy(open)) });
+  assert.ok(ok.some((c) => c.level === "ok" && c.text === T.doctor.github.writeOk(later)), JSON.stringify(ok));
+  const near = await githubChecks(root, home, { chain: chain(soon), get: fakeGitHub(healthy(open)) });
+  assert.ok(near.some((c) => c.level === "warn" && c.text === T.doctor.github.writeExpiring(soon, 3) && c.fix === T.doctor.github.fixWrite));
+  assert.ok(!reads.includes("github.write"), "never its secret: that read opens macOS's dialog");
 });
 
 test("F143-03: missing token, expired token: a warning whose fix prints the steps again, and no request", async () => {

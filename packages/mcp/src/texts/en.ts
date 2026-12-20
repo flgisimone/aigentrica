@@ -682,13 +682,17 @@ export const en: Texts = {
 
   token: {
     usage:
-      "Usage: aigentrica-mcp token status | token set github --expires <YYYY-MM-DD> | token remove github\nThe token is a fine-grained GitHub token (github_pat_…), read only: Metadata and Issues on the state repository, Pull requests and Actions on the code one. --expires is the expiry you chose on GitHub.",
+      "Usage: aigentrica-mcp token status | token set github|github.write --expires <YYYY-MM-DD> | token remove github|github.write\ngithub is a fine-grained GitHub token (github_pat_…), read only: Metadata and Issues on the state repository, Pull requests and Actions on the code one.\ngithub.write is a second fine-grained token, only for the writes you approve in the panel: the state repository only, Issues read and write (Metadata read comes with it), nothing else. --expires is the expiry you chose on GitHub.",
     badExpiry: (days: number) => `--expires wants the token's expiry as YYYY-MM-DD, from tomorrow to ${days} days ahead (GitHub tokens last at most a year). Nothing was saved.`,
     expires: (date: string, days: number) => (days < 0 ? `, expired on ${date}` : days === 0 ? `, expires today (${date})` : `, expires on ${date} (in ${days} ${days === 1 ? "day" : "days"})`),
-    renew: "  Create a new fine-grained token with the same read permissions and save it again with: aigentrica-mcp token set github --expires <YYYY-MM-DD>",
+    renew: (tool: string) => `  Create a new fine-grained token with the same permissions and save it again with: aigentrica-mcp token set ${tool} --expires <YYYY-MM-DD>`,
     prompt: "GitHub token (it is not shown while you type): ",
+    promptWrite: "GitHub write token (it is not shown while you type): ",
     invalid: "This is not a fine-grained GitHub token (it starts with github_pat_; classic tokens and gh's are refused because they open every repository). Nothing was saved.",
     saved: "GitHub token saved in the system keychain. Only AIgentrica's GitHub reader reads it, at the moment of the call: the model, the history and the panel never see it.",
+    savedWrite:
+      "GitHub write token saved in the system keychain, with no application allowed to read it. Only the panel reads it, after you approve a write in its page: macOS then asks for your keychain password. Enter it and choose Allow, never Always Allow (that would let any program read it without asking). A keychain request that does not follow your own click in the panel: Deny.",
+    noSecondGesture: "On this system the keychain does not ask before each read: any program you run can read the write token. Keep its expiry short and remove it when you do not need it (token remove github.write).",
     failed: "Saving in the system keychain failed. Nothing was saved.",
     noKeychain: "No system keychain usable here (Windows, or Linux without secret-tool): AIgentrica reads the project's state from plan/.",
     notStored: "No GitHub token in the system keychain.",
@@ -697,8 +701,10 @@ export const en: Texts = {
     present: "present (system keychain)",
     absent: "absent",
     verifying: (state: string, code: string) => `Permissions on ${state} (state) and ${code} (code):`,
+    verifyingWrite: (state: string) => `Permissions on ${state} (state; writing is checked by the first write you approve):`,
     permission: (name: string, ok: boolean) => `  ${name}: ${ok ? "yes" : "NO"}`,
     missing: "The token lacks a permission: it stays saved, and until it has it the state is read from plan/. Edit the token on GitHub (https://github.com/settings/personal-access-tokens) and run token set again.",
+    missingWrite: "The write token lacks a permission on the state repository: the panel cannot write with it. Edit the token on GitHub (https://github.com/settings/personal-access-tokens): Issues read and write, then run token set github.write again.",
     noRepos: "No project has GitHub repositories yet, so the permissions were not checked: aigentrica-mcp projects github <name or id> --state <owner/repo> --code <owner/repo>",
   },
 
@@ -774,6 +780,10 @@ export const en: Texts = {
       expiring: (date: string, days: number) => `GitHub: the token expires on ${date} (${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}).`,
       fixToken: (command: string) => `${command} prints the steps with the link to create the token; then aigentrica-mcp token set github --expires <YYYY-MM-DD> in the terminal, not in the chat`,
       tokenOk: (date: string | undefined) => `GitHub: token present${date ? `, expires on ${date}` : ""}.`,
+      writeOk: (date: string | undefined) => `GitHub: write token present${date ? `, expires on ${date}` : ""}.`,
+      writeExpired: (date: string) => `GitHub: the write token expired on ${date}: the panel cannot write.`,
+      writeExpiring: (date: string, days: number) => `GitHub: the write token expires on ${date} (${days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`}).`,
+      fixWrite: "create a new fine-grained token (state repository only, Issues read and write), then aigentrica-mcp token set github.write --expires <YYYY-MM-DD> in the terminal, not in the chat",
       unreachable: "GitHub cannot be reached or its rate limit was hit: GitHub checks skipped.",
       permission: { metadata: "Metadata", issues: "Issues", pulls: "Pull requests", actions: "Actions" },
       permissionsMissing: (names: string) => `GitHub: the token lacks read permissions: ${names}.`,

@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { projectKey } from "./history.ts";
 import { updateRegistry } from "./projects.ts";
+import { T } from "./texts/index.ts";
 import { daysLeft, expiryOf, keychain, runToken, token, verifyPermissions, type Exec } from "./credentials.ts";
 
 const SECRET = "github_pat_11A" + "x".repeat(180) + "Z9"; // longer than 128 characters
@@ -24,7 +25,7 @@ function fakeTool(options: { cut?: number; fail?: boolean } = {}) {
     if (options.fail) return { code: -1, stdout: "" };
     if (file === "/usr/bin/security") {
       if (args[0] === "-i") {
-        const [, account, hex] = /-a (\S+) -X ([0-9a-f]+)\n$/.exec(input)!;
+        const [, account, hex] = /-a (\S+) (?:-T "" )?-X ([0-9a-f]+)\n$/.exec(input)!;
         items.set(account!, Buffer.from(hex!, "hex").toString().slice(0, options.cut));
         return { code: 0, stdout: "" };
       }
@@ -110,14 +111,14 @@ test("token set, status and remove never print the token", async () => {
   assert.equal(tool.items.get("github"), SECRET, "saved as typed");
   assert.equal(tool.items.get("github.expires"), inDays(90));
   const status = await capture(["status"], deps);
-  assert.match(status.out, /^github: presente \(portachiavi del sistema\), scade il \d{4}-\d{2}-\d{2} \(fra 9[01] giorni\)\n$/);
+  assert.match(status.out, /^github: presente \(portachiavi del sistema\), scade il \d{4}-\d{2}-\d{2} \(fra 9[01] giorni\)\ngithub\.write: assente\n$/);
   const removed = await capture(["remove", "github"], deps);
   assert.equal(removed.code, 0);
   assert.match(removed.out, /github\.com\/settings\/personal-access-tokens/);
   assert.equal(tool.items.size, 0, "the expiry goes with the token");
   const again = await capture(["remove", "github"], deps);
   assert.equal(again.code, 1);
-  assert.equal((await capture(["status"], deps)).out, "github: assente\n");
+  assert.equal((await capture(["status"], deps)).out, "github: assente\ngithub.write: assente\n");
   for (const r of [set, status, removed, again]) assert.ok(!(r.out + r.err).includes(SECRET));
 });
 
@@ -253,4 +254,78 @@ test("AISA-08 (F141-03): token remove with only the expiry left removes it and s
   const r = await capture(["remove", "github"], { chain });
   assert.equal(r.code, 1);
   assert.equal(tool.items.has("github.expires"), false);
+});
+
+// ---- F142-03: the write token -------------------------------------------------------------------------------------------
+
+/** Whether a call reads the secret of `account` (find-generic-password -w, or secret-tool lookup). */
+const readsSecret = (c: { args: string[] }, account: string) =>
+  ((c.args[0] === "find-generic-password" && c.args.includes("-w")) || c.args[0] === "lookup") && c.args.includes(account);
+
+test("F142-03 W3, W4: on macOS github.write has no trusted application and is deleted and added, never updated with -U", async () => {
+  const tool = fakeTool();
+  const chain = keychain("darwin", tool.run)!;
+  assert.equal(chain.asks, true);
+  await chain.save("github", SECRET);
+  assert.match(tool.calls[0]!.input, /^add-generic-password -U -s aigentrica -a github -X /, "the read token unchanged");
+  tool.calls.length = 0;
+  assert.equal(await chain.save("github.write", SECRET), true);
+  assert.deepEqual(tool.calls[0]!.args, ["delete-generic-password", "-s", "aigentrica", "-a", "github.write"]);
+  assert.match(tool.calls[1]!.input, /^add-generic-password -s aigentrica -a github\.write -T "" -X [0-9a-f]+\n$/);
+  assert.ok(!tool.calls.some((c) => c.args.join(" ").includes(SECRET)));
+  assert.equal(await chain.has("github.write"), true);
+  assert.ok(!tool.calls.some((c) => readsSecret(c, "github.write")), "presence without -w: no dialog");
+});
+
+test("F142-03 W5, W7: token set, status and remove github.write never read its secret", async () => {
+  const tool = fakeTool();
+  const chain = keychain("darwin", tool.run);
+  const set = await capture(["set", "github.write", "--expires", inDays(30)], { chain, input: async () => SECRET });
+  assert.equal(set.code, 0);
+  assert.equal(tool.items.get("github.write"), SECRET);
+  assert.equal(tool.items.get("github.write.expires"), inDays(30));
+  assert.ok(set.out.includes(T.token.savedWrite));
+  assert.ok(!set.out.includes(T.token.noSecondGesture), "macOS asks: no Linux warning");
+  const status = await capture(["status"], { chain });
+  assert.ok(status.out.includes(`github: ${T.token.absent}\n`));
+  assert.ok(status.out.includes(`github.write: ${T.token.present}`) && status.out.includes(inDays(30)));
+  const removed = await capture(["remove", "github.write"], { chain });
+  assert.equal(removed.code, 0);
+  assert.equal(tool.items.size, 0);
+  assert.ok(!tool.calls.some((c) => readsSecret(c, "github.write")), "no dialog from any command");
+  assert.ok(![set, status, removed].some((r) => r.out.includes(SECRET) || r.err.includes(SECRET)));
+});
+
+test("F142-03 W6: the write token's expiry is required, within a year, and status warns before it", async () => {
+  const tool = fakeTool();
+  const chain = keychain("darwin", tool.run);
+  assert.equal((await capture(["set", "github.write"], { chain, input: async () => SECRET })).code, 2);
+  assert.equal((await capture(["set", "github.write", "--expires", inDays(400)], { chain, input: async () => SECRET })).code, 1);
+  assert.equal(tool.items.size, 0);
+  await capture(["set", "github.write", "--expires", inDays(3)], { chain, input: async () => SECRET });
+  assert.match((await capture(["status"], { chain })).out, /token set github\.write --expires/);
+});
+
+test("F142-03 W11: on Linux token set github.write says the keychain does not ask before each read", async () => {
+  const chain = keychain("linux", fakeTool().run)!;
+  assert.equal(chain.asks, false);
+  const r = await capture(["set", "github.write", "--expires", inDays(30)], { chain, input: async () => SECRET });
+  assert.equal(r.code, 0);
+  assert.ok(r.out.includes(T.token.noSecondGesture));
+});
+
+test("F142-03 W1, W5: token set github.write checks Metadata and Issues on the state repository only", async () => {
+  const home = join(temp, "registry-write");
+  updateRegistry(() => [
+    { id: projectKey("/a"), name: "a", root: "/a", addedAt: "2026-12-20T10:00:00Z", github: { state: "owner/state", code: "owner/code" } },
+    { id: projectKey("/b"), name: "b", root: "/b", addedAt: "2026-12-20T10:00:00Z", github: { state: "owner/state", code: "owner/other" } },
+  ], home);
+  const urls: string[] = [];
+  const get = (async (url: string) => (urls.push(url), new Response(null, { status: url.includes("/issues") ? 403 : 200 }))) as typeof fetch;
+  const r = await capture(["set", "github.write", "--expires", inDays(30)], { chain: keychain("darwin", fakeTool().run), input: async () => SECRET, home, get });
+  assert.equal(r.code, 1);
+  assert.equal(urls.length, 2, "one state repository, two permissions");
+  assert.ok(urls.every((u) => u.includes("/repos/owner/state")));
+  assert.match(r.out, /issues: NO/);
+  assert.ok(r.out.includes(T.token.missingWrite));
 });

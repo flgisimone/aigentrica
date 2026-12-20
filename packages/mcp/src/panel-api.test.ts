@@ -10,8 +10,9 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { clientWriter } from "./client-config.ts";
 import { newSessionId, openHistory, projectKey } from "./history.ts";
-import { panelState, projectAnswers, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
-import { addProject, readRegistry } from "./projects.ts";
+import { cachedState, panelState, projectAnswers, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { readState, type State } from "./project.ts";
+import { addProject, readRegistry, updateRegistry } from "./projects.ts";
 import { askThroughFile } from "./questions.ts";
 import { sessionsDir, startSession } from "./sessions.ts";
 
@@ -135,6 +136,60 @@ test("projectAnswers and workspace: answers of every session with their session;
   assert.deepEqual(projectAnswers(home, projectKey(shop)).map((q) => [q.id, q.session, q.answer?.choices]), [[q1, first, ["A"]]]);
   const cards = workspace(home);
   assert.deepEqual(cards.map((c) => [c.id, c.missing, c.questions, c.sessions, c.phase]), [[projectKey(shop), false, 0, 0, null]]);
+});
+
+test("F141-06: /api/state says the source; the state is read once per plan/ change, GitHub at most every 15 s and again after 5 minutes", async () => {
+  const { home, folder } = place();
+  const local = folder("local");
+  addProject(local, undefined, home);
+  mkdirSync(join(local, "plan"));
+  writeFileSync(join(local, "plan", "README.md"), "# Plan\n\n## Phases\n\n| Phase | File | Content | Status |\n|---|---|---|---|\n");
+  const current = (await panelState(context(home), projectKey(local))).current;
+  assert.deepEqual(current?.source && [current.source.kind, current.source.repo, current.source.notice, current.source.run], ["plan", null, null, null]);
+
+  let reads = 0;
+  const read = async (root: string): Promise<State> => (reads++, readState(root));
+  const now = Date.now();
+  cachedState(home, local, false, now, read);
+  cachedState(home, local, true, now + 60_000, read);
+  assert.equal(reads, 0, "plan/ only: the read of /api/state is kept until plan/ changes, «Refresh» or not");
+  writeFileSync(join(local, "plan", "README.md"), "# Plan\n");
+  cachedState(home, local, false, now + 61_000, read);
+  assert.equal(reads, 1);
+
+  const remote = folder("remote");
+  mkdirSync(join(remote, "plan"));
+  updateRegistry(() => [{ id: projectKey(remote), name: "remote", root: remote, addedAt: "2026-12-20T10:00:00Z", github: { state: "owner/state", code: "owner/code" } }], home);
+  reads = 0;
+  const first = cachedState(home, remote, false, now, read);
+  assert.equal(cachedState(home, remote, true, now + 5_000, read), first, "«Refresh» within 15 s keeps the read");
+  writeFileSync(join(remote, "plan", "README.md"), "# Plan\n");
+  assert.equal(cachedState(home, remote, false, now + 10_000, read), first, "a plan/ change within 15 s too");
+  assert.notEqual(cachedState(home, remote, false, now + 16_000, read), first, "then the plan/ change reads GitHub again");
+  const second = cachedState(home, remote, false, now + 17_000, read);
+  await second.state;
+  assert.equal(cachedState(home, remote, false, now + 16_000 + 299_000, read), second);
+  // After 5 minutes GitHub is read again, and the previous state is served until the new one arrives (AISA-09).
+  let arrive = () => {};
+  const slow = (root: string) => new Promise<State>((resolve) => (arrive = () => resolve(readState(root))));
+  assert.equal(cachedState(home, remote, false, now + 16_000 + 300_000, slow), second, "after 5 minutes, served while reading");
+  assert.equal(cachedState(home, remote, false, now + 16_000 + 301_000, read), second);
+  arrive();
+  await new Promise((resolve) => setImmediate(resolve));
+  const third = cachedState(home, remote, false, now + 16_000 + 302_000, read);
+  assert.notEqual(third, second, "then the new read");
+  assert.equal(reads, 2);
+  // A read that throws is not kept.
+  const failing = cachedState(home, remote, true, now + 400_000, () => Promise.reject(new Error("x")));
+  await failing.state.catch(() => {});
+  assert.notEqual(cachedState(home, remote, false, now + 400_001, read), failing);
+  assert.equal(reads, 3);
+  // GitHub taken out of the registry: plan/ at once, without waiting for the TTL.
+  const before = cachedState(home, remote, false, now + 400_002, read);
+  updateRegistry(() => [{ id: projectKey(remote), name: "remote", root: remote, addedAt: "2026-12-20T10:00:00Z" }], home);
+  const after = cachedState(home, remote, false, now + 400_003, read);
+  assert.notEqual(after, before);
+  assert.equal(after.github, false);
 });
 
 test("registerSession: the folder of a live unregistered session, through the command's refusals; a session file naming another folder writes nothing", () => {

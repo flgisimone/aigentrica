@@ -15,8 +15,12 @@ import { T } from "./texts/index.ts";
 export const MAX_PROJECTS = 100;
 export const MAX_NAME = 80;
 export const MAX_REGISTRY_BYTES = 200_000;
-/** The versions of projects.json this package reads (F138-S8): any other is refused, never overwritten. */
-export const REGISTRY_VERSIONS = [1] as const;
+/** The versions of projects.json this package reads (F138-S8): any other is refused, never overwritten. 2 since F141-04. */
+export const REGISTRY_VERSIONS = [1, 2] as const;
+
+// «owner/repo» on GitHub (F141-04); a name of dots only would move the URL to another path of the API.
+const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
+export const isRepo = (repo: string) => REPO.test(repo);
 
 export const dataDir = (home = homedir()) => join(home, ".aigentrica");
 export const registryPath = (home = homedir()) => join(dataDir(home), "projects.json");
@@ -32,9 +36,11 @@ const ProjectSchema = z.strictObject({
   name: z.string().min(1).max(MAX_NAME).regex(NAME),
   root: z.string().min(1).max(4096),
   addedAt: z.iso.datetime(),
+  // F141-04 (F138-S4): the state and code repositories, set only by `projects github`, never read from the project.
+  github: z.strictObject({ state: z.string().regex(REPO), code: z.string().regex(REPO) }).optional(),
 });
 const RegistrySchema = z.strictObject({
-  version: z.literal(1),
+  version: z.union([z.literal(1), z.literal(2)]),
   packageVersion: z.string().max(50),
   projects: z.array(ProjectSchema).max(MAX_PROJECTS),
 });
@@ -130,7 +136,8 @@ export function updateRegistry(change: (projects: Project[]) => Project[], home 
     const projects = change(read.projects);
     if (projects.length > MAX_PROJECTS) throw new RegistryError("full");
     // F140-S-02: what is written must read back, or one bad entry would make the registry invalid for every project.
-    const content = { version: 1, packageVersion: VERSION, projects };
+    // Version 2 only when a project has GitHub repositories (F141-04), so older packages keep reading the others.
+    const content = { version: projects.some((p) => p.github) ? 2 : 1, packageVersion: VERSION, projects };
     if (!RegistrySchema.safeParse(content).success) throw new RegistryError("invalid");
     writePrivate(dir, "projects.json", `${JSON.stringify(content, null, 2)}\n`);
     return projects;
@@ -171,27 +178,33 @@ export function findProject(projects: Project[], target: string): Project | "amb
 
 const validName = (name: string) => name.length <= MAX_NAME && NAME.test(name) && name.trim() !== "";
 
-/** `projects list | add [folder] [--name <name>] | remove <name|id> [--history]` (F140-03). */
+/** `projects list | add [folder] [--name <name>] | remove <name|id> [--history] | github <name|id> (--state o/r --code o/r | --remove)`. */
 export async function runProjects(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
   const p = T.projects;
   const out = (text: string) => process.stdout.write(`${text}\n`);
   const err = (text: string) => process.stderr.write(`${text}\n`);
-  let values: { name?: string; history?: boolean };
+  let values: { name?: string; history?: boolean; state?: string; code?: string; remove?: boolean };
   let positionals: string[];
   try {
-    ({ values, positionals } = parseArgs({ args, allowPositionals: true, options: { lang: { type: "string" }, name: { type: "string" }, history: { type: "boolean" } } }));
+    const options = { lang: { type: "string" }, name: { type: "string" }, history: { type: "boolean" }, state: { type: "string" }, code: { type: "string" }, remove: { type: "boolean" } } as const;
+    ({ values, positionals } = parseArgs({ args, allowPositionals: true, options }));
   } catch {
     return (err(p.usage), 2);
   }
   const [command, target, ...rest] = positionals;
+  const repos = values.state !== undefined || values.code !== undefined || values.remove;
   const wrong =
     rest.length > 0 ||
+    (command === "github"
+      ? target === undefined || values.name !== undefined || values.history || (values.remove ? values.state !== undefined || values.code !== undefined : values.state === undefined || values.code === undefined)
+      : repos) ||
     (command === "list" && (target !== undefined || values.name !== undefined || values.history)) ||
     (command === "add" && values.history) ||
     (command === "remove" && (target === undefined || values.name !== undefined)) ||
-    !["list", "add", "remove"].includes(command ?? "");
+    !["list", "add", "remove", "github"].includes(command ?? "");
   if (wrong) return (err(p.usage), 2);
   if (values.name !== undefined && !validName(values.name)) return (err(p.badName(MAX_NAME)), 2);
+  if (command === "github" && !values.remove && !(isRepo(values.state!) && isRepo(values.code!))) return (err(p.badRepo), 2);
 
   try {
     if (command === "list") {
@@ -215,6 +228,21 @@ export async function runProjects(args: string[], home = homedir(), cwd = proces
       if ("problem" in result) return (err(p.refused[result.problem]), 1);
       if ("exists" in result) return (out(p.exists(result.exists.name, result.exists.id)), 0);
       return (out(p.added(result.added.name, result.added.id, shownRegistryPath)), 0);
+    }
+
+    if (command === "github") {
+      let found: Project | "ambiguous" | undefined;
+      updateRegistry((projects) => {
+        found = findProject(projects, target!);
+        if (!found || found === "ambiguous") return projects;
+        const id = found.id;
+        const github = values.remove ? undefined : { state: values.state!, code: values.code! };
+        return projects.map((x) => (x.id !== id ? x : github ? { ...x, github } : (({ github: _, ...rest }) => rest)(x)));
+      }, home);
+      if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
+      if (!found) return (err(p.notFound(target!)), 1);
+      out(values.remove ? p.githubRemoved(found.name) : p.githubSet(found.name, values.state!, values.code!));
+      return 0;
     }
 
     // remove: by id or name; with --history also the history and the question files of that id, even if the entry is gone.

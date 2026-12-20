@@ -4,7 +4,7 @@
 // links, so keyboard and screen readers read the board as lists without a separate view.
 import { Assignees, DeptTag, Empty, Failed, Filter, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
-import { ViewHeader } from "@/components/shell";
+import { StateSource, ViewHeader } from "@/components/shell";
 import { Card } from "@/components/ui/card";
 import { usePlan } from "@/hooks/use-panel";
 import { t } from "@/lib/i18n";
@@ -95,8 +95,10 @@ export function Kanban() {
 
   return (
     <>
-      <ViewHeader view="kanban" />
-      <p className="mb-4 text-sm text-muted-foreground">{t.kanbanReadOnly}</p>
+      <ViewHeader view="kanban">
+        <StateSource />
+      </ViewHeader>
+      <p className="mb-4 text-sm text-muted-foreground">{state?.source?.kind === "github" ? t.kanbanReadOnlyGitHub : t.kanbanReadOnly}</p>
       <div className="mb-6 flex flex-col gap-3">
         <Filter
           label={t.phaseFilter}

@@ -69,6 +69,7 @@ const state = (extra: Partial<PanelState> = {}): PanelState => ({
   version: "1.9.0",
   history: { on: true, path: "~/.aigentrica/history/", days: 90, sessions: 50 },
   planAt: 0,
+  source: null,
   designAt: 0,
   ...extra,
 });
@@ -326,6 +327,7 @@ test("projects (F80): tasks of every phase, progress without cancelled, filters,
     dependsOn: null,
     blockedBy: [],
     evidence: false,
+    at: { file: "plan/x.md" },
   });
   const phase = (id: string, status: string, tasks: ReturnType<typeof task>[] | null): PlanPhase => ({
     id,
@@ -465,6 +467,7 @@ test("projectState (F140-06): the chosen project's live sessions together, its q
       subagents: [],
       project: base.project,
       planAt: 1,
+      source: null,
       designAt: 2,
       noAgent: false,
     },

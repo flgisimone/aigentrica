@@ -233,9 +233,15 @@ export async function readGitHubState(root: string, repos: { state: string; code
         status,
         detail: { id, title: name, goal: document?.detail?.goal ?? "", issue: null, status, tasks: own, criteria: document?.detail?.criteria ?? [] },
       };
-    })
-    .sort((a, b) => phaseNumber(a.id) - phaseNumber(b.id));
-  const all = phases.flatMap((p) => p.detail!.tasks);
+    });
+  // F142-10: a phase of plan/ without its milestone yet stays, as its document says but without tasks (on GitHub they are
+  // the issues, which O8 brings), so the panel offers O6–O9 on a state repository just created (real test, 2026-12-20).
+  const linked = new Set(phases.map((p) => p.id));
+  for (const [id, document] of documents) {
+    if (!linked.has(id)) phases.push({ ...document, detail: document.detail && { ...document.detail, issue: null, tasks: [] } });
+  }
+  phases.sort((a, b) => phaseNumber(a.id) - phaseNumber(b.id));
+  const all = phases.flatMap((p) => p.detail?.tasks ?? []);
   markBlocked(all, all);
 
   const latest = list(obj(runs).workflow_runs)[0];

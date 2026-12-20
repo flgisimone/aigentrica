@@ -187,6 +187,22 @@ test("F141-04: a full page of issues reads the next one; a phase «on hold» in 
   assert.ok(!urls.some((u) => u.includes("page=3")), "a short page ends the list");
 });
 
+test("F142-10: a phase of plan/ without its milestone stays, without tasks, so O6–O9 are offered on a new state repository", async () => {
+  const root = project("new-state");
+  // The real test of 2026-12-20: a state repository just created, no milestones and no issues.
+  const empty = await readGitHubState(root, REPOS, SECRET, fakeGitHub({ "owner/state": ROUTES["owner/state"] }).get);
+  assert.equal(empty.source, "github");
+  assert.deepEqual(
+    empty.phases.map((p) => [p.id, p.status, p.file, p.detail?.goal, p.detail?.tasks.length]),
+    [["F1", "in corso", "01-uno.md", "the goal of F1.", 0], ["F2", "completata", "02-due.md", "the goal of F2.", 0]],
+  );
+  assert.equal(empty.phases[0]!.detail!.issue, null);
+  // Only F1 has its milestone: F2 comes from plan/, still without tasks, and the order follows the phase number.
+  const routes = { ...ROUTES, "owner/state/milestones?state=all&per_page=100&page=1": [{ number: 1, title: "F1 — Uno", state: "open" }] };
+  const mixed = await readGitHubState(root, REPOS, SECRET, fakeGitHub(routes).get);
+  assert.deepEqual(mixed.phases.map((p) => [p.id, p.detail?.tasks.length]), [["F1", 4], ["F2", 0]]);
+});
+
 test("F141-05: the rules GitHub does not enforce (#143) and the format of titles and labels are the state's problems", async () => {
   const milestone = (number: number, title: string, state = "open") => ({ number, title, state, html_url: `https://github.com/owner/state/milestone/${number}` });
   const routes = {

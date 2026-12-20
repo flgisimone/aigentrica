@@ -41,7 +41,7 @@ For each tool, command and page: whether it stays on your computer or what leave
 | `history` | nothing: it shows or deletes the [session history](#session-history) |
 | `projects` | nothing: it lists, adds or removes projects in `~/.aigentrica/projects.json`, the registry the [panel](#one-panel-for-every-project) reads; `projects github` writes there the names of the two GitHub repositories |
 | `token` | `token set` checks the token's permissions with a few read requests to `api.github.com` on the repositories in the registry; the token stays in the system keychain (macOS, Linux), never in a file or an environment variable; `token status` and `token remove` send nothing |
-| `doctor`, `status` | nothing: they read the installation, `~/.aigentrica/`, `plan/` and `audit/`; `doctor` also makes the version check below, unless `--no-update-check` |
+| `doctor`, `status` | nothing: they read the installation, `~/.aigentrica/`, `plan/` and `audit/`; `doctor` also makes the version check below, unless `--no-update-check`; from 2.10.0, for a project registered with `projects github` and with the token saved, a few read-only requests to `api.github.com` with your token on its two repositories (whether the state is private, the token's permissions, label names, titles of the open milestones); it writes and keeps nothing |
 | `backup` | nothing: it copies `~/.aigentrica/` into a folder on your computer, or back with `--restore` |
 | `/mcp__aigentrica__configure` | nothing: it writes only `~/.aigentrica/config.json` |
 | version check | at startup a request with no data to the npm registry; `--no-update-check` turns it off |
@@ -231,6 +231,24 @@ npx -y @aigentrica/mcp@2.9.0 backup --restore <folder> [--force]
 - **`projects`** manages the registry of the [single panel](#one-panel-for-every-project): `list` shows name, id and folder of each project (and marks a folder no longer there), `add` registers the folder you are in or the one you give, with `--name` for the name shown, `remove` takes a project out of the registry by name or id; with `--history` it also deletes its [session history](#session-history) and its questions. `projects github <project> --state <owner/repo> --code <owner/repo>` makes the project read its state from GitHub: tasks from the issues of the state repository, which must be private, and the last Actions run from the code repository (see «State on GitHub» in «Format of `plan/` and `audit/`», under [Local panel](#local-panel)); `projects github <project> --remove` goes back to `plan/` only.
 - **`token`** keeps the GitHub token the state is read with: `token set github --expires <YYYY-MM-DD>` asks for a fine-grained token (`github_pat_…`) with read-only permissions, Metadata and Issues on the state repository, Pull requests and Actions on the code one, checks them on the repositories in the registry and saves it in the system keychain (macOS, Linux) with the expiry you chose on GitHub; `token status` shows whether it is there and when it expires, `token remove github` deletes it. Without the token, or without the network, the state is read from `plan/` with a notice.
 - **`backup`** copies AIgentrica's data, `~/.aigentrica/` (configuration, from 2.8.0 the registry of projects, `eval` results, session history), into `aigentrica-backup-<date>-<time>/` in the folder you give, by default your home folder, readable only by your user (0700, files 0600); it lists what it copied. Only AIgentrica's own files move, never links, and the destination may not be inside `~/.aigentrica/`. `backup --restore <folder>` puts them back; it refuses if `~/.aigentrica/` already holds data, unless `--force`, which overwrites files with the same name and keeps the others; a configuration or a registry that is not valid is left out, and it says so. The backup holds what you wrote in tasks and notes, and the registry holds the paths of your project folders: keep it as you keep the history. The open sessions, the questions and the panel's address are not copied: they last only while a session is open.
+
+### Setting up the state on GitHub
+
+From 2.9.0 a project's state (phases and tasks) can be read from a private GitHub repository instead of `plan/`: see «State on GitHub» in [Format of `plan/` and `audit/`](#local-panel). From 2.10.0 the setup takes five steps, always in this order, in your terminal:
+
+1. Create the state repository on GitHub, private and empty: <https://github.com/new?visibility=private&name=my-project-state> (for an organisation add `&owner=<organisation>`). It must have the same owner as the code repository, because a fine-grained token reads the repositories of one owner only.
+2. Register the two repositories; the command prints steps 3–5 with the token link already filled in and the expiry date:
+   ```sh
+   npx -y @aigentrica/mcp@2.9.0 projects github <name or id> --state <owner>/my-project-state --code <owner>/my-project
+   ```
+3. Create the fine-grained token from the link: name, owner, a 90-day expiry and read-only permissions (Metadata, Issues, Pull requests, Actions) are already chosen. The repositories are yours to choose: under «Repository access» choose «Only select repositories», select the two repositories, then «Generate token».
+4. Save the token from your terminal, not in Claude's chat: it is not shown while you paste it, and it stays in the system keychain.
+   ```sh
+   npx -y @aigentrica/mcp@2.9.0 token set github --expires <YYYY-MM-DD>
+   ```
+5. Check the setup with `doctor`: for a project registered with `projects github` it checks that the state repository is private, that the token is there and not about to expire, that it has the permissions, and that the labels `prio:P0`–`P3`, `rep:` and `stato:` and the milestone of the phase open in `plan/` exist. For each missing item it gives the link where to fix it; it writes nothing on GitHub.
+
+The token is never pasted in the chat: the agents do not ask for it and, if they find one, tell you to revoke it on GitHub and create a new one.
 
 ## Configuration
 

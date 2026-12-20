@@ -39,7 +39,7 @@ Per ogni tool, comando e pagina, se resta sul tuo computer o cosa esce, verso ch
 | `history` | niente: mostra o cancella lo [storico delle sessioni](#storico-delle-sessioni) |
 | `projects` | niente: elenca, aggiunge o toglie progetti in `~/.aigentrica/projects.json`, il registro che il [pannello](#un-pannello-per-tutti-i-progetti) legge; `projects github` vi scrive i nomi dei due repository di GitHub |
 | `token` | `token set` verifica i permessi del token con poche richieste di lettura a `api.github.com` sui repository del registro; il token resta nel portachiavi del sistema (macOS, Linux), mai in un file o in una variabile d'ambiente; `token status` e `token remove` non inviano niente |
-| `doctor`, `status` | niente: leggono l'installazione, `~/.aigentrica/`, `plan/` e `audit/`; `doctor` fa anche il controllo della versione qui sotto, salvo `--no-update-check` |
+| `doctor`, `status` | niente: leggono l'installazione, `~/.aigentrica/`, `plan/` e `audit/`; `doctor` fa anche il controllo della versione qui sotto, salvo `--no-update-check`; dalla 2.10.0, per un progetto registrato con `projects github` e con il token salvato, poche richieste di sola lettura a `api.github.com` con il tuo token sui suoi due repository (se lo stato è privato, permessi del token, nomi delle etichette, titoli delle milestone aperte); non scrive e non conserva niente |
 | `backup` | niente: copia `~/.aigentrica/` in una cartella del tuo computer, o la riporta con `--restore` |
 | `/mcp__aigentrica__configure` | niente: scrive solo `~/.aigentrica/config.json` |
 | controllo della versione | all'avvio una richiesta senza dati al registro npm; `--no-update-check` la spegne |
@@ -229,6 +229,24 @@ npx -y @aigentrica/mcp@2.9.0 backup --restore <cartella> [--force]
 - **`projects`** gestisce il registro del [pannello unico](#un-pannello-per-tutti-i-progetti): `list` mostra nome, id e cartella di ogni progetto (e segna una cartella che non c'è più), `add` registra la cartella in cui sei o quella che indichi, con `--name` per il nome mostrato, `remove` toglie un progetto dal registro per nome o id; con `--history` cancella anche il suo [storico delle sessioni](#storico-delle-sessioni) e le sue domande. `projects github <progetto> --state <owner/repo> --code <owner/repo>` fa leggere al progetto il suo stato da GitHub: le attività dalle issue del repository dello stato, che deve essere privato, e l'ultima esecuzione di Actions dal repository del codice (vedi «Stato su GitHub» in «Formato di `plan/` e `audit/`», sotto [Pannello locale](#pannello-locale)); `projects github <progetto> --remove` torna al solo `plan/`.
 - **`token`** tiene il token di GitHub con cui si legge lo stato: `token set github --expires <AAAA-MM-GG>` chiede un token a grana fine (`github_pat_…`) con permessi di sola lettura, Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice, li verifica sui repository del registro e lo salva nel portachiavi del sistema (macOS, Linux) con la scadenza che hai scelto su GitHub; `token status` dice se c'è e quando scade, `token remove github` lo cancella. Senza token, o senza rete, lo stato si legge da `plan/` con un avviso.
 - **`backup`** copia i dati di AIgentrica, `~/.aigentrica/` (configurazione, dalla 2.8.0 il registro dei progetti, risultati di `eval`, storico delle sessioni), in `aigentrica-backup-<data>-<ora>/` nella cartella che indichi, di predefinito la tua cartella home, leggibile solo dal tuo utente (0700, file 0600); elenca cosa ha copiato. Si spostano solo i file di AIgentrica, mai i collegamenti, e la destinazione non può stare dentro `~/.aigentrica/`. `backup --restore <cartella>` li riporta; rifiuta se `~/.aigentrica/` ha già dati, salvo `--force`, che sovrascrive i file con lo stesso nome e lascia gli altri; una configurazione o un registro non validi restano fuori, e lo dice. La copia contiene ciò che hai scritto in compiti e note, e il registro i percorsi delle cartelle dei tuoi progetti: custodiscila come lo storico. Le sessioni aperte, le domande e l'indirizzo del pannello non si copiano: durano solo finché una sessione è aperta.
+
+### Configurare lo stato su GitHub
+
+Dalla 2.9.0 lo stato di un progetto (fasi e attività) si può leggere da un repository privato di GitHub invece che da `plan/`: vedi «Stato su GitHub» in [Formato di `plan/` e `audit/`](#pannello-locale). Dalla 2.10.0 la configurazione si fa in cinque passi, sempre in quest'ordine, nel tuo terminale:
+
+1. Crea su GitHub il repository dello stato, privato e vuoto: <https://github.com/new?visibility=private&name=mio-progetto-stato> (per un'organizzazione aggiungi `&owner=<organizzazione>`). Deve avere lo stesso proprietario del repository del codice, perché un token a grana fine legge i repository di un solo proprietario.
+2. Registra i due repository; il comando stampa i passi 3–5 con il link del token già compilato e la data di scadenza:
+   ```sh
+   npx -y @aigentrica/mcp@2.9.0 projects github <nome o id> --state <proprietario>/mio-progetto-stato --code <proprietario>/mio-progetto
+   ```
+3. Crea il token a grana fine dal link: nome, proprietario, scadenza a 90 giorni e permessi di sola lettura (Metadata, Issues, Pull requests, Actions) sono già scelti. I repository invece li scegli tu: in «Repository access» scegli «Only select repositories», seleziona i due repository, poi «Generate token».
+4. Salva il token dal tuo terminale, non nella chat di Claude: mentre lo incolli non si vede, e resta nel portachiavi del sistema.
+   ```sh
+   npx -y @aigentrica/mcp@2.9.0 token set github --expires <AAAA-MM-GG>
+   ```
+5. Controlla la configurazione con `doctor`: per un progetto registrato con `projects github` verifica che il repository dello stato sia privato, che il token ci sia e non stia per scadere, che abbia i permessi, che esistano le etichette `prio:P0`–`P3`, `rep:` e `stato:` e la milestone della fase aperta in `plan/`. Per ogni voce mancante dà il link dove rimediare; non scrive niente su GitHub.
+
+Il token non va mai incollato nella chat: gli agenti non lo chiedono e, se lo trovano, ti dicono di revocarlo su GitHub e crearne uno nuovo.
 
 ## Configurazione
 

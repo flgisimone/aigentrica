@@ -21,6 +21,34 @@ export const REGISTRY_VERSIONS = [1, 2] as const;
 // «owner/repo» on GitHub (F141-04); a name of dots only would move the URL to another path of the API.
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
 export const isRepo = (repo: string) => REPO.test(repo);
+const owner = (repo: string) => repo.split("/")[0]!.toLowerCase();
+
+/** Days of the token the setup path proposes (F143-01, the user's choice of 2026-12-20). */
+export const TOKEN_DAYS = 90;
+
+/**
+ * F143-02: the link that opens GitHub's form for a fine-grained token with name, owner, expiry and the read permissions
+ * already chosen (docs.github.com, «Pre-filling fine-grained personal access token details using URL parameters»,
+ * verified 2026-12-20). The repositories cannot be chosen by URL: the text names them.
+ */
+export function tokenLink(name: string, state: string, now = Date.now()): string {
+  // AISA-12: the creation date keeps the name unique when the token is renewed; GitHub's limit is 40 characters, cut on
+  // whole characters.
+  const date = new Date(now).toISOString().slice(0, 10);
+  const query = new URLSearchParams({
+    name: `${[...`AIgentrica ${name}`].slice(0, 29).join("").trimEnd()} ${date}`,
+    target_name: state.split("/")[0]!,
+    expires_in: String(TOKEN_DAYS),
+    metadata: "read",
+    issues: "read",
+    pull_requests: "read",
+    actions: "read",
+  });
+  return `https://github.com/settings/personal-access-tokens/new?${query}`;
+}
+
+/** The expiry date of a token created today from tokenLink, as YYYY-MM-DD in UTC like credentials.ts daysLeft. */
+export const tokenExpiry = (now = Date.now()) => new Date(now + TOKEN_DAYS * 86_400_000).toISOString().slice(0, 10);
 
 export const dataDir = (home = homedir()) => join(home, ".aigentrica");
 export const registryPath = (home = homedir()) => join(dataDir(home), "projects.json");
@@ -205,6 +233,8 @@ export async function runProjects(args: string[], home = homedir(), cwd = proces
   if (wrong) return (err(p.usage), 2);
   if (values.name !== undefined && !validName(values.name)) return (err(p.badName(MAX_NAME)), 2);
   if (command === "github" && !values.remove && !(isRepo(values.state!) && isRepo(values.code!))) return (err(p.badRepo), 2);
+  // A fine-grained token has one resource owner, so it cannot read both repositories if their owners differ.
+  if (command === "github" && !values.remove && owner(values.state!) !== owner(values.code!)) return (err(p.otherOwner(values.state!, values.code!)), 2);
 
   try {
     if (command === "list") {
@@ -241,7 +271,7 @@ export async function runProjects(args: string[], home = homedir(), cwd = proces
       }, home);
       if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
       if (!found) return (err(p.notFound(target!)), 1);
-      out(values.remove ? p.githubRemoved(found.name) : p.githubSet(found.name, values.state!, values.code!));
+      out(values.remove ? p.githubRemoved(found.name) : p.githubSet(found.name, values.state!, values.code!, tokenLink(found.name, values.state!), tokenExpiry()));
       return 0;
     }
 

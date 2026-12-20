@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { historyDir, projectKey } from "./history.ts";
-import { addProject, dataDir, questionsDir, readRegistry, registryPath, rootProblem, runProjects, updateRegistry } from "./projects.ts";
+import { addProject, dataDir, questionsDir, readRegistry, registryPath, rootProblem, runProjects, tokenExpiry, tokenLink, updateRegistry } from "./projects.ts";
 
 // F140-09: the native call, as realRoot: on Windows the temporary folder can have an 8.3 name.
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-projects-")));
@@ -274,6 +274,37 @@ test("F141-04: projects github sets and removes the repositories; version 2 only
     ["add", root, "--state", "owner/state"],
     ["list", "--remove"],
   ]) assert.equal((await run(args, home, temp)).code, 2, args.join(" "));
+});
+
+test("F143-02: projects github prints steps 3–5 with the prefilled token link, and refuses repositories of two owners", async () => {
+  const { home, root } = place();
+  assert.equal((await run(["add", root, "--name", "demo"], home, temp)).code, 0);
+  const set = await run(["github", "demo", "--state", "acme/demo-state", "--code", "Acme/demo"], home, temp);
+  assert.equal(set.code, 0, set.err);
+  const link = tokenLink("demo", "acme/demo-state");
+  const url = new URL(link);
+  assert.equal(url.origin + url.pathname, "https://github.com/settings/personal-access-tokens/new");
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    name: `AIgentrica demo ${new Date().toISOString().slice(0, 10)}`,
+    target_name: "acme",
+    expires_in: "90",
+    metadata: "read",
+    issues: "read",
+    pull_requests: "read",
+    actions: "read",
+  });
+  assert.ok(set.out.includes(link));
+  assert.ok(set.out.includes(`token set github --expires ${tokenExpiry()}`));
+  assert.ok(set.out.indexOf("3.") < set.out.indexOf("4.") && set.out.indexOf("4.") < set.out.indexOf("5. "));
+  assert.ok(set.out.includes("acme/demo-state") && set.out.includes("Acme/demo") && set.out.includes("doctor"));
+  assert.equal(new URL(tokenLink("x".repeat(80), "acme/s")).searchParams.get("name")!.length, 40);
+  assert.equal(new URL(tokenLink("🙂".repeat(40), "acme/s", Date.parse("2026-12-20T10:00:00Z"))).searchParams.get("name"), `AIgentrica ${"🙂".repeat(18)} 2026-12-20`);
+  assert.equal(tokenExpiry(Date.parse("2026-12-20T23:30:00Z")), "2027-03-20");
+
+  const other = await run(["github", "demo", "--state", "acme/demo-state", "--code", "beta/demo"], home, temp);
+  assert.equal(other.code, 2);
+  assert.match(other.err, /acme.*beta/);
+  assert.deepEqual((readRegistry(home) as { projects: { github?: unknown }[] }).projects[0]!.github, { state: "acme/demo-state", code: "Acme/demo" });
 });
 
 test("F141-04: a repository that is not owner/repo makes the registry invalid", () => {

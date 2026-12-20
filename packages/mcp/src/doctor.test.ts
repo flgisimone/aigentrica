@@ -5,11 +5,13 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { diagnose, doctorText, npxCommand, runDoctor, runPanel, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
+import type { Account, Keychain } from "./credentials.ts";
+import { diagnose, doctorText, githubChecks, npxCommand, runDoctor, runPanel, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
 import { historyDir, projectKey } from "./history.ts";
 import { projectFiles, STOP_COMMAND } from "./init.ts";
 import type { PanelInfo } from "./panel-process.ts";
-import { addProject } from "./projects.ts";
+import { readPlan } from "./project.ts";
+import { addProject, updateRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 
 // F140-09: the native call, as realRoot: on Windows the temporary folder can have an 8.3 name.
@@ -214,4 +216,89 @@ test("F140-07: a running panel of a version this package cannot use is a warning
   assert.equal(other.length, 1);
   assert.equal(other[0]!.level, "warn");
   assert.ok(other[0]!.text.includes("2.9.0") && other[0]!.text.includes(VERSION));
+});
+
+// F143-03: doctor's GitHub checks, with a made-up keychain and a fake GitHub; no network.
+const SECRET = "github_pat_test" + "x".repeat(40);
+function chainOf(values: Partial<Record<Account, string>>): Keychain {
+  return { save: async () => true, read: async (account) => values[account], remove: async () => true };
+}
+/** A fake api.github.com: `routes` maps a path (without query) to a JSON body or an HTTP status. */
+function fakeGitHub(routes: Record<string, unknown>, seen: string[] = []): typeof fetch {
+  return (async (input: string | URL | Request) => {
+    const path = String(input).replace("https://api.github.com/repos/", "").split("?")[0]!;
+    seen.push(path);
+    const route = routes[path];
+    if (route === undefined || typeof route === "number") return new Response("{}", { status: typeof route === "number" ? route : 404 });
+    return new Response(JSON.stringify(route), { status: 200 });
+  }) as typeof fetch;
+}
+const healthy = (open: string | undefined) => ({
+  "acme/state": { private: true },
+  "acme/state/labels": ["prio:P0", "prio:P1", "prio:P2", "prio:P3", "rep:AISA", "stato:in corso"].map((name) => ({ name })),
+  "acme/state/milestones": open ? [{ title: `${open} — Phase` }] : [],
+  "acme/state/issues": [],
+  "acme/code/pulls": [],
+  "acme/code/actions/runs": { workflow_runs: [] },
+});
+function registered() {
+  const { home, root } = place();
+  chmodSync(join(home, ".aigentrica"), 0o700);
+  const added = addProject(root, "demo", home);
+  assert.ok("added" in added);
+  updateRegistry((projects) => projects.map((p) => ({ ...p, github: { state: "acme/state", code: "acme/code" } })), home);
+  const open = readPlan(root).openPhase?.id;
+  assert.ok(open, "init's plan has an open phase");
+  return { home, root, open };
+}
+
+test("F143-03: no GitHub registered means no GitHub check and no request", async () => {
+  const { home, root } = place();
+  const seen: string[] = [];
+  assert.deepEqual(await githubChecks(root, home, { chain: chainOf({ github: SECRET }), get: fakeGitHub({}, seen) }), []);
+  assert.deepEqual(seen, []);
+});
+
+test("F143-03: a healthy setup is all ok; the token never appears in the report", async () => {
+  const { home, root, open } = registered();
+  const later = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  const checks = await githubChecks(root, home, { chain: chainOf({ github: SECRET, "github.expires": later }), get: fakeGitHub(healthy(open)) });
+  assert.deepEqual(checks.filter((c) => c.level !== "ok"), [], JSON.stringify(checks));
+  assert.ok(checks.length >= 4);
+  assert.ok(!doctorText(checks).includes(SECRET));
+});
+
+test("F143-03: missing token, expired token: a warning whose fix prints the steps again, and no request", async () => {
+  const { home, root } = registered();
+  const seen: string[] = [];
+  const [none] = await githubChecks(root, home, { chain: chainOf({}), get: fakeGitHub({}, seen) });
+  assert.equal(none!.level, "warn");
+  assert.match(none!.fix!, /projects github demo --state acme\/state --code acme\/code/);
+  const [expired] = await githubChecks(root, home, { chain: chainOf({ github: SECRET, "github.expires": "2020-01-01" }), get: fakeGitHub({}, seen) });
+  assert.equal(expired!.level, "warn");
+  assert.match(expired!.text, /2020-01-01/);
+  assert.deepEqual(seen, []);
+});
+
+test("F143-03: public state repository is a problem; missing permissions, labels and milestone are warnings with a fix", async () => {
+  const { home, root, open } = registered();
+  const routes: Record<string, unknown> = { ...healthy(undefined), "acme/state": { private: false }, "acme/state/labels": [{ name: "prio:P0" }], "acme/code/actions/runs": 403 };
+  const checks = await githubChecks(root, home, { chain: chainOf({ github: SECRET }), get: fakeGitHub(routes) });
+  const by = (level: string) => checks.filter((c) => c.level === level);
+  assert.equal(by("fail").length, 1);
+  assert.match(by("fail")[0]!.fix!, /github\.com\/acme\/state\/settings/);
+  const warns = by("warn").map((c) => c.text).join("\n");
+  assert.match(warns, /Actions/);
+  assert.match(warns, /prio:P1, prio:P2, prio:P3, rep:, stato:/);
+  assert.match(warns, new RegExp(open!));
+  assert.ok(by("warn").every((c) => c.fix));
+});
+
+test("F143-03: without network a single warning, no false problems", async () => {
+  const { home, root } = registered();
+  const offline = (async () => {
+    throw new TypeError("fetch failed");
+  }) as typeof fetch;
+  const checks = await githubChecks(root, home, { chain: chainOf({ github: SECRET }), get: offline });
+  assert.deepEqual(checks.map((c) => c.level), ["ok", "warn"]);
 });

@@ -197,7 +197,7 @@ function newIssue(root: string, s: Snapshot, { task: id }: Of<"O1">): Refusal | 
 }
 
 /** O2: the state label of an open issue, in place of the ones it has. */
-function newState(s: Snapshot, { task, state }: Of<"O2">): Refusal | Built {
+function changeState(s: Snapshot, { task, state }: Of<"O2">): Refusal | Built {
   const found = openIssue(s, task);
   if (isRefusal(found)) return found;
   const current = stateLabels(found.labels);
@@ -207,7 +207,7 @@ function newState(s: Snapshot, { task, state }: Of<"O2">): Refusal | Built {
 }
 
 /** O3: an issue closed as completed, with the link to its evidence. */
-function done(s: Snapshot, { task, evidence }: Of<"O3">): Refusal | Built {
+function closeAsDone(s: Snapshot, { task, evidence }: Of<"O3">): Refusal | Built {
   if (!EVIDENCE.test(evidence)) return refuse(422, T.writes.refused.evidence);
   const found = openIssue(s, task);
   if (isRefusal(found)) return found;
@@ -219,7 +219,7 @@ function done(s: Snapshot, { task, evidence }: Of<"O3">): Refusal | Built {
 }
 
 /** O4: an issue closed as not planned. */
-function cancelled(s: Snapshot, { task }: Of<"O4">): Refusal | Built {
+function closeAsCancelled(s: Snapshot, { task }: Of<"O4">): Refusal | Built {
   const found = openIssue(s, task);
   if (isRefusal(found)) return found;
   const current = stateLabels(found.labels);
@@ -357,9 +357,9 @@ async function findingIssue(root: string, s: Snapshot, { source, finding: id }: 
 async function build(root: string, s: Snapshot, op: Operation): Promise<Refusal | Built> {
   switch (op.op) {
     case "O1": return newIssue(root, s, op);
-    case "O2": return newState(s, op);
-    case "O3": return done(s, op);
-    case "O4": return cancelled(s, op);
+    case "O2": return changeState(s, op);
+    case "O3": return closeAsDone(s, op);
+    case "O4": return closeAsCancelled(s, op);
     case "O5": return setMilestone(s, op);
     case "O6": return missingLabels(s);
     case "O7": return newMilestone(root, s, op);

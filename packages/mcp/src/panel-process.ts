@@ -214,18 +214,18 @@ interface Routes {
 type Reply = { status: number; result: unknown };
 
 const json = (res: ServerResponse, value: unknown, status = 200) => send(res, status, JSON.stringify(value), "application/json; charset=utf-8");
-const found = (result: unknown): Reply => ({ status: 200, result });
+const ok = (result: unknown): Reply => ({ status: 200, result });
 
 /** The GET routes of the whole panel; those of one project are in panel-api.ts, projectRoute. None changes anything. */
 const READS = new Map<string, (routes: Routes, query: URLSearchParams) => Reply | Promise<Reply>>([
-  ["/api/state", async ({ ctx }, q) => found(await panelState(ctx, q.get("project"), q.get("refresh") === "1"))],
-  ["/api/workspace", ({ home }) => found(workspace(home))],
+  ["/api/state", async ({ ctx }, q) => ok(await panelState(ctx, q.get("project"), q.get("refresh") === "1"))],
+  ["/api/workspace", ({ home }) => ok(workspace(home))],
   // F77-01: the catalogue for the directory, fixed while the panel runs.
-  ["/api/catalog", ({ ctx }) => found(ctx.catalog)],
+  ["/api/catalog", ({ ctx }) => ok(ctx.catalog)],
   // F60-07: the saved results of the eval tool, from ~/.aigentrica/eval/.
-  ["/api/eval", () => found(readResults())],
+  ["/api/eval", () => ok(readResults())],
   // F142-08: presence and expiry of the tokens, never a secret.
-  ["/api/github/token", async ({ writeCtx }, q) => found(await tokenStatus(writeCtx, q.get("project")))],
+  ["/api/github/token", async ({ writeCtx }, q) => ok(await tokenStatus(writeCtx, q.get("project")))],
   // F142-09 L5: doctor's GitHub checks, read only.
   ["/api/github/check", ({ writeCtx }, q) => githubCheck(writeCtx, q.get("project"))],
 ]);

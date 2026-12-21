@@ -2,6 +2,12 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.12.3 — 2026-12-21
+
+### Fixed
+- Windows, security: a `claude.exe`, `npm.exe` or `git.exe` in the folder of a project no longer runs in place of the installed one. Programs are looked for only in the system's PATH. F146.
+- Windows: a server registered with `add --local` is recognised by `doctor`, by the notices of `add` and `install` and by the panel's update. F146.
+
 ## 2.12.2 — 2026-12-21
 
 ### Changed

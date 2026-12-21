@@ -2,6 +2,12 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.12.3 — 2026-12-21
+
+### Corretto
+- Windows, sicurezza: un `claude.exe`, `npm.exe` o `git.exe` nella cartella di un progetto non parte più al posto di quello installato. I programmi si cercano solo nel PATH del sistema. F146.
+- Windows: un server registrato con `add --local` è riconosciuto da `doctor`, dagli avvisi di `add` e `install` e dall'aggiornamento dal pannello. F146.
+
 ## 2.12.2 — 2026-12-21
 
 ### Cambiato

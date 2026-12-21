@@ -24,8 +24,7 @@ import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts"
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { readRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
-import { identifierGaps, localFolders } from "./rename.ts";
-import { clientServers, keyIn, NAME, NEAREST, OLD_NAME, registeredScopes } from "./setup.ts";
+import { registeredScopes } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, updateHow } from "./update.ts";
 
@@ -73,12 +72,11 @@ function hooksOf(settings: Record<string, unknown>, event: string): Record<strin
   return groups.flatMap((group) => (isObject(group) && Array.isArray(group.hooks) ? group.hooks.filter(isObject) : []));
 }
 
-/** AIgentrica's entry in the project's .mcp.json, under either key (F146), if any. */
+/** AIgentrica's entry in the project's .mcp.json, if any. */
 function projectServer(root: string): unknown {
   try {
     const data: unknown = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"));
-    const servers = isObject(data) && isObject(data.mcpServers) ? data.mcpServers : {};
-    return servers[keyIn(servers) ?? ""];
+    return isObject(data) && isObject(data.mcpServers) ? data.mcpServers.aigentrica : undefined;
   } catch {
     return undefined;
   }
@@ -152,22 +150,6 @@ function projectChecks(root: string, folder: string, out: Check[], savedLang: st
     : { level: "fail", text: d.checkIssues(errors, contradictions), fix: npxCommand(`check${at}`) });
 }
 
-/**
- * F146-04: the server's key. The one before F146 is fine by itself; two keys are two servers, and rules, hooks or
- * subagents that name only the other key do nothing, a `deny` included. ponytail: to remove at 3.0 with OLD_NAME.
- */
-function keyChecks(home: string, root: string, folder: string): Check[] {
-  const servers = clientServers(home, root);
-  const has = (key: string) => NEAREST.some((scope) => Object.hasOwn(servers[scope], key)) || (key === OLD_NAME && localFolders(home, root).length > 0);
-  const fix = npxCommand(`rename${folder ? ` "${folder}"` : ""}`);
-  if (has(NAME) && has(OLD_NAME)) return [{ level: "warn", text: T.doctor.twoKeys, fix }];
-  if (!has(NAME) && !has(OLD_NAME)) return [];
-  const key = has(NAME) ? NAME : OLD_NAME;
-  const gaps = identifierGaps(home, root, key);
-  if (gaps.length > 0) return [{ level: "warn", text: T.doctor.otherIdentifier(key, gaps.slice(0, 5).join("; "), Math.max(0, gaps.length - 5)), fix }];
-  return key === OLD_NAME ? [{ level: "ok", text: T.doctor.oldKey(fix) }] : [];
-}
-
 /** Every check, in order; nothing is written. */
 export function diagnose(deps: DoctorDeps): Check[] {
   const d = T.doctor;
@@ -181,10 +163,9 @@ export function diagnose(deps: DoctorDeps): Check[] {
   else out.push({ level: "ok", text: d.updateOk(VERSION) });
 
   const scopes = registeredScopes(deps.home, deps.root);
-  const legacy = registeredScopes(deps.home, deps.root, undefined, ["agentrica"]);
+  const legacy = registeredScopes(deps.home, deps.root, undefined, "agentrica");
   if (scopes.length === 0) out.push({ level: "fail", text: d.notRegistered, fix: npxCommand("add") });
   else out.push({ level: "ok", text: d.registered(scopes.map((s) => T.setup.scope[s]).join("; ")) });
-  out.push(...keyChecks(deps.home, deps.root, deps.folder ?? ""));
   for (const scope of legacy) out.push({ level: "warn", text: d.legacy(T.setup.scope[scope]), fix: `claude mcp remove agentrica --scope ${scope}` });
 
   const path = configPath(deps.home);

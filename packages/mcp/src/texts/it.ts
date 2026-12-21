@@ -281,53 +281,15 @@ export const it = {
     command: (command: string) => `Comando del server: ${command}`,
     otherScope: (scope: string, name: string, other: string) =>
       `Attenzione: AIgentrica è registrato anche con ${scope}, con un comando che può essere diverso. Claude Code usa la registrazione più vicina al progetto (local, poi project, poi user). Se non ti serve, toglila con: claude mcp remove ${name} --scope ${other}`,
-    otherKey: (scope: string, name: string, other: string) =>
-      `Attenzione: AIgentrica è registrato anche con il nome «${name}» (${scope}). Con due nomi Claude Code avvia due server e ogni strumento compare due volte. Se la seconda registrazione non ti serve in altri progetti, toglila con: claude mcp remove ${name} --scope ${other}`,
-    doubleRemoved: (name: string, scope: string) => `Tolta anche la registrazione «${name}» (${scope}): con due nomi ogni strumento sarebbe comparso due volte.`,
     legacyRemoved: (scope: string) => `Tolta la vecchia registrazione «agentrica» (${scope}): AIgentrica è il nuovo nome di Agentrica.`,
     restart: "Riavvia Claude Code (o usa /mcp) e controlla con: claude mcp list",
-  },
-
-  rename: {
-    usage: "Uso: aigentrica-mcp rename [cartella del progetto] [--all] [--apply]",
-    configDir: "CLAUDE_CONFIG_DIR è impostata: rename legge i file di Claude Code solo nella cartella home, quindi non ha cambiato niente.",
-    nothing: "Niente da cambiare: qui il server e le sue regole usano già «AIgentrica».",
-    title: (apply: boolean) => `Da «aigentrica» ad «AIgentrica»${apply ? "" : " (anteprima: non scrive niente)"}`,
-    userLevel: "Livello utente (tutti i progetti)",
-    key: "server aigentrica → AIgentrica",
-    keyRemoved: "tolto il server aigentrica, AIgentrica c'è già",
-    agents: (count: number) => `.claude/agents: ${count} subagent con i nomi nuovi degli strumenti`,
-    mention: (file: string) => `${file}: nomina mcp__aigentrica, non viene cambiato; aggiornalo a mano`,
-    others: (userKey: boolean): string =>
-      userKey
-        ? "Altri progetti con il nome vecchio. Il server a livello utente è anche il loro: senza --all i loro divieti smetterebbero di bloccare, o partirebbero due server."
-        : "Altri progetti con il nome vecchio, non cambiati senza --all:",
-    absent: "Progetti del registro la cui cartella non c'è, non controllati:",
-    turnedOff: "In queste cartelle il server era stato spento in Claude Code. Con il nome nuovo riparte: spegnilo di nuovo con /mcp.",
-    problems: "Da sistemare prima a mano:",
-    unreadable: (file: string, reason: string) => `${file} non si legge (${reason})`,
-    lost: (file: string, rule: string, name: string) => `${file}: «${rule}» non varrebbe per ${name} e non si può convertire; aggiungine una che nomina mcp__${name}`,
-    managed: (file: string) => `${file}: le impostazioni della tua organizzazione nominano aigentrica; chi le gestisce deve aggiungere AIgentrica`,
-    registry: "Il registro dei progetti (~/.aigentrica/projects.json) non si legge, quindi gli altri progetti non si possono controllare",
-    changed: (file: string) => `${file} è cambiato nel frattempo`,
-    noClaude: "Claude Code (comando claude) non trovato",
-    claudeFailed: (command: string, scope: string) => `claude mcp ${command} non riuscito (ambito ${scope})`,
-    stopped: "Fino ad allora --apply non scrive niente.",
-    needsAll: "Non ho scritto niente: rilancia con --all per cambiare anche gli altri progetti.",
-    kept: "Le regole con il nome vecchio restano accanto a quelle nuove: proteggono chi usa ancora il nome vecchio.",
-    howTo: (command: string) => `Per scrivere le modifiche: ${command}`,
-    failed: (reason: string) => `aigentrica rename: ${reason}.`,
-    restored: "Tutto è tornato come prima.",
-    notRestored: "Questi non sono tornati come prima, controllali:",
-    done: "Fatto: ora il server si chiama AIgentrica.",
-    unknown: "Ho controllato solo i progetti del registro. In un altro progetto lancia doctor: dice se serve rename.",
   },
 
   init: {
     /** I subagent di AIgentrica nominano il progetto solo in questa frase (lo controlla init.test.ts). */
     subagentProject: (name: string) => `del progetto ${name}.`,
-    subagentFirst: (id: string, key: string) =>
-      `Primo passo: chiama il tool \`mcp__${key}__agent\` del server MCP di AIgentrica con id \`${id}\`, \`full_rules\` true e il compito che hai ricevuto. ` +
+    subagentFirst: (id: string) =>
+      `Primo passo: chiama il tool \`mcp__aigentrica__agent\` del server MCP di AIgentrica con id \`${id}\`, \`full_rules\` true e il compito che hai ricevuto. ` +
       "Le istruzioni che restituisce sono il tuo ruolo, con le regole comuni del reparto intere (un subagent ha un contesto suo), e fanno comparire l'agente nel pannello: con quelle non serve rileggere i file indicati qui sotto, che restano il riferimento se il tool non risponde. Non caricare il direttore del reparto: ti ha avviato la sessione principale, che coordina.",
     inRepo: "git: la cartella è già in un repository, nessun commit",
     noGit: "git: non installato, repository non creato",
@@ -849,10 +811,6 @@ export const it = {
     updateNew: (latest: string, v: string) => `È uscita la ${latest} (questa è la ${v}).`,
     registered: (scopes: string) => `Registrato in Claude Code (${scopes}); con più ambiti vale il più vicino al progetto.`,
     notRegistered: "AIgentrica non è registrato in Claude Code per questa cartella.",
-    oldKey: (command: string) => `Il server ha il nome usato prima della 2.13, «aigentrica»: continua a funzionare. Per vedere «AIgentrica» davanti agli strumenti: ${command}`,
-    twoKeys: "Il server è registrato con due nomi, «aigentrica» e «AIgentrica»: Claude Code avvia due server, e una regola che ne nomina uno non vale per l'altro.",
-    otherIdentifier: (key: string, files: string, more: number) =>
-      `Il server si chiama «${key}», ma alcune regole, hook o subagent lo nominano in un altro modo e non valgono, divieti compresi: ${files}${more > 0 ? ` e altri ${more}` : ""}.`,
     legacy: (scope: string) => `C'è ancora la registrazione con il vecchio nome «agentrica» (${scope}).`,
     configOk: (path: string) => `Configurazione ${path} valida.`,
     langProject: (lang: string) => `Lingua del progetto: ${lang} (--lang in .mcp.json).`,

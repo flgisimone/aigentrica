@@ -278,52 +278,14 @@ export const en: Texts = {
     command: (command: string) => `Server command: ${command}`,
     otherScope: (scope: string, name: string, other: string) =>
       `Warning: AIgentrica is also registered with ${scope}, with a command that may differ. Claude Code uses the registration closest to the project (local, then project, then user). If you do not need it, remove it with: claude mcp remove ${name} --scope ${other}`,
-    otherKey: (scope: string, name: string, other: string) =>
-      `Warning: AIgentrica is also registered with the name «${name}» (${scope}). With two names Claude Code starts two servers and every tool appears twice. If you do not need the second registration in other projects, remove it with: claude mcp remove ${name} --scope ${other}`,
-    doubleRemoved: (name: string, scope: string) => `The «${name}» registration (${scope}) was removed too: with two names every tool would have appeared twice.`,
     legacyRemoved: (scope: string) => `Removed the old «agentrica» registration (${scope}): AIgentrica is the new name of Agentrica.`,
     restart: "Restart Claude Code (or use /mcp) and check with: claude mcp list",
   },
 
-  rename: {
-    usage: "Usage: aigentrica-mcp rename [project folder] [--all] [--apply]",
-    configDir: "CLAUDE_CONFIG_DIR is set: rename reads Claude Code's files only in the home folder, so nothing was changed.",
-    nothing: "Nothing to change: here the server and its rules already use «AIgentrica».",
-    title: (apply: boolean) => `From «aigentrica» to «AIgentrica»${apply ? "" : " (preview: nothing is written)"}`,
-    userLevel: "User level (all projects)",
-    key: "server aigentrica → AIgentrica",
-    keyRemoved: "server aigentrica removed, AIgentrica is already there",
-    agents: (count: number) => `.claude/agents: ${count} ${count === 1 ? "subagent" : "subagents"} with the new tool names`,
-    mention: (file: string) => `${file}: names mcp__aigentrica, not changed; update it by hand`,
-    others: (userKey: boolean): string =>
-      userKey
-        ? "Other projects with the old name. The user-level server is theirs too: without --all their prohibitions would stop blocking, or two servers would start."
-        : "Other projects with the old name, not changed without --all:",
-    absent: "Registered projects whose folder is not there, not checked:",
-    turnedOff: "In these folders the server was turned off in Claude Code. With the new name it starts again: turn it off again with /mcp.",
-    problems: "To fix by hand first:",
-    unreadable: (file: string, reason: string) => `${file} cannot be read (${reason})`,
-    lost: (file: string, rule: string, name: string) => `${file}: «${rule}» would not apply to ${name} and cannot be converted; add one that names mcp__${name}`,
-    managed: (file: string) => `${file}: your organisation's settings name aigentrica; whoever manages them must add AIgentrica`,
-    registry: "The registry of projects (~/.aigentrica/projects.json) cannot be read, so the other projects cannot be checked",
-    changed: (file: string) => `${file} changed in the meantime`,
-    noClaude: "Claude Code (the claude command) not found",
-    claudeFailed: (command: string, scope: string) => `claude mcp ${command} failed (${scope} scope)`,
-    stopped: "Until then --apply writes nothing.",
-    needsAll: "Nothing written: run it again with --all to change the other projects too.",
-    kept: "The rules with the old name stay next to the new ones: they protect whoever still uses the old name.",
-    howTo: (command: string) => `To write the changes: ${command}`,
-    failed: (reason: string) => `aigentrica rename: ${reason}.`,
-    restored: "Everything is back as it was.",
-    notRestored: "These could not be put back, check them:",
-    done: "Done: the server is now called AIgentrica.",
-    unknown: "Only the projects in the registry were checked. In any other project run doctor: it tells you if rename is needed.",
-  },
-
   init: {
     subagentProject: (name: string) => `of the ${name} project.`,
-    subagentFirst: (id: string, key: string) =>
-      `First step: call the \`mcp__${key}__agent\` tool of the AIgentrica MCP server with id \`${id}\`, \`full_rules\` true and the task you received. ` +
+    subagentFirst: (id: string) =>
+      `First step: call the \`mcp__aigentrica__agent\` tool of the AIgentrica MCP server with id \`${id}\`, \`full_rules\` true and the task you received. ` +
       "The instructions it returns are your role, with the department's common rules in full (a subagent has its own context), and make the agent appear in the panel: with them there is no need to reread the files named below, which remain the reference if the tool does not answer. Do not load the director of the department: the main session started you and coordinates.",
     inRepo: "git: the folder is already in a repository, no commit",
     noGit: "git: not installed, repository not created",
@@ -844,10 +806,6 @@ export const en: Texts = {
     updateNew: (latest: string, v: string) => `${latest} is out (this is ${v}).`,
     registered: (scopes: string) => `Registered in Claude Code (${scopes}); with more than one scope the closest to the project applies.`,
     notRegistered: "AIgentrica is not registered in Claude Code for this folder.",
-    oldKey: (command: string) => `The server has the name used before 2.13, «aigentrica»: it keeps working. To see «AIgentrica» in front of the tools: ${command}`,
-    twoKeys: "The server is registered with two names, «aigentrica» and «AIgentrica»: Claude Code starts two servers, and a rule that names one does not apply to the other.",
-    otherIdentifier: (key: string, files: string, more: number) =>
-      `The server is called «${key}», but some rules, hooks or subagents name it differently and do not apply, prohibitions included: ${files}${more > 0 ? ` and ${more} more` : ""}.`,
     legacy: (scope: string) => `The registration with the old name «agentrica» is still there (${scope}).`,
     configOk: (path: string) => `Configuration ${path} is valid.`,
     langProject: (lang: string) => `Project language: ${lang} (--lang in .mcp.json).`,

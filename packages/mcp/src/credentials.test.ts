@@ -93,7 +93,7 @@ test("F138-S6: the token comes from the keychain only, never from a variable", a
 });
 
 test("F142-02 T4 (F138-S6): the sources read only the environment variables on this list, none of them a token", () => {
-  // NoDefaultCurrentDirectoryInExePath is only set, never read (AISA-09, F146-04).
+  // NoDefaultCurrentDirectoryInExePath is only set, never read (AISA-09, F146).
   // A new variable fails here and goes through a security review: a write token must never have one.
   const allowed = ["AIGENTRICA_REGISTRY_URL", "CLAUDE_CONFIG_DIR", "CLAUDE_PROJECT_DIR", "LANG", "LC_ALL", "LC_MESSAGES", "NoDefaultCurrentDirectoryInExePath"];
   const dir = import.meta.dirname;

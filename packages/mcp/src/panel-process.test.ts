@@ -331,3 +331,12 @@ test("SEC-122-04: no GET route changes state; the only writes are the POSTs afte
   assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite|prepare\(|approve\(|tokenSave|githubLink|tokenRemove/);
   assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);
 });
+
+test("Windows: the processes the panel starts have no window, because the panel itself has no console", () => {
+  for (const [file, launches] of [["project.ts", 2], ["client-config.ts", 1], ["credentials.ts", 1]] as const) {
+    const lines = readFileSync(join(import.meta.dirname, file), "utf8").split("\n").filter((l) => /\b(run\("git"|spawn\(command|execFile\(file)/.test(l) && !l.trimStart().startsWith("//"));
+    assert.equal(lines.length, launches, file);
+    // readGit passes its arguments in a variable: the options are on the same line all the same.
+    for (const line of lines) assert.match(line, /windowsHide: true/, `${file}: ${line.trim()}`);
+  }
+});

@@ -205,6 +205,80 @@ function settings(home: string): { history: boolean; updateCheck: boolean } {
   return "config" in read ? { ...DEFAULTS, ...read.config } : DEFAULTS;
 }
 
+/** What the routes work on; they are reached only through `admit` in servePanel. */
+interface Routes {
+  home: string;
+  ctx: ApiContext;
+  writeCtx: WriteContext;
+}
+type Reply = { status: number; result: unknown };
+
+const json = (res: ServerResponse, value: unknown, status = 200) => send(res, status, JSON.stringify(value), "application/json; charset=utf-8");
+const found = (result: unknown): Reply => ({ status: 200, result });
+
+/** The GET routes of the whole panel; those of one project are in panel-api.ts, projectRoute. None changes anything. */
+const READS = new Map<string, (routes: Routes, query: URLSearchParams) => Reply | Promise<Reply>>([
+  ["/api/state", async ({ ctx }, q) => found(await panelState(ctx, q.get("project"), q.get("refresh") === "1"))],
+  ["/api/workspace", ({ home }) => found(workspace(home))],
+  // F77-01: the catalogue for the directory, fixed while the panel runs.
+  ["/api/catalog", ({ ctx }) => found(ctx.catalog)],
+  // F60-07: the saved results of the eval tool, from ~/.aigentrica/eval/.
+  ["/api/eval", () => found(readResults())],
+  // F142-08: presence and expiry of the tokens, never a secret.
+  ["/api/github/token", async ({ writeCtx }, q) => found(await tokenStatus(writeCtx, q.get("project")))],
+  // F142-09 L5: doctor's GitHub checks, read only.
+  ["/api/github/check", ({ writeCtx }, q) => githubCheck(writeCtx, q.get("project"))],
+]);
+
+/** Answers a GET route; false if the path is not one. */
+async function readRoute(routes: Routes, url: URL, res: ServerResponse): Promise<boolean> {
+  const read = READS.get(url.pathname);
+  if (!read) return projectRoute(routes.ctx, url.pathname, url.searchParams, res);
+  const { status, result } = await read(routes, url.searchParams);
+  json(res, result, status);
+  return true;
+}
+
+/** Answers a POST: the only requests that write, each on the page's explicit action. */
+async function writeRoute({ home, ctx, writeCtx }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  let sent: {
+    project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
+    tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
+  } | null;
+  try {
+    sent = JSON.parse(await readBody(req));
+  } catch {
+    return send(res, 400, T.panel.badRequest);
+  }
+  const body = sent ?? {};
+  const reply = ({ status, result, text }: { status: number; result?: unknown; text?: string }) => (result ? json(res, result, status) : send(res, status, text ?? T.panel.error));
+  // F118-04: the key is the only field read for Stitch and is never sent back (SEC-CFG-02, SEC-CFG-06).
+  if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") return reply(await clientWrite(ctx, url.pathname, body.project, body.key));
+  // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
+  // macOS's keychain dialog at approve (T1, T3). Answer files are never read here (T2).
+  if (url.pathname === "/api/github/prepare") return reply(await prepare(writeCtx, body.project, body.operation));
+  if (url.pathname === "/api/github/approve") return reply(await approve(writeCtx, body.project, body.approval, body.fingerprint));
+  // F142-08 «Save token»: the token only in this body, saved as `token set` does, never sent back (R1, R2).
+  // F142-09: «Link» and «Unlink» (as projects github), «Remove» a token (as token remove).
+  const setup = { "/api/github/token": tokenSave, "/api/github/link": githubLink, "/api/github/token/remove": tokenRemove }[url.pathname];
+  if (setup) return reply(await setup(writeCtx, body));
+  // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.
+  if (url.pathname === "/api/projects/add") {
+    const { status, text, id } = registerSession(home, body.project, body.session);
+    return id ? json(res, { id }, status) : send(res, status, text);
+  }
+  // F140-05: the answer written next to its question (questions.ts).
+  if (url.pathname === "/api/answer") {
+    const written = writeAnswer(home, { project: body.project, session: body.session, qid: body.id }, body);
+    if (written === "missing") return send(res, 404, T.panel.notPending);
+    if (written === "bad") return send(res, 400, T.panel.badAnswer);
+    res.writeHead(204, SECURITY_HEADERS);
+    res.end();
+    return;
+  }
+  return send(res, 404, T.panel.notFound);
+}
+
 export async function servePanel(home = homedir(), options: ServeOptions = {}): Promise<ServedPanel | null> {
   const { idleMs = IDLE_MS, checkMs = CHECK_MS, eventsMs = EVENTS_MS, firstPort = PANEL_PORT } = options;
   const dir = dataDir(home);
@@ -256,84 +330,35 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       else res.end();
     });
   });
-  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (req.headers.host !== `127.0.0.1:${port}`) return send(res, 421, T.panel.badHost);
+  /**
+   * The defences of panel.ts's header, in one place before every route: Host, the token exchanged for the cookie, the
+   * cookie and, for the writes, Origin and JSON. The address of a request that passed them, undefined if answered here.
+   */
+  function admit(req: IncomingMessage, res: ServerResponse): URL | undefined {
+    if (req.headers.host !== `127.0.0.1:${port}`) return void send(res, 421, T.panel.badHost);
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     const cookieName = `aigentrica_panel_${port}`;
     if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("t")) {
-      if (!sameSecret(url.searchParams.get("t") ?? undefined, token)) return refuse(req, res, `${T.panel.badToken} ${T.panel.openFromTool}`);
+      if (!sameSecret(url.searchParams.get("t") ?? undefined, token)) return void refuse(req, res, `${T.panel.badToken} ${T.panel.openFromTool}`);
       res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
-      res.end();
-      return;
+      return void res.end();
     }
     const given = cookie(req, cookieName);
-    if (!sameSecret(given, token)) return refuse(req, res, given === undefined ? T.panel.openFromTool : T.panel.staleSession);
-    const json = (value: unknown, status = 200) => send(res, status, JSON.stringify(value), "application/json; charset=utf-8");
-    if (req.method === "GET") {
-      if (url.pathname === "/api/state") return json(await panelState(ctx, url.searchParams.get("project"), url.searchParams.get("refresh") === "1"));
-      if (url.pathname === "/api/workspace") return json(workspace(home));
-      // F77-01: the catalogue for the directory, fixed while the panel runs.
-      if (url.pathname === "/api/catalog") return json(ctx.catalog);
-      // F60-07: the saved results of the eval tool, from ~/.aigentrica/eval/.
-      if (url.pathname === "/api/eval") return json(readResults());
-      if (url.pathname === "/api/events") return events(req, res);
-      // F142-08: presence and expiry of the tokens, never a secret.
-      if (url.pathname === "/api/github/token") return json(await tokenStatus(writeCtx, url.searchParams.get("project")));
-      // F142-09 L5: doctor's GitHub checks, read only.
-      if (url.pathname === "/api/github/check") {
-        const { status, result } = await githubCheck(writeCtx, url.searchParams.get("project"));
-        return json(result, status);
-      }
-      if (await projectRoute(ctx, url.pathname, url.searchParams, res)) return;
-    }
-    if (req.method !== "POST") return page(req, res, url.pathname);
+    if (!sameSecret(given, token)) return void refuse(req, res, given === undefined ? T.panel.openFromTool : T.panel.staleSession);
     // The writes: fixed Origin and JSON (SEC-CFG-01).
-    if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
-    if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
-    let body: {
-      project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
-      tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
-    };
-    try {
-      body = JSON.parse(await readBody(req));
-    } catch {
-      return send(res, 400, T.panel.badRequest);
+    if (req.method === "POST") {
+      if (req.headers.origin !== `http://127.0.0.1:${port}`) return void send(res, 403, T.panel.badOrigin);
+      if (!req.headers["content-type"]?.startsWith("application/json")) return void send(res, 415, T.panel.needJson);
     }
-    // F118-04: the key is the only field read for Stitch and is never sent back (SEC-CFG-02, SEC-CFG-06).
-    if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") {
-      const { status, result, text } = await clientWrite(ctx, url.pathname, body?.project, body?.key);
-      return result ? json(result, status) : send(res, status, text);
-    }
-    // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
-    // macOS's keychain dialog at approve (T1, T3). Answer files are never read here (T2).
-    if (url.pathname === "/api/github/prepare" || url.pathname === "/api/github/approve") {
-      const { status, result, text } = url.pathname.endsWith("/prepare")
-        ? await prepare(writeCtx, body?.project, body?.operation)
-        : await approve(writeCtx, body?.project, body?.approval, body?.fingerprint);
-      return result ? json(result, status) : send(res, status, text ?? T.panel.error);
-    }
-    // F142-08 «Save token»: the token only in this body, saved as `token set` does, never sent back (R1, R2).
-    // F142-09: «Link» and «Unlink» (as projects github), «Remove» a token (as token remove).
-    const setup = { "/api/github/token": tokenSave, "/api/github/link": githubLink, "/api/github/token/remove": tokenRemove }[url.pathname];
-    if (setup) {
-      const { status, result } = await setup(writeCtx, body ?? {});
-      return json(result, status);
-    }
-    // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.
-    if (url.pathname === "/api/projects/add") {
-      const { status, text, id } = registerSession(home, body?.project, body?.session);
-      return id ? json({ id }, status) : send(res, status, text);
-    }
-    // F140-05: the answer written next to its question (questions.ts).
-    if (url.pathname === "/api/answer") {
-      const written = writeAnswer(home, { project: body?.project, session: body?.session, qid: body?.id }, body);
-      if (written === "missing") return send(res, 404, T.panel.notPending);
-      if (written === "bad") return send(res, 400, T.panel.badAnswer);
-      res.writeHead(204, SECURITY_HEADERS);
-      res.end();
-      return;
-    }
-    return send(res, 404, T.panel.notFound);
+    return url;
+  }
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const url = admit(req, res);
+    if (!url) return;
+    if (req.method === "POST") return writeRoute({ home, ctx, writeCtx }, url, req, res);
+    if (req.method === "GET" && url.pathname === "/api/events") return events(req, res);
+    if (req.method === "GET" && (await readRoute({ home, ctx, writeCtx }, url, res))) return;
+    page(req, res, url.pathname);
   }
   function page(req: IncomingMessage, res: ServerResponse, path: string): void {
     const file = req.method === "GET" ? pages.get(path) : undefined;

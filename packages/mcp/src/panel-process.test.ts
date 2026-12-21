@@ -330,10 +330,52 @@ test("F140-06: panel.json counts the open pages, which the servers read; the eve
   }
 });
 
+test("F145-07: every route answers only after Host and cookie, every write only after Origin and JSON too", async () => {
+  const h = home();
+  const served = (await servePanel(h, { updateCheck: false, catalog: [], writes: { chain: undefined }, firstPort: await freePort() }))!;
+  const { port, url } = served.info;
+  const cookie = `aigentrica_panel_${port}=${url.slice(-64)}`;
+  const origin = `http://127.0.0.1:${port}`;
+  const json = { cookie, origin, "content-type": "application/json" };
+  // With every defence passed, an empty body and no project: what each route answers on its own.
+  const writes = { "/api/client/upgrade": 404, "/api/client/stitch": 404, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/projects/add": 404, "/api/answer": 404, "/api/nothing": 404 };
+  const reads = { "/": 200, "/api/state": 200, "/api/workspace": 200, "/api/catalog": 200, "/api/github/token": 200, "/api/github/check": 404, "/api/plan": 404, "/api/nothing": 404 };
+  try {
+    for (const [method, routes] of [["GET", reads], ["POST", writes]] as const) {
+      for (const path of [...Object.keys(routes), "/api/events", `/?t=${"0".repeat(64)}`]) {
+        assert.equal((await call(port, method, path, { ...json, host: `localhost:${port}` }, method === "POST" ? "{}" : undefined)).status, 421, `${method} ${path}, another Host`);
+        assert.equal((await call(port, method, path, { origin, "content-type": "application/json" })).status, 403, `${method} ${path}, no cookie`);
+        assert.equal((await call(port, method, path, { ...json, cookie: cookie.replace(/.$/, (c) => (c === "0" ? "1" : "0")) })).status, 403, `${method} ${path}, another cookie`);
+      }
+    }
+    for (const [path, status] of Object.entries(writes)) {
+      for (const other of [undefined, "null", "http://evil.example", `http://localhost:${port}`]) {
+        const { origin: _, ...rest } = json;
+        assert.equal((await call(port, "POST", path, { ...rest, ...(other ? { origin: other } : {}) }, "{}")).status, 403, `${path}, Origin ${other}`);
+      }
+      for (const type of [undefined, "text/plain", "application/x-www-form-urlencoded"]) assert.equal((await call(port, "POST", path, { cookie, origin, ...(type ? { "content-type": type } : {}) }, "{}")).status, 415, `${path}, ${type}`);
+      assert.equal((await call(port, "POST", path, json, "{")).status, 400, `${path}, not JSON`);
+      for (const body of ["{}", "null", "5"]) assert.equal((await call(port, "POST", path, json, body)).status, status, `${path}, ${body}`);
+      assert.equal((await call(port, "PUT", path, json, "{}")).status, 404, `PUT ${path}`);
+    }
+    for (const [path, status] of Object.entries(reads)) if (path !== "/") assert.equal((await call(port, "GET", path, { cookie })).status, status, path);
+    // The token in the address is exchanged only by a GET of the page: elsewhere it opens nothing.
+    assert.equal((await call(port, "POST", `/?t=${url.slice(-64)}`, { origin, "content-type": "application/json" }, "{}")).status, 403);
+    assert.equal((await call(port, "GET", `/api/state?t=${url.slice(-64)}`, {})).status, 403);
+    assert.equal(existsSync(join(dataDir(h), "projects.json")), false, "nothing written");
+  } finally {
+    await served.close();
+  }
+});
+
 test("SEC-122-04: no GET route changes state; the only writes are the POSTs after the Origin and JSON checks", () => {
   const source = readFileSync(join(import.meta.dirname, "panel-process.ts"), "utf8");
-  const handle = source.slice(source.indexOf("async function handle("), source.indexOf("\n  function page("));
-  const [reads, writes] = handle.split('if (req.method !== "POST")');
+  const part = (from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
+  // F145-07: the checks are in `admit`, which `handle` calls before the two functions of the routes.
+  assert.match(source, /async function handle\(.*\n {4}const url = admit\(req, res\);\n {4}if \(!url\) return;\n/);
+  assert.equal(source.match(/\b(admit|readRoute|writeRoute)\(/g)!.length, 6, "each is declared once and called once, by handle");
+  const reads = part("const READS = ", "/** Answers a POST");
+  const writes = part('    if (req.method === "POST") {', "\n    return url;") + part("async function writeRoute(", "\n}\n");
   assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/client/stitch", "/api/client/upgrade", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/projects/add"]);
   assert.ok(writes!.indexOf("badOrigin") < writes!.indexOf("needJson") && writes!.indexOf("needJson") < writes!.indexOf("/api/client/upgrade"));
   assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite|prepare\(|approve\(|tokenSave|githubLink|tokenRemove/);

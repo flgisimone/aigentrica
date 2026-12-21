@@ -150,6 +150,17 @@ test("clientServers (F146): on Windows the local scope is found under the folder
   assert.deepEqual(clientServers("/casa", folder, read).local, { aigentrica: {} });
 });
 
+test("clientServers (#59): on Windows the local scope is found whatever the case of the drive letter, with / or \\", () => {
+  const read = (path: string) => {
+    if (path !== join("/casa", ".claude.json")) throw new Error("ENOENT");
+    return JSON.stringify({ projects: { "C:/lavoro/prog": { mcpServers: { aigentrica: {} } }, "c:/lavoro/altro": { mcpServers: { vecchio: {} } } } });
+  };
+  assert.deepEqual(clientServers("/casa", "c:/lavoro/prog", read).local, { aigentrica: {} });
+  assert.deepEqual(clientServers("/casa", "C:\\lavoro\\prog", read).local, { aigentrica: {} });
+  assert.deepEqual(clientServers("/casa", "C:/lavoro/altro", read).local, { vecchio: {} });
+  assert.deepEqual(clientServers("/casa", "/lavoro/prog", read).local, {});
+});
+
 test("add --local with AIgentrica already in user scope: it registers and warns with the command to remove the other (F30-08)", () => {
   const { deps, output } = fake("darwin");
   deps.registered = () => ["user", "local"];

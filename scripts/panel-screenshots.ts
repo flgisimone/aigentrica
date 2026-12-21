@@ -1,6 +1,9 @@
 // Screenshots of the local panel for the site's /pannello page (F47-02, script added after F48): a test project created
 // with `init`, this repository's server started with a real MCP client, the page photographed with Playwright.
-// Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site] [--serve it|en]
+// Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site] [--serve it|en] [--check] [--headed]
+// With --check (F148-06, #31) it writes no image: it runs only the Italian pass and its checks, among them the Design
+// Studio's (opening, choosing a screen in Layers, a new revision from disk) and the focus after «Prepara di nuovo» (#56).
+// With --headed the browser is visible, to watch the checks.
 // With --serve (F66) it takes no screenshots: it prints the URL of the test project's panel and keeps it on until Ctrl-C,
 // for trying the page by hand or with `PANEL_URL=<url> npm run dev -w @aigentrica/panel`.
 // It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, twenty-one images per language (since F140 the Workspace) (since F76 also Activity,
@@ -19,6 +22,7 @@ import { parseArgs } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { caseDefects, caseKey, loadReferences, threshold } from "../packages/mcp/src/cases.ts";
+import { keychain } from "../packages/mcp/src/credentials.ts";
 import { evalDir } from "../packages/mcp/src/eval.ts";
 import { claudeProjectDir } from "../packages/mcp/src/usage.ts";
 
@@ -52,11 +56,16 @@ interface Browser {
   close(): Promise<void>;
 }
 interface Playwright {
-  chromium: { launch(options: { channel: string }): Promise<Browser> };
+  chromium: { launch(options: { channel: string; headless: boolean }): Promise<Browser> };
 }
 
 const { values } = parseArgs({
-  options: { site: { type: "string", default: join(import.meta.dirname, "..", "..", "aigentrica-site") }, serve: { type: "string" } },
+  options: {
+    site: { type: "string", default: join(import.meta.dirname, "..", "..", "aigentrica-site") },
+    serve: { type: "string" },
+    check: { type: "boolean", default: false },
+    headed: { type: "boolean", default: false },
+  },
 });
 const site = resolve(values.site);
 const out = join(site, "src", "assets", "pannello");
@@ -333,6 +342,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
         await page.waitForTimeout(1500);
       };
       const save = async (name: string, maxHeight = 800) => {
+        if (values.check) return;
         const height = Math.min(maxHeight, Math.ceil((await page.locator("body").boundingBox())?.height ?? maxHeight));
         await page.screenshot({ path: join(out, `pannello-${name}-${lang}.png`), clip: { x: 0, y: 0, width: 1280, height } });
       };
@@ -374,7 +384,7 @@ async function shoot(lang: Lang, browser: Browser | null) {
       // F133-06: with a run without AIgentrica the arm widened the table and pushed threshold and tokens out of the card.
       const over = await measures.locator('[data-slot="table-container"]').evaluate((el) => el.scrollWidth - el.clientWidth);
       if (over > 0) throw new Error(`Agent measurements (F133-06): at 1280 px the table is ${over} px wider than its card`);
-      await measures.screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
+      if (!values.check) await measures.screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
       // The graph of the handoffs (F77-05), at the address of the F52 lane map it replaced.
       // F86: the five department rows make it taller; a 1080 px window reaches the first handoffs below.
       await page.setViewportSize({ width: 1280, height: 1080 });
@@ -394,9 +404,13 @@ async function shoot(lang: Lang, browser: Browser | null) {
       await where.click();
       await page.waitForTimeout(800);
       await save("avvisi", 800);
-      if (lang === "it") await checkMotion(page, base);
-      if (lang === "it") await checkConversation(page, base);
-      if (lang === "it") await checkQuestion(page, base);
+      if (lang === "it") {
+        await checkMotion(page, base);
+        await checkConversation(page, base);
+        await checkQuestion(page, base);
+        await checkStudio(page, base, project);
+        await checkPrepareAgain(page, base, () => execFileSync(process.execPath, [server, "projects", "github", f.name, "--state", "example-org/example-state", "--code", "example-org/example-code"], { cwd: project, env, stdio: "ignore" }));
+      }
     } finally {
       await client.close();
       // F140-09: the single panel is a detached process that outlives the session: stop the one this run started.
@@ -520,14 +534,80 @@ async function checkQuestion(page: Page, base: string) {
   console.log("Domanda con un URL lungo: a capo nella scheda a 1280 e 320 px verificato");
 }
 
+/**
+ * F148-06 (#31): the Design Studio on the real page. It opens with Layers and the preview, a screen chosen in Layers goes
+ * to the address and to the frame, and a revision written on disk is announced without replacing the one in view until
+ * «Mostra». Throws on the first failure, like checkMotion.
+ */
+async function checkStudio(page: Page, base: string, project: string) {
+  const fail = (what: string) => {
+    throw new Error(`Studio dei prototipi (F148-06, #31): ${what}`);
+  };
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${base}/#/prototypes?design=catalogo&screen=catalogo`);
+  await page.locator("[role=tree]").waitFor({ state: "visible", timeout: 20_000 });
+  await page.locator("iframe").first().waitFor({ state: "visible", timeout: 20_000 });
+  const frame = () => page.locator('[aria-label="Area di lavoro"]').first();
+  await page.locator('[role=treeitem][aria-level="1"]').filter({ hasText: /Banner dei saldi/ }).first().click();
+  await page.waitForTimeout(800);
+  const chosen = await page.evaluate(() => location.hash);
+  if (!chosen.includes("screen=banner-saldi")) fail(`la scelta in Livelli non va nell'indirizzo (${chosen})`);
+  const before = await frame().evaluate((el: HTMLElement) => el.textContent ?? "");
+  if (!/Banner dei saldi · Revisione 1/.test(before)) fail("la tela non mostra la schermata scelta");
+  // A second revision arrives from disk, as `design` store writes it.
+  const dir = join(project, "design", "catalogo");
+  writeFileSync(join(dir, "screens", "banner-saldi", "2.html"), "<!DOCTYPE html><html><body><h1>Saldi 2</h1></body></html>\n");
+  const file = join(dir, "design.json");
+  const design = JSON.parse(readFileSync(file, "utf8")) as { updatedAt: string; screens: Record<string, { revisions: { n: number; createdAt: string; source: string; state: string }[] }> };
+  const at = new Date().toISOString();
+  design.screens["banner-saldi"]!.revisions.push({ n: 2, createdAt: at, source: "model", state: "generated" });
+  design.updatedAt = at;
+  writeFileSync(file, `${JSON.stringify(design, null, 2)}\n`);
+  const show = page.locator("[role=status] button").filter({ hasText: /^Mostra$/ });
+  await show.waitFor({ state: "visible", timeout: 20_000 });
+  if (/Revisione 2/.test(await frame().evaluate((el: HTMLElement) => el.textContent ?? ""))) fail("la nuova revisione sostituisce da sola quella in vista");
+  await show.click();
+  await page.waitForTimeout(800);
+  if (!/Banner dei saldi · Revisione 2/.test(await frame().evaluate((el: HTMLElement) => el.textContent ?? ""))) fail("«Mostra» non porta alla nuova revisione");
+  console.log("Studio dei prototipi: apertura, scelta in Livelli e nuova revisione dal disco verificate");
+}
+
+/**
+ * F148-06 (#56): after «Prepara di nuovo» the focus is on the Dialog's title, not on the Dialog. The test project gets a
+ * state repository with invented names; with no token saved, prepare refuses on this computer, without any request.
+ * Skipped when a GitHub token is in the keychain, so the check never sends one to the invented repositories.
+ */
+async function checkPrepareAgain(page: Page, base: string, register: () => void) {
+  const chain = keychain();
+  if ((await chain?.has("github")) || (await chain?.has("github.write"))) {
+    console.log("Focus dopo «Prepara di nuovo» (#56): saltato, c'è un token GitHub salvato");
+    return;
+  }
+  register();
+  await page.goto(`${base}/#/plan?inspect=phase:F1`);
+  const button = page.locator('[role="dialog"] button').filter({ hasText: /^Crea la milestone$/ }).first();
+  await button.waitFor({ state: "visible", timeout: 20_000 });
+  await button.click();
+  const again = page.locator('[role="dialog"] button').filter({ hasText: /^Prepara di nuovo$/ });
+  for (let i = 0; i < 3; i++) {
+    await again.waitFor({ state: "visible", timeout: 20_000 });
+    await again.click();
+    await page.waitForTimeout(600);
+    const focus = await page.evaluate(() => ({ slot: document.activeElement?.getAttribute("data-slot"), tag: document.activeElement?.tagName }));
+    if (focus.slot !== "dialog-title") throw new Error(`Focus dopo «Prepara di nuovo» (#56): al tentativo ${i + 1} è su ${JSON.stringify(focus)}, non sul titolo`);
+  }
+  await page.keyboard.press("Escape");
+  console.log("Focus dopo «Prepara di nuovo» (#56): sul titolo del dialogo, tre volte su tre");
+}
+
 if (values.serve === "it" || values.serve === "en") {
   await shoot(values.serve, null);
   process.exit(0);
 }
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await chromium.launch({ channel: "chrome", headless: !values.headed });
 try {
-  for (const lang of ["it", "en"] as const) await shoot(lang, browser);
+  for (const lang of values.check ? (["it"] as const) : (["it", "en"] as const)) await shoot(lang, browser);
 } finally {
   await browser.close();
 }
-console.log(`Schermate in ${out}`);
+console.log(values.check ? "Verifiche del pannello passate" : `Schermate in ${out}`);

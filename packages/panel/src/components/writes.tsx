@@ -74,13 +74,17 @@ function WriteDialog({ op, args, what, onClose }: { op: WriteOp; args: WriteArgs
       setStep({ at: "input" });
     } else setStep({ at: "done", ...refused });
   };
+  // The button pressed («Prepare», «Prepare again») is gone with the next step: the focus moves to the title before, so
+  // the Dialog's own handling of a removed focus does not run after the effect below and win the race (#56).
   const prepare = () => {
+    title.current?.focus();
     setError("");
     setStep({ at: "preparing" });
     void request();
   };
   const again = () => {
     if (!needsInput) return prepare();
+    title.current?.focus();
     setError("");
     setStep({ at: "input" });
   };

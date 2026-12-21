@@ -4,12 +4,12 @@
 // On the phone Usage and Measurements stay in the menu, where the sidebar opens in a Sheet and, from 360 px, the Project
 // views are also in a bar at the bottom (F118-05).
 // A banner when the session is closed (F66-UX-05).
-import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, FileTextIcon, PlayIcon, RefreshCwIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, TriangleAlertIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
+import { ActivityIcon, ArrowLeftIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, FileTextIcon, PlayIcon, RefreshCwIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, TriangleAlertIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark, Inline, Wordmark } from "@/components/common";
 import { PaletteButton } from "@/components/palette-button";
 import { ProjectSelector } from "@/components/project-selector";
-import { usePanelContext } from "@/components/panel-context";
+import { lastProject, usePanelContext } from "@/components/panel-context";
 import { AttentionButton } from "@/components/sheets";
 import { RestartButton, UpgradeButton } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -35,7 +35,7 @@ import { currentLang, date, t, time } from "@/lib/i18n";
 import { countByPriority, type PanelState } from "@/lib/model";
 import { resolvedTheme, setPrefs, usePrefs } from "@/lib/prefs";
 import type { GitState } from "../../../mcp/src/project.ts";
-import { GROUPS, groupOf, href, PROJECT_VIEWS, TOP_VIEWS, WORKSPACE_TABS, type View } from "@/lib/route";
+import { backProject, GROUPS, groupOf, href, PROJECT_VIEWS, TOP_VIEWS, WORKSPACE_TABS, type View } from "@/lib/route";
 
 const ICONS: Record<View, LucideIcon> = {
   workspace: LayoutGridIcon,
@@ -212,6 +212,44 @@ function WorkspaceNav() {
 }
 
 /**
+ * F148-02 (#147): a fixed item above the groups, so the Workspace is found without opening the selector. Inside the
+ * Workspace the same place leads back to the last project, or opens the selector when there is none to go back to.
+ */
+function HomeItem() {
+  const { route, panel } = usePanelContext();
+  const { setOpenMobile } = useSidebar();
+  const inside = route.view === "workspace";
+  const back = inside && panel ? backProject(panel.projects, lastProject()) : null;
+  const label = !inside ? t.views.workspace : back ? t.ws.backTo(back.name) : t.ws.chooseProject;
+  const Icon = inside ? ArrowLeftIcon : LayoutGridIcon;
+  return (
+    <SidebarGroup className="pb-0">
+      <SidebarGroupContent>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              className="data-active:text-brand"
+              tooltip={inside ? label : t.ws.allProjects}
+              render={
+                inside && !back ? (
+                  // ponytail: the selector keeps its own open state; a click on its button opens it, with the focus inside.
+                  <button type="button" onClick={() => document.querySelector<HTMLElement>("[data-project-selector]")?.click()} />
+                ) : (
+                  <a href={back ? href("overview", "", { project: back.id }) : href("workspace")} onClick={() => setOpenMobile(false)} />
+                )
+              }
+            >
+              <Icon aria-hidden />
+              <span>{label}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}
+
+/**
  * The groups open and close as an accordion (F80), remembered in this browser; arriving at a view opens its group. With
  * the sidebar collapsed to icons every group stays open, since there is no label to open it with.
  */
@@ -223,18 +261,30 @@ function Nav() {
   useEffect(() => {
     if (current && closedGroups.includes(current)) setPrefs({ closedGroups: closedGroups.filter((g) => g !== current) });
   }, [current, closedGroups]);
-  if (route.view === "workspace") return <WorkspaceNav />;
+  if (route.view === "workspace")
+    return (
+      <>
+        <HomeItem />
+        <WorkspaceNav />
+      </>
+    );
   if (sidebar === "collapsed" && !isMobile) {
-    return GROUPS.map((group) => (
-      <SidebarGroup key={group.id} role="group" aria-label={t.navGroups[group.id]}>
-        <SidebarGroupContent>
-          <NavItems views={group.views} />
-        </SidebarGroupContent>
-      </SidebarGroup>
-    ));
+    return (
+      <>
+        <HomeItem />
+        {GROUPS.map((group) => (
+          <SidebarGroup key={group.id} role="group" aria-label={t.navGroups[group.id]}>
+            <SidebarGroupContent>
+              <NavItems views={group.views} />
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </>
+    );
   }
   return (
     <>
+      <HomeItem />
       <Accordion
         multiple
         value={GROUPS.map((g) => g.id).filter((id) => !closedGroups.includes(id))}

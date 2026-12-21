@@ -59,6 +59,7 @@ export function ProjectSelector() {
           render={
             <PopoverTrigger
               aria-haspopup="listbox"
+              data-project-selector=""
               aria-label={buttonLabel}
               className="relative flex h-9 w-full min-w-0 items-center gap-2 rounded-md border bg-background px-2 text-left text-body-md outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
             />

@@ -2,6 +2,17 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.12.5 — 2026-12-21
+
+### Changed
+- Panel: a fixed **Workspace** item at the top of the sidebar (inside the Workspace «Back to {project}», or «Choose project» with none to go back to); Activity has two tabs, «Live» and «Earlier sessions» (`#/activity/past`), and Agents links to the reports of earlier sessions. aigentrica-site#147.
+- With and without AIgentrica: the outcome needs at least two runs per arm, otherwise «too few runs»; the eval result records the language of the run and the comparison is split by package version and language (older results: «language unknown»). #49, #50.
+
+### Fixed
+- Panel: the Design Studio follows a change of language without reloading the page. #55.
+- Panel: after «Prepare again» the focus is on the dialog's title. #56.
+- Windows: the scope warning finds the local entry whatever the case of the drive letter (`c:/` or `C:/`). #59.
+
 ## 2.12.4 — 2026-12-21
 
 ### Added

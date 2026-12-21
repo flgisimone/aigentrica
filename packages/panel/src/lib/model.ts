@@ -541,12 +541,12 @@ export interface ArmRange {
   medianTokens: number | null;
 }
 
-export type Outcome = "won" | "tied" | "lost" | "incomplete";
+export type Outcome = "won" | "tied" | "lost" | "insufficient" | "incomplete";
 
-/** F133: one case, agent, model and effort measured with and without AIgentrica. */
+/** F133: one case, agent, model and effort measured with and without AIgentrica; F148 (#49): same version and language. */
 export interface Comparison {
   key: string;
-  subject: Pick<EvalResult, "case" | "agent" | "model" | "effort">;
+  subject: Pick<EvalResult, "case" | "agent" | "model" | "effort" | "version" | "lang">;
   with: ArmRange | null;
   without: ArmRange | null;
   outcome: Outcome;
@@ -575,21 +575,27 @@ function armRange(runs: readonly EvalResult[]): ArmRange | null {
   };
 }
 
+/** The runs per arm an outcome needs (examples/README.md). */
+export const MIN_RUNS = 2;
+
 /** A run beats another if it finds more defects or, with as many, has fewer false findings. */
 const beats = (a: EvalResult, b: EvalResult) => a.found.length > b.found.length || (a.found.length === b.found.length && a.false < b.false);
 
 /**
  * F133 (decision of 2026-12-18): won if every run with AIgentrica beats every run without, lost if the contrary, tied
  * otherwise; incomplete with one arm only. With few runs many cases are tied: the rule is cautious on purpose.
+ * F148 (#50): insufficient with fewer than MIN_RUNS runs in an arm, as examples/README.md asks.
  */
 function outcomeOf(withRuns: readonly EvalResult[], withoutRuns: readonly EvalResult[]): Outcome {
   if (withRuns.length === 0 || withoutRuns.length === 0) return "incomplete";
+  if (withRuns.length < MIN_RUNS || withoutRuns.length < MIN_RUNS) return "insufficient";
   const all = (p: (a: EvalResult, b: EvalResult) => boolean) => withRuns.every((w) => withoutRuns.every((o) => p(w, o)));
   return all(beats) ? "won" : all((w, o) => beats(o, w)) ? "lost" : "tied";
 }
 
 /**
- * F133-R6: the measurements grouped by case, agent, model and effort, only where there is a run without AIgentrica
+ * F133-R6: the measurements grouped by case, agent, model and effort (F148, #49: and package version and language, a
+ * result without language in a group of its own), only where there is a run without AIgentrica
  * (the others are in «Measurements»); the orchestration case has no «without» arm. Outcomes counted, never averaged;
  * the extra tokens as the range across the comparisons that have tokens in both arms.
  */
@@ -597,7 +603,7 @@ export function armComparisons(results: readonly EvalResult[]) {
   const groups = new Map<string, EvalResult[]>();
   for (const r of results) {
     if (isOrchestration(r)) continue;
-    const key = [r.case, r.agent, r.model ?? "", r.effort ?? ""].join("~");
+    const key = [r.case, r.agent, r.model ?? "", r.effort ?? "", r.version, r.lang ?? ""].join("~");
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   const rows: Comparison[] = [...groups.entries()]
@@ -609,7 +615,7 @@ export function armComparisons(results: readonly EvalResult[]) {
       const b = armRange(withoutRuns);
       const last = runs.reduce((x, y) => (y.date > x.date ? y : x));
       const extraTokens = a?.medianTokens != null && b?.medianTokens ? a.medianTokens / b.medianTokens - 1 : null;
-      return { key, subject: { case: last.case, agent: last.agent, model: last.model, effort: last.effort }, with: a, without: b, outcome: outcomeOf(withRuns, withoutRuns), extraTokens, last };
+      return { key, subject: { case: last.case, agent: last.agent, model: last.model, effort: last.effort, version: last.version, lang: last.lang ?? null }, with: a, without: b, outcome: outcomeOf(withRuns, withoutRuns), extraTokens, last };
     })
     .sort((x, y) => y.last.date.localeCompare(x.last.date));
   const count = (o: Outcome) => rows.filter((r) => r.outcome === o).length;

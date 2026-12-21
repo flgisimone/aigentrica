@@ -1,0 +1,9 @@
+participant;profile;device;t1;t1_seconds;t2;t2_seconds;t3;t3_seconds;t4;t4_seconds;sus;notes
+P1;customer, floor manager;phone;failed;240;failed;300;done;210;failed;300;45;T1: the grid goes off the screen. T2: looks for the request in Shifts
+P2;customer, owner;computer;done;70;helped;260;done;180;done;150;70;T2: looks for the request in Shifts
+P3;Turnio employee;computer;done;35;done;40;done;90;done;45;92.5;goes straight to the settings
+P4;Turnio employee;computer;done;40;done;55;done;95;done;50;90;
+P5;customer, owner;phone;failed;280;helped;290;helped;330;failed;300;47.5;T1: does not find the button. T2: looks for the request in Shifts, then in the notifications
+P6;customer, floor manager;computer;done;80;helped;240;done;200;helped;220;65;T2: looks for the request in Shifts
+P7;Turnio employee;computer;done;38;done;50;done;88;done;48;95;
+P8;customer, owner;computer;helped;150;failed;300;done;230;helped;240;60;T2: opens Shifts and Team, gives up

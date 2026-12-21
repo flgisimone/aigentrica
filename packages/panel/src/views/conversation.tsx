@@ -14,7 +14,8 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button, buttonVariants } from "@/components/ui/button";
 import { getJson } from "@/lib/api";
 import { date, t, time } from "@/lib/i18n";
-import { alerts, conversation, searchMessages, sessionSource, unreadCount, usedDepartments, type Alert, type Message, type PastSession, type SessionSummary } from "@/lib/model";
+import { channelView, shownSession } from "@/lib/conversation";
+import { alerts, conversation, sessionSource, unreadCount, type Alert, type Message, type PanelState, type PastSession, type SessionSummary } from "@/lib/model";
 import { href, navigate } from "@/lib/route";
 import { cn } from "@/lib/utils";
 
@@ -144,52 +145,82 @@ function MessageArea({ place, count, target, labelledBy, children }: { place: st
   );
 }
 
-export function Conversation() {
-  const { state, panel, route } = usePanelContext();
-  // §1.5: one session at a time. With more live sessions the newest is shown, read from the history like any other;
-  // with one, the live state as before.
-  const live = panel?.current?.sessions ?? [];
-  const session = route.params.get("session") ?? (live.length > 1 && panel?.history.on ? live[0]!.session : "");
+/** The sessions of the local history; null while loading. */
+function useSessions(): SessionSummary[] | null {
   const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
-  const [past, setPast] = useState<{ id: string; data: PastSession | null } | null>(null);
-
   useEffect(() => {
     void getJson<SessionSummary[]>("/api/history").then((list) => setSessions(list ?? []));
   }, []);
+  return sessions;
+}
+
+/** One session of the history: undefined while loading or without an id, null when it cannot be read. */
+function usePastSession(id: string): PastSession | null | undefined {
+  const [past, setPast] = useState<{ id: string; data: PastSession | null } | null>(null);
   useEffect(() => {
-    if (!session) return;
+    if (!id) return;
     let live = true;
-    void getJson<PastSession>(`/api/history/session?id=${encodeURIComponent(session)}`).then((data) => live && setPast({ id: session, data }));
+    void getJson<PastSession>(`/api/history/session?id=${encodeURIComponent(id)}`).then((data) => live && setPast({ id, data }));
     return () => {
       live = false;
     };
-  }, [session]);
+  }, [id]);
+  return id && past?.id === id ? past.data : undefined;
+}
 
-  const pastData = session && past?.id === session ? past.data : undefined;
-  const source = session ? (pastData ?? null) : state ? sessionSource(state) : null;
-  const channels = ["", ...usedDepartments(source?.activity ?? [])];
-  const channel = channels.includes(route.sub) ? route.sub : "";
-  const messages = source ? conversation(source, { dept: channel }) : [];
-  const latest = messages[messages.length - 1]?.time ?? "";
-  const q = route.params.get("q") ?? "";
-  const [query, setQuery] = useAddressSearch(q, (v) => href("conversation", channel, { session, q: v }));
-  const shown = q.trim() ? searchMessages(messages, q) : messages;
-  // «Show in conversation» (F86-03, A11Y-04): leaves the search (a history entry, so Back returns to it) and the area
-  // brings that message («?at=», its element id) into view with the focus on it.
-  const at = route.params.get("at") ?? "";
-  const show = (m: Message) => navigate(href("conversation", channel, { session, at: messageId(m) }));
-
-  // The channel shown in the current session is seen up to its latest message; the others count from their own time.
-  // localStorage is read at each render, which an update of the state brings anyway.
+/**
+ * How many messages of a channel of the current session are new. The channel shown is seen up to its latest message; the
+ * others count from their own time. localStorage is read at each render, which an update of the state brings anyway.
+ */
+function useUnread(state: PanelState | null, session: string, channel: string, latest: string): (channel: string) => number {
   const seen = readSeen();
   useEffect(() => {
     const before = readSeen();
     if (session || !latest || (before[channel] ?? "") >= latest) return;
     localStorage.setItem(SEEN_KEY, JSON.stringify({ ...before, [channel]: latest }));
   }, [session, channel, latest]);
+  return (c) => (session || !state || c === channel ? 0 : unreadCount(conversation(sessionSource(state), { dept: c }), seen[c] ?? ""));
+}
 
-  const pastTitle = (s: SessionSummary) => t.pastSession(date(s.startedAt), time(s.startedAt), time(s.endedAt));
-  const shownSession = sessions?.find((s) => s.id === session);
+const pastTitle = (s: SessionSummary) => t.pastSession(date(s.startedAt), time(s.startedAt), time(s.endedAt));
+
+function PastSessions({ sessions, session, historyOff }: { sessions: SessionSummary[] | null; session: string; historyOff: boolean }) {
+  if (sessions === null) return <LoadingRows rows={2} />;
+  if (sessions.length === 0) return <p className="px-2 text-body-sm text-muted-foreground">{historyOff ? t.historyOffEmpty : t.noPastSessions}</p>;
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {sessions.map((s) => (
+        <li key={s.id}>
+          <a
+            href={href("conversation", "", { session: s.id })}
+            aria-current={s.id === session ? "page" : undefined}
+            className={cn(buttonVariants({ variant: s.id === session ? "secondary" : "ghost", size: "sm" }), "h-auto w-full justify-start py-1 text-left whitespace-normal")}
+          >
+            {pastTitle(s)}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Conversation() {
+  const { state, panel, route } = usePanelContext();
+  const session = shownSession(route.params.get("session"), panel?.current?.sessions ?? [], panel?.history.on === true);
+  const sessions = useSessions();
+  const past = usePastSession(session);
+  const source = session ? (past ?? null) : state && sessionSource(state);
+  const q = route.params.get("q") ?? "";
+  const { channels, channel, messages, shown, searching, latest } = channelView(source, route.sub, q);
+  const unread = useUnread(state, session, channel, latest);
+  const [query, setQuery] = useAddressSearch(q, (v) => href("conversation", channel, { session, q: v }));
+  // «Show in conversation» (F86-03, A11Y-04): leaves the search (a history entry, so Back returns to it) and the area
+  // brings that message («?at=», its element id) into view with the focus on it.
+  const at = route.params.get("at") ?? "";
+  const show = (m: Message) => navigate(href("conversation", channel, { session, at: messageId(m) }));
+
+  const summary = sessions?.find((s) => s.id === session);
+  const title = !session ? t.currentSession : summary ? pastTitle(summary) : t.pastSessions;
 
   return (
     <>
@@ -203,13 +234,7 @@ export function Conversation() {
             <ul className="flex flex-col gap-0.5">
               {channels.map((c) => (
                 <li key={c || "session"}>
-                  <ChannelLink
-                    channel={c}
-                    session={session}
-                    q={q}
-                    active={c === channel}
-                    unread={session || !state || c === channel ? 0 : unreadCount(conversation(sessionSource(state), { dept: c }), seen[c] ?? "")}
-                  />
+                  <ChannelLink channel={c} session={session} q={q} active={c === channel} unread={unread(c)} />
                 </li>
               ))}
             </ul>
@@ -218,25 +243,7 @@ export function Conversation() {
             <AccordionItem value="past" className="border-none">
               <AccordionTrigger className="px-2 py-1 text-body-sm">{t.pastSessions}</AccordionTrigger>
               <AccordionContent>
-                {sessions === null ? (
-                  <LoadingRows rows={2} />
-                ) : sessions.length === 0 ? (
-                  <p className="px-2 text-body-sm text-muted-foreground">{state?.history.on === false ? t.historyOffEmpty : t.noPastSessions}</p>
-                ) : (
-                  <ul className="flex flex-col gap-0.5">
-                    {sessions.map((s) => (
-                      <li key={s.id}>
-                        <a
-                          href={href("conversation", "", { session: s.id })}
-                          aria-current={s.id === session ? "page" : undefined}
-                          className={cn(buttonVariants({ variant: s.id === session ? "secondary" : "ghost", size: "sm" }), "h-auto w-full justify-start py-1 text-left whitespace-normal")}
-                        >
-                          {pastTitle(s)}
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <PastSessions sessions={sessions} session={session} historyOff={state?.history.on === false} />
               </AccordionContent>
             </AccordionItem>
           </Accordion>
@@ -244,7 +251,7 @@ export function Conversation() {
         <section aria-labelledby="conv-title" className="flex min-w-0 flex-col gap-4">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h2 id="conv-title" className="text-headline-md font-semibold">
-              {session ? (shownSession ? pastTitle(shownSession) : t.pastSessions) : t.currentSession} · {channelName(channel)}
+              {title} · {channelName(channel)}
             </h2>
             {session && (
               <a href={href("conversation", channel)} className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -253,17 +260,17 @@ export function Conversation() {
             )}
           </div>
           {source === null ? (
-            session && pastData === null ? <Empty>{t.sessionUnreadable}</Empty> : <LoadingRows rows={5} />
+            past === null ? <Empty>{t.sessionUnreadable}</Empty> : <LoadingRows rows={5} />
           ) : (
             <>
               <SearchField id="message-search" label={t.searchMessages} placeholder={t.searchTextOrAgent} value={query} onChange={setQuery} />
-              {q.trim() && (
+              {searching && (
                 <p role="status" className="font-mono text-sm text-muted-foreground">
                   {t.messagesShownOf(shown.length, messages.length)}
                 </p>
               )}
-              <MessageArea place={`${session}|${channel}|${q.trim()}|${source === null ? "" : "ready"}|${at}`} count={shown.length} target={at} labelledBy="conv-title">
-                {q.trim() && shown.length === 0 && messages.length > 0 ? (
+              <MessageArea place={`${session}|${channel}|${q.trim()}|${at}`} count={shown.length} target={at} labelledBy="conv-title">
+                {searching && shown.length === 0 && messages.length > 0 ? (
                   <Empty>
                     <span className="flex flex-col items-center gap-3">
                       {t.noMessageMatches}
@@ -281,10 +288,10 @@ export function Conversation() {
                     showDay={Boolean(session)}
                     q={q}
                     anchor
-                    {...(q.trim() ? { onShow: show } : {})}
+                    {...(searching ? { onShow: show } : {})}
                   />
                 )}
-                {!session && !channel && !q.trim() && state && <SystemMessages list={alerts(state)} />}
+                {!session && !channel && !searching && state && <SystemMessages list={alerts(state)} />}
               </MessageArea>
             </>
           )}

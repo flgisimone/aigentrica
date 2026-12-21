@@ -3,6 +3,7 @@
 - **Agents**: five AISA specialists, each with their own task: AISA-04 Backend, AISA-05 Frontend, AISA-07 Database, AISA-10 DevOps, AISA-11 Performance
 - **Project**: [`projects/warehouse-manager`](../projects/warehouse-manager/), management app of a wholesale distributor: Express and Postgres API (`server/`), web page (`web/`), migrations (`db/`), CI (`.github/workflows/`), image and deploy (`Dockerfile`, `deploy/`)
 - **Why**: software roles similar to AISA-09 and AISA-08, which moved to Sonnet and Haiku in F24, on defects of correctness, concurrency, integrity, release and performance that do not show in a single line.
+- **Left out of the copy**: `architecture/`, `reviews/`, `features/reservations/`, the materials of later cases that `eval` does not copy (the returns stay, as in F62).
 
 ## Tasks (`task` argument, to copy as they are)
 

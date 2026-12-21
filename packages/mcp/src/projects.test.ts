@@ -41,7 +41,7 @@ async function run(args: string[], home: string, cwd: string) {
 test("add: the real path, id = projectKey, version 1 with packageVersion, folder 0700 and file 0600", async () => {
   const { home, root } = place();
   const link = join(temp, `link${n}`);
-  symlinkSync(root, link);
+  symlinkSync(root, link, "junction");
   const result = await run(["add", link], home, temp);
   assert.equal(result.code, 0, result.err);
   const file = JSON.parse(readFileSync(registryPath(home), "utf8"));
@@ -239,7 +239,7 @@ test("remove: a name shared by two projects is ambiguous and nothing changes", a
 
 test("usage errors exit 2 and write nothing", async () => {
   const { home } = place();
-  for (const args of [[], ["nope"], ["list", "x"], ["list", "--history"], ["add", "--history"], ["remove"], ["remove", "a", "b"], ["remove", "a", "--name", "b"], ["add", "--bogus"]]) {
+  for (const args of [[], ["nope"], ["list", "x"], ["list", "--history"], ["add", "--history"], ["remove"], ["remove", "a", "b"], ["remove", "a", "--name", "b"], ["add", "--bogus"], ["constructor"], ["list", "--name", "x"], ["add", "--remove"], ["remove", "a", "--state", "o/r"], ["github"], ["github", "a"], ["github", "a", "--state", "o/r"], ["github", "a", "--remove", "--code", "o/r"], ["github", "a", "--remove", "--history"], ["github", "a", "--remove", "--name", "b"]]) {
     assert.equal((await run(args, home, temp)).code, 2, args.join(" "));
   }
   assert.equal(existsSync(dataDir(home)), false);

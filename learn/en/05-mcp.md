@@ -20,7 +20,7 @@ A server can run on your computer, started by the client and connected through t
 The specification changes over time. As of 2026-11-19 the current revision is 2026-07-28, which makes the protocol stateless and changes how a server asks the user for data during a call; the source is the [MCP specification](https://modelcontextprotocol.io/specification). SDKs can lag behind the specification: when you build a server, check which revision yours supports.
 
 ## In AIgentrica
-AIgentrica is a local MCP server, stdio only, written with the official SDK, in [packages/mcp/src/server.ts](../../packages/mcp/src/server.ts). It offers one prompt per agent and a few tools:
+AIgentrica is a local MCP server, stdio only, written with the official SDK, in [packages/mcp/src/mcp-server.ts](../../packages/mcp/src/mcp-server.ts). It offers one prompt per agent and a few tools:
 
 - `list_agents` lists the agents, `agent` returns a role's text with your task, `library` a department's library cards, `check` checks the shape of the plan files;
 - `eval` measures an agent on a test case and keeps the result on your computer; since phase F120 no tool sends anything to AIgentrica's site;

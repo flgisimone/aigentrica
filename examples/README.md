@@ -19,6 +19,7 @@ They are an internal test: they compare models, reasoning levels (effort) and ve
 | [aibpd-turnio](cases/aibpd-turnio.md) | AIBPD-02, 03, 04, 06–12 (one task each) | [turnio](projects/turnio/) |
 | [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md) | AIWDA-02–10 (one task each) | [turnio-dashboard](projects/turnio-dashboard/) |
 | [wave-4-cyber-privacy-software](cases/wave-4-cyber-privacy-software.md) | AICA-08, 12, AIPCA-03, 09, AISA-03, 06 (one task each); AICA-06 and AISA-04 on the F37 cases | [order-portal](projects/order-portal/), [language-school](projects/language-school/), [warehouse-manager](projects/warehouse-manager/) |
+| [wave-5-judgement-roles](cases/wave-5-judgement-roles.md) | AICA-02, 10, 11, AIPCA-04, 09, 10, AISA-02, 04, 12, AIWDA-02, 03, 09 (one task each) | [order-portal](projects/order-portal/), [language-school](projects/language-school/), [warehouse-manager](projects/warehouse-manager/), [turnio-dashboard](projects/turnio-dashboard/) |
 | [orchestration-newsletter](cases/orchestration-newsletter.md) | all of them, chosen by the model | a new project created with `init` |
 
 The projects are defective on purpose: do not use them as a model and do not put them online.
@@ -67,6 +68,59 @@ To compare configurations, each case runs at least twice per configuration, with
 
 The threshold for recommending a smaller model (decided in F24): on the same cases it finds at least Opus's defects minus one, has no extra false findings and keeps the format of the findings.
 
+### Five configurations (F144)
+
+F144 measures all 56 roles again, including those never measured, with the steps above and the rules below. Where the two differ, these rules win.
+
+**Configurations.** Model and effort are both passed on every call of the Agent tool, medium included: without an effort, a subagent on the session's model takes the session's effort.
+
+| Configuration | `model` | `effort` | Model expected in the subagent's file |
+|---|---|---|---|
+| Fable 5.2, high | `fable` | `high` | `claude-fable-5-2` |
+| Opus 5.5, medium | `opus` | `medium` | `claude-opus-5-5` |
+| Opus 5.5, low | `opus` | `low` | `claude-opus-5-5` |
+| Sonnet 5.5, medium | `sonnet` | `medium` | `claude-sonnet-5-5` |
+| Haiku 5.5, medium | `haiku` | `medium` | `claude-haiku-5-5` |
+
+**Before a wave**
+
+- Claude Code 2.1.321 or later, the same version for the whole wave if possible; the version and the commit of the agent text are written in the result.
+- `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`, so no second model helps the one being measured, and `CLAUDE_CODE_EFFORT_LEVEL` not set, because it overrides the effort of every run.
+- No `ANTHROPIC_API_KEY`, and usage credits turned off in the account: the runs stay within the subscription.
+- The list of runs (`runs.tsv`: role, configuration, run number, name of the copy, state, subagent id), with every run of the wave «to do».
+
+**Runs**
+
+1. Two runs per role and configuration, in Italian like the earlier waves. Run 1 of the five configurations comes before run 2, so a wave that stops leaves whole comparisons. At most 7 subagents at a time.
+2. After each group the reports are saved and every subagent's file is checked: in every request `message.model` and `effort` are those of the configuration, and there is no call to the advisor.
+3. Claude Code runs a request again on an older model when a safety classifier flags it. A run where this happened does not count and is repeated once; if it happens again, the configuration is «not measurable» for that role and cannot be chosen.
+4. A run cut by a usage limit or an error does not count. It starts again from a fresh copy, never on another model, and its tokens are listed apart. After a limit the wave resumes from the first run in `runs.tsv` that is not done.
+5. A director gets the «Department task» from `eval start` and loads the specialists with the server's `agent` tool: they all work in its context, so on its model. The defects are those of all the tables of the card.
+
+**Assessor.** One per role, a new subagent on Fable 5.2 at high effort, with the same instructions for every role. It gets all the reports of the role together, in mixed order and under anonymous names, without the sentences about the model. Whoever runs the test checks on the card and the project every finding counted as false, and every defect counted as missed in a run that does not pass. A third run goes to the same assessor, which is why it is done in the same session; if that is not possible, a new assessor counts all the role's reports again.
+
+**Choice**
+
+1. **Reference**: the configuration with the most defects found in its first two runs together; if equal, the one with fewer false findings, then the cheaper one. Its line is the highest number of defects and the highest number of false findings among those two runs.
+2. **A run passes** if it finds at least the defects of the line minus one, has no more false findings than the line and keeps the format of the findings.
+3. **A configuration holds** if both its runs pass. If only one does, there is a third run and two out of three decide. If neither does, it does not hold.
+4. **The role gets** the cheapest configuration that holds, by average cost of its counted runs; if none does, the reference.
+5. The result gives the minimum and maximum of defects and false findings of each configuration, never an average alone. It marks the roles where a run that decided the choice was one defect from the threshold.
+
+The `holds` of `eval judge` is not used here: it still compares with the Opus runs of November.
+
+**Cost.** Dollars equivalent to the API prices, per request, from the tokens in the subagents' files. The assessor is counted apart. Prices per million tokens on 2026-12-21 ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)), to be read again if a wave starts after a price change:
+
+| Model | Input | Cache write, 5 min | Cache write, 1 hour | Cache read | Output |
+|---|---|---|---|---|---|
+| Fable 5.2 | $8 | $10 | $16 | $0.20 | $40 |
+| Opus 5.5 | $4 | $5 | $8 | $0.20 | $20 |
+| Sonnet 5.5 | $2 | $2.50 | $4 | $0.10 | $10 |
+| Haiku 5.5, request up to 100,000 input tokens | $0.10 | $0.125 | $0.20 | $0.01 | $0.50 |
+| Haiku 5.5, request over 100,000 input tokens | $0.50 | $0.625 | $1 | $0.05 | $2.50 |
+
+The input tokens of a request include cache reads and writes. The dollars of the earlier waves count every cache read at 10% of the input price, so they are compared with these only after recomputing them from their tokens.
+
 ### With and without AIgentrica (F133)
 
 The same steps also answer a different question: does the agent's text help, or would the model do as well with the task alone? Here the model and the effort stay the same and only the text changes. The two configurations are called arms:
@@ -87,7 +141,7 @@ The rules of the comparison:
 
 Since F60 the steps above are automated by the `eval` tool and command of the MCP server, on five of the cases, one per department: [aibpd-turnio](cases/aibpd-turnio.md), [aica-order-portal](cases/aica-order-portal.md), [aipca-language-school](cases/aipca-language-school.md), [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) and [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md). It is the ordinary way to measure an agent; the manual steps stay for the other cases.
 
-- **start** copies the project into a new temporary folder, without the model in its name, and returns the agent text with the task of the card and the report format: findings in JSON with `file` and `where`. With the arm `without` (F133) it returns only the task and the report format.
+- **start** copies the project into a new temporary folder, without the model in its name and without the folders the card lists as «Left out of the copy», and returns the agent text with the task of the card and the report format: findings in JSON with `file` and `where`. With the arm `without` (F133) it returns only the task and the report format.
 - **submit** reads the report with the schema of the `check` tool and matches each finding to the defects of the agent's table: a finding is a candidate for a defect if it names one of its files (the paths in backticks of the «Where» column) and cites one of its anchors (symbols, routes, «headings», plain references such as R3). It returns the task of a blind evaluator: the report without the agent and the model names and with neutral finding ids (`F1`, `F2`…, since F133), the card without the tasks and the other agents' tables, and the candidates.
 - **judge** reads the evaluator's verdicts (`defect` with the defect ids, `false`, `extra` or `acceptable`, one per finding), counts with the rules [below](#how-to-count) and applies the threshold against the Opus runs of [references.json](cases/references.json): the counts per run of our measurements (F37, F49–F51), with date and version of the agent text. The result goes to `~/.aigentrica/eval/` of whoever runs it, with the arm and the match between neutral and original ids.
 
@@ -95,7 +149,7 @@ The arm is the `arm` parameter of the tool or `--arm with|without` in the termin
 
 Since F62 two more measurements:
 
-- **Department task.** The cards of [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) and [aibpd-turnio](cases/aibpd-turnio.md) have a «Department task» for the director. With the director as agent, `start` gives the director's text with that task and a report format that lists the agents loaded and the agent of each finding; `submit` and `judge` match and count on the union of all the tables of the card, and the evaluator is told that every table is expected. The result adds the team and, per agent, its findings, the defects it found and its false findings. The threshold is the same as for an agent, against the director's entry in `references.json`: the measured base of the team the director chooses (F62-03).
+- **Department task.** The cards of the five cases have a «Department task» for the director (two since F62, all since F144). With the director as agent, `start` gives the director's text with that task and a report format that lists the agents loaded and the agent of each finding; `submit` and `judge` match and count on the union of all the tables of the card, and the evaluator is told that every table is expected. The result adds the team and, per agent, its findings, the defects it found and its false findings. The threshold is the same as for an agent, against the director's entry in `references.json`: the measured base of the team the director chooses (F62-03).
 - **Orchestration.** [orchestration-newsletter](cases/orchestration-newsletter.md) is in `eval` too, only in the arm `with`: `start` gives the steps, `judge` reads the main Claude Code session file (only a `.jsonl` in `~/.claude/projects/`, only the tool calls) and counts C1–C6 as `npm run orchestration` does; C7 is declared. The result counts criteria instead of defects and holds when C1–C7 pass.
 
 The card in Markdown stays the only source: `eval` reads the tasks, the defect tables and the «Where» column from it. A change to a card changes the measurement; a change to the number of an agent's defects needs a new reference (a test checks they match). The package's README describes the use ([Measuring an agent](../packages/mcp/README.md#measuring-an-agent)).

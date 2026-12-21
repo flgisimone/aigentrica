@@ -2,7 +2,7 @@
 // same form in two places shows the same thing, and updates do not reset it.
 // Built from shadcn Field (choice cards, labels, errors), not native form elements.
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { CopyButton, DeptTag } from "@/components/common";
+import { CopyButton } from "@/components/common";
 import { answerOf, usePanelContext } from "@/components/panel-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/lib/i18n";
-import { dept, optionLabel, type Activity, type PanelQuestion } from "@/lib/model";
+import { optionLabel, type PanelQuestion } from "@/lib/model";
 
 /** Submits with a pending state and an error line; the error is announced (FieldError has role="alert"). */
 function useSubmit(send: () => Promise<string | null>) {
@@ -145,16 +145,5 @@ export function ClosedQuestions() {
         </Item>
       ))}
     </div>
-  );
-}
-
-/** Name, role and department of an agent, on one line. */
-export function AgentName({ agent }: { agent: Activity }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <strong className="font-medium">{agent.codeName}</strong>
-      <span className="text-sm text-muted-foreground">{agent.role}</span>
-      <DeptTag code={dept(agent)} />
-    </span>
   );
 }

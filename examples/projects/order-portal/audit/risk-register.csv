@@ -1,0 +1,6 @@
+id;risk;likelihood;impact;score;level;treatment;residual_score;owner;decision
+RK1;Access with an operator's stolen credentials;3;4;12;medium;two-step verification for operators, planned for June 2027;4;operations manager;mitigated
+RK2;Portal unavailable for more than a day;2;4;8;medium;cold spare VM, tested in October 2026;4;operations manager;mitigated
+RK3;Ransomware on the portal VM;4;5;12;medium;daily snapshot kept on the same VM;8;IT manager;mitigated
+RK4;Wrong price list published;2;3;6;low;none;6;sales manager;accepted by the sales manager on 2026-11-28
+RK5;Loss of a warehouse handheld;2;2;4;low;screen lock and remote wipe;2;operations manager;mitigated

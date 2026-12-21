@@ -50,7 +50,14 @@ interface Dependent {
   state: TaskState | null;
 }
 
-function checkPhaseFile(root: string, file: string, phase: { id: string; status: string; line: number }, issues: Issue[], github: boolean) {
+/** A phase as its row in plan/README.md says it. */
+interface PhaseRow {
+  id: string;
+  status: string;
+  line: number;
+}
+
+function checkPhaseFile(root: string, file: string, phase: PhaseRow, issues: Issue[], github: boolean) {
   const path = `plan/${file}`;
   let text: string;
   try {
@@ -71,15 +78,20 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   const issue = ISSUE_LINE.exec(text);
   if (issue && !ISSUE_VALUE.test(issue[1]!.trim())) error(T.check.badIssue, text.slice(0, issue.index).split("\n").length);
   const backlog = tableAt(lines, HEADINGS.backlog);
+  if (backlog) checkBacklog(backlog, section(text, HEADINGS.done) ?? [], path, phase, issues);
   // F141-05: with GitHub configured the backlog is on GitHub (F139 §7.2); a backlog still in the file is checked as before.
-  if (!backlog) return github ? undefined : error(T.check.noBacklog);
+  else if (!github) error(T.check.noBacklog);
+}
+
+/** The rows of a phase's backlog, against its «Fatto» too. */
+function checkBacklog(backlog: NonNullable<ReturnType<typeof tableAt>>, done: readonly string[], path: string, phase: PhaseRow, issues: Issue[]) {
+  const column = (name: RegExp) => backlog.header.findIndex((h) => name.test(h));
   // The priority is found by header: some closed phases have «Repository» or «Ruoli» in its place (F28, F29), and
   // there is no priority to check there.
-  const priorityColumn = backlog.header.findIndex((h) => COLUMNS.priority.test(h));
-  const done = section(text, HEADINGS.done) ?? [];
+  const priorityColumn = column(COLUMNS.priority);
   // F80-01: optional columns, found by header; a backlog without them is checked as before.
-  const stateColumn = backlog.header.findIndex((h) => COLUMNS.state.test(h));
-  const departmentColumn = backlog.header.findIndex((h) => COLUMNS.department.test(h));
+  const stateColumn = column(COLUMNS.state);
+  const departmentColumn = column(COLUMNS.department);
   // «Stato» is compared with «Fatto» only when «Fatto» names tasks by id: a «Fatto» written as prose (F26 of
   // AIgentrica's plan) says nothing about each task, and the column alone counts. F96-03: a phase not completed with
   // the column is always compared, and each task done needs evidence in its entry (GOV-06); a completed phase keeps
@@ -90,38 +102,43 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   const compareDone = evidenceRule || backlog.rows.some(({ cells }) => cells[0] && entryOf(cells[0]) !== null);
   const seen = new Map<string, number>();
   for (const { line, cells } of backlog.rows) {
+    const report = (message: string, kind: Issue["kind"] = "error") => issues.push({ file: path, line, message, kind });
     const id = cells[0] ?? "";
     const priority = priorityColumn === -1 ? "" : (cells[priorityColumn] ?? "");
     if (!id) {
-      error(T.check.taskNoId, line);
+      report(T.check.taskNoId);
       continue;
     }
     const first = seen.get(id);
-    if (first) error(T.check.duplicate(id, first), line);
+    if (first) report(T.check.duplicate(id, first));
     seen.set(id, line);
-    if (priorityColumn !== -1 && !PRIORITY.test(priority)) error(T.check.taskPriority(id), line);
+    if (priorityColumn !== -1 && !PRIORITY.test(priority)) report(T.check.taskPriority(id));
     const entry = entryOf(id);
-    const inDone = entry !== null;
-    if (stateColumn !== -1) {
-      const value = (cells[stateColumn] ?? "").trim();
-      const state = taskState(value);
-      if (!state) error(T.check.taskState(id, value), line);
-      // Contradiction (F80): «Stato» says done and the task is not in «Done», or the other way round.
-      else if (compareDone && (state === "done") !== inDone) issues.push({ file: path, line, message: T.check.stateDone(id, value, inDone), kind: "contradiction" });
-      else if (evidenceRule && state === "done" && !hasEvidence(entry ?? "")) issues.push({ file: path, line, message: T.check.noEvidence(id), kind: "contradiction" });
-    }
-    if (departmentColumn !== -1) {
-      for (const value of assignees(cells[departmentColumn] ?? "")) {
-        const match = ASSIGNEE.exec(value);
-        if (!match || (match[2] && !agentIds().has(value))) error(T.check.taskAssignee(id, value), line);
-      }
-    }
+    const wrong = stateColumn === -1 ? null : stateProblem(id, (cells[stateColumn] ?? "").trim(), entry, compareDone, evidenceRule);
+    if (wrong) report(wrong.message, wrong.kind);
+    if (departmentColumn !== -1) for (const value of unknownAssignees(cells[departmentColumn] ?? "")) report(T.check.taskAssignee(id, value));
     // Contradiction: the phase says it is completed and a P0 task has no outcome in «Done».
-    if (completed && /\bP0\b/.test(priority) && !inDone) {
-      issues.push({ file: path, line, message: T.check.openP0(id, phase.id, phase.line), kind: "contradiction" });
-    }
+    if (completed && /\bP0\b/.test(priority) && entry === null) report(T.check.openP0(id, phase.id, phase.line), "contradiction");
   }
 }
+
+/** What is wrong with the «Stato» of a task, whose entry in «Fatto» is `entry` (null if there is none). */
+function stateProblem(id: string, value: string, entry: string | null, compareDone: boolean, evidenceRule: boolean): Pick<Issue, "message" | "kind"> | null {
+  const state = taskState(value);
+  if (!state) return { message: T.check.taskState(id, value), kind: "error" };
+  const inDone = entry !== null;
+  // Contradiction (F80): «Stato» says done and the task is not in «Done», or the other way round.
+  if (compareDone && (state === "done") !== inDone) return { message: T.check.stateDone(id, value, inDone), kind: "contradiction" };
+  if (evidenceRule && state === "done" && !hasEvidence(entry ?? "")) return { message: T.check.noEvidence(id), kind: "contradiction" };
+  return null;
+}
+
+/** The values of «Reparto» that are neither a department nor an agent of the catalogue. */
+const unknownAssignees = (cell: string) =>
+  assignees(cell).filter((value) => {
+    const match = ASSIGNEE.exec(value);
+    return !match || (match[2] && !agentIds().has(value));
+  });
 
 /** The states of a task that has begun: its dependencies must be done first (GOV-04). */
 const STARTED = new Set<TaskState>(["inProgress", "inReview", "done"]);
@@ -377,6 +394,9 @@ const lineOf = (text: string, id: string, nth = 0) => {
   return lines[nth];
 };
 
+/** Where a finding id appears first, for the contradictions between files. */
+type FirstSeen = Map<string, { file: string; line?: number | undefined; finding: AuditFinding }>;
+
 function checkAudit(root: string, issues: Issue[]) {
   const audit = join(root, "audit");
   let folders: string[];
@@ -386,8 +406,7 @@ function checkAudit(root: string, issues: Issue[]) {
     if (!isAbsent(e)) issues.push({ file: "audit", message: T.check.unreadable(why(e)), kind: "error" });
     return;
   }
-  // For contradictions between files: id → the first time it appears.
-  const byId = new Map<string, { file: string; line?: number | undefined; finding: AuditFinding }>();
+  const byId: FirstSeen = new Map();
   for (const folder of folders) {
     let names: string[];
     try {
@@ -396,70 +415,77 @@ function checkAudit(root: string, issues: Issue[]) {
       issues.push({ file: `audit/${folder}`, message: T.check.unreadable(why(e)), kind: "error" });
       continue;
     }
-    for (const name of names) {
-      const file = `audit/${folder}/${name}`;
-      const error = (message: string, line?: number) => issues.push({ file, line, message, kind: "error" });
-      let text: string;
-      let data: unknown;
-      try {
-        text = readInside(root, join(audit, folder, name));
-      } catch (e) {
-        error(T.check.unreadable(why(e)));
-        continue;
-      }
-      try {
-        data = JSON.parse(text);
-      } catch (e) {
-        // ponytail: the line only when JSON.parse's message gives it («line 3 column 2»); Node 26's «Unexpected token»
-        // and «Unexpected end» do not. Computing it ourselves needs a parser: only if a project needs it.
-        const line = /\(line (\d+) column \d+\)/.exec(e instanceof Error ? e.message : "")?.[1];
-        error(T.check.badJson, line === undefined ? undefined : Number(line));
-        continue;
-      }
-      const parsed = AuditSchema.safeParse(normalize(data));
-      if (!parsed.success) {
-        const list = (normalize(data) as { findings?: unknown[] } | undefined)?.findings;
-        for (const problem of parsed.error.issues) {
-          const [top, index, field, nth, sub] = problem.path;
-          if (top === "findings" && typeof index === "number") {
-            const raw = list?.[index] as { id?: unknown } | undefined;
-            const id = typeof raw?.id === "string" && raw.id ? raw.id : `#${index + 1}`;
-            const name = (key: unknown) => FIELD_NAMES[String(key)] ?? String(key ?? "");
-            // A challenge field: «contestazioni/challenges 1 deciso_da/decided_by».
-            const label = typeof nth === "number" ? `${name(field)} ${nth + 1} ${name(sub)}` : name(field);
-            error(T.check.badField(id, label), typeof raw?.id === "string" ? lineOf(text, raw.id) : undefined);
-          } else error(T.check.badField("", FIELD_NAMES[String(top)] ?? String(top ?? "")));
-        }
-        continue;
-      }
-      const seen = new Map<string, number>();
-      for (const finding of parsed.data.findings) {
-        const count = seen.get(finding.id) ?? 0;
-        const line = lineOf(text, finding.id, count);
-        if (count > 0) error(T.check.duplicateFinding(finding.id), line);
-        seen.set(finding.id, count + 1);
-        if (finding.status && isClosedFinding(finding.status)) {
-          if (isEmpty(finding.evidence)) issues.push({ file, line, message: T.check.closedNoEvidence(finding.id), kind: "contradiction" });
-          for (const challenge of finding.challenges ?? []) {
-            if (OPEN_CHALLENGE.test(challenge.status)) {
-              issues.push({ file, line, message: T.check.closedChallenged(finding.id, challenge.by, brief(finding.evidence), brief(challenge.evidence)), kind: "contradiction" });
-            }
-          }
-        }
-        const first = byId.get(finding.id);
-        if (!first) {
-          byId.set(finding.id, { file, line, finding });
-          continue;
-        }
-        if (first.file === file) continue;
-        const differs = (["title", "priority", "status"] as const).filter((key) => (first.finding[key] ?? "") !== (finding[key] ?? ""));
-        if (differs.length > 0) {
-          const where = `${first.file}${first.line ? `:${first.line}` : ""}`;
-          issues.push({ file, line, message: T.check.sameIdDiffers(finding.id, where, differs.map((k) => FIELD_NAMES[k]!).join(", ")), kind: "contradiction" });
-        }
-      }
-    }
+    for (const name of names) checkAuditFile(root, `audit/${folder}/${name}`, byId, issues);
   }
+}
+
+function checkAuditFile(root: string, file: string, byId: FirstSeen, issues: Issue[]) {
+  const error = (message: string, line?: number) => issues.push({ file, line, message, kind: "error" });
+  let text: string;
+  let data: unknown;
+  try {
+    text = readInside(root, join(root, file));
+  } catch (e) {
+    return error(T.check.unreadable(why(e)));
+  }
+  try {
+    data = normalize(JSON.parse(text));
+  } catch (e) {
+    // ponytail: the line only when JSON.parse's message gives it («line 3 column 2»); Node 26's «Unexpected token»
+    // and «Unexpected end» do not. Computing it ourselves needs a parser: only if a project needs it.
+    const line = /\(line (\d+) column \d+\)/.exec(e instanceof Error ? e.message : "")?.[1];
+    return error(T.check.badJson, line === undefined ? undefined : Number(line));
+  }
+  const parsed = AuditSchema.safeParse(data);
+  if (!parsed.success) {
+    const list = (data as { findings?: unknown[] } | undefined)?.findings;
+    for (const { path } of parsed.error.issues) {
+      const { id, field, line } = badField(path, list, text);
+      error(T.check.badField(id, field), line);
+    }
+    return;
+  }
+  const seen = new Map<string, number>();
+  for (const finding of parsed.data.findings) {
+    const count = seen.get(finding.id) ?? 0;
+    const line = lineOf(text, finding.id, count);
+    if (count > 0) error(T.check.duplicateFinding(finding.id), line);
+    seen.set(finding.id, count + 1);
+    checkFinding(finding, { file, line }, byId, issues);
+  }
+}
+
+/** The finding, field and line of a problem of the schema at `path`: the id is empty for a field of the whole file. */
+function badField([top, index, field, nth, sub]: readonly PropertyKey[], findings: unknown[] | undefined, text: string): { id: string; field: string; line?: number | undefined } {
+  const name = (key: unknown) => FIELD_NAMES[String(key)] ?? String(key ?? "");
+  if (top !== "findings" || typeof index !== "number") return { id: "", field: name(top) };
+  const raw = findings?.[index] as { id?: unknown } | undefined;
+  return {
+    id: typeof raw?.id === "string" && raw.id ? raw.id : `#${index + 1}`,
+    // A challenge field: «contestazioni/challenges 1 deciso_da/decided_by».
+    field: typeof nth === "number" ? `${name(field)} ${nth + 1} ${name(sub)}` : name(field),
+    line: typeof raw?.id === "string" ? lineOf(text, raw.id) : undefined,
+  };
+}
+
+/** The contradictions of a finding: closed without evidence or while challenged, and different from the first with its id. */
+function checkFinding(finding: AuditFinding, at: { file: string; line: number | undefined }, byId: FirstSeen, issues: Issue[]) {
+  const contradiction = (message: string) => issues.push({ ...at, message, kind: "contradiction" });
+  if (finding.status && isClosedFinding(finding.status)) {
+    if (isEmpty(finding.evidence)) contradiction(T.check.closedNoEvidence(finding.id));
+    const open = (finding.challenges ?? []).filter((challenge) => OPEN_CHALLENGE.test(challenge.status));
+    for (const challenge of open) contradiction(T.check.closedChallenged(finding.id, challenge.by, brief(finding.evidence), brief(challenge.evidence)));
+  }
+  const first = byId.get(finding.id);
+  if (!first) {
+    byId.set(finding.id, { ...at, finding });
+    return;
+  }
+  if (first.file === at.file) return;
+  const differs = (["title", "priority", "status"] as const).filter((key) => (first.finding[key] ?? "") !== (finding[key] ?? ""));
+  if (differs.length === 0) return;
+  const where = `${first.file}${first.line ? `:${first.line}` : ""}`;
+  contradiction(T.check.sameIdDiffers(finding.id, where, differs.map((k) => FIELD_NAMES[k]!).join(", ")));
 }
 
 /**

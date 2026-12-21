@@ -72,7 +72,9 @@ const teamReport = (c: EvalCase, id: string, arm: Arm) => isDepartment(c, id) &&
 export function startRun(c: EvalCase, found: Found, root = EXAMPLES_DIR, tmp = tmpdir(), arm: Arm = "with"): Started {
   const agent = caseAgent(c, found.agent.id);
   const dir = mkdtempSync(join(tmp, "aigentrica-eval-"));
-  cpSync(join(root, "projects", c.project), dir, { recursive: true });
+  const project = join(root, "projects", c.project);
+  const leftOut = new Set(c.leftOut.map((folder) => join(project, folder)));
+  cpSync(project, dir, { recursive: true, filter: (source) => !leftOut.has(source) });
   const task = `${agent.task}\n\n${teamReport(c, agent.id, arm) ? T.eval.departmentFormat : T.eval.reportFormat}`;
   return { dir, text: arm === "with" ? agentText(found, task) : task };
 }

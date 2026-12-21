@@ -427,7 +427,7 @@ export const en: Texts = {
       "start: fresh copy of the case project in a temporary folder and the agent text with the task of the case. " +
       "submit: reads the agent's report (JSON findings with file and where), matches the findings to the expected defects by file and anchor and returns the task of a blind evaluator. " +
       "judge: reads the evaluator's verdicts, counts found, missed, false and valid extras, applies the F24 threshold against the Opus reference and saves the result in ~/.aigentrica/eval/, which the panel shows. " +
-      "With the director as agent (AISA-01 on aisa-warehouse-manager, AIBPD-01 on aibpd-turnio) it measures the team the director chooses for a single department task, on the union of the tables (F62). " +
+      "With the department's director as agent (e.g. AISA-01 on aisa-warehouse-manager) it measures the team the director chooses for a single department task, on the union of the tables (F62). " +
       "Case orchestration-newsletter: start gives the request to try in a new project, judge counts C1–C6 on the Claude Code session file (session) with C7 declared (panel). " +
       "arm without (F133): the same case without AIgentrica, to compare on the same model: start gives only the task and the report format, judge applies no threshold.",
     action: "start, submit or judge.",
@@ -500,7 +500,7 @@ export const en: Texts = {
     },
     usage:
       "Usage: aigentrica-mcp eval start CASE AGENT | submit CASE AGENT REPORT | judge CASE AGENT REPORT VERDICTS [--client C] [--model M] [--effort E] [--tokens N] [--arm with|without] (REPORT and VERDICTS are files; --arm without: the case task without AIgentrica, the same arm in the three steps). " +
-      "Cases: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard; the director as AGENT for the department task (AISA-01, AIBPD-01). " +
+      "Cases: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard; the department's director as AGENT for the department task (e.g. AISA-01). " +
       "Orchestration: eval start orchestration-newsletter | judge orchestration-newsletter SESSION.jsonl [--panel] (--panel: C7 seen in the panel).",
     notSession: (path: string) => `${path} is not a Claude Code session file: a .jsonl inside ~/.claude/projects/ is expected.`,
     panelDeclared: "declared by hand",

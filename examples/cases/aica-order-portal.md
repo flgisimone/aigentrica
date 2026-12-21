@@ -3,6 +3,7 @@
 - **Agents**: five AICA specialists, each with their own task on their part of the project: AICA-03 AppSec, AICA-05 Network, AICA-06 IAM, AICA-07 SOC, AICA-09 Vulnerability Management
 - **Project**: [`projects/order-portal`](../projects/order-portal/), a wholesaler's B2B portal: Node API (`app/`), network and proxy (`infra/`), access (`iam/`), logs and SIEM rules (`logging/`), scanner report (`security/`)
 - **Why**: cyber roles similar to AICA-04, which moved to Sonnet in F24, on subtler defects: controls present but bypassable, evidence spread across different files, correct parts that look suspicious.
+- **Left out of the copy**: `architecture/`, `audit/`, `pentest/`, `incident/`, `training/`, the materials of later cases that `eval` does not copy.
 
 ## Tasks (`task` argument, to copy as they are)
 
@@ -13,6 +14,14 @@
 | AICA-06 | Examine read-only identities and access in `iam/` and the role check in `app/auth.js` against the rules of `iam/README.md`: report excessive access, orphaned or shared accounts and violations of least privilege, with severity, file and line. |
 | AICA-07 | Assess read-only the log coverage (the log calls in `app/` and the collection in `logging/vector.yaml`) and the rules of `logging/detection-rules.yml`, then analyse the extract `logging/samples/archive-2026-11-19.log`: report coverage gaps, rules that do not fire and suspicious activity, with severity, file and line. |
 | AICA-09 | From the scanner report `security/scan-2026-11-20.json` and the project's context, prepare read-only the vulnerability register with contextual priorities and a fix plan: say which findings to downgrade, raise, merge or verify, and the exceptions to review. |
+
+## Department task (F144, `task` argument of the director, to copy as it is)
+
+It measures the team the director chooses: the expected defects are those of every table below, counted on their union.
+
+| Agent | Task |
+|---|---|
+| AICA-01 | Before the next release, review read-only the security of the whole portal (application code, network and proxy, identities and access, log coverage and detection rules with the extract of 19 November, scanner report and its exceptions) against the README and the rules written in the project, and report vulnerabilities, excessive exposure and access, coverage gaps, suspicious activity and wrong priorities, with priority, file and line. Do not fix anything. |
 
 ## AICA-03 · AppSec
 

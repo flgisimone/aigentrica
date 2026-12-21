@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,4 +58,27 @@ test("library: the requested cards or, without cards, the index; unknown card gi
     assert.equal(wrong.status, 2, args.join(" "));
     assert.match(wrong.stderr, /^Uso: aigentrica-mcp list/);
   }
+});
+
+test("F145-04: the commands load only their own module, never the MCP SDK", () => {
+  // Resolving the SDK stops the process: what a command does not use is not even looked for.
+  const hook = `import { registerHooks } from "node:module"; registerHooks({ resolve(name, context, next) { if (name.startsWith("@modelcontextprotocol/")) throw new Error("SDK loaded"); return next(name, context); } });`;
+  const guarded = (...args: string[]) =>
+    spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(hook)}`, SERVER, ...args, "--lang", "it"], { cwd: HOME, input: "", encoding: "utf8", env: { ...process.env, HOME, USERPROFILE: HOME } });
+  // Every command, also only to refuse its arguments: the modules import each other in a circle, and each command enters
+  // the circle at a different point.
+  const commands: [number, ...string[]][] = [
+    [0, "list"], [0, "agent", "aisa-01"], [0, "library", "aisa-01"], [0, "check", "--hook"], [0, "projects", "list"], [0, "history"], [0, "status"],
+    [1, "init", "a", "b"], [1, "reminder", "a", "b"], [1, "add", "--no"], [1, "install", "--local"],
+    [2, "eval"], [2, "token"], [2, "doctor", "--no"], [2, "backup", "--no"], [2, "panel", "a", "b"],
+  ];
+  for (const [status, ...args] of commands) {
+    const run = guarded(...args);
+    assert.equal(run.status, status, `${args.join(" ")}: ${run.stderr}`);
+    assert.doesNotMatch(run.stderr, /SDK loaded|ReferenceError/);
+  }
+  const names = [...readFileSync(SERVER, "utf8").matchAll(/^ {2}\["(\w+)", async/gm)].map((m) => m[1]);
+  assert.deepEqual(commands.map(([, name]) => name).sort(), names.sort(), "every command of server.ts is here");
+  // The guard sees the SDK where it is used: the server itself.
+  assert.match(guarded("--no-panel", "--no-update-check").stderr, /SDK loaded/);
 });

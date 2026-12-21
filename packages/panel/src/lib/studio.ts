@@ -1,0 +1,177 @@
+// Pure logic of the Prototypes studio (F145-09): what the address selects, the revision that stays in view when a new
+// one arrives, and the geometry of the canvas. No React and no browser, so `node --test` checks it; the view
+// (views/prototypes.tsx) only draws what this returns.
+import type { Design, DesignView, RevisionState, RouteGroup } from "../../../mcp/src/design.ts";
+import { pick } from "./route.ts";
+
+export type DesignProject = Extract<DesignView, { design: Design }>;
+export type Screen = Design["screens"][string];
+export type Device = Screen["device"];
+export type Version = RouteGroup["versions"][number] & { group: RouteGroup };
+export type CompareMode = "side" | "stack";
+export type Column = "layers" | "inspector";
+export interface Point {
+  x: number;
+  y: number;
+}
+export interface Size {
+  w: number;
+  h: number;
+}
+
+/** Mobile first (F131-02): the order of the selector and of the versions in Layers. */
+export const DEVICES: readonly Device[] = ["mobile", "tablet", "desktop"];
+/** The frame of each device at its real size (F131-05 structure): width, height, corner radius in px. */
+export const FRAME: Record<Device, Size & { r: number }> = { mobile: { w: 390, h: 844, r: 24 }, tablet: { w: 820, h: 1180, r: 16 }, desktop: { w: 1440, h: 900, r: 8 } };
+export const TABS = ["revisions", "compare", "brief"] as const;
+type Tab = (typeof TABS)[number];
+export const LABEL = 24; // the label above a frame, in screen px
+export const GAP = 48; // between the two frames of a comparison
+export const CANVAS_MIN = 360;
+const COLUMNS: Record<Column, { def: number; min: number; max: number }> = { layers: { def: 264, min: 200, max: 400 }, inspector: { def: 320, min: 260, max: 480 } };
+const LEVELS = [50, 75, 100, 150, 200];
+const MARGIN = 32; // around the stage when it fits
+
+export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/* ---------------------------------------------------------------- States */
+
+/** The project's state from its screens: draft without any stored, approved when every screen, plan's included, has an approved revision. */
+export function projectState(view: DesignProject): "draft" | "generated" | "in_review" | "approved" {
+  const stored = Object.values(view.design.screens);
+  if (stored.length === 0) return "draft";
+  if (stored.some((s) => s.revisions.some((r) => r.state === "in_review"))) return "in_review";
+  const all = view.routes.flatMap((g) => g.versions);
+  if (all.every((v) => view.design.screens[v.id]?.revisions.some((r) => r.state === "approved"))) return "approved";
+  return "generated";
+}
+
+/** The revision a screen shows first: the approved one, else the last. */
+export const currentRevision = (screen: Screen) => screen.revisions.find((r) => r.state === "approved") ?? screen.revisions.at(-1);
+
+export function stateOf(view: DesignProject, id: string): RevisionState | "toDo" {
+  const screen = view.design.screens[id];
+  return (screen && currentRevision(screen)?.state) ?? "toDo";
+}
+
+/* ---------------------------------------------------------------- Selection */
+
+/** The revision in view of a screen, with the latest one known when it was chosen. */
+export interface Held {
+  id: string;
+  latest: number;
+  rev: number;
+}
+
+export interface Selection {
+  project: DesignView | undefined;
+  /** The project when its design.json is readable. */
+  view: DesignProject | undefined;
+  versions: Version[];
+  version: Version | undefined;
+  /** The stored screen of the version; none when it is still to do. */
+  screen: Screen | undefined;
+  rev: number | undefined;
+  /** The other revisions, and the one to compare with: the address's, else the one before, else the first. */
+  others: number[];
+  compare: number | undefined;
+  tab: Tab;
+  comparing: boolean;
+  /** The address names a screen that is no longer there. */
+  gone: boolean;
+}
+
+/** The one of `numbers` the address names, if any. */
+const named = (numbers: number[], param: string | undefined) => numbers.find((n) => n === Number(param));
+
+/**
+ * What the address shows: project → route → version (device) → revision. What it does not name, or names wrongly, falls
+ * back to the first; the revision in view stays `held` when a new one arrives (F131-01 flows). `design` names the design
+ * project, `project` is the registry's (F140-09).
+ */
+export function select(list: DesignView[], params: Readonly<Record<string, string>>, held: Held | null): Selection {
+  const project = list.find((v) => v.id === params.design) ?? list[0];
+  const view = project && "design" in project ? project : undefined;
+  const versions = view ? view.routes.flatMap((group) => group.versions.map((v) => ({ ...v, group }))) : [];
+  const chosen = versions.find((v) => v.id === params.screen);
+  const version = chosen ?? (params.device ? versions.find((v) => v.device === params.device) : undefined) ?? versions[0];
+  const screen = view && version ? view.design.screens[version.id] : undefined;
+  const numbers = screen?.revisions.map((r) => r.n) ?? [];
+  const kept = held && held.id === version?.id ? numbers.find((n) => n === held.rev) : undefined;
+  const rev = named(numbers, params.rev) ?? kept ?? (screen && currentRevision(screen)?.n);
+  const others = numbers.filter((n) => n !== rev);
+  const compare = named(others, params.compare) ?? others.filter((n) => n < (rev ?? 0)).at(-1) ?? others[0];
+  const tab = pick(params.tab ?? (view && versions.length === 0 ? "brief" : ""), TABS);
+  return { project, view, versions, version, screen, rev, others, compare, tab, comparing: tab === "compare" && rev !== undefined && compare !== undefined, gone: Boolean(view && params.screen && !chosen) };
+}
+
+/**
+ * The revision to hold after a render, null when nothing changed. `arrived` is the new revision of the screen already
+ * in view: a notice says it is there, and the one shown stays until «Show» or another choice.
+ */
+export function hold(held: Held | null, { version, screen, rev }: Pick<Selection, "version" | "screen" | "rev">): { held: Held; arrived: { id: string; name: string; n: number } | null } | null {
+  const latest = screen?.revisions.at(-1)?.n;
+  if (!version || !screen || latest === undefined || rev === undefined) return null;
+  const same = held?.id === version.id;
+  if (same && held.latest === latest) return null;
+  return { held: { id: version.id, latest, rev }, arrived: same && latest > held.latest ? { id: version.id, name: screen.name, n: latest } : null };
+}
+
+/** The version of a route for a device. */
+export const versionFor = (group: RouteGroup | undefined, device: Device) => group?.versions.find((v) => v.device === device);
+
+/** Why a route has no version for a device (F131-UX-01): nothing generated yet, the mobile one missing, or this one. */
+export function missingReason(group: RouteGroup | undefined, device: Device): "all" | "mobile" | "device" {
+  if (!group || group.versions.every((v) => v.toDo)) return "all";
+  return device === "mobile" ? "mobile" : "device";
+}
+
+/* ---------------------------------------------------------------- Canvas */
+
+/** The size of what the canvas shows at 100%: one frame, or the two of a comparison. */
+export function stageSize(device: Device, comparison: CompareMode | null): Size {
+  const { w, h } = FRAME[device];
+  if (comparison === "side") return { w: w * 2 + GAP, h };
+  if (comparison === "stack") return { w, h: h * 2 + GAP };
+  return { w, h };
+}
+
+/** The scale that fits the stage in the canvas, never above 100%; 1 until the canvas is measured. */
+export function fitScale(canvas: Size, device: Device, comparison: CompareMode | null): number {
+  if (!canvas.w) return 1;
+  const stage = stageSize(device, comparison);
+  // The labels stay LABEL px on screen: in a stack the gap leaves room for the second one at any zoom.
+  const labels = LABEL * (comparison === "stack" ? 2 : 1);
+  return clamp(Math.min((canvas.w - MARGIN * 2) / stage.w, (canvas.h - MARGIN * 2 - labels) / stage.h), 0.05, 1);
+}
+
+/** The scale of the address (?zoom=, a percentage from 10 to 400), else the fitted one. */
+export function scaleOf(zoom: string | undefined, fit: number): number {
+  const manual = Number(zoom);
+  return zoom && manual >= 10 && manual <= 400 ? manual / 100 : fit;
+}
+
+/** The next zoom level above or below a percentage; undefined at the end of the range. */
+export const levelAbove = (percent: number) => LEVELS.find((l) => l > percent);
+export const levelBelow = (percent: number) => LEVELS.findLast((l) => l < percent);
+
+/** Ctrl/⌘ + wheel: proportional to the movement, within the levels' range. */
+export const wheelZoom = (percent: number, deltaY: number) => clamp(percent * Math.exp(-deltaY * 0.002), 50, 200);
+
+/** How far an arrow key moves the view, ×4 with Shift; undefined for the other keys. */
+export function arrowPan(key: string, shift: boolean): Point | undefined {
+  const step = shift ? 128 : 32;
+  if (key === "ArrowLeft") return { x: step, y: 0 };
+  if (key === "ArrowRight") return { x: -step, y: 0 };
+  if (key === "ArrowUp") return { x: 0, y: step };
+  if (key === "ArrowDown") return { x: 0, y: -step };
+  return undefined;
+}
+
+/* ---------------------------------------------------------------- Columns */
+
+/** The stored width of a column, clamped to its range: a hand-edited value cannot break the layout. */
+export const columnWidth = (column: Column, stored: number | null) => clamp(stored ?? COLUMNS[column].def, COLUMNS[column].min, COLUMNS[column].max);
+
+/** The range of a column that leaves the canvas its minimum width next to the other column. */
+export const columnRange = (column: Column, other: number, page: number) => ({ ...COLUMNS[column], max: Math.min(COLUMNS[column].max, page - other - CANVAS_MIN) });

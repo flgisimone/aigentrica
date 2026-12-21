@@ -37,6 +37,8 @@ export interface EvalCase {
   agents: CaseAgent[];
   /** F62-02: the single task of the department, given to its director; the expected defects are all the tables'. */
   department?: { id: string; task: string };
+  /** F144-05: project folders with the materials of later cases, left out of the copy so the counts stay comparable. */
+  leftOut: string[];
 }
 
 /** The cells of a Markdown table row; «\|» stays inside the cell. */
@@ -111,8 +113,9 @@ export function parseCase(name: CaseName, text: string, projectFiles: readonly s
     if (!task) throw new Error(`${name}: ${id} without a task`);
     return [{ id, task, defects: rows.map((cells) => ({ id: cells[at!]!, text: cells[defect!]!, where: cells[where!]!, ...places(cells[where!]!, projectFiles) })) }];
   });
+  const leftOut = [...(/^- \*\*Left out of the copy\*\*:(.*)$/m.exec(text)?.[1] ?? "").matchAll(/`([^`]+)\/`/g)].map((m) => m[1]!);
   const [department] = firstTable(all.find((s) => s.heading.startsWith("Department task"))?.lines ?? []).rows;
-  return { name, project, text, agents, ...(department?.[0] && department[1] ? { department: { id: department[0], task: department[1] } } : {}) };
+  return { name, project, text, agents, leftOut, ...(department?.[0] && department[1] ? { department: { id: department[0], task: department[1] } } : {}) };
 }
 
 /** A case of the package, read from examples/. */

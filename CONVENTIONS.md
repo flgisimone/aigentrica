@@ -181,7 +181,7 @@ Deploys and publications always start with an explicit ok, separate from the pha
 npm workspaces (`packages/*`); the common development dependencies (TypeScript, ESLint) live at the root, a package's own in its `package.json`. Node from the version in `.nvmrc`. Scripts run from the root (`npm run verify`).
 
 ### 15.2 TypeScript and ESLint
-`tsconfig.base.json` strict for catalogue, MCP server and scripts; the website has its own strict `tsconfig.json` (with the Next plugin and `@/*`). TypeScript stays at 6 until typescript-eslint supports 7. `eslint.config.js` uses the recommended `typescript-eslint` rules and forbids Next and React in the catalogue; the website uses `eslint-config-next`.
+`tsconfig.base.json` strict for catalogue, MCP server and scripts; the website has its own strict `tsconfig.json` (with the Next plugin and `@/*`). TypeScript stays at 6 until typescript-eslint supports 7. `eslint.config.js` uses the recommended `typescript-eslint` rules, forbids Next and React in the catalogue and limits the complexity of a function to 28 (F145: the value only goes down, an exception states its reason on the line); the website uses `eslint-config-next`.
 
 ### 15.3 Next.js and Tailwind (website repository)
 Next.js 16 with App Router and Turbopack. This version changes APIs and conventions: before writing code, read the relevant guide in `node_modules/next/dist/docs/` (the website's `AGENTS.md`, written by `next dev`, says so). No `output: export`: pages are pre-generated, but server routes remain possible.

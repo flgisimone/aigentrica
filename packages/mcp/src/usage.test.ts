@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { claudeProjectDir, family, groupTotals, MAIN, parseLine, readUsage, subagentRuns, totals, usageReport } from "./usage.ts";
+import { noFileLinks } from "../test-support.ts";
 
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-usage-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-usage-out-")));
@@ -49,7 +50,8 @@ writeFileSync(join(dir, "s1", "subagents", "agent-x1.jsonl"), reply("req_b", "cl
 writeFileSync(join(dir, "s1", "subagents", "agent-x1.meta.json"), JSON.stringify({ agentType: "sw-qa-engineer", description: "testo" }));
 // A symbolic link that leads out of the folder is not followed.
 writeFileSync(join(outside, "fuori.jsonl"), reply("req_c", "claude-opus-5-5", opusUsage));
-symlinkSync(join(outside, "fuori.jsonl"), join(dir, "link.jsonl"));
+const noLinks = noFileLinks();
+if (!noLinks) symlinkSync(join(outside, "fuori.jsonl"), join(dir, "link.jsonl"));
 
 test("Claude Code folder of the project", () => {
   // The separator is the system's (join): on Windows «\c\projects\…».
@@ -60,6 +62,7 @@ test("Claude Code folder of the project", () => {
 test("famiglia del modello", () => {
   assert.equal(family("claude-opus-5-5"), "opus");
   assert.equal(family("claude-haiku-5-5"), "haiku");
+  assert.equal(family("claude-fable-5-2"), "fable");
   assert.equal(family("gpt-x"), undefined);
 });
 
@@ -88,9 +91,9 @@ test("a row gives only numbers, model, effort and day", () => {
   assert.equal(parseLine(reply("r", "claude-opus-5-5", { input_tokens: -5, output_tokens: "9" }), "s", MAIN)![1].input, 0);
 });
 
-test("reading: rows deduplicated, subagents with their type, symbolic links skipped", async () => {
+test("reading: rows deduplicated, subagents with their type, symbolic links skipped", async (t) => {
   const { records, skipped } = await readUsage(dir);
-  assert.equal(skipped, 1);
+  await t.test("the symbolic link is skipped", { skip: noLinks }, () => assert.equal(skipped, 1));
   assert.deepEqual(records.map((r) => [r.agent, r.model]).sort(), [
     ["sessione", "claude-opus-5-5"],
     ["sw-qa-engineer", "claude-haiku-5-5"],
@@ -101,10 +104,10 @@ test("reading: rows deduplicated, subagents with their type, symbolic links skip
 test("sums and savings match the calculation by hand", async () => {
   const { records } = await readUsage(dir);
   const opus = totals(records.filter((r) => r.agent === MAIN));
-  // Opus: 10×4 + 1000×20 + 100000×0,4 + 20000×8 = 220040 $/M → 0,22004 $.
-  assert.equal(opus.costUsd.toFixed(5), "0.22004");
-  // Cache: 100000 × (4 − 0,4) = 360000 $/M → 0,36 $; quota 100000 / 120010.
-  assert.equal(opus.cacheSavingUsd.toFixed(5), "0.36000");
+  // Opus: 10×4 + 1000×20 + 100000×0.2 + 20000×8 = 200040 $/M → $0.20004.
+  assert.equal(opus.costUsd.toFixed(5), "0.20004");
+  // Cache: 100000 × (4 − 0.2) = 380000 $/M → $0.38; share 100000 / 120010.
+  assert.equal(opus.cacheSavingUsd.toFixed(5), "0.38000");
   assert.equal(opus.cacheShare.toFixed(4), (100_000 / 120_010).toFixed(4));
   assert.equal(opus.modelSavingUsd, 0);
   const haiku = totals(records.filter((r) => r.agent !== MAIN));
@@ -116,6 +119,23 @@ test("sums and savings match the calculation by hand", async () => {
   assert.equal(all.totalInput, 10 + 100_000 + 20_000 + 1000);
 });
 
+test("prices (F144-16): cache read per model, Haiku's higher prices only for a request over 100,000 input tokens", () => {
+  const costOf = (model: string, usage: object) => totals([parseLine(reply("r", model, usage), "s", MAIN)![1]]).costUsd.toFixed(5);
+  const read = { input_tokens: 0, output_tokens: 1000, cache_read_input_tokens: 90_000, cache_creation_input_tokens: 0 };
+  // Fable: 1000×40 + 90000×0.2 = 58000; Sonnet: 1000×10 + 90000×0.1 = 19000; Haiku: 1000×0.5 + 90000×0.01 = 1400 ($/M).
+  assert.equal(costOf("claude-fable-5-2", read), "0.05800");
+  assert.equal(costOf("claude-sonnet-5-5", read), "0.01900");
+  assert.equal(costOf("claude-haiku-5-5", read), "0.00140");
+  // Exactly 100,000 with the cache writes is still the lower price; one token more changes the whole request.
+  const edge = { ...read, cache_creation_input_tokens: 10_000 };
+  // 1400 + 10000×0.125 = 2650; then 1000×2.5 + 90000×0.05 + 10000×0.625 + 1×0.5 = 13250.5.
+  assert.equal(costOf("claude-haiku-5-5", edge), "0.00265");
+  assert.equal(costOf("claude-haiku-5-5", { ...edge, input_tokens: 1 }), "0.01325");
+  // Two requests under the threshold are not added up.
+  const two = ["a", "b"].map((id) => parseLine(reply(id, "claude-haiku-5-5", read), "s", MAIN)![1]);
+  assert.equal(totals(two).costUsd.toFixed(5), "0.00280");
+});
+
 test("gruppi per agente, modello e giorno", async () => {
   const { records } = await readUsage(dir);
   assert.deepEqual(groupTotals(records, "agent").map((g) => g.key), ["sessione", "sw-qa-engineer"]);
@@ -123,7 +143,7 @@ test("gruppi per agente, modello e giorno", async () => {
   const report = await usageReport("/non/usato", dir);
   assert.equal(report.total.requests, 2);
   assert.equal(report.byModel.length, 2);
-  assert.equal(report.prices.date, "2026-11-03");
+  assert.equal(report.prices.date, "2026-12-21");
 });
 
 test("subagentRuns (F34-06, R3, R4): from the session transcripts, with type, short description and status if the .meta.json is recognised", async () => {

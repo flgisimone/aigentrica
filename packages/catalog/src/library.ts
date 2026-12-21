@@ -111,6 +111,7 @@ export function sourceProblems(data: unknown): string[] {
   if (!Array.isArray(data)) return ["sources.json must be a list"];
   const problems: string[] = [];
   const ids = new Set<string>();
+  // eslint-disable-next-line complexity -- a list of checks, a field at a time, covered by library.test.ts: splitting it would only scatter the list
   data.forEach((entry: Record<string, unknown> | null, index) => {
     const at = `source ${typeof entry?.id === "string" ? entry.id : index + 1}`;
     if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return void problems.push(`${at}: not an object`);

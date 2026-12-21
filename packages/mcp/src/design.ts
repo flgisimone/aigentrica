@@ -20,11 +20,10 @@ export const MAX_HTML_BYTES = 1_000_000;
 export const MAX_BRIEF_BYTES = 100_000;
 export const DEVICES = ["desktop", "tablet", "mobile"] as const;
 export const SOURCES = ["stitch", "model"] as const;
-export const STATES = ["generated", "in_review", "approved", "rejected", "superseded"] as const;
+const STATES = ["generated", "in_review", "approved", "rejected", "superseded"] as const;
 export type RevisionState = (typeof STATES)[number];
 /** The outcomes of a review the user can pick (F108-02, step 5): changes put the revision back to «generated». */
-export const OUTCOMES = ["approved", "changes", "rejected"] as const;
-export type Outcome = (typeof OUTCOMES)[number];
+type Outcome = "approved" | "changes" | "rejected";
 
 const ISO = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/);
 const TEXT = (max: number) => z.string().max(max).refine((s) => !/[\p{Cc}]/u.test(s.replace(/[\n\t]/g, "")));
@@ -48,7 +47,7 @@ const SCREEN = z.strictObject({
   // Numbered 1, 2, 3…: the file of revision n is screens/<screen>/<n>.html.
   revisions: z.array(REVISION).refine((list) => list.every((r, i) => r.n === i + 1)),
 });
-export const DESIGN_SCHEMA = z
+const DESIGN_SCHEMA = z
   .strictObject({
     version: z.literal(1),
     name: TEXT(120).pipe(z.string().min(1)),
@@ -85,9 +84,9 @@ export const DESIGN_SCHEMA = z
   })
   .refine((d) => !(d.notice && d.stitch === false));
 export type Design = z.infer<typeof DESIGN_SCHEMA>;
-export type Screen = Design["screens"][string];
+type Screen = Design["screens"][string];
 
-export type DesignErrorCode =
+type DesignErrorCode =
   | "slug"
   | "unsafe-path"
   | "no-project"
@@ -247,9 +246,9 @@ export function recordNotice(root: string, project: string, accepted: boolean): 
   return design;
 }
 
-export type Planned = NonNullable<Design["planned"]>[number];
+type Planned = NonNullable<Design["planned"]>[number];
 /** The headings of the plan's screen tables (F121-03), in both languages. */
-export const SCREENS_HEADINGS = ["Schermate", "Screens"] as const;
+const SCREENS_HEADINGS = ["Schermate", "Screens"] as const;
 const COLUMN = {
   id: /^id$/i,
   route: /^(rotta|route|percorso|path|url)$/i,
@@ -263,7 +262,7 @@ export function routeId(route: string): string {
   return id || "home";
 }
 
-export interface PlanScreens {
+interface PlanScreens {
   /** null: no phase file has a screens table. */
   planned: Planned[] | null;
   files: string[];
@@ -345,7 +344,7 @@ export function savePlanned(root: string, project: string, planned: Planned[] | 
 /** True if a screen from Stitch can be stored: the current notice was accepted (F108-PRIV-01). */
 export const noticeAccepted = (design: Design) => design.notice?.version === NOTICE_VERSION;
 
-export interface RevisionInput {
+interface RevisionInput {
   screen: string;
   name?: string | undefined;
   device?: (typeof DEVICES)[number] | undefined;
@@ -412,7 +411,7 @@ export function importable(design: Design, screens: { id: string; title: string 
 export const IMPORT_PLAN = ":plan";
 export const IMPORT_OFF = ":off";
 export const IMPORT_DISCARD = ":discard";
-export interface ImportLabels {
+interface ImportLabels {
   plan: string;
   planDescription: (ids: string) => string;
   offPlan: string;
@@ -492,46 +491,57 @@ export function routes(design: Design): RouteGroup[] {
 }
 
 /** The planned screens still without a revision: the ids store suggests when it refuses one off the list. */
-export const plannedToDo = (design: Design) => (design.planned ?? []).filter((p) => !design.screens[p.id]?.revisions.length).map((p) => p.id);
+const plannedToDo = (design: Design) => (design.planned ?? []).filter((p) => !design.screens[p.id]?.revisions.length).map((p) => p.id);
 
-/**
- * Step 4 and 6: a new revision, never overwriting one. The earlier revisions still «generated» or «in_review» become
- * «superseded»; an approved one stays approved until another is approved (F108-UX-04).
- */
-export function storeRevision(root: string, project: string, input: RevisionInput): { design: Design; n: number; bytes: number; sha256: string } {
-  const design = existing(root, project);
-  if (input.source === "stitch" && design.stitch === false) throw new DesignError("without-stitch", project);
-  if (input.source === "stitch" && !noticeAccepted(design)) throw new DesignError("no-notice", project);
-  if (input.html !== undefined && input.path !== undefined) throw new DesignError("path-and-html");
-  const key = slug(input.screen);
+/** F108-PRIV-01: nothing from Stitch without the current notice, or after «continue without Stitch». */
+function checkSource(design: Design, project: string, source: RevisionInput["source"]): void {
+  if (source !== "stitch") return;
+  if (design.stitch === false) throw new DesignError("without-stitch", project);
+  if (!noticeAccepted(design)) throw new DesignError("no-notice", project);
+}
+
+/** F131-03: a new tablet or desktop version only after the mobile one of its route has a revision. */
+function checkMobileFirst(design: Design, key: string, screen: Screen, route: string | undefined): void {
+  if (screen.revisions.length || screen.device === "mobile") return;
+  const group = route ? routes(design).find((g) => g.route === route) : undefined;
+  const mobile = group?.versions.filter((v) => v.device === "mobile" && v.id !== key) ?? [];
+  if (!mobile.some((v) => !v.toDo)) throw new DesignError("mobile-first", route ?? key, mobile.map((v) => v.id));
+}
+
+/** The screen as design.json has it, or a new one from the input and the plan's row; only a screen off the plan has a route of its own. */
+function screenFor(design: Design, key: string, input: RevisionInput, planned: Planned | undefined): Screen {
+  const stored = design.screens[key];
+  if (stored) return stored;
+  const route = planned ? undefined : input.route?.trim();
+  return {
+    name: input.name?.trim() || planned?.description.slice(0, 120).trim() || key,
+    device: input.device ?? planned?.device ?? "mobile",
+    ...(route ? { route } : {}),
+    revisions: [],
+  };
+}
+
+/** Every check of a new revision, before any file is written: its screen with the name and reason updated, and its content. */
+function checkRevision(design: Design, root: string, project: string, key: string, input: RevisionInput): { screen: Screen; content: Buffer } {
   // F121-05: with a list from the plan, an id off it needs a reason, unless the screen was already stored with one.
   const planned = design.planned?.find((p) => p.id === key);
   const reason = input.extra?.trim().slice(0, 500);
   if (design.planned && !planned && !reason && !design.screens[key]?.extra) throw new DesignError("off-plan", key, plannedToDo(design));
   const content = input.path !== undefined ? readHtmlFile(root, input.path) : Buffer.from(input.html ?? "");
   if (content.length > MAX_HTML_BYTES) throw new DesignError("too-large", `${input.screen}.html`);
-  const route = !planned && !design.screens[key] ? input.route?.trim() || undefined : undefined;
-  const screen: Screen = design.screens[key] ?? {
-    name: input.name?.trim() || planned?.description.slice(0, 120).trim() || key,
-    device: input.device ?? planned?.device ?? "mobile",
-    ...(route ? { route } : {}),
-    revisions: [],
-  };
-  // F131-03: a new tablet or desktop version only after the mobile one of its route has a revision.
-  if (!screen.revisions.length && screen.device !== "mobile") {
-    const at = planned?.route ?? screen.route;
-    const group = at ? routes(design).find((g) => g.route === at) : undefined;
-    const mobile = group?.versions.filter((v) => v.device === "mobile" && v.id !== key) ?? [];
-    if (!mobile.some((v) => !v.toDo)) throw new DesignError("mobile-first", at ?? key, mobile.map((v) => v.id));
-  }
+  const screen = screenFor(design, key, input, planned);
+  checkMobileFirst(design, key, screen, planned?.route ?? screen.route);
   if (design.screens[key] && input.device && input.device !== screen.device) throw new DesignError("screen-mismatch", key);
   if (input.name?.trim()) screen.name = input.name.trim();
   // A screen that entered the plan loses its reason; one off the plan keeps the last reason given.
   if (planned) delete screen.extra;
   else if (reason) screen.extra = reason;
-  const n = screen.revisions.length + 1;
+  return { screen, content };
+}
+
+/** Writes revision `n`: with «wx», if the file is there (a design.json out of step with the files) it is refused, never overwritten. */
+function writeRevisionFile(root: string, project: string, key: string, n: number, content: Buffer): void {
   const dir = folder(root, "design", slug(project), "screens", key);
-  // «wx»: if the file is there (a design.json out of step with the files), the revision is refused, never overwritten.
   let fd: number;
   try {
     fd = openSync(join(dir, `${n}.html`), "wx");
@@ -544,6 +554,20 @@ export function storeRevision(root: string, project: string, input: RevisionInpu
   } finally {
     closeSync(fd);
   }
+}
+
+/**
+ * Step 4 and 6: a new revision, never overwriting one. The earlier revisions still «generated» or «in_review» become
+ * «superseded»; an approved one stays approved until another is approved (F108-UX-04).
+ */
+export function storeRevision(root: string, project: string, input: RevisionInput): { design: Design; n: number; bytes: number; sha256: string } {
+  const design = existing(root, project);
+  checkSource(design, project, input.source);
+  if (input.html !== undefined && input.path !== undefined) throw new DesignError("path-and-html");
+  const key = slug(input.screen);
+  const { screen, content } = checkRevision(design, root, project, key, input);
+  const n = screen.revisions.length + 1;
+  writeRevisionFile(root, project, key, n, content);
   for (const r of screen.revisions) if (r.state === "generated" || r.state === "in_review") r.state = "superseded";
   screen.revisions.push({ n, createdAt: now(), source: input.source, ...(input.stitchScreen ? { stitchScreen: input.stitchScreen } : {}), state: "generated" });
   design.screens[key] = screen;

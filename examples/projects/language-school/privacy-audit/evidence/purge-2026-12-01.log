@@ -1,0 +1,5 @@
+2026-12-01T01:00:00Z purge start env=production
+2026-12-01T01:00:02Z table=recordings deleted_rows=214 older_than_days=30
+2026-12-01T01:00:02Z table=audit_log deleted_rows=1802 older_than_days=90
+2026-12-01T01:00:03Z table=messages deleted_rows=77 older_than_days=365
+2026-12-01T01:00:03Z purge end status=ok

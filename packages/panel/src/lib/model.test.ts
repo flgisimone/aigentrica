@@ -43,7 +43,7 @@ import {
 } from "./model.ts";
 import { byState, citedFindings, filterTasks, lanes, phaseGroup, planTasks, progress } from "./model.ts";
 import { conversation, decisionRows, filterDecisions, projectState, sessionSource, unreadCount, usedDepartments, type AnsweredQuestion, type PanelGlobal } from "./model.ts";
-import { groupOf, href, parseHash, parseInspect, pick, withInspect, AGENT_TABS, GROUPS, VIEWS } from "./route.ts";
+import { groupOf, href, parseHash, parseInspect, withInspect, agentTab, AGENT_TABS, GROUPS, TOP_VIEWS, VIEWS } from "./route.ts";
 
 const call = (id: string, minute: number, extra: Partial<Activity> = {}): Activity => ({
   time: `2026-12-01T10:${String(minute).padStart(2, "0")}:00.000Z`,
@@ -206,9 +206,9 @@ test("route: view, sub-view and filters in the hash (F66-IA-09)", () => {
   assert.equal(parseHash("#session").view, "overview");
   assert.equal(href("findings", "", { prio: "P1", dept: "" }), "#/findings?prio=P1");
   assert.equal(href("overview"), "#/");
-  assert.equal(pick("map", AGENT_TABS), "map");
-  assert.equal(pick("nope", AGENT_TABS), "directory");
-  assert.equal(pick("departments", AGENT_TABS), "directory", "the F66 tab leads to the catalog (F77, D1)");
+  assert.equal(AGENT_TABS[0], "map", "the graph is the first tab (F145-16)");
+  assert.deepEqual(["", "nope", "map", "directory", "timeline", "subagents"].map(agentTab), ["map", "map", "map", "directory", "timeline", "subagents"]);
+  assert.equal(agentTab("departments"), "directory", "the F66 tab leads to the catalog (F77, D1)");
 });
 
 test("route since F76: new views, the addresses of 1.12, groups and the inspector in the address (F76-IA-01, F76-IA-03)", () => {
@@ -216,8 +216,9 @@ test("route since F76: new views, the addresses of 1.12, groups and the inspecto
   assert.equal(parseHash("#/system").view, "system");
   for (const old of ["", "#/", "#/agents/map", "#/plan", "#/findings", "#/quality", "#/usage"]) assert.notEqual(parseHash(old).view, undefined);
   assert.equal(parseHash("#/agents/map").sub, "map", "1.12 addresses keep their sub-view");
-  assert.deepEqual(GROUPS.flatMap((g) => g.views).sort(), VIEWS.filter((v) => v !== "system" && v !== "workspace").sort(), "every view but System and the Workspace (F140-06) in exactly one group");
+  assert.deepEqual([...GROUPS.flatMap((g) => g.views), ...TOP_VIEWS].sort(), VIEWS.filter((v) => v !== "system" && v !== "workspace").sort(), "every view but System and the Workspace (F140-06) once, in a group or in the top bar");
   assert.equal(groupOf("system"), null, "System is a button of the top bar (F118-05)");
+  assert.deepEqual(TOP_VIEWS.map(groupOf), [null, null], "Usage and Measurements too (F145-17)");
   assert.equal(groupOf("overview"), "session");
   assert.equal(groupOf("findings"), "project");
   assert.deepEqual(parseInspect("agent:AISA-02"), { kind: "agent", id: "AISA-02" });

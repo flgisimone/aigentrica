@@ -146,9 +146,10 @@ test("runAsync on Windows: claude.cmd from npm receives the JSON entry as it is"
     const installed = spawnSync("npm", ["install", "--global", "--prefix", prefix, pkg], { shell: true, encoding: "utf8" });
     assert.equal(installed.status, 0, installed.stderr);
     const saved = process.env.PATH;
-    process.env.PATH = `${prefix};${saved ?? ""}`;
+    // F145-R1: only the test's own folder, and its own cwd (Windows looks there first): an installed claude.exe is out of reach.
+    process.env.PATH = prefix;
     try {
-      const result = await runAsync("win32")("claude", ENTRY);
+      const result = await runAsync("win32", root)("claude", ENTRY);
       assert.equal(result.status, 0, result.stderr);
       assert.deepEqual(JSON.parse(result.stdout), ENTRY);
     } finally {

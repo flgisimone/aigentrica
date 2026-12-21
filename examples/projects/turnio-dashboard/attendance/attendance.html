@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Attendance of the month · Turnio</title>
+  <link rel="stylesheet" href="../css/app.css">
+</head>
+<body>
+  <main id="main">
+    <h1>Attendance of the month</h1>
+
+    <p>
+      <label for="month">Month</label>
+      <select id="month"><option value="2026-12" selected>December 2026</option><option value="2026-11">November 2026</option><option value="2026-10">October 2026</option></select>
+      <label for="rounding">Rounding</label>
+      <select id="rounding"><option>R0</option><option>R15-D</option><option>R15-N</option><option>R30-N</option></select>
+      <label><input type="checkbox" id="absent" checked> Do not exclude employees without hours</label>
+    </p>
+
+    <table>
+      <caption class="muted">Hours by employee. Touch a value to correct it.</caption>
+      <thead><tr><th scope="col">Employee</th><th scope="col">Worked</th><th scope="col">Overtime</th><th scope="col">Correction</th></tr></thead>
+      <tbody id="rows">
+        <tr data-id="14"><td>Giulia R.</td><td>126.5</td><td>4.25</td><td><input value="0" aria-label="Correction for Giulia R."></td></tr>
+        <tr data-id="22"><td>Luca B.</td><td>132.75</td><td>8</td><td><input value="0" aria-label="Correction for Luca B."></td></tr>
+        <tr data-id="31"><td>Sara M.</td><td>118</td><td>0</td><td><input value="0" aria-label="Correction for Sara M."></td></tr>
+      </tbody>
+    </table>
+    <p class="error" id="error" role="alert"></p>
+
+    <p>
+      <button class="btn btn-secondary" id="reset">Reset</button>
+      <button class="btn btn-secondary" id="preview">Preview</button>
+      <button class="btn btn-primary" id="send">Send</button>
+    </p>
+    <p class="muted">Payroll consultant: Studio Paghe Rossi, set in the settings.</p>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+  <script src="attendance.js"></script>
+</body>
+</html>

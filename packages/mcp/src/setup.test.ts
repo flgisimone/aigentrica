@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { VERSION } from "./prompt.ts";
 import { cmdLine, registeredScopes, runSetup, serverCommand, type RunResult, type SetupDeps } from "./setup.ts";
+import { T } from "./texts/index.ts";
 
 const PKG = `@aigentrica/mcp@${VERSION}`;
 
@@ -92,6 +93,16 @@ test("without npm, npm failing or old Node: no registration, a clear message", (
   assert.equal(runSetup("add", [], old.deps), 1);
   assert.deepEqual(old.calls, []);
   assert.match(old.output(), /Node\.js 22 o più recente \(in uso 20\.11\.1\)/);
+});
+
+test("install: a global folder without the server, or unknown, stops before the registration (F145-06)", () => {
+  for (const [stdout, shown] of [["/usr/lib/node_modules\n", "/usr/lib/node_modules"], ["", T.setup.unknownRoot]] as const) {
+    const { deps, calls, output } = fake("linux", { "npm root -g": { stdout } });
+    deps.exists = () => false;
+    assert.equal(runSetup("install", [], deps), 1);
+    assert.equal(output(), `${T.setup.serverMissing(shown)}\n`);
+    assert.ok(!calls.some((c) => c[0] === "claude"));
+  }
 });
 
 test("claude mcp add failing: code 1, claude's error and manual command", () => {

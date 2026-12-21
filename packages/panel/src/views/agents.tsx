@@ -34,7 +34,7 @@ import {
   type GraphNode,
   type PanelState,
 } from "@/lib/model";
-import { AGENT_TABS, href, navigate, pick, type AgentTab, type Route } from "@/lib/route";
+import { agentTab, AGENT_TABS, href, navigate, pick, type AgentTab, type Route } from "@/lib/route";
 import { cn } from "@/lib/utils";
 
 const firstLine = (text: string) => {
@@ -416,7 +416,7 @@ const hint = (tab: AgentTab) => ({ directory: t.directoryHint, timeline: t.timel
 
 export function Agents() {
   const { state, route } = usePanelContext();
-  const tab = pick(route.sub, AGENT_TABS);
+  const tab = agentTab(route.sub);
   const calls = state ? chain(state.activity, state.questions) : [];
   return (
     <>

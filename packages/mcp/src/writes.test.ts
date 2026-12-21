@@ -2,6 +2,8 @@
 // the real keychain or network. The gate's paths (T1, T2, T6, T9, W8) are each a test here; F142-06 adds gate G-S through
 // the real panel process: a session with Bash and panel.json's token, an answer file, the MCP tools.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -266,6 +268,52 @@ test("F142-04 O8: one approval for the whole backlog, present ids skipped, depen
   );
 });
 
+test("F145-08: O9 and O10 written, the refusals left, and the fingerprint of project, repository, operation, calls and lines", async () => {
+  const p = project("fingerprint");
+  mkdirSync(join(p.root, "audit", "2026 one"), { recursive: true });
+  const finding = (id: string, fields: Record<string, unknown> = {}) => ({ id, titolo: "Open door", priorita: "P1", evidenza: "a.ts:1", ...fields });
+  writeFileSync(join(p.root, "audit", "2026 one", "sec.json"), JSON.stringify({ agente: "AICA-02", rilievi: [finding("SEC-1"), finding("F1-01"), finding("SEC-2", { priorita: "high" }), finding("SEC-3", { titolo: "x".repeat(300) })] }));
+  const r = T.writes.refused;
+  const line = T.writes.line;
+  const milestones = { "owner/state/milestones?state=all&per_page=100&page=1": [{ number: 1, title: "F1 — Uno", state: "open" }, { number: 2, title: "F2 — Due", state: "open" }, { number: 3, title: "F3 — Tre", state: "closed" }] };
+  const ctx = context(p, fakeChain({ write: WRITE }).chain, fakeGitHub(milestones).get);
+  const refused = async (operation: unknown, text: string) => {
+    const prepared = await prepare(ctx, p.id, operation);
+    assert.deepEqual([prepared.status, prepared.text], [422, text], JSON.stringify(operation));
+  };
+  await refused({ op: "O4", task: "F1-02" }, r.notOnGitHub("F1-02"));
+  await refused({ op: "O9", phase: "F3" }, r.milestoneClosed("F3"));
+  await refused({ op: "O9", phase: "F4" }, r.noMilestone("F4"));
+  const source = "2026 one/sec.json";
+  await refused({ op: "O10", source, finding: "F1-01" }, r.onGitHub("F1-01"));
+  await refused({ op: "O10", source, finding: "SEC-2" }, r.priority("SEC-2", ""));
+  await refused({ op: "O10", source, finding: "SEC-1" }, r.noOrigin);
+  const git = (...args: string[]) => assert.equal(spawnSync("git", args, { cwd: p.root }).status, 0, args.join(" "));
+  git("init", "-q");
+  git("remote", "add", "origin", "https://github.com/owner/code.git");
+  await refused({ op: "O10", source, finding: "SEC-3" }, r.title("SEC-3"));
+
+  // What the approval covers, spelled out: a change of any of it, or of its order, is another fingerprint.
+  const link = "https://github.com/owner/code/blob/HEAD/audit/2026%20one/sec.json";
+  const labels = ["prio:P1", "rep:AICA"];
+  const label = "stato:in corso";
+  const approved: [Record<string, unknown>, object[], string[]][] = [
+    [{ op: "O1", task: "F1-02" }, [{ method: "POST", path: "issues", body: { title: "F1-02 — Second", labels: ["prio:P2", "rep:AISA-04", "rep:AICA"], milestone: 1 } }], [line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA")]],
+    [{ op: "O2", task: "F1-01", state: "blocked" }, [{ method: "DELETE", path: "issues/10/labels/stato%3Ain%20corso" }, { method: "POST", path: "issues/10/labels", body: { labels: ["stato:bloccata"] } }], [line.state("F1-01 — Already there", label, "stato:bloccata")]],
+    [{ op: "O3", task: "F1-01", evidence: "https://github.com/owner/code/commit/32d94f0" }, [{ method: "PATCH", path: "issues/10", body: { state: "closed", state_reason: "completed" }, append: "https://github.com/owner/code/commit/32d94f0" }, { method: "DELETE", path: "issues/10/labels/stato%3Ain%20corso" }], [line.done("F1-01 — Already there", "https://github.com/owner/code/commit/32d94f0", label)]],
+    [{ op: "O4", task: "F1-01" }, [{ method: "PATCH", path: "issues/10", body: { state: "closed", state_reason: "not_planned" } }, { method: "DELETE", path: "issues/10/labels/stato%3Ain%20corso" }], [line.cancelled("F1-01 — Already there", label)]],
+    [{ op: "O5", task: "F2-01" }, [{ method: "PATCH", path: "issues/12", body: { milestone: 2 } }], [line.milestone("F2-01 — No milestone yet", "F2")]],
+    [{ op: "O9", phase: "F2" }, [{ method: "PATCH", path: "milestones/2", body: { state: "closed" } }], [line.closeMilestone("F2")]],
+    [{ op: "O10", source, finding: "SEC-1" }, [{ method: "POST", path: "issues", body: { title: "SEC-1 — Open door", labels, body: link } }], [line.finding("SEC-1 — Open door", labels.join(", "), link)]],
+  ];
+  for (const [operation, calls, lines] of approved) {
+    const prepared = await prepare(ctx, p.id, operation);
+    assert.equal(prepared.status, 200, `${String(operation.op)}: ${prepared.text ?? ""}`);
+    assert.deepEqual(prepared.result!.lines, lines);
+    assert.equal(prepared.result!.fingerprint, createHash("sha256").update(JSON.stringify([p.id, "owner/state", operation, calls, lines])).digest("hex"), String(operation.op));
+  }
+});
+
 test("F142-04 W8, T1, T3: no github.write, an expired one, a refused or unanswered dialog: nothing written", async () => {
   const p = project("w8");
   const github = fakeGitHub();
@@ -438,7 +486,7 @@ test("F142-06 G-S, MCP tools: no tool writes on GitHub; only the panel process i
   assert.deepEqual(importers, ["panel-process.ts"]);
   const routes = sources.filter((name) => readFileSync(join(import.meta.dirname, name), "utf8").includes("/api/github/"));
   assert.deepEqual(routes, ["panel-process.ts"], "no MCP server code posts to the write routes");
-  const server = readFileSync(join(import.meta.dirname, "server.ts"), "utf8");
+  const server = ["mcp-server.ts", "design-tool.ts"].map((name) => readFileSync(join(import.meta.dirname, name), "utf8")).join("\n");
   const tools = [...server.matchAll(/registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(tools, ["agent", "ask_user", "check", "design", "eval", "library", "list_agents", "open_panel", "report"]);
   assert.doesNotMatch(server, /github\.write|approve\(|prepare\(|saveToken|tokenSave|linkGitHub|githubLink|tokenRemove/, "F142-08, F142-09: no MCP tool takes a token or links a repository");

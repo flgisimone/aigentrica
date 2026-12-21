@@ -116,108 +116,121 @@ export function serverCommand(mode: "add" | "install", platform: NodeJS.Platform
 /** The command to type in the terminal, for the messages: the arguments with spaces in quotes. */
 const shown = (args: string[]) => args.map((arg) => (/[\s"]/.test(arg) ? `"${arg}"` : arg)).join(" ");
 
-/** Runs the command; returns the exit code. */
-export function runSetup(mode: "add" | "install", args: string[], deps: SetupDeps = REAL): number {
-  const say = (line = "") => deps.out(`${line}\n`);
-  let scope: Scope = "user";
+interface SetupArgs {
+  scope: Scope;
+  /** The server's own flags, forwarded to the registered command. */
+  flags: string[];
+  from: string | undefined;
+}
+
+/** The checked options of the command; a wrong one throws with the message for the user. */
+function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
+  const { values } = parseArgs({
+    args,
+    options: {
+      project: { type: "boolean" },
+      local: { type: "boolean" },
+      lang: { type: "string" },
+      agents: { type: "string" },
+      panel: { type: "boolean" },
+      "no-panel": { type: "boolean" },
+      // ponytail: accepted and dropped since F120 (2.2.0), like the server does; to remove at 3.0.
+      "no-ratings": { type: "boolean" },
+      "no-update-check": { type: "boolean" },
+      // ponytail: --from installs from an npm pack .tgz, to try install before the release (F23-10).
+      from: { type: "string" },
+    },
+  });
+  if (values.project && values.local) throw new Error(T.setup.projectAndLocal);
+  if (mode === "install" && (values.project || values.local)) throw new Error(T.setup.installScope);
+  if (mode === "add" && values.from) throw new Error(T.setup.fromOnlyInstall);
   const flags: string[] = [];
-  let from: string | undefined;
-  try {
-    const { values } = parseArgs({
-      args,
-      options: {
-        project: { type: "boolean" },
-        local: { type: "boolean" },
-        lang: { type: "string" },
-        agents: { type: "string" },
-        panel: { type: "boolean" },
-        "no-panel": { type: "boolean" },
-        // ponytail: accepted and dropped since F120 (2.2.0), like the server does; to remove at 3.0.
-        "no-ratings": { type: "boolean" },
-        "no-update-check": { type: "boolean" },
-        // ponytail: --from installs from an npm pack .tgz, to try install before the release (F23-10).
-        from: { type: "string" },
-      },
-    });
-    if (values.project && values.local) throw new Error(T.setup.projectAndLocal);
-    if (mode === "install" && (values.project || values.local)) throw new Error(T.setup.installScope);
-    if (mode === "add" && values.from) throw new Error(T.setup.fromOnlyInstall);
-    scope = values.project ? "project" : values.local ? "local" : "user";
-    if (values.lang !== undefined) {
-      if (!isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
-      flags.push("--lang", values.lang);
-    }
-    if (values.agents !== undefined) {
-      if (!/^[A-Za-z0-9,-]{1,300}$/.test(values.agents)) throw new Error(T.setup.badAgents);
-      flags.push("--agents", values.agents);
-    }
-    if (values.panel && values["no-panel"]) throw new Error(T.server.panelBoth);
-    if (values.panel) flags.push("--panel");
-    if (values["no-panel"]) flags.push("--no-panel");
-    if (values["no-update-check"]) flags.push("--no-update-check");
-    from = values.from;
-  } catch (error) {
-    say(`aigentrica ${mode}: ${(error instanceof Error ? error.message : String(error)).replace(/\p{Cc}/gu, " ")}`);
-    return 1;
+  if (values.lang !== undefined) {
+    if (!isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
+    flags.push("--lang", values.lang);
   }
-
-  const win = deps.platform === "win32";
-  const manual = (steps: string[]) => {
-    say(T.setup.manual);
-    for (const step of steps) say(`  ${step}`);
-  };
-
-  if (Number(deps.nodeVersion.split(".")[0]) < 22) {
-    say(T.setup.oldNode(mode, deps.nodeVersion));
-    say(`  npx -y ${PACKAGE} ${mode}`);
-    return 1;
+  if (values.agents !== undefined) {
+    if (!/^[A-Za-z0-9,-]{1,300}$/.test(values.agents)) throw new Error(T.setup.badAgents);
+    flags.push("--agents", values.agents);
   }
+  if (values.panel && values["no-panel"]) throw new Error(T.server.panelBoth);
+  if (values.panel) flags.push("--panel");
+  if (values["no-panel"]) flags.push("--no-panel");
+  if (values["no-update-check"]) flags.push("--no-update-check");
+  return { scope: values.project ? "project" : values.local ? "local" : "user", flags, from: values.from };
+}
 
-  let command: string[];
-  if (mode === "install") {
-    const install = deps.run("npm", ["install", "-g", from ?? PACKAGE]);
-    if (install.missing) {
-      say(T.setup.noNpm);
-      return 1;
-    }
-    if (install.status !== 0) {
-      say(T.setup.npmFailed(win));
-      if (install.stderr.trim()) say(install.stderr.trim());
-      return 1;
-    }
-    const root = deps.run("npm", ["root", "-g"]).stdout.trim();
-    command = serverCommand("install", deps.platform, flags, root);
-    if (!root || !deps.exists(command[1]!)) {
-      say(T.setup.serverMissing(root || T.setup.unknownRoot));
-      return 1;
-    }
-    say(T.setup.installed(from ? from : PACKAGE, root));
-  } else {
-    command = serverCommand("add", deps.platform, flags);
+type Say = (line?: string) => void;
+
+/** Installs the package globally with npm: its folder, undefined if it failed (already said why). */
+function installGlobally(deps: SetupDeps, from: string | undefined, say: Say): string | undefined {
+  const install = deps.run("npm", ["install", "-g", from ?? PACKAGE]);
+  if (install.missing) return void say(T.setup.noNpm);
+  if (install.status !== 0) {
+    say(T.setup.npmFailed(deps.platform === "win32"));
+    if (install.stderr.trim()) say(install.stderr.trim());
+    return undefined;
   }
+  const root = deps.run("npm", ["root", "-g"]).stdout.trim();
+  if (!root || !deps.exists(join(root, ...SERVER_IN_PACKAGE))) return void say(T.setup.serverMissing(root || T.setup.unknownRoot));
+  say(T.setup.installed(from ? from : PACKAGE, root));
+  return root;
+}
 
+/** Registers `command` in Claude Code in place of an entry of the same scope; false if it failed (already said why). */
+function register(deps: SetupDeps, scope: Scope, command: string[], say: Say): boolean {
   const addArgs = ["mcp", "add", "--scope", scope, NAME, "--", ...command];
+  const manual = () => {
+    say(T.setup.manual);
+    say(`  ${shown(["claude", ...addArgs])}`);
+  };
   const removed = deps.run("claude", ["mcp", "remove", NAME, "--scope", scope]);
   if (removed.missing) {
     say(T.setup.noClaude);
-    manual([shown(["claude", ...addArgs])]);
+    manual();
     say(T.setup.otherClients);
-    return 1;
+    return false;
   }
   const added = deps.run("claude", addArgs);
   if (added.status !== 0) {
     say(T.setup.addFailed);
     if ((added.stderr || added.stdout).trim()) say((added.stderr || added.stdout).trim());
-    manual([shown(["claude", ...addArgs])]);
-    return 1;
+    manual();
+    return false;
   }
   say(T.setup.registered(VERSION, T.setup.scope[scope], removed.status === 0));
   say(T.setup.command(shown(command)));
+  return true;
+}
+
+/** The entries in the other scopes are reported; one with the name before F54 in the same scope is removed. */
+function otherEntries(deps: SetupDeps, scope: Scope, say: Say): void {
   for (const other of deps.registered?.(NAME).filter((s) => s !== scope) ?? []) say(T.setup.otherScope(T.setup.scope[other], NAME, other));
   for (const old of deps.registered?.(LEGACY) ?? []) {
     if (old !== scope) say(T.setup.otherScope(T.setup.scope[old], LEGACY, old));
     else if (deps.run("claude", ["mcp", "remove", LEGACY, "--scope", scope]).status === 0) say(T.setup.legacyRemoved(T.setup.scope[scope]));
   }
+}
+
+/** Runs the command; returns the exit code. */
+export function runSetup(mode: "add" | "install", args: string[], deps: SetupDeps = REAL): number {
+  const say: Say = (line = "") => deps.out(`${line}\n`);
+  let options: SetupArgs;
+  try {
+    options = setupArgs(mode, args);
+  } catch (error) {
+    say(`aigentrica ${mode}: ${(error instanceof Error ? error.message : String(error)).replace(/\p{Cc}/gu, " ")}`);
+    return 1;
+  }
+  if (Number(deps.nodeVersion.split(".")[0]) < 22) {
+    say(T.setup.oldNode(mode, deps.nodeVersion));
+    say(`  npx -y ${PACKAGE} ${mode}`);
+    return 1;
+  }
+  const root = mode === "install" ? installGlobally(deps, options.from, say) : "";
+  if (root === undefined) return 1;
+  if (!register(deps, options.scope, serverCommand(mode, deps.platform, options.flags, root), say)) return 1;
+  otherEntries(deps, options.scope, say);
   say(T.setup.restart);
   return 0;
 }

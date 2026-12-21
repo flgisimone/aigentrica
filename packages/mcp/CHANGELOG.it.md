@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.12.4 — 2026-12-21
+
+### Nuovo
+- Pannello: dopo `npm i -g` di una versione più nuova, il tasto della versione diventa «Riavvia con la vX.Y.Z»: il pannello avvia la versione installata allo stesso indirizzo e la pagina si ricarica da sola, senza riconnettere le sessioni. Mentre è acceso, il pannello controlla le versioni nuove sul registro ogni 6 ore, non solo all'avvio. F147.
+
+### Corretto
+- GitHub: un token che GitHub non accetta (401) è segnalato come non valido o revocato, non più come senza permessi; l'avviso «GitHub non letto» rimanda a Sistema › GitHub › «Controlla». #38, #44.
+- Pannello: «Token salvato» introduce solo gli elenchi che mostra e nomina una volta sola il repository quando stato e codice coincidono. #39, #41.
+- Pannello: l'ispettore di una fase senza milestone su GitHub lo dice e non offre più «Chiudi la milestone». #42, #43.
+- Scritture su GitHub: le etichette che servono a un'issue sono create con i loro colori prima di lei, e «Crea le etichette mancanti» ricolora quelle grigie create da GitHub; la priorità è quella con cui inizia la cella, così il motivo può nominarne un'altra; in «Porta il backlog su GitHub» una dipendenza verso una riga fatta di un'altra fase non è più «non su GitHub». #40, #45, #46.
+
 ## 2.12.3 — 2026-12-21
 
 ### Corretto

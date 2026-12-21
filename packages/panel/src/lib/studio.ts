@@ -28,7 +28,7 @@ export type Tab = (typeof TABS)[number];
 export const LABEL = 24; // the label above a frame, in screen px
 export const GAP = 48; // between the two frames of a comparison
 export const CANVAS_MIN = 360;
-export const COLUMNS: Record<Column, { def: number; min: number; max: number }> = { layers: { def: 264, min: 200, max: 400 }, inspector: { def: 320, min: 260, max: 480 } };
+const COLUMNS: Record<Column, { def: number; min: number; max: number }> = { layers: { def: 264, min: 200, max: 400 }, inspector: { def: 320, min: 260, max: 480 } };
 const LEVELS = [50, 75, 100, 150, 200];
 const MARGIN = 32; // around the stage when it fits
 

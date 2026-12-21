@@ -8,7 +8,7 @@ import { conversation, searchMessages, usedDepartments, type LiveSession, type M
  */
 export const shownSession = (asked: string | null, live: readonly Pick<LiveSession, "session">[], historyOn: boolean): string => asked ?? (live.length > 1 && historyOn ? live[0]!.session : "");
 
-export interface ChannelView {
+interface ChannelView {
   /** "" is the whole session, then one per department used. */
   channels: string[];
   channel: string;

@@ -15,7 +15,7 @@ export function operation(op: string, args: WriteArgs, extra: Record<string, str
 }
 
 /** The answer of a POST (api.ts): status 0 when the session does not answer. */
-export interface Reply {
+interface Reply {
   status: number;
   json: unknown;
   text: string;

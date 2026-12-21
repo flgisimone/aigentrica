@@ -2,7 +2,7 @@
 // (state.update, F23). Installed with npx and the version pinned: a confirmation, then the server changes the version in
 // Claude Code's configuration (F118-04, POST /api/client/upgrade) and the page says to restart the client. Otherwise
 // the Dialog gives the command to run. Nothing is written without the confirmation.
-import { ArrowUpCircleIcon, CheckIcon, CopyIcon, LoaderIcon } from "lucide-react";
+import { ArrowUpCircleIcon, CheckIcon, CopyIcon, LoaderIcon, RotateCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePanelContext } from "@/components/panel-context";
 import { toast } from "@/components/toaster";
@@ -47,6 +47,50 @@ function Command({ text }: { text: string }) {
         {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
       </Button>
     </div>
+  );
+}
+
+/** F147-05: how long the page waits for the restarted panel before saying it did not come back. */
+const RESTART_WAIT_MS = 20_000;
+
+/**
+ * «Restart with vX.Y.Z» (F147-05): the panel starts the installed version with the same port and token and closes; the
+ * page waits until the panel answers with that version, then reloads. No confirmation: nothing is lost, it takes seconds.
+ */
+export function RestartButton({ version }: { version: string }) {
+  const [step, setStep] = useState<"idle" | "restarting" | "lost">("idle");
+  const restart = async () => {
+    setStep("restarting");
+    const reply = await post("/api/panel/restart", {});
+    if (reply.status !== 202) {
+      setStep("idle");
+      return toast(t.restart.refused(reply.text || t.noResponse));
+    }
+    for (const end = Date.now() + RESTART_WAIT_MS; Date.now() < end; ) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      if ((await getJson<{ version: string }>("/api/state"))?.version === version) return location.reload();
+    }
+    setStep("lost");
+  };
+  if (step === "lost")
+    return (
+      <p role="alert" className="text-body-sm text-destructive group-data-[collapsible=icon]:sr-only">
+        {t.restart.lost}
+      </p>
+    );
+  const busy = step === "restarting";
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      title={t.restart.hint}
+      disabled={busy}
+      className="h-7 justify-start gap-1.5 border-warn/50 text-warn hover:text-warn group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+      onClick={() => void restart()}
+    >
+      {busy ? <LoaderIcon aria-hidden className="animate-spin" /> : <RotateCwIcon aria-hidden />}
+      <span className="group-data-[collapsible=icon]:sr-only">{busy ? t.restart.restarting : t.restart.label(version)}</span>
+    </Button>
   );
 }
 

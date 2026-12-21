@@ -145,7 +145,8 @@ test("F142-04 O1: the issue of a backlog row, text from plan/, written only afte
   assert.equal(prepared.status, 200, prepared.text ?? "");
   const result = prepared.result!;
   assert.equal(result.repository, "owner/state");
-  assert.deepEqual(result.lines, [T.writes.line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA")]);
+  // F147-01 (#40): the labels the repository lacks are created with their colour before the issue.
+  assert.deepEqual(result.lines, [T.writes.line.labels("prio:P2, rep:AISA-04, rep:AICA"), T.writes.line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA")]);
   assert.equal(result.notice, T.writes.keychainAsks);
   assert.match(result.fingerprint, /^[0-9a-f]{64}$/);
   assert.deepEqual(keys.secretReads(), [], "prepare never reads the write token's secret");
@@ -153,15 +154,20 @@ test("F142-04 O1: the issue of a backlog row, text from plan/, written only afte
 
   const done = await approve(ctx, p.id, result.approval, result.fingerprint);
   assert.equal(done.status, 200, done.text ?? "");
-  assert.deepEqual(done.result, { done: 1, total: 1, lines: result.lines });
+  assert.deepEqual(done.result, { done: 4, total: 4, lines: result.lines });
   assert.deepEqual(keys.secretReads(), [{ account: "github.write", timeout: WRITE_READ_MS }], "W8: one read, 120 s");
-  assert.deepEqual(github.writes, [{ method: "POST", path: "owner/state/issues", body: { title: "F1-02 — Second", labels: ["prio:P2", "rep:AISA-04", "rep:AICA"], milestone: 1 }, token: WRITE }]);
+  assert.deepEqual(github.writes, [
+    { method: "POST", path: "owner/state/labels", body: { name: "prio:P2", color: "fbca04" }, token: WRITE },
+    { method: "POST", path: "owner/state/labels", body: { name: "rep:AISA-04", color: "1d76db" }, token: WRITE },
+    { method: "POST", path: "owner/state/labels", body: { name: "rep:AICA", color: "1d76db" }, token: WRITE },
+    { method: "POST", path: "owner/state/issues", body: { title: "F1-02 — Second", labels: ["prio:P2", "rep:AISA-04", "rep:AICA"], milestone: 1 }, token: WRITE },
+  ]);
   assert.ok(github.reads.includes("owner/state"), "visibility read again before writing");
 
   // Single use: the same approval again writes nothing and reads no secret.
   const again = await approve(ctx, p.id, result.approval, result.fingerprint);
   assert.deepEqual([again.status, again.text], [409, T.writes.badApproval]);
-  assert.equal(github.writes.length, 1);
+  assert.equal(github.writes.length, 4);
   assert.equal(keys.secretReads().length, 1);
 });
 
@@ -253,17 +259,19 @@ test("F142-04 O8: one approval for the whole backlog, present ids skipped, depen
   writeFileSync(file, readFileSync(file, "utf8").replace("| AIWDA | F1-02, F9-01 |", "| AIWDA | F1-02, F1-04, F9-01 |"));
   const ok = (await prepare(ctx, p.id, { op: "O8", phase: "F1" })).result!;
   assert.deepEqual(ok.skipped, [T.writes.line.present("F1-01"), T.writes.line.closed("F1-04"), T.writes.line.depClosed("F1-03", "F1-04"), T.writes.line.depMissing("F1-03", "F9-01")]);
-  assert.equal(ok.lines.length, 4);
+  assert.equal(ok.lines.length, 5);
+  assert.equal(ok.lines[0], T.writes.line.labels("prio:P2, rep:AISA-04, rep:AICA, rep:AIWDA, stato:in revisione"));
   const done = await approve(ctx, p.id, ok.approval, ok.fingerprint);
-  assert.equal(done.result!.done, 4);
+  assert.equal(done.result!.done, 9);
   assert.equal(keys.secretReads().length, 1, "one keychain read for the whole list");
   assert.deepEqual(
-    github.writes.map(({ method, path, body }) => [method, path, method === "POST" && path.endsWith("blocked_by") ? body : (body as { title: string }).title]),
+    github.writes.map(({ method, path, body }) => [method, path, path.endsWith("blocked_by") ? body : ((body as { title?: string; name?: string }).title ?? (body as { name: string }).name)]),
     [
+      ...["prio:P2", "rep:AISA-04", "rep:AICA", "rep:AIWDA", "stato:in revisione"].map((name) => ["POST", "owner/state/labels", name]),
       ["POST", "owner/state/issues", "F1-02 — Second"],
       ["POST", "owner/state/issues", "F1-03 — Third"],
-      ["POST", "owner/state/issues/50/dependencies/blocked_by", { issue_id: 1010 }],
-      ["POST", "owner/state/issues/51/dependencies/blocked_by", { issue_id: 2050 }],
+      ["POST", "owner/state/issues/55/dependencies/blocked_by", { issue_id: 1010 }],
+      ["POST", "owner/state/issues/56/dependencies/blocked_by", { issue_id: 2055 }],
     ],
   );
 });
@@ -298,13 +306,24 @@ test("F145-08: O9 and O10 written, the refusals left, and the fingerprint of pro
   const labels = ["prio:P1", "rep:AICA"];
   const label = "stato:in corso";
   const approved: [Record<string, unknown>, object[], string[]][] = [
-    [{ op: "O1", task: "F1-02" }, [{ method: "POST", path: "issues", body: { title: "F1-02 — Second", labels: ["prio:P2", "rep:AISA-04", "rep:AICA"], milestone: 1 } }], [line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA")]],
+    [
+      { op: "O1", task: "F1-02" },
+      [
+        ...[["prio:P2", "fbca04"], ["rep:AISA-04", "1d76db"], ["rep:AICA", "1d76db"]].map(([name, color]) => ({ method: "POST", path: "labels", body: { name, color } })),
+        { method: "POST", path: "issues", body: { title: "F1-02 — Second", labels: ["prio:P2", "rep:AISA-04", "rep:AICA"], milestone: 1 } },
+      ],
+      [line.labels("prio:P2, rep:AISA-04, rep:AICA"), line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA")],
+    ],
     [{ op: "O2", task: "F1-01", state: "blocked" }, [{ method: "DELETE", path: "issues/10/labels/stato%3Ain%20corso" }, { method: "POST", path: "issues/10/labels", body: { labels: ["stato:bloccata"] } }], [line.state("F1-01 — Already there", label, "stato:bloccata")]],
     [{ op: "O3", task: "F1-01", evidence: "https://github.com/owner/code/commit/32d94f0" }, [{ method: "PATCH", path: "issues/10", body: { state: "closed", state_reason: "completed" }, append: "https://github.com/owner/code/commit/32d94f0" }, { method: "DELETE", path: "issues/10/labels/stato%3Ain%20corso" }], [line.done("F1-01 — Already there", "https://github.com/owner/code/commit/32d94f0", label)]],
     [{ op: "O4", task: "F1-01" }, [{ method: "PATCH", path: "issues/10", body: { state: "closed", state_reason: "not_planned" } }, { method: "DELETE", path: "issues/10/labels/stato%3Ain%20corso" }], [line.cancelled("F1-01 — Already there", label)]],
     [{ op: "O5", task: "F2-01" }, [{ method: "PATCH", path: "issues/12", body: { milestone: 2 } }], [line.milestone("F2-01 — No milestone yet", "F2")]],
     [{ op: "O9", phase: "F2" }, [{ method: "PATCH", path: "milestones/2", body: { state: "closed" } }], [line.closeMilestone("F2")]],
-    [{ op: "O10", source, finding: "SEC-1" }, [{ method: "POST", path: "issues", body: { title: "SEC-1 — Open door", labels, body: link } }], [line.finding("SEC-1 — Open door", labels.join(", "), link)]],
+    [
+      { op: "O10", source, finding: "SEC-1" },
+      [{ method: "POST", path: "labels", body: { name: "rep:AICA", color: "1d76db" } }, { method: "POST", path: "issues", body: { title: "SEC-1 — Open door", labels, body: link } }],
+      [line.labels("rep:AICA"), line.finding("SEC-1 — Open door", labels.join(", "), link)],
+    ],
   ];
   for (const [operation, calls, lines] of approved) {
     const prepared = await prepare(ctx, p.id, operation);
@@ -667,10 +686,60 @@ test("F142-10: a priority written with its reason («P2 — reason») is the lab
   writeFileSync(file, backlog.replace("| F1-02 | Second | P2 |", "| F1-02 | Second | P2 — base del catalogo |"));
   const prepared = await prepare(ctx, p.id, { op: "O1", task: "F1-02" });
   assert.equal(prepared.status, 200, prepared.text ?? "");
-  assert.deepEqual(prepared.result!.lines, [T.writes.line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA")]);
-  for (const cell of ["P1 o P2", "alta"]) {
+  assert.deepEqual(prepared.result!.lines.at(-1), T.writes.line.open("F1-02 — Second", "F1", "prio:P2, rep:AISA-04, rep:AICA"));
+  // F147-01 (#46): the reason may name another priority; the label is the one the cell starts with.
+  writeFileSync(file, backlog.replace("| F1-02 | Second | P2 |", "| F1-02 | Second | P1 — sopra le P2 |"));
+  const named = await prepare(ctx, p.id, { op: "O1", task: "F1-02" });
+  assert.equal(named.status, 200, named.text ?? "");
+  assert.deepEqual(named.result!.lines.at(-1), T.writes.line.open("F1-02 — Second", "F1", "prio:P1, rep:AISA-04, rep:AICA"));
+  // AISA-12: as check reads them, a bold priority and one followed by a comma.
+  for (const cell of ["**P1**", "P1, sopra le P2", "**P1** — sopra le P2"]) {
+    writeFileSync(file, backlog.replace("| F1-02 | Second | P2 |", `| F1-02 | Second | ${cell} |`));
+    const bold = await prepare(ctx, p.id, { op: "O1", task: "F1-02" });
+    assert.equal(bold.status, 200, `${cell}: ${bold.text ?? ""}`);
+    assert.deepEqual(bold.result!.lines.at(-1), T.writes.line.open("F1-02 — Second", "F1", "prio:P1, rep:AISA-04, rep:AICA"), cell);
+  }
+  for (const cell of ["P1 o P2", "P1/P2", "alta", "sopra le P2", "**P1 o P2**"]) {
     writeFileSync(file, backlog.replace("| F1-02 | Second | P2 |", `| F1-02 | Second | ${cell} |`));
     const refused = await prepare(ctx, p.id, { op: "O1", task: "F1-02" });
     assert.deepEqual([refused.status, refused.text], [422, T.writes.refused.priority("F1-02", cell)], cell);
   }
+});
+
+test("F147-01 (#45): in O8 a dependency on a done row of another phase is dropped as done, not as missing", async () => {
+  const p = project("dep-other-phase");
+  writeFileSync(
+    join(p.root, "plan", "02-due.md"),
+    "# F2 — Due\n\n**Obiettivo**: the goal of F2.\n\n## Backlog\n\n| # | Task | Priorità | Stato |\n|---|---|---|---|\n| F2-05 | Done elsewhere | P2 | fatta |\n",
+  );
+  const file = join(p.root, "plan", "01-uno.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace("| AIWDA | F1-02, F9-01 |", "| AIWDA | F1-02, F2-05 |"));
+  const ctx = context(p, fakeChain({ write: WRITE }).chain, fakeGitHub().get);
+  const ok = (await prepare(ctx, p.id, { op: "O8", phase: "F1" })).result!;
+  assert.ok(ok.skipped.includes(T.writes.line.depClosed("F1-03", "F2-05")), ok.skipped.join("\n"));
+  assert.ok(!ok.skipped.includes(T.writes.line.depMissing("F1-03", "F2-05")));
+});
+
+test("F147-01 (#40): O6 gives the fixed colour to the prio:, rep: and stato: labels GitHub created grey, and only to those", async () => {
+  const p = project("grey");
+  const labels = [
+    ...["prio:P0", "prio:P1", "prio:P2", "prio:P3"].map((name) => ({ name, color: name === "prio:P1" ? "ededed" : "000000" })),
+    { name: "rep:AIWDA", color: "ededed" },
+    { name: "stato:in corso", color: "c5def5" },
+    { name: "bug", color: "ededed" },
+  ];
+  const github = fakeGitHub({ "owner/state/labels?&per_page=100&page=1": labels });
+  const ctx = context(p, fakeChain({ write: WRITE }).chain, github.get);
+  const prepared = await prepare(ctx, p.id, { op: "O6" });
+  assert.equal(prepared.status, 200, prepared.text ?? "");
+  assert.deepEqual(prepared.result!.lines, [T.writes.line.recolour("prio:P1, rep:AIWDA")]);
+  await approve(ctx, p.id, prepared.result!.approval, prepared.result!.fingerprint);
+  assert.deepEqual(github.writes.map(({ method, path, body }) => [method, path, body]), [
+    ["PATCH", "owner/state/labels/prio%3AP1", { color: "d93f0b" }],
+    ["PATCH", "owner/state/labels/rep%3AAIWDA", { color: "1d76db" }],
+  ]);
+  // Nothing missing and nothing grey: refused as before.
+  const done = fakeGitHub({ "owner/state/labels?&per_page=100&page=1": labels.map((l) => ({ ...l, color: "000000" })) });
+  const refused = await prepare(context(p, fakeChain({ write: WRITE }).chain, done.get), p.id, { op: "O6" });
+  assert.deepEqual([refused.status, refused.text], [422, T.writes.refused.noLabels]);
 });

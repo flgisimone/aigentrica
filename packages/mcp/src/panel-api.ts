@@ -32,6 +32,8 @@ export interface ApiContext {
   /** The registry's newer version, once known (the panel's own check, with updateCheck on). */
   latest: () => string | undefined;
   update: () => string | undefined;
+  /** F147-05: the installed version, when newer than this panel's process: the page offers «Restart with vX.Y.Z». */
+  installed?: () => string | undefined;
   kind: InstallKind;
   /** The writer of Claude Code's configuration for a project folder, one per folder (SEC-CFG-08). */
   writer: (root: string) => ReturnType<typeof clientWriter>;
@@ -159,6 +161,7 @@ export async function panelState(ctx: ApiContext, id: string | null, refresh = f
   return {
     version: VERSION,
     update: ctx.update() ?? null,
+    restart: ctx.installed?.() ?? null,
     // F82, PRIV-HIST-06: the page always says whether the history is on, where and for how long.
     history: { on: ctx.historyOn, path: shownHistoryPath, days: MAX_DAYS, sessions: MAX_SESSIONS },
     registry: "error" in read ? read.error : "ok",

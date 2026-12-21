@@ -7,6 +7,8 @@ export interface Phase {
   file: string | null;
   summary: string;
   status: string;
+  /** F147-03 (#42, #43): false on a phase of plan/ whose milestone is not on the state repository yet; absent elsewhere. */
+  milestone?: false;
 }
 
 /** The states of a backlog task (F80-01), from the optional «Stato» / «Status» column; the keys are the panel's. */

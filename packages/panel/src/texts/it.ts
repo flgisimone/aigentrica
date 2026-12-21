@@ -10,6 +10,13 @@ export const it: Texts = {
   skip: "Vai al contenuto",
   nav: "Sezioni del pannello",
   designShort: "Design",
+  restart: {
+    label: (v) => `Riavvia con la v${v}`,
+    hint: "Il pannello passa alla versione installata e la pagina si ricarica da sola; le sessioni restano collegate.",
+    restarting: "Riavvio…",
+    refused: (reason) => `Il pannello non si è riavviato: ${reason}`,
+    lost: "Il pannello non è tornato: riaprilo da Claude Code (open_panel) o con aigentrica-mcp panel.",
+  },
   upgrade: {
     label: (v) => `Aggiorna a v${v}`,
     title: (v) => `Aggiornare AIgentrica a v${v}?`,
@@ -300,6 +307,8 @@ export const it: Texts = {
   goal: "Obiettivo",
   issue: "Issue",
   issueLink: (label) => `${label} su GitHub (si apre in una nuova scheda)`,
+  milestone: "Milestone",
+  noMilestone: "Non è ancora su GitHub: «Crea la milestone» la crea.",
   backlog: "Backlog",
   tasksProgress: (done, total) => `${done} attività fatte su ${total}`,
   taskHead: ["Attività", "Descrizione", "Priorità", "Stato"],
@@ -624,8 +633,10 @@ export const it: Texts = {
       github: "Solo i repository di questo progetto, in lettura: Metadata e Issues su quello dello stato, Pull requests e Actions su quello del codice.",
       "github.write": "Solo il repository dello stato, Issues in lettura e scrittura; nient'altro.",
     } as Record<"github" | "github.write", string>,
-    pick: (repos: string[]) =>
-      `Il link non sceglie i repository: su GitHub, in «Repository access», scegli «Only select repositories» e seleziona ${repos.length > 1 ? `tutti e due: ${repos.join(" e ")}` : `solo ${repos[0]}`}.`,
+    pick: (repos: string[]) => {
+      const [one, two] = [...new Set(repos)];
+      return `Il link non sceglie i repository: su GitHub, in «Repository access», scegli «Only select repositories» e seleziona ${two ? `tutti e due: ${one} e ${two}` : `solo ${one}`}.`;
+    },
     tokenLabel: "Token",
     tokenHelp: "Comincia con github_pat_. I token classici e quello di gh sono rifiutati perché aprono tutti i repository.",
     show: "Mostra il token",
@@ -646,8 +657,9 @@ export const it: Texts = {
       })[reason] ?? "Il salvataggio nel portachiavi del sistema non è riuscito. Non è stato salvato nulla.",
     saved: (name: string) => `${name} salvato`,
     savedTitle: (name: string) => `${name} salvato`,
-    savedText: (expires: string) => `Nel portachiavi del sistema, fino al ${expires}. Ecco cosa permette e i controlli di GitHub di questo progetto.`,
-    on: (state: string, code: string) => `Permessi su ${state} (stato) e ${code} (codice)`,
+    savedText: (expires: string, permissions: boolean, checks: boolean) =>
+      `Nel portachiavi del sistema, fino al ${expires}.${permissions && checks ? " Ecco cosa permette e i controlli di GitHub di questo progetto." : permissions ? " Ecco cosa permette." : checks ? " Ecco i controlli di GitHub di questo progetto." : ""}`,
+    on: (state: string, code: string) => (state === code ? `Permessi su ${state} (stato e codice)` : `Permessi su ${state} (stato) e ${code} (codice)`),
     onState: (state: string) => `Permessi su ${state} (stato; la scrittura la verifica la prima scrittura che approvi)`,
     permission: (name: string, ok: boolean) => `${name}: ${ok ? "sì" : "no"}`,
     noRepos: "Nessun progetto ha ancora repository GitHub nel registro, quindi i permessi non sono stati verificati.",

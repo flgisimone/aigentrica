@@ -34,6 +34,9 @@ const DEPARTMENTS = ["AIBPD", "AICA", "AIPCA", "AISA", "AIWDA"];
 /** The states an open issue carries as `stato:`; done and cancelled are the issue closed (O3, O4). */
 const OPEN_STATES = ["todo", "inProgress", "blocked", "inReview"] as const;
 const COLOURS = { "prio:P0": "b60205", "prio:P1": "d93f0b", "prio:P2": "fbca04", "prio:P3": "0e8a16", rep: "1d76db", stato: "c5def5" } as const;
+/** The colour GitHub gives a label it creates by itself when an issue names it (F147-01, #40). */
+const GREY = "ededed";
+const colourOf = (name: string) => (name in COLOURS ? COLOURS[name as keyof typeof COLOURS] : COLOURS[name.startsWith("rep:") ? "rep" : "stato"]);
 const CONTROL = /[\p{Cc}\p{Cf}]/u;
 const TASK = z.string().regex(/^F\d{1,4}-\d{1,4}$/);
 const PHASE = z.string().regex(/^F\d{1,4}$/);
@@ -69,6 +72,8 @@ interface WriteCall {
 interface Snapshot {
   private: boolean;
   labels: string[];
+  /** The prio:, rep: and stato: labels still grey (#40): O6 gives them their colour. */
+  grey: string[];
   milestones: { number: number; id: string; open: boolean }[];
   issues: { number: number; dbId: number; title: string; open: boolean; labels: string[]; milestone: number | null }[];
 }
@@ -113,6 +118,7 @@ async function snapshot(state: string, secret: string, get: typeof fetch): Promi
   return {
     private: repository.private === true,
     labels: labels.map((l) => title(l.name)),
+    grey: labels.filter((l) => l.color === GREY && /^(prio|rep|stato):/.test(title(l.name))).map((l) => title(l.name)),
     milestones: milestones.flatMap((m) => {
       const id = PHASE_ID.exec(title(m.title))?.[1];
       return id ? [{ number: Number(m.number), id, open: m.state !== "closed" }] : [];
@@ -152,11 +158,11 @@ function issueForRow(s: Snapshot, task: Task): Refusal | { title: string; labels
   const phase = task.id.split("-")[0]!;
   const milestone = milestoneOf(s, phase);
   if (!milestone) return refuse(422, w.noMilestone(phase));
-  // F142-10: the plan writes a priority with its reason («P1 — base del catalogo», as check accepts it); the label takes
-  // the one priority in the cell, and a cell with none or two is still refused (real test, 2026-12-20).
-  const found = [...new Set(task.priority.match(/\bP[0-3]\b/g))];
-  if (found.length !== 1) return refuse(422, w.priority(task.id, task.priority));
-  const priority = found[0]!;
+  // F142-10: the plan writes a priority with its reason («P1 — base del catalogo», as check accepts it). F147-01 (#46):
+  // the label takes the priority the cell starts with, bold or not, before the end or a separator, so the reason may
+  // name another («P1 — sopra le P2», «**P1**, sopra le P2»); a cell like «P1 o P2» is still refused.
+  const priority = /^\s*([*_]{0,2})(P[0-3])\1\s*(?:$|[—–:(,;]|-\s)/.exec(task.priority)?.[2];
+  if (!priority) return refuse(422, w.priority(task.id, task.priority));
   const reps = departmentsOf(task);
   const bad = reps.find((r) => r.includes("-") && !agentIds().has(r));
   if (bad) return refuse(422, w.department(task.id, bad));
@@ -179,6 +185,22 @@ type Of<O extends Operation["op"]> = Extract<Operation, { op: O }>;
 
 const one = (calls: WriteCall[], line: string): Built => ({ calls, lines: [line], skipped: [] });
 
+/**
+ * F147-01 (#40, the user's choice of 2026-12-21): the labels an issue names that are not on the repository, created
+ * with their fixed colour before the issue; otherwise GitHub creates them grey.
+ */
+function newLabels(s: Snapshot, names: readonly string[]): Built {
+  const missing = [...new Set(names)].filter((name) => !s.labels.includes(name));
+  if (missing.length === 0) return { calls: [], lines: [], skipped: [] };
+  return one(
+    missing.map((name) => ({ method: "POST", path: "labels", body: { name, color: colourOf(name) } })),
+    T.writes.line.labels(missing.join(", ")),
+  );
+}
+
+/** The issue's calls and lines after those of the labels it needs. */
+const after = (labels: Built, built: Built): Built => ({ calls: [...labels.calls, ...built.calls], lines: [...labels.lines, ...built.lines], skipped: built.skipped });
+
 function openIssue(s: Snapshot, id: string): Refusal | Snapshot["issues"][number] {
   const found = issueOf(s, id);
   if (!found) return refuse(422, T.writes.refused.notOnGitHub(id));
@@ -193,7 +215,7 @@ function newIssue(root: string, s: Snapshot, { task: id }: Of<"O1">): Refusal | 
   if (issueOf(s, id)) return refuse(422, r.onGitHub(id));
   const made = issueForRow(s, task);
   if (isRefusal(made)) return made;
-  return one([{ method: "POST", path: "issues", body: made }], T.writes.line.open(made.title, id.split("-")[0]!, made.labels.join(", ")));
+  return after(newLabels(s, made.labels), one([{ method: "POST", path: "issues", body: made }], T.writes.line.open(made.title, id.split("-")[0]!, made.labels.join(", "))));
 }
 
 /** O2: the state label of an open issue, in place of the ones it has. */
@@ -238,19 +260,23 @@ function setMilestone(s: Snapshot, { task }: Of<"O5">): Refusal | Built {
   return one([{ method: "PATCH", path: `issues/${found.number}`, body: { milestone: milestone.number } }], T.writes.line.milestone(found.title, phase));
 }
 
-/** O6: the labels `doctor` reports missing (F143-03): each priority; the departments and the states if none is there. */
+/**
+ * O6: the labels `doctor` reports missing (F143-03): each priority; the departments and the states if none is there.
+ * F147-01 (#40): and the prio:, rep: and stato: labels GitHub created grey, given their fixed colour.
+ */
 function missingLabels(s: Snapshot): Refusal | Built {
   const missing = [
     ...PRIORITIES.filter((l) => !s.labels.includes(l)),
     ...(s.labels.some((l) => l.startsWith("rep:")) ? [] : DEPARTMENTS.map((d) => `rep:${d}`)),
     ...(s.labels.some((l) => l.startsWith("stato:")) ? [] : OPEN_STATES.map((state) => stateLabel(s, state))),
   ];
-  if (missing.length === 0) return refuse(422, T.writes.refused.noLabels);
-  const colour = (name: string) => (name in COLOURS ? COLOURS[name as keyof typeof COLOURS] : COLOURS[name.startsWith("rep:") ? "rep" : "stato"]);
-  return one(
-    missing.map((name) => ({ method: "POST", path: "labels", body: { name, color: colour(name) } })),
-    T.writes.line.labels(missing.join(", ")),
-  );
+  if (missing.length === 0 && s.grey.length === 0) return refuse(422, T.writes.refused.noLabels);
+  const created = newLabels(s, missing);
+  if (s.grey.length === 0) return created;
+  return after(created, one(
+    s.grey.map((name) => ({ method: "PATCH", path: `labels/${encodeURIComponent(name)}`, body: { color: colourOf(name) } })),
+    T.writes.line.recolour(s.grey.join(", ")),
+  ));
 }
 
 /** O7: the milestone of a phase of the plan. */
@@ -294,15 +320,18 @@ function backlogIssues(s: Snapshot, phase: string, rows: readonly Task[]): Refus
   return { calls, lines, skipped, fresh };
 }
 
-/** O8, second half: the dependencies of the new issues, on issues already there or of the same approval. */
-function backlogDependencies(s: Snapshot, rows: readonly Task[], fresh: ReadonlySet<string>): Built {
+/**
+ * O8, second half: the dependencies of the new issues, on issues already there or of the same approval. `plan` is every
+ * row of the plan, so a dependency on a closed row of another phase is shown as closed, not as missing (F147-01, #45).
+ */
+function backlogDependencies(s: Snapshot, rows: readonly Task[], plan: readonly Task[], fresh: ReadonlySet<string>): Built {
   const { line } = T.writes;
   const built: Built = { calls: [], lines: [], skipped: [] };
   for (const task of rows.filter((t) => fresh.has(t.id))) {
     for (const dep of task.dependsOn ?? []) {
       const existing = issueOf(s, dep);
       // A dependency on a row closed in plan/ blocks nothing: dropped and shown.
-      if (!existing && rows.some((t) => t.id === dep && closedInPlan(t))) built.skipped.push(line.depClosed(task.id, dep));
+      if (!existing && plan.some((t) => t.id === dep && closedInPlan(t))) built.skipped.push(line.depClosed(task.id, dep));
       else if (!existing && !fresh.has(dep)) built.skipped.push(line.depMissing(task.id, dep));
       else {
         built.calls.push({ method: "POST", path: `issues/{${task.id}}/dependencies/blocked_by`, body: { issue_id: existing ? existing.dbId : `{${dep}}` } });
@@ -316,14 +345,16 @@ function backlogDependencies(s: Snapshot, rows: readonly Task[], fresh: Readonly
 /** O8: the whole backlog of a phase with one approval: the issues first, then their dependencies. */
 function wholeBacklog(root: string, s: Snapshot, { phase }: Of<"O8">): Refusal | Built {
   const r = T.writes.refused;
-  const rows = readState(root).phases.find((p) => p.id === phase)?.detail?.tasks ?? [];
+  const phases = readState(root).phases;
+  const rows = phases.find((p) => p.id === phase)?.detail?.tasks ?? [];
   if (rows.length === 0) return refuse(422, r.noBacklog(phase));
   if (rows.length > MAX_ROWS) return refuse(422, r.tooMany(phase, MAX_ROWS));
   const issues = backlogIssues(s, phase, rows);
   if (isRefusal(issues)) return issues;
   if (issues.calls.length === 0) return refuse(422, r.allPresent(phase));
-  const dependencies = backlogDependencies(s, rows, issues.fresh);
-  return { calls: [...issues.calls, ...dependencies.calls], lines: [...issues.lines, ...dependencies.lines], skipped: [...issues.skipped, ...dependencies.skipped] };
+  const dependencies = backlogDependencies(s, rows, phases.flatMap((p) => p.detail?.tasks ?? []), issues.fresh);
+  const labels = newLabels(s, issues.calls.flatMap((c) => (c.body?.labels as string[] | undefined) ?? []));
+  return after(labels, { calls: [...issues.calls, ...dependencies.calls], lines: [...issues.lines, ...dependencies.lines], skipped: [...issues.skipped, ...dependencies.skipped] });
 }
 
 /** O9: a milestone with no open issue, closed. */
@@ -350,7 +381,7 @@ async function findingIssue(root: string, s: Snapshot, { source, finding: id }: 
   if (!clean(name) || CONTROL.test(source)) return refuse(422, r.title(id));
   const link = `${repo}/blob/HEAD/audit/${source.split("/").map(encodeURIComponent).join("/")}`;
   const labels = [`prio:${finding.priority}`, ...(finding.department ? [`rep:${finding.department}`] : [])];
-  return one([{ method: "POST", path: "issues", body: { title: name, labels, body: link } }], T.writes.line.finding(name, labels.join(", "), link));
+  return after(newLabels(s, labels), one([{ method: "POST", path: "issues", body: { title: name, labels, body: link } }], T.writes.line.finding(name, labels.join(", "), link)));
 }
 
 /** The calls and lines of one operation, or why it is refused (F142-01, «Validazioni prima dell'approvazione»). */

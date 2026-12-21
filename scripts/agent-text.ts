@@ -6,22 +6,31 @@
 // after it: rules and index as a reference if the department is the same. It is the context of the director → specialist flow.
 // With --cards <id,id> (F44-05) it prints the library cards like the library tool, for the test subagents that do not
 // have the server: npm run -s agent-text -- aisa-09 --cards mcp-2026-07-28
+// With --lang it|en (F133-04) the agent text and the server texts in that language; Italian when not given, as before.
 import { parseArgs } from "node:util";
 import { loadCatalog } from "../packages/mcp/src/catalog.ts";
 import { sizesReport } from "./agent-text-lib.ts";
 import { agentText, cardText, findAgent, selectSquad, today } from "../packages/mcp/src/prompt.ts";
+import { isLang, setLang } from "../packages/mcp/src/texts/index.ts";
 
-const { values, positionals } = parseArgs({ allowPositionals: true, options: { sizes: { type: "boolean" }, date: { type: "string" }, after: { type: "string" }, cards: { type: "string" } } });
+const { values, positionals } = parseArgs({ allowPositionals: true, options: { sizes: { type: "boolean" }, date: { type: "string" }, after: { type: "string" }, cards: { type: "string" }, lang: { type: "string" } } });
+const USAGE = 'Usage: npm run agent-text -- <agent id> "<task>" [--after <id>] [--lang it|en] | <agent id> --cards <cards> [--lang it|en] | --sizes [--date YYYY-MM-DD]';
+const lang = values.lang ?? "it";
+if (!isLang(lang)) {
+  console.error(USAGE);
+  process.exit(1);
+}
+setLang(lang);
 
 if (values.sizes) {
   console.log(sizesReport(values.date ?? today()));
 } else {
   const [id, task] = positionals;
-  const catalog = selectSquad(loadCatalog());
+  const catalog = selectSquad(loadCatalog(lang));
   const found = id ? findAgent(catalog, id) : undefined;
   const before = values.after === undefined ? undefined : findAgent(catalog, values.after);
   if (!found || (values.after !== undefined && !before)) {
-    console.error('Usage: npm run agent-text -- <agent id> "<task>" [--after <id>] | <agent id> --cards <cards> | --sizes [--date YYYY-MM-DD]');
+    console.error(USAGE);
     process.exit(1);
   }
   if (values.cards !== undefined) {

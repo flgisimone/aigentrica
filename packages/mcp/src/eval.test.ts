@@ -11,6 +11,7 @@ import {
   countVerdicts,
   EVAL_CASES,
   EvalError,
+  EXAMPLES_DIR,
   judgeOrchestration,
   judgeRun,
   loadCase,
@@ -25,6 +26,7 @@ import {
   threshold,
 } from "./eval.ts";
 import { findAgent, selectSquad } from "./prompt.ts";
+import { T } from "./texts/index.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "eval-test-"));
 const warehouse = loadCase("aisa-warehouse-manager");
@@ -121,6 +123,18 @@ test("threshold: Opus's best minus one, no false finding more than Opus's worst"
   assert.equal(threshold(reference, 4, 0)?.holds, false);
   assert.equal(threshold(reference, 6, 2)?.holds, false);
   assert.equal(threshold(undefined, 6, 0), undefined);
+  // F133: an Opus run without the AIgentrica text does not move the bar.
+  const without = { ...reference, runs: [...reference.runs, { arm: "without" as const, date: "d2", version: "v2", model: "opus", effort: null, found: 2, false: 3, extra: 0 }] };
+  assert.deepEqual(threshold(without, 5, 1), threshold(reference, 5, 1));
+  assert.equal(threshold({ ...reference, runs: without.runs.slice(2) }, 6, 0), undefined);
+});
+
+test("references.json (F133): a run's arm, date and version are optional and valid when present", () => {
+  const runs = Object.values(JSON.parse(readFileSync(join(EXAMPLES_DIR, "cases", "references.json"), "utf8")) as Record<string, { runs: Record<string, unknown>[] }>[]).flatMap((byAgent) => Object.values(byAgent).flatMap((r) => r.runs));
+  for (const run of runs) {
+    assert.ok(run.arm === undefined || run.arm === "with" || run.arm === "without", JSON.stringify(run));
+    for (const key of ["date", "version"]) assert.ok(run[key] === undefined || (typeof run[key] === "string" && run[key] !== ""), JSON.stringify(run));
+  }
 });
 
 test("start: a fresh copy outside the repository, without the card and without the model in the path", () => {
@@ -143,7 +157,14 @@ test("judge: the result in ~/.aigentrica/eval/, read back by readResults, with t
   assert.equal(result.holds, false);
   assert.deepEqual(result.reference, { opusFound: 6, opusFalse: 0, version: "0.19.0", date: "2026-11-27" });
   assert.equal(result.effort, null);
+  assert.equal(result.arm, "with");
   writeFileSync(join(home, ".aigentrica", "eval", "broken.json"), "{");
+  assert.deepEqual(readResults(home), [result]);
+  // F133: a result saved before F133 has no arm and reads as «with».
+  const { arm: _, ...old } = result;
+  writeFileSync(join(home, ".aigentrica", "eval", "old.json"), JSON.stringify({ ...old, date: "2026-11-30T10:00:00.000Z" }));
+  assert.equal(readResults(home)[1]?.arm, "with");
+  writeFileSync(join(home, ".aigentrica", "eval", "old.json"), JSON.stringify({ ...old, arm: "half" }));
   assert.deepEqual(readResults(home), [result]);
   assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), result);
   assert.deepEqual(readResults(tmp()), []);
@@ -231,6 +252,61 @@ test("department judge: union counts, team and the counts of each agent; no shar
   assert.equal(result.holds, false);
   assert.deepEqual(result.reference, { opusFound: 31, opusFalse: 0, version: "1.4.0", date: "2026-12-01" });
   assert.deepEqual(readResults(home), [result]);
+});
+
+// F133: the same case without the AIgentrica text, on the same model.
+test("arm without: start gives only the task and the plain format; judge has no threshold and says so", () => {
+  const catalog = selectSquad(loadCatalog("en"));
+  const plain = startRun(warehouse, findAgent(catalog, "AISA-04")!, undefined, tmp(), "without").text;
+  const withText = startRun(warehouse, findAgent(catalog, "AISA-04")!, undefined, tmp()).text;
+  assert.ok(plain.startsWith(backend.task) && plain.includes('"findings"'));
+  assert.ok(withText.includes("ANTARES") && !plain.includes("ANTARES") && !plain.includes("AIgentrica"));
+  // The director's task without the text: no team to declare, the plain format.
+  const director = startRun(warehouse, findAgent(catalog, "AISA-01")!, undefined, tmp(), "without").text;
+  assert.ok(director.startsWith(warehouse.department!.task) && !director.includes('"agents"') && !director.includes("SIRIUS"));
+
+  const home = tmp();
+  const { result } = judgeRun(warehouse, "AISA-04", REPORT, VERDICTS, { model: "sonnet", arm: "without" }, home, new Date("2026-12-01T10:00:00Z"));
+  assert.equal(result.arm, "without");
+  assert.equal(result.holds, null);
+  assert.equal(result.reference, null);
+  assert.deepEqual(result.found, ["B1", "B5"]);
+  assert.match(T.eval.result(result, "x"), /without AIgentrica|senza AIgentrica/);
+
+  // Department without the text: a plain report, counted on the union of the tables, no team.
+  const { task } = submitRun(warehouse, "AISA-01", REPORT, undefined, "without");
+  assert.match(task, /department test|prova di reparto/);
+  assert.doesNotMatch(task, /team|squadra/);
+  const team = judgeRun(warehouse, "AISA-01", REPORT, VERDICTS, { arm: "without" }, home).result;
+  assert.deepEqual([team.found, team.team, team.byAgent, team.holds], [["B1", "B5"], undefined, undefined, null]);
+});
+
+test("neutral ids (F133-03): the evaluator sees F1…Fn, judge counts on them and keeps the agent's ids", () => {
+  const named = REPORT.replaceAll('"F1"', '"DENEB-01"').replaceAll('"F2"', '"DENEB-02"').replaceAll('"F3"', '"DENEB-03"');
+  const { task } = submitRun(warehouse, "AISA-04", named);
+  assert.ok(!task.includes("DENEB") && task.includes('"id": "F1"') && task.includes("- B1: F1"));
+  const { result } = judgeRun(warehouse, "AISA-04", named, VERDICTS, {}, tmp());
+  assert.deepEqual([result.found, result.false], [["B1", "B5"], 1]);
+  assert.deepEqual(result.ids, { F1: "DENEB-01", F2: "DENEB-02", F3: "DENEB-03" });
+  // Verdicts on the agent's ids are not the evaluator's: an error, as for any unknown finding.
+  assert.throws(() => judgeRun(warehouse, "AISA-04", named, VERDICTS.replaceAll('"F', '"DENEB-0'), {}, tmp()), EvalError);
+  // Department: the agent of each finding follows the renaming.
+  const team = TEAM_REPORT.replace('"F1"', '"X9"').replace('"F2"', '"X1"').replace('"F3"', '"X2"');
+  const counted = judgeRun(warehouse, "AISA-01", team, TEAM_VERDICTS, {}, tmp()).result;
+  assert.deepEqual(counted.byAgent?.["AISA-07"], { findings: 2, found: ["D1"], false: 1 });
+  assert.deepEqual(counted.ids, { F1: "X9", F2: "X1", F3: "X2" });
+});
+
+test("arm without: not for the orchestration case; the command checks the arm", () => {
+  assert.throws(() => judgeOrchestration("s.jsonl", true, { arm: "without" }, tmp()), (e: Error) => e instanceof EvalError && e.message === T.eval.noWithout);
+  const write = process.stderr.write;
+  process.stderr.write = () => true;
+  try {
+    assert.equal(runEval(["start", "aisa-warehouse-manager", "AISA-04", "--arm", "half"]), 2);
+    assert.equal(runEval(["start", "orchestration-newsletter", "--arm", "without"]), 1);
+  } finally {
+    process.stderr.write = write;
+  }
 });
 
 test("orchestration: only a .jsonl in ~/.claude/projects, C1–C6 counted, C7 declared, the agents in order", () => {

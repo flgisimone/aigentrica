@@ -2,6 +2,16 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.12.0 — 2026-12-21
+
+### Nuovo
+- `eval` misura un caso anche senza AIgentrica, sullo stesso modello: `arm` nel tool, `--arm with|without` nel terminale, uguale in `start`, `submit` e `judge`. Con `without`, `start` dà solo il compito e il formato del rapporto, e `judge` non applica la soglia e lo dice. Il risultato conserva il braccio; i risultati salvati prima valgono come `with`. Non per `orchestration-newsletter`. F133.
+- Nel pannello, Misure confronta i due bracci per caso, agente, modello ed effort: casi vinti, pari e persi, minimo e massimo di ogni braccio, token in più. Finché non c'è un confronto spiega che cosa misura e dà i comandi per avviarne uno. F133.
+
+### Cambiato
+- Il valutatore alla cieca riceve i rilievi con id neutri (`F1`, `F2`…) al posto di quelli dell'agente, che rivelavano il braccio; il risultato conserva la corrispondenza con gli id originali. Per un compito di reparto non gli si dice più che il rapporto è di una squadra. F133.
+- La lezione «Quale modello scegliere» spiega come misurare se un'istruzione vale i token che costa; `learn/phases.md` elenca la fase F133. F133.
+
 ## 2.11.0 — 2026-12-20
 
 ### Nuovo

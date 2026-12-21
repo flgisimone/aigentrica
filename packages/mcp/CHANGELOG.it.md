@@ -2,6 +2,11 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.12.1 — 2026-12-21
+
+### Corretto
+- Windows: il pannello non apre più finestre della console. Lavora senza console e, finché la sua pagina era visibile, avviava `git` ogni 10 secondi con una finestra propria; ora `git`, `claude` e gli strumenti del portachiavi partono nascosti.
+
 ## 2.12.0 — 2026-12-21
 
 ### Nuovo

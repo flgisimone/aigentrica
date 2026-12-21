@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.12.5 — 2026-12-21
+
+### Cambiato
+- Pannello: una voce fissa **Workspace** in cima alla barra laterale (nel Workspace «Torna a {progetto}», o «Scegli il progetto» se non c'è un progetto a cui tornare); Attività ha due schede, «Accese» e «Sessioni precedenti» (`#/activity/past`), e Agenti rimanda ai resoconti delle sessioni precedenti. aigentrica-site#147.
+- Con e senza AIgentrica: l'esito chiede almeno due esecuzioni per braccio, altrimenti «poche esecuzioni»; il risultato dell'eval registra la lingua dell'esecuzione e il confronto si divide per versione del pacchetto e lingua (risultati precedenti: «lingua non nota»). #49, #50.
+
+### Corretto
+- Pannello: lo studio dei prototipi segue il cambio di lingua senza ricaricare la pagina. #55.
+- Pannello: dopo «Prepara di nuovo» il focus è sul titolo del dialogo. #56.
+- Windows: l'avviso sugli scope trova la voce locale qualunque sia la lettera dell'unità, `c:/` o `C:/`. #59.
+
 ## 2.12.4 — 2026-12-21
 
 ### Nuovo

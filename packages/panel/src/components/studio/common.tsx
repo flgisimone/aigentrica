@@ -5,7 +5,9 @@ import { missingReason, projectState, type DesignProject, type Device } from "@/
 import type { RevisionState, RouteGroup } from "../../../../mcp/src/design.ts";
 import { MonitorIcon, SmartphoneIcon, TabletIcon } from "lucide-react";
 
-export const S = t.design.studio;
+type StudioTexts = typeof t.design.studio;
+/** The studio texts of the language in use: read from `t` at every access, so a change of language shows at the next render (#55). */
+export const S = new Proxy({} as StudioTexts, { get: (_, key) => t.design.studio[key as keyof StudioTexts] });
 export const ICON = { mobile: SmartphoneIcon, tablet: TabletIcon, desktop: MonitorIcon } as const;
 export const deviceName = (d: Device) => t.design.devices[d];
 

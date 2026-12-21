@@ -319,7 +319,7 @@ test("eval series (F78-06): by case and agent, oldest first, last against the on
 
 test("with and without (F133): grouped by case, agent, model and effort; won, tied and lost on separate ranges; extra tokens as a range", () => {
   const r = (date: string, arm: "with" | "without", found: number, falseFindings: number, tokens: number | null, model = "sonnet", agent = "AISA-04") =>
-    ({ date, case: "aisa-warehouse-manager", agent, arm, model, effort: null, tokens, false: falseFindings, found: Array.from({ length: found }, (_, i) => `D${i}`), missed: [] }) as unknown as EvalResult;
+    ({ date, case: "aisa-warehouse-manager", agent, arm, model, effort: null, version: "2.12.4", lang: "it", tokens, false: falseFindings, found: Array.from({ length: found }, (_, i) => `D${i}`), missed: [] }) as unknown as EvalResult;
   const results = [
     // won: every run with beats every run without (5 found against at most 4; 5 = 5 with fewer false)
     r("2026-12-01T08:00:00Z", "with", 5, 0, 110),
@@ -330,9 +330,12 @@ test("with and without (F133): grouped by case, agent, model and effort; won, ti
     r("2026-12-02T08:00:00Z", "with", 5, 0, 200, "opus"),
     r("2026-12-02T09:00:00Z", "with", 3, 0, null, "opus"),
     r("2026-12-02T10:00:00Z", "without", 4, 0, 250, "opus"),
+    r("2026-12-02T11:00:00Z", "without", 4, 0, null, "opus"),
     // lost: same found, more false
     r("2026-12-03T08:00:00Z", "with", 4, 2, null, "haiku"),
+    r("2026-12-03T08:30:00Z", "with", 4, 3, null, "haiku"),
     r("2026-12-03T09:00:00Z", "without", 4, 1, null, "haiku"),
+    r("2026-12-03T09:30:00Z", "without", 4, 1, null, "haiku"),
     // only «with»: not a comparison; only «without»: incomplete
     r("2026-12-04T08:00:00Z", "with", 4, 0, null, "sonnet", "AISA-07"),
     r("2026-12-05T08:00:00Z", "without", 4, 0, null, "sonnet", "AISA-10"),
@@ -358,6 +361,28 @@ test("with and without (F133): grouped by case, agent, model and effort; won, ti
   const { arm: _, ...old } = r("2026-11-30T08:00:00Z", "with", 4, 0, null) as EvalResult & { arm?: string };
   assert.deepEqual(evalSeries([...results.slice(0, 4), old as EvalResult]).map((s) => [s.key, s.runs.length]), [["aisa-warehouse-manager~AISA-04~without", 2], ["aisa-warehouse-manager~AISA-04", 3]]);
   assert.deepEqual(armComparisons([]), { rows: [], won: 0, tied: 0, lost: 0, extraTokens: null, tokenCases: 0 });
+});
+
+test("with and without (F148, #50 #49): fewer than two runs in an arm is insufficient; version and language split the comparison", () => {
+  const r = (date: string, arm: "with" | "without", found: number, version = "2.12.4", lang: string | null = "it") =>
+    ({ date, case: "aisa-warehouse-manager", agent: "AISA-04", arm, model: "sonnet", effort: null, version, ...(lang ? { lang } : {}), tokens: null, false: 0, found: Array.from({ length: found }, (_, i) => `D${i}`), missed: [] }) as unknown as EvalResult;
+  // One run per arm would have been «won» before #50.
+  const one = armComparisons([r("2026-12-01T08:00:00Z", "with", 5), r("2026-12-01T09:00:00Z", "without", 3)]);
+  assert.deepEqual(one.rows.map((x) => [x.outcome, x.with!.runs, x.without!.runs]), [["insufficient", 1, 1]]);
+  assert.deepEqual([one.won, one.tied, one.lost], [0, 0, 0]);
+  // Two runs «with» on 2.12.4 and two «without» on 2.12.3: not the same comparison (#49).
+  const versions = armComparisons([r("2026-12-02T08:00:00Z", "with", 5), r("2026-12-02T08:30:00Z", "with", 5), r("2026-12-02T09:00:00Z", "without", 3, "2.12.3"), r("2026-12-02T09:30:00Z", "without", 3, "2.12.3")]);
+  assert.deepEqual(versions.rows.map((x) => [x.subject.version, x.outcome]), [["2.12.3", "incomplete"]]);
+  // The same in two languages, and an old result without language read as unknown.
+  const langs = armComparisons([
+    r("2026-12-03T08:00:00Z", "with", 5),
+    r("2026-12-03T08:30:00Z", "with", 5),
+    r("2026-12-03T09:00:00Z", "without", 3),
+    r("2026-12-03T09:30:00Z", "without", 3),
+    r("2026-12-03T10:00:00Z", "without", 3, "2.12.4", "en"),
+    r("2026-12-03T11:00:00Z", "without", 3, "2.12.4", null),
+  ]);
+  assert.deepEqual(langs.rows.map((x) => [x.subject.lang, x.outcome]), [[null, "incomplete"], ["en", "incomplete"], ["it", "won"]]);
 });
 
 test("projects (F80): tasks of every phase, progress without cancelled, filters, Kanban columns and lanes, cited findings", () => {

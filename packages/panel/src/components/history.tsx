@@ -1,16 +1,28 @@
 // Earlier sessions (F82-04): the local history of this project, read only when the view opens and a session only when it
 // is expanded. The note always says whether the history is on, where, for how long and how to turn it off or delete it
 // (PRIV-HIST-06). Rows are read-only: no inspector link, which belongs to the calls of the current session.
-import { CircleDotIcon, FileCheckIcon, MessageCircleQuestionIcon } from "lucide-react";
+import { ArrowRightIcon, CircleDotIcon, FileCheckIcon, MessageCircleQuestionIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DeptTag, Empty, LoadingRows } from "@/components/common";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { getJson } from "@/lib/api";
 import { date, t, time } from "@/lib/i18n";
+import { href } from "@/lib/route";
+import { cn } from "@/lib/utils";
 import { dept, events, type EventKind, type HistoryState, type PanelEvent, type PastQuestion, type PastSession, type SessionSummary } from "@/lib/model";
 
 const KIND_ICON: Record<EventKind, typeof CircleDotIcon> = { call: CircleDotIcon, report: FileCheckIcon, question: MessageCircleQuestionIcon };
+
+/** F148-02 (#147): the way to the reports of closed sessions, from Agents and from an empty live stream. */
+export function PastReportsLink() {
+  return (
+    <a href={href("activity", "past")} className={cn(buttonVariants({ variant: "link", size: "sm" }), "self-start px-0")}>
+      {t.pastReports}
+      <ArrowRightIcon aria-hidden />
+    </a>
+  );
+}
 
 export function HistoryNote({ history }: { history: HistoryState }) {
   return (

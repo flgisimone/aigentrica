@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -26,7 +26,7 @@ import {
   threshold,
 } from "./eval.ts";
 import { findAgent, selectSquad } from "./prompt.ts";
-import { T } from "./texts/index.ts";
+import { lang, T } from "./texts/index.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "eval-test-"));
 const warehouse = loadCase("aisa-warehouse-manager");
@@ -158,6 +158,12 @@ test("judge: the result in ~/.aigentrica/eval/, read back by readResults, with t
   assert.deepEqual(result.reference, { opusFound: 6, opusFalse: 0, version: "0.19.0", date: "2026-11-27" });
   assert.equal(result.effort, null);
   assert.equal(result.arm, "with");
+  // F148 (#49): the result records the language of the run; one saved before F148 reads it as null.
+  assert.equal(result.lang, lang);
+  const { lang: _lang, ...noLang } = result;
+  writeFileSync(join(home, ".aigentrica", "eval", "nolang.json"), JSON.stringify({ ...noLang, date: "2026-11-29T10:00:00.000Z" }));
+  assert.equal(readResults(home)[1]?.lang, null);
+  rmSync(join(home, ".aigentrica", "eval", "nolang.json"));
   writeFileSync(join(home, ".aigentrica", "eval", "broken.json"), "{");
   assert.deepEqual(readResults(home), [result]);
   // F133: a result saved before F133 has no arm and reads as «with».

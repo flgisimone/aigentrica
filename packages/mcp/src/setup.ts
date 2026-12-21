@@ -67,8 +67,7 @@ function realRun(platform: NodeJS.Platform) {
 /**
  * The scopes with an «aigentrica» entry in Claude Code's files: `mcpServers` of ~/.claude.json (user), of the current
  * folder in `projects` of the same file (local) and of ./.mcp.json (project). An unreadable file does not count.
- * ponytail: it does not follow CLAUDE_CONFIG_DIR, a change of Claude Code's format or, on Windows, a folder saved with the
- * drive letter in the other case (c:/ and C:/ are two entries): the warning is a help, not a check.
+ * ponytail: it does not follow CLAUDE_CONFIG_DIR or a change of Claude Code's format: the warning is a help, not a check.
  */
 export function registeredScopes(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8"), name = NAME): Scope[] {
   const servers = clientServers(home, cwd, read);
@@ -94,9 +93,19 @@ export function clientServers(home: string, cwd: string, read = (path: string) =
   return {
     user: servers(user),
     project: servers(json(join(cwd, ".mcp.json"))),
-    // On Windows Claude Code writes the folder with /, older versions with \ (F146).
-    local: { ...servers(projects?.[cwd]), ...servers(projects?.[cwd.split(sep).join("/")]) },
+    // On Windows Claude Code writes the folder with /, older versions with \ (F146), and the drive letter as the
+    // current folder has it, c:/ or C:/ (#59): every entry of the same folder counts.
+    local: Object.assign({}, ...Object.entries(projects ?? {}).filter(([key]) => sameFolder(key, cwd)).map(([, config]) => servers(config))),
   };
+}
+
+/** The same folder written with / or \ and, for a Windows path, with the drive letter in either case. */
+function sameFolder(a: string, b: string): boolean {
+  const norm = (path: string) => {
+    const slashed = path.split(sep).join("/");
+    return /^[a-z]:[\\/]/i.test(slashed) ? slashed.replaceAll("\\", "/").replace(/^./, (drive) => drive.toLowerCase()) : slashed;
+  };
+  return norm(a) === norm(b);
 }
 
 const REAL: SetupDeps = {

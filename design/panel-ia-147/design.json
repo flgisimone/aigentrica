@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "name": "Panel IA — Workspace and earlier sessions (#147)",
+  "createdAt": "2026-12-21T20:55:03.106Z",
+  "updatedAt": "2026-12-21T20:55:57.872Z",
+  "screens": {
+    "activity-earlier-sessions": {
+      "name": "Sidebar with Workspace and Activity › Earlier sessions",
+      "device": "mobile",
+      "extra": "F148-01 #147: mockup of an IA change to the existing panel (responsive: sidebar stacks on a phone), not a planned screen of a new product; confirmation before F148-02.",
+      "route": "/activity/past",
+      "revisions": [
+        {
+          "n": 1,
+          "createdAt": "2026-12-21T20:55:35.849Z",
+          "source": "model",
+          "state": "approved",
+          "decidedAt": "2026-12-21T20:55:57.872Z"
+        }
+      ]
+    }
+  }
+}

@@ -117,3 +117,4 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F145 | no new concept |
 | F146 | no new concept |
 | F147 | no new concept |
+| F148 | no new concept |

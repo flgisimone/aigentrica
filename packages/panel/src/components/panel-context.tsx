@@ -60,7 +60,7 @@ export const answerOf = (ctx: Ctx, id: string) => ctx.answers[id] ?? EMPTY_ANSWE
 
 // The last project chosen in this browser (§1.3): only an id of the registry, never a path.
 const LAST_KEY = "aigentrica.panel.project";
-const lastProject = () => {
+export const lastProject = () => {
   try {
     return localStorage.getItem(LAST_KEY) ?? "";
   } catch {

@@ -14,7 +14,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useResource } from "@/hooks/use-panel";
 import { date, signedPct, t, tokens } from "@/lib/i18n";
-import { armComparisons, evalKey, evalSeries, evalShare, isOrchestration, isWithout, type ArmRange, type EvalResult, type EvalSeries } from "@/lib/model";
+import { armComparisons, evalKey, evalSeries, evalShare, isOrchestration, isWithout, type ArmRange, type Comparison, type EvalResult, type EvalSeries } from "@/lib/model";
 
 const verdict = (r: EvalResult) => (isWithout(r) ? t.evalNoThreshold : r.holds === null ? t.evalNoReference : r.holds ? t.evalHolds : t.evalFails);
 const config = (r: EvalResult) => [r.client, r.model, r.effort].filter(Boolean).join(" · ") || t.evalNotDeclared;
@@ -65,7 +65,9 @@ function ArmCell({ a }: { a: ArmRange | null }) {
   );
 }
 const tokenCell = (a: ArmRange | null) => (a?.tokens ? range(a.tokens, tokens) : t.compare.missing);
-const OUTCOME_BADGE = { won: "secondary", lost: "destructive", tied: "outline", incomplete: "outline" } as const;
+const OUTCOME_BADGE = { won: "secondary", lost: "destructive", tied: "outline", insufficient: "outline", incomplete: "outline" } as const;
+/** Model and effort as declared, then the package version and the language of the runs (F148, #49). */
+const subjectRun = (s: Comparison["subject"]) => [[s.model, s.effort].filter(Boolean).join(" · ") || t.evalNotDeclared, s.version, s.lang ?? t.compare.langUnknown].join(" · ");
 
 /** F133-05: with and without AIgentrica, the explanation always visible; the empty state gives the commands of a first trial. */
 function Compare({ results }: { results: EvalResult[] }) {
@@ -108,7 +110,7 @@ function Compare({ results }: { results: EvalResult[] }) {
                     <ItemTitle className="font-mono text-xs">
                       <a href={inspectHref({ kind: "eval", id: evalKey(row.last) })}>{`${row.subject.case} · ${row.subject.agent}`}</a>
                     </ItemTitle>
-                    <ItemDescription>{[row.subject.model, row.subject.effort].filter(Boolean).join(" · ") || t.evalNotDeclared}</ItemDescription>
+                    <ItemDescription>{subjectRun(row.subject)}</ItemDescription>
                     <span className="text-sm">
                       {t.compare.head[2]}: {armCell(row.with)}
                       {row.with && ` · ${t.compare.runs(row.with.runs)}`}
@@ -137,7 +139,7 @@ function Compare({ results }: { results: EvalResult[] }) {
                       <TableHead scope="row" className="font-mono text-xs font-normal">
                         <a href={inspectHref({ kind: "eval", id: evalKey(row.last) })}>{`${row.subject.case} · ${row.subject.agent}`}</a>
                       </TableHead>
-                      <TableCell>{[row.subject.model, row.subject.effort].filter(Boolean).join(" · ") || t.evalNotDeclared}</TableCell>
+                      <TableCell>{subjectRun(row.subject)}</TableCell>
                       <TableCell className="tabular-nums">
                         <ArmCell a={row.with} />
                       </TableCell>

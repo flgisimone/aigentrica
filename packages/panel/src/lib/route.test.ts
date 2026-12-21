@@ -1,7 +1,7 @@
 // F140-IA-03: every internal link keeps the project of the address, in one point (href); the Workspace ignores it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { href, parseHash, setProject, withInspect } from "./route.ts";
+import { activityTab, backProject, href, parseHash, setProject, withInspect } from "./route.ts";
 
 test("href keeps the current project, unless the link changes it or leads to the Workspace (F140-IA-03)", () => {
   setProject("");
@@ -18,4 +18,20 @@ test("href keeps the current project, unless the link changes it or leads to the
   assert.equal(withInspect(route, { kind: "finding", id: "x~F1" }), "#/findings?project=a1b2&prio=P1&inspect=finding%3Ax%7EF1");
   assert.equal(parseHash("#/workspace/usage").view, "workspace");
   setProject("");
+});
+
+test("Activity opens «Earlier sessions» at #/activity/past and for a project whose folder is gone (F148-02, #147)", () => {
+  assert.equal(parseHash("#/activity/past").sub, "past");
+  assert.equal(activityTab(""), "");
+  assert.equal(activityTab("past"), "past");
+  assert.equal(activityTab("other"), "", "an unknown sub-view is the live stream");
+  assert.equal(activityTab("", true), "past", "no live stream without the folder");
+});
+
+test("The Workspace item leads back to the last project still in the registry, else to the only one (F148-02, #147)", () => {
+  const projects = [{ id: "a1", name: "Alpha" }, { id: "b2", name: "Beta" }];
+  assert.equal(backProject(projects, "b2")?.name, "Beta");
+  assert.equal(backProject(projects, "gone"), null, "a project removed from the registry: «Choose project»");
+  assert.equal(backProject([projects[0]!], ""), projects[0]);
+  assert.equal(backProject([], ""), null);
 });

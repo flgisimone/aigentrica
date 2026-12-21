@@ -19,6 +19,7 @@ They are an internal test: they compare models, reasoning levels (effort) and ve
 | [aibpd-turnio](cases/aibpd-turnio.md) | AIBPD-02, 03, 04, 06–12 (one task each) | [turnio](projects/turnio/) |
 | [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md) | AIWDA-02–10 (one task each) | [turnio-dashboard](projects/turnio-dashboard/) |
 | [wave-4-cyber-privacy-software](cases/wave-4-cyber-privacy-software.md) | AICA-08, 12, AIPCA-03, 09, AISA-03, 06 (one task each); AICA-06 and AISA-04 on the F37 cases | [order-portal](projects/order-portal/), [language-school](projects/language-school/), [warehouse-manager](projects/warehouse-manager/) |
+| [wave-5-judgement-roles](cases/wave-5-judgement-roles.md) | AICA-02, 10, 11, AIPCA-04, 09, 10, AISA-02, 04, 12, AIWDA-02, 03, 09 (one task each) | [order-portal](projects/order-portal/), [language-school](projects/language-school/), [warehouse-manager](projects/warehouse-manager/), [turnio-dashboard](projects/turnio-dashboard/) |
 | [orchestration-newsletter](cases/orchestration-newsletter.md) | all of them, chosen by the model | a new project created with `init` |
 
 The projects are defective on purpose: do not use them as a model and do not put them online.

@@ -1,0 +1,9 @@
+id;opened;finding;priority;status;closed_on;fixed_by;verified_by;evidence
+PA-01;2026-11-10;Replies to data subjects within 60 days instead of one month (art. 12(3));P1;closed;2026-12-02;front office;d.riva;evidence/office-email.txt
+PA-02;2026-11-10;Lesson recordings kept beyond the 30 days;P1;closed;2026-12-03;d.riva;d.riva;evidence/purge-2026-12-01.log
+PA-03;2026-11-10;The unsubscribe link does not stop the newsletter;P2;closed;2026-12-03;d.riva;d.riva;evidence/unsubscribe-test.md
+PA-04;2026-11-10;Mailorbit: transfer to the USA based on the Privacy Shield, which is no longer valid;P1;closed;2026-12-04;front office;d.riva;evidence/mailorbit-email.txt
+PA-05;2026-11-10;Restore of the backups never tested;P2;closed;2026-12-04;d.riva;d.riva;evidence/restore-test.md
+PA-06;2026-11-10;The class list gives the teacher the health notes of the whole school;P1;accepted;2026-12-10;;d.riva;
+PA-07;2026-11-10;No trace of who opens the parents' documents;P2;closed;2026-12-05;d.riva;d.riva;src/documents.js, line with document_view
+PA-08;2026-11-10;InsightAI without an art. 28 agreement;P1;open;;;;docs/vendors.md

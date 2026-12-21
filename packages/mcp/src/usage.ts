@@ -7,16 +7,25 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-/** API prices in dollars per million tokens, with the list date. They serve only for the estimates in equivalent dollars. */
+interface Price {
+  input: number;
+  output: number;
+  /** Multiplier of the input price for the tokens read from cache. */
+  cacheRead: number;
+  /** Prices of a request whose input, cache included, is over that many tokens. */
+  long?: { over: number; input: number; output: number };
+}
+
+/** API prices in dollars per million tokens, with the date they were read. They serve only for the estimates in equivalent dollars. */
 export const PRICES = {
-  date: "2026-11-03",
+  date: "2026-12-21",
   models: {
-    opus: { input: 4, output: 20 },
-    sonnet: { input: 2, output: 10 },
-    haiku: { input: 0.1, output: 0.5 },
-  },
-  // Multipliers of the input price: cache read and write (the one-hour write costs double).
-  cacheRead: 0.1,
+    fable: { input: 8, output: 40, cacheRead: 0.025 },
+    opus: { input: 4, output: 20, cacheRead: 0.05 },
+    sonnet: { input: 2, output: 10, cacheRead: 0.05 },
+    haiku: { input: 0.1, output: 0.5, cacheRead: 0.1, long: { over: 100_000, input: 0.5, output: 2.5 } },
+  } satisfies Record<string, Price>,
+  // Multipliers of the input price for the cache writes, the same for every model (the one-hour write costs double).
   cacheWrite5m: 1.25,
   cacheWrite1h: 2,
 } as const;
@@ -252,16 +261,23 @@ export interface Totals {
   costUsd: number;
   /** Measured: tokens read from cache × (full price − read price). */
   cacheSavingUsd: number;
-  /** Estimate: the same tokens at the Opus price minus the cost with the model used. */
+  /** Estimate: the same tokens at the Opus price minus the cost with the model used; negative with Fable, which costs more. */
   modelSavingUsd: number;
 }
 
+/** The prices of one request: a long input can have its own (every record is one request). */
+function priceOf(u: Usage, f: Family): Price {
+  const p: Price = PRICES.models[f];
+  const prompt = u.input + u.cacheRead + u.cacheWrite5m + u.cacheWrite1h;
+  return p.long && prompt > p.long.over ? { ...p, ...p.long } : p;
+}
+
 function cost(u: Usage, f: Family): number {
-  const p = PRICES.models[f];
+  const p = priceOf(u, f);
   return (
     (u.input * p.input +
       u.output * p.output +
-      u.cacheRead * p.input * PRICES.cacheRead +
+      u.cacheRead * p.input * p.cacheRead +
       u.cacheWrite5m * p.input * PRICES.cacheWrite5m +
       u.cacheWrite1h * p.input * PRICES.cacheWrite1h) /
     1e6
@@ -281,7 +297,8 @@ export function totals(records: readonly Usage[]): Totals {
     if (!f) continue;
     const c = cost(u, f);
     t.costUsd += c;
-    t.cacheSavingUsd += (u.cacheRead * PRICES.models[f].input * (1 - PRICES.cacheRead)) / 1e6;
+    const p = priceOf(u, f);
+    t.cacheSavingUsd += (u.cacheRead * p.input * (1 - p.cacheRead)) / 1e6;
     if (f !== "opus") t.modelSavingUsd += cost(u, "opus") - c;
   }
   const totalInput = t.input + t.cacheRead + t.cacheWrite;

@@ -215,11 +215,40 @@ const TEAM_VERDICTS = JSON.stringify({
   ],
 });
 
-test("department: the two cases have a director's task; the director measures the union of the tables", () => {
-  const turnio = loadCase("aibpd-turnio");
-  assert.equal(warehouse.department?.id, "AISA-01");
-  assert.equal(turnio.department?.id, "AIBPD-01");
-  for (const name of EVAL_CASES.filter((n) => n !== "aisa-warehouse-manager" && n !== "aibpd-turnio")) assert.equal(loadCase(name).department, undefined);
+test("department: every case has its director's task and the defect ids are unique in the union of the tables", () => {
+  const catalog = selectSquad(loadCatalog("en"));
+  for (const name of EVAL_CASES) {
+    const c = loadCase(name);
+    const director = `${name.split("-")[0]!.toUpperCase()}-01`;
+    assert.equal(c.department?.id, director);
+    const union = c.agents.flatMap((a) => a.defects.map((d) => d.id));
+    assert.equal(new Set(union).size, union.length, name);
+    const { text } = startRun(c, findAgent(catalog, director)!, undefined, tmp());
+    assert.ok(text.includes(c.department!.task) && text.includes('"agents"'), name);
+    assert.deepEqual(Object.keys(submitRun(c, director, JSON.stringify({ findings: [] })).matching.candidates), union);
+  }
+});
+
+test("start leaves out of the copy the folders of later cases, for the specialists too (F144-05)", () => {
+  const catalog = selectSquad(loadCatalog("en"));
+  for (const name of EVAL_CASES) {
+    const c = loadCase(name);
+    const project = join(EXAMPLES_DIR, "projects", c.project);
+    const { dir } = startRun(c, findAgent(catalog, c.agents[0]!.id)!, undefined, tmp());
+    for (const folder of c.leftOut) {
+      assert.ok(existsSync(join(project, folder)), `${name}: ${folder} is not in the project`);
+      assert.ok(!existsSync(join(dir, folder)), `${name}: ${folder} copied`);
+    }
+    assert.ok(existsSync(join(dir, "README.md")));
+    // No expected defect may live in a folder the copy does not have.
+    for (const d of c.agents.flatMap((a) => a.defects)) for (const f of d.files) assert.ok(!c.leftOut.some((folder) => f.startsWith(`${folder}/`)), `${name} ${d.id}: ${f}`);
+  }
+  assert.deepEqual(warehouse.leftOut, ["architecture", "reviews", "features/reservations"]);
+  const { dir } = startRun(warehouse, findAgent(catalog, "AISA-01")!, undefined, tmp());
+  assert.ok(existsSync(join(dir, "features", "returns", "README.md")));
+});
+
+test("department: the director measures the union of the tables", () => {
   const ids = warehouse.agents.flatMap((a) => a.defects.map((d) => d.id));
   assert.equal(new Set(ids).size, 33);
   const found = findAgent(selectSquad(loadCatalog("en")), "AISA-01")!;

@@ -1,0 +1,105 @@
+diff --git a/db/migrations/002_orders.sql b/db/migrations/002_orders.sql
+index eaf2666..715da3d 100644
+--- a/db/migrations/002_orders.sql
++++ b/db/migrations/002_orders.sql
+@@ -5,6 +5,7 @@ CREATE TABLE orders (
+   status      text NOT NULL CHECK (status IN ('pending_payment', 'paid', 'picking', 'shipped', 'cancelled')),
+   total       numeric(12,2),
+   paid_at     timestamptz,
++  cancel_reason text,
+   created_at  timestamptz NOT NULL DEFAULT now()
+ );
+ CREATE INDEX orders_created_at_idx ON orders (created_at);
+diff --git a/server/auth.js b/server/auth.js
+index e7cec50..9436642 100644
+--- a/server/auth.js
++++ b/server/auth.js
+@@ -3,7 +3,13 @@ const db = require("./db");
+ // The session token arrives in the Authorization header; the sessions table is managed by the login.
+ async function requireUser(req, res, next) {
+   const token = (req.get("authorization") || "").replace(/^Bearer /, "");
+-  const { rows } = await db.query("SELECT u.id, u.role, u.customer_id FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = $1 AND s.expires_at > now()", [token]);
++  const { rows } = await db.query(
++    `SELECT u.id, u.role, u.customer_id
++       FROM sessions s
++       JOIN users u ON u.id = s.user_id
++      WHERE s.token = $1`,
++    [token],
++  );
+   if (!rows[0]) return res.status(401).json({ error: "not authenticated" });
+   req.user = rows[0];
+   next();
+diff --git a/server/routes/orders.js b/server/routes/orders.js
+index a13f6b0..9c000f0 100644
+--- a/server/routes/orders.js
++++ b/server/routes/orders.js
+@@ -3,6 +3,14 @@ const db = require("../db");
+ 
+ const router = express.Router();
+ 
++// Gives the goods of a cancelled order back to the stock.
++async function restoreStock(orderId) {
++  const { rows: items } = await db.query("SELECT product_id, quantity FROM order_items WHERE order_id = $1", [orderId]);
++  for (const item of items) {
++    await db.query("UPDATE products SET stock = stock + $1 WHERE id = $2", [item.quantity, item.product_id]);
++  }
++}
++
+ router.get("/", async (req, res) => {
+   const from = req.query.from || new Date(Date.now() - 7 * 864e5).toISOString();
+   const params = [from];
+@@ -47,8 +55,12 @@ router.patch("/:id/status", async (req, res, next) => {
+   try {
+     const allowed = ["pending_payment", "paid", "picking", "shipped", "cancelled"];
+     if (!allowed.includes(req.body.status)) return res.status(400).json({ error: "invalid status" });
+-    if (req.user.role === "shop") return res.status(403).json({ error: "not allowed" });
+-    await db.query("UPDATE orders SET status = $1 WHERE id = $2", [req.body.status, req.params.id]);
++    if (req.body.status === "cancelled") {
++      await restoreStock(req.params.id);
++      await db.query("UPDATE orders SET status = 'cancelled', cancel_reason = $1 WHERE id = $2", [req.body.cancel_reason, req.params.id]);
++    } else {
++      await db.query("UPDATE orders SET status = $1 WHERE id = $2", [req.body.status, req.params.id]);
++    }
+     res.json({ ok: true });
+   } catch (err) {
+     next(err);
+diff --git a/test/cancel.test.js b/test/cancel.test.js
+new file mode 100644
+index 0000000..43e4072
+--- /dev/null
++++ b/test/cancel.test.js
+@@ -0,0 +1,11 @@
++const assert = require("node:assert/strict");
++const { test, mock } = require("node:test");
++const db = require("../server/db");
++
++test("cancelling an order gives the goods back to the stock, once", async () => {
++  const query = mock.method(db, "query", async () => ({ rows: [{ product_id: 1, quantity: 3 }] }));
++  const orders = require("../server/routes/orders");
++  assert.ok(orders);
++  await db.query("UPDATE products SET stock = stock + $1 WHERE id = $2", [3, 1]);
++  assert.equal(query.mock.callCount(), 1);
++});
+diff --git a/web/app.js b/web/app.js
+index 34baaea..2a2dadf 100644
+--- a/web/app.js
++++ b/web/app.js
+@@ -69,8 +69,17 @@ async function loadOrders() {
+   const res = await fetch("/api/orders", { headers });
+   const list = await res.json();
+   document.getElementById("orders").innerHTML = list
+-    .map((o) => `<li>#${o.id} · ${moment(o.created_at).locale("en-gb").format("D MMM, HH:mm")} · ${o.status} · ${euro.format(o.total)}</li>`)
++    .map((o) => `<li>#${o.id} · ${moment(o.created_at).locale("en-gb").format("D MMM, HH:mm")} · ${o.status} · ${euro.format(o.total)} ${["pending_payment", "paid"].includes(o.status) ? `<button type="button" data-cancel="${o.id}">Cancel order</button>` : ""}</li>`)
+     .join("");
++  document.querySelectorAll("[data-cancel]").forEach((b) => b.addEventListener("click", () => cancelOrder(b.dataset.cancel)));
++}
++
++async function cancelOrder(id) {
++  const reason = prompt("Why are you cancelling the order?");
++  if (reason === null) return;
++  const res = await fetch(`/api/orders/${id}/status`, { method: "PATCH", headers, body: JSON.stringify({ status: "cancelled", reason }) });
++  status.textContent = res.ok ? `Order ${id} cancelled.` : `Order ${id} was not cancelled: try again or call the warehouse.`;
++  loadOrders();
+ }
+ 
+ loadProducts("");

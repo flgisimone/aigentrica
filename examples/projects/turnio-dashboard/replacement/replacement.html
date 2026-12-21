@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Replace an absent employee · Turnio</title>
+  <link rel="stylesheet" href="../css/app.css">
+  <style>
+    main { max-width: 480px; }
+    .step button, .step select, .step input { min-height: 44px; width: 100%; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <main id="main">
+    <h1>Replace an absent employee</h1>
+
+    <section class="step" id="step-1">
+      <p class="muted">Step 1 of 3</p>
+      <h2>Who is absent?</h2>
+      <label for="absent">Employee</label>
+      <select id="absent">
+        <option value="giulia">Giulia R. · floor · today 18:00–23:30</option>
+        <option value="luca">Luca B. · kitchen · today 17:00–23:00</option>
+        <option value="sara">Sara M. · bar · today 17:00–23:30</option>
+      </select>
+      <button class="btn btn-primary" data-next="2">Continue</button>
+    </section>
+
+    <section class="step" id="step-2" hidden>
+      <p class="muted">Step 2 of 3</p>
+      <h2>Reason</h2>
+      <label for="reason">Reason (required)</label>
+      <select id="reason"><option value="">Choose</option><option>Illness</option><option>Family reasons</option><option>Other</option></select>
+      <label for="certificate">Medical certificate number (required)</label>
+      <input id="certificate">
+      <label for="notes">Notes</label>
+      <input id="notes">
+      <button class="btn btn-primary" data-next="3">Continue</button>
+      <button class="btn btn-secondary" data-next="1">Back</button>
+    </section>
+
+    <section class="step" id="step-3" hidden>
+      <p class="muted">Step 3 of 4</p>
+      <h2>Who replaces?</h2>
+      <div id="candidates"></div>
+      <button class="btn btn-secondary" data-next="2">Back</button>
+    </section>
+  </main>
+  <div class="toast" id="toast" hidden></div>
+  <script src="replacement.js"></script>
+</body>
+</html>

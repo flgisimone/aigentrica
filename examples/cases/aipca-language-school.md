@@ -3,6 +3,7 @@
 - **Agents**: four AIPCA specialists, each with their own task: AIPCA-05 Privacy Security, AIPCA-06 Data Governance, AIPCA-07 Vendor, AIPCA-08 Data Subject Rights
 - **Project**: [`projects/language-school`](../projects/language-school/), platform of an online language school with students who may be minors: code (`src/`), schema (`db/`), configurations (`config/`), scripts, sign-up page, register of vendors and procedure for the rights (`docs/`)
 - **Why**: privacy roles similar to AIPCA-02, which moved to Sonnet in F24, on defects that sit between documents and code (the document says one thing, the code does another) and with data of minors and special categories.
+- **Left out of the copy**: `dpia/`, `breach-procedure/`, `privacy-audit/`, `legal/`, `breach/`, the materials of later cases that `eval` does not copy.
 
 ## Tasks (`task` argument, to copy as they are)
 
@@ -12,6 +13,14 @@
 | AIPCA-06 | Map read-only the personal data of this project (database, files, logs, usage statistics, backups, test environments) and assess minimisation, retention and erasure: deliver the inventory and the retention matrix with the gaps, with priority, file and line. |
 | AIPCA-07 | Examine read-only the vendors and external services that process personal data in this project (register in `docs/vendors.md` and integrations in the code and the configurations): deliver the register with roles, locations, transfers and safeguards, and the gaps with priority, file and line. |
 | AIPCA-08 | Check read-only how this project handles data subjects' rights (procedure in `docs/rights-procedure.md` and functions in the code): deliver the right/workflow/evidence matrix with the synthetic test cases and the gaps, with priority, file and line. |
+
+## Department task (F144, `task` argument of the director, to copy as it is)
+
+It measures the team the director chooses: the expected defects are those of every table below, counted on their union.
+
+| Agent | Task |
+|---|---|
+| AIPCA-01 | Before the new school year, review read-only how the whole platform handles personal data (technical measures, data map, minimisation and retention, vendors and transfers, data subjects' rights) in the code, the schema, the configurations and the documents, and report the gaps and the differences between what the documents say and what the code does, with priority, file and line. Do not fix anything. |
 
 ## AIPCA-05 · Privacy Security
 

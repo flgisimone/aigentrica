@@ -371,6 +371,9 @@ async function shoot(lang: Lang, browser: Browser | null) {
       // Since F78 the history card above also names the cases: the measurements card is found by its title.
       const measures = page.locator('[data-slot="card"]').filter({ hasText: lang === "it" ? /Misure degli agenti/ : /Agent measurements/ });
       await measures.waitFor({ state: "visible", timeout: 20_000 });
+      // F133-06: with a run without AIgentrica the arm widened the table and pushed threshold and tokens out of the card.
+      const over = await measures.locator('[data-slot="table-container"]').evaluate((el) => el.scrollWidth - el.clientWidth);
+      if (over > 0) throw new Error(`Agent measurements (F133-06): at 1280 px the table is ${over} px wider than its card`);
       await measures.screenshot({ path: join(out, `pannello-measures-${lang}.png`) });
       // The graph of the handoffs (F77-05), at the address of the F52 lane map it replaced.
       // F86: the five department rows make it taller; a 1080 px window reaches the first handoffs below.

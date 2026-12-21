@@ -2,7 +2,7 @@
 // written by the MCP server that asks, and the .answer.json next to it, written by a panel after the user's choice. The
 // server checks for the answer once a second, with the timeout and cancellation of its caller, and removes both files at
 // the end; the single panel lists the questions of live sessions and cleans the rest when it starts (F138-P6). Only
-// `ask_user` and `design` pass through here: approvals of writes never do (F138-S1). Contract: aigentrica-site
+// `ask_user` and `design` pass through here: approvals of writes never do (F138-S1). Contract: aigentrica-state
 // docs/f140-pannello-per-progetto.md §2.4 and §2.5.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";

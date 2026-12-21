@@ -2,7 +2,7 @@
 // server, so the panel knows which sessions are alive without talking to them. The server writes it at startup, writes it
 // again every 60 seconds and deletes it when it closes. Alive means pid alive and file touched in the last 3 minutes: a
 // pid reused after a crash does not keep a dead session alive (F140-A-04). The real path is inside only while the folder
-// is not in the registry, for «Add to the registry» in the page (§2.6, F140-A-02). Contract: aigentrica-site
+// is not in the registry, for «Add to the registry» in the page (§2.6, F140-A-02). Contract: aigentrica-state
 // docs/f140-pannello-per-progetto.md §2.4.
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";

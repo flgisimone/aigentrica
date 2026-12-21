@@ -3,7 +3,7 @@
 // whether it runs: it takes panel.lock exclusively, so two servers starting it together leave only one (§2.5). Its address
 // is in ~/.aigentrica/panel.json (0600) with a token new at every start (F138-S3) and the port actually taken (F138-S7).
 // Since F140-05 the MCP servers start it (ensurePanel) and it shows the questions written in files (questions.ts); since
-// F140-06 it serves the whole page for every project of the registry (panel-api.ts). Contract: aigentrica-site
+// F140-06 it serves the whole page for every project of the registry (panel-api.ts). Contract: aigentrica-state
 // docs/f140-pannello-per-progetto.md §2.4 and §2.5.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";

@@ -1,4 +1,4 @@
-// The approved writes on GitHub (F142-04): the closed list O1–O10 of aigentrica-site plan/142-scritture-approvate.md
+// The approved writes on GitHub (F142-04): the closed list O1–O10 of aigentrica-state plan/142-scritture-approvate.md
 // («Operazioni (F142-01)»), prepared and executed by the panel only.
 // - The arguments are ids only (T9): the text written on GitHub comes from plan/, audit/ and fixed names, written here,
 //   never from the request. Only title, state, priority, department, milestone and a link; never comments, assignees,

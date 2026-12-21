@@ -1,7 +1,7 @@
 // Prototypes (F108-02, F131-05): the Design Studio of design/, read only, full screen outside the shell. A bar (back to
 // the panel, project, device, zoom), three columns: Layers (projects, then the routes with their device versions, mobile
 // first), the canvas (the screen in a frame of its device's real size, zoom and pan) and the Inspector (revisions,
-// comparison, brief). Spec in aigentrica-site plan/131-studio-prototipi.md, «Specifica dello studio (F131-01)». The
+// comparison, brief). Spec in aigentrica-state plan/131-studio-prototipi.md, «Specifica dello studio (F131-01)». The
 // preview is an iframe on the server's own route, sandboxed without allow-same-origin and with its own CSP (F108-UX-01):
 // it cannot read the page or its API. Approving happens in the client (design tool); the page shows the outcome. The
 // selection is in the address (?project=&screen=&rev=&tab=&compare=&device=&zoom=); the pan stays in memory.

@@ -18,14 +18,17 @@
 // (DENY_RULES, F142-03 W10), merged and left out the same way.
 // Since F73 a `Stop` hook runs `check --hook` at the end of every answer: with contradictions in plan/ or audit/ the
 // answer does not close, once. Merged the same way into a settings file already there; --no-stop-check leaves it out.
+// Since F146 the server's key in .mcp.json is «AIgentrica»; --existing keeps the key the project already uses (serverKey).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
 import { LINK_FILE } from "./project.ts";
 import { VERSION } from "./prompt.ts";
+import { clientServers, keyIn, NAME, serverKey } from "./setup.ts";
 import { isLang, lang as serverLang, setLang, T, TEXTS, type Lang } from "./texts/index.ts";
 
 // starter/ and agents/ live at the repository root and, copied by prepack, at the package root.
@@ -43,17 +46,17 @@ function filesIn(dir: string): string[] {
     .sort();
 }
 
-// The server tools a subagent copied with --subagents may call: the name «aigentrica» is the one in .mcp.json.
-const SERVER_TOOLS = ["mcp__aigentrica__agent", "mcp__aigentrica__library"];
+/** The server tools a subagent copied with --subagents may call: `key` is the server's in .mcp.json. */
+const serverTools = (key: string) => [`mcp__${key}__agent`, `mcp__${key}__library`];
 
 /**
  * A subagent copied with --subagents (F34-05): the server tools among its `tools` and, before the text, the first step
  * that loads its agent with agent. So it goes through the server and the panel shows it among the agents in use.
  */
-function serverSubagent(text: string, id: string, lang: Lang): string {
+function serverSubagent(text: string, id: string, lang: Lang, key: string): string {
   const end = text.indexOf("\n---\n", 4) + "\n---\n".length;
-  const head = text.slice(0, end).replace(/^tools: (.+)$/m, (_, tools: string) => `tools: ${[tools, ...SERVER_TOOLS].join(", ")}`);
-  return `${head}\n${TEXTS[lang].init.subagentFirst(id)}\n${text.slice(end)}`;
+  const head = text.slice(0, end).replace(/^tools: (.+)$/m, (_, tools: string) => `tools: ${[tools, ...serverTools(key)].join(", ")}`);
+  return `${head}\n${TEXTS[lang].init.subagentFirst(id, key)}\n${text.slice(end)}`;
 }
 
 /**
@@ -113,6 +116,8 @@ interface ProjectOptions {
   date: string;
   platform?: NodeJS.Platform;
   lang?: Lang;
+  /** The server's key in .mcp.json and in the subagents' tools: the new one unless the project uses the one before F146. */
+  key?: string;
   /** Off unless asked for (F34-05). */
   subagents?: boolean | undefined;
   /** The three parts of .claude/settings.json, on unless refused. */
@@ -137,7 +142,7 @@ function claudeSettings(lang: Lang, { reminder = true, confirm = true, stopCheck
 
 /** The files of the new project, by relative path, with the placeholders already replaced. */
 export function projectFiles(options: ProjectOptions): Map<string, string> {
-  const { name, path, date, platform = process.platform, lang = "it", subagents = false } = options;
+  const { name, path, date, platform = process.platform, lang = "it", key: serverName = NAME, subagents = false } = options;
   const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
   const files = new Map<string, string>();
@@ -151,14 +156,14 @@ export function projectFiles(options: ProjectOptions): Map<string, string> {
     const text = readFileSync(join(subagentDir, file), "utf8").split(subagentProject(lang)).join(subagentProject(lang, name));
     const id = ids.get(/^name: ([\w-]+)$/m.exec(text)?.[1] ?? "");
     if (!id) throw new Error(`subagent without an agent: ${file}`);
-    files.set(`.claude/agents/${file}`, serverSubagent(text, id, lang));
+    files.set(`.claude/agents/${file}`, serverSubagent(text, id, lang, serverName));
   }
   // On Windows npx is npx.cmd, which Claude Code does not start without cmd /c (F23).
   // Since F29 the panel starts by default: no --panel, so the user's saved configuration applies here too.
   // F87-03: the project's language in its own server, so it does not change with the system or the saved configuration.
   const npx = ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", lang];
   const server = platform === "win32" ? { command: "cmd", args: ["/c", "npx", ...npx] } : { command: "npx", args: npx };
-  files.set(".mcp.json", `${JSON.stringify({ mcpServers: { aigentrica: server } }, null, 2)}\n`);
+  files.set(".mcp.json", `${JSON.stringify({ mcpServers: { [serverName]: server } }, null, 2)}\n`);
   const settings = claudeSettings(lang, options);
   if (settings) files.set(".claude/settings.json", settings);
   return files;
@@ -461,7 +466,9 @@ export async function runInit(args: string[]): Promise<number> {
     await projectLang(options.lang);
 
     // With --for the tokensave index is the code's: PROJECT_PATH (graph_root in AGENTS.md) is the code folder.
-    const all = projectFiles({ name, path: link?.real ?? dir, date: new Date().toISOString().slice(0, 10), lang: serverLang, ...parts });
+    const servers = clientServers(homedir(), dir);
+    const key = existing ? serverKey(servers, "project") : NAME;
+    const all = projectFiles({ key, name, path: link?.real ?? dir, date: new Date().toISOString().slice(0, 10), lang: serverLang, ...parts });
     const support = link ? supportFiles(existingFiles(all, serverLang), link.code, link.real, serverLang) : null;
     const files = support?.files ?? (existing ? existingFiles(all, serverLang) : all);
     const taken = [...files.keys()].filter((file) => existsSync(join(dir, file)));
@@ -475,6 +482,9 @@ export async function runInit(args: string[]): Promise<number> {
         ? [T.init.forCreated(name, dir, files.size, link.real), support.imported ? T.init.forImport(support.imported) : T.init.forNoImport, initGit(dir), "", T.init.next, T.init.forStep1(dir), T.init.stepExisting]
         : [T.init.created(name, dir, files.size), initGit(dir), "", T.init.next, T.init.step1(dir), T.init.step2];
     }
+    // F146: with another key at user scope Claude Code would start two servers here.
+    const user = keyIn(servers.user);
+    if (user !== undefined && user !== key) lines.push("", T.setup.otherKey(T.setup.scope.user, user, "user"));
     process.stdout.write([...lines, ""].join("\n"));
     return 0;
   } catch (error) {

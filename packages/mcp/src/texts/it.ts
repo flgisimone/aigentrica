@@ -281,6 +281,9 @@ export const it = {
     command: (command: string) => `Comando del server: ${command}`,
     otherScope: (scope: string, name: string, other: string) =>
       `Attenzione: AIgentrica è registrato anche con ${scope}, con un comando che può essere diverso. Claude Code usa la registrazione più vicina al progetto (local, poi project, poi user). Se non ti serve, toglila con: claude mcp remove ${name} --scope ${other}`,
+    otherKey: (scope: string, name: string, other: string) =>
+      `Attenzione: AIgentrica è registrato anche con il nome «${name}» (${scope}). Con due nomi Claude Code avvia due server e ogni strumento compare due volte. Se la seconda registrazione non ti serve in altri progetti, toglila con: claude mcp remove ${name} --scope ${other}`,
+    doubleRemoved: (name: string, scope: string) => `Tolta anche la registrazione «${name}» (${scope}): con due nomi ogni strumento sarebbe comparso due volte.`,
     legacyRemoved: (scope: string) => `Tolta la vecchia registrazione «agentrica» (${scope}): AIgentrica è il nuovo nome di Agentrica.`,
     restart: "Riavvia Claude Code (o usa /mcp) e controlla con: claude mcp list",
   },
@@ -288,8 +291,8 @@ export const it = {
   init: {
     /** I subagent di AIgentrica nominano il progetto solo in questa frase (lo controlla init.test.ts). */
     subagentProject: (name: string) => `del progetto ${name}.`,
-    subagentFirst: (id: string) =>
-      `Primo passo: chiama il tool \`mcp__aigentrica__agent\` del server MCP di AIgentrica con id \`${id}\`, \`full_rules\` true e il compito che hai ricevuto. ` +
+    subagentFirst: (id: string, key: string) =>
+      `Primo passo: chiama il tool \`mcp__${key}__agent\` del server MCP di AIgentrica con id \`${id}\`, \`full_rules\` true e il compito che hai ricevuto. ` +
       "Le istruzioni che restituisce sono il tuo ruolo, con le regole comuni del reparto intere (un subagent ha un contesto suo), e fanno comparire l'agente nel pannello: con quelle non serve rileggere i file indicati qui sotto, che restano il riferimento se il tool non risponde. Non caricare il direttore del reparto: ti ha avviato la sessione principale, che coordina.",
     inRepo: "git: la cartella è già in un repository, nessun commit",
     noGit: "git: non installato, repository non creato",

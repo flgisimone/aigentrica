@@ -35,10 +35,25 @@ test("aigentricaEntry: the scope in effect is the nearest; pinned only with @x.y
   const servers = empty();
   servers.user.aigentrica = npxEntry("2.0.0");
   servers.project.aigentrica = { command: "npx", args: ["-y", "@aigentrica/mcp@latest"] };
-  assert.deepEqual(aigentricaEntry(servers), { scope: "project", entry: servers.project.aigentrica, pinned: false });
+  assert.deepEqual(aigentricaEntry(servers), { scope: "project", name: "aigentrica", entry: servers.project.aigentrica, pinned: false });
   delete servers.project.aigentrica;
   assert.equal(aigentricaEntry(servers)?.pinned, true);
   assert.equal(aigentricaEntry(empty()), null);
+  // F146: either key; in the same scope the new one first.
+  servers.user.AIgentrica = npxEntry("2.1.0");
+  assert.deepEqual(aigentricaEntry(servers), { scope: "user", name: "AIgentrica", entry: servers.user.AIgentrica, pinned: true });
+  servers.local.aigentrica = npxEntry("2.0.0");
+  assert.equal(aigentricaEntry(servers)?.name, "aigentrica", "the nearest scope wins");
+});
+
+test("upgrade (F146): the entry keeps its key, also when the old one goes back", async () => {
+  for (const name of ["AIgentrica", "aigentrica"]) {
+    const servers = empty();
+    servers.project[name] = npxEntry("2.0.0");
+    const { run, calls } = fake({}, { status: 1 });
+    await clientWriter(run).upgrade(servers, "2.1.0");
+    assert.deepEqual(calls.map((c) => c.slice(2, 4)), [["remove", name], ["add-json", name], ["add-json", name]]);
+  }
 });
 
 test("upgrade: only the @x.y.z of the args changes, in the same scope; the rest of the entry stays", async () => {

@@ -7,21 +7,30 @@
 // If Node ≥ 22, npm or claude are missing, it says so and prints the commands to run by hand.
 // If AIgentrica is also registered in another scope, it says so after the registration (F30-08): Claude Code uses the
 // one closest to the project and the user would see two different commands.
+// Since F146 the server's key is «AIgentrica», the name Claude Code shows before every tool. A registration with the key
+// before it, «aigentrica», keeps it: the user's permission rules name the tools with it (mcp__aigentrica__agent).
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { VERSION } from "./prompt.ts";
 import { isLang, T } from "./texts/index.ts";
 
-const NAME = "aigentrica";
+/** The key of AIgentrica's server in Claude Code: part of its tools' identifiers, mcp__AIgentrica__agent. */
+export const NAME = "AIgentrica";
+// ponytail: the key before F146 (2.13.0), kept where it is found and never written elsewhere; to remove at 3.0.
+export const OLD_NAME = "aigentrica";
+const NAMES: readonly string[] = [NAME, OLD_NAME];
 // The name before F54: its entry in the same scope is removed, in another scope it is reported.
 const LEGACY = "agentrica";
 const PACKAGE = `@aigentrica/mcp@${VERSION}`;
 const SERVER_IN_PACKAGE = ["@aigentrica", "mcp", "dist", "mcp", "src", "server.js"];
 
 export type Scope = "user" | "project" | "local";
+export type Servers = Record<Scope, Record<string, unknown>>;
+/** The scope Claude Code uses when a name is in more than one: the closest to the project. */
+export const NEAREST: readonly Scope[] = ["local", "project", "user"];
 export interface RunResult {
   status: number | null;
   stdout: string;
@@ -65,18 +74,30 @@ function realRun(platform: NodeJS.Platform) {
 }
 
 /**
- * The scopes with an «aigentrica» entry in Claude Code's files: `mcpServers` of ~/.claude.json (user), of the current
- * folder in `projects` of the same file (local) and of ./.mcp.json (project). An unreadable file does not count.
- * ponytail: it does not follow CLAUDE_CONFIG_DIR, a change of Claude Code's format or, on Windows, a `projects` key written
- * in another form (/ slashes): the warning is a help, not a check; to review with the Windows test (F23-10).
+ * The scopes with an AIgentrica entry, under one of `names`, in Claude Code's files: `mcpServers` of ~/.claude.json
+ * (user), of the current folder in `projects` of the same file (local) and of ./.mcp.json (project). An unreadable file
+ * does not count.
+ * ponytail: it does not follow CLAUDE_CONFIG_DIR or a change of Claude Code's format. For the scope it writes, `register`
+ * asks Claude Code itself; for the other scopes this is a help, not a check.
  */
-export function registeredScopes(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8"), name = NAME): Scope[] {
+export function registeredScopes(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8"), names = NAMES): Scope[] {
   const servers = clientServers(home, cwd, read);
-  return (["user", "project", "local"] as const).filter((scope) => Object.hasOwn(servers[scope], name));
+  return (["user", "project", "local"] as const).filter((scope) => names.some((name) => Object.hasOwn(servers[scope], name)));
+}
+
+/** AIgentrica's key among the servers of one scope, the new one first; undefined if it is not there. */
+export const keyIn = (servers: Record<string, unknown>): string | undefined => NAMES.find((name) => Object.hasOwn(servers, name));
+
+/**
+ * The key to write in `scope` (F146): the one already there, else the one in the scope nearest to the project, because
+ * Claude Code starts one server for the same key in two scopes and two for two keys; else the new one.
+ */
+export function serverKey(servers: Servers, scope: Scope): string {
+  return [scope, ...NEAREST].map((s) => keyIn(servers[s])).find((key) => key !== undefined) ?? NAME;
 }
 
 /** The `mcpServers` of each scope of Claude Code (empty if the file is missing or unreadable); same limits as above. */
-export function clientServers(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8")): Record<Scope, Record<string, unknown>> {
+export function clientServers(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8")): Servers {
   const json = (path: string): Record<string, unknown> | undefined => {
     try {
       const value: unknown = JSON.parse(read(path));
@@ -90,10 +111,12 @@ export function clientServers(home: string, cwd: string, read = (path: string) =
     return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   };
   const user = json(join(home, ".claude.json"));
+  const projects = user?.projects as Record<string, unknown> | undefined;
   return {
     user: servers(user),
     project: servers(json(join(cwd, ".mcp.json"))),
-    local: servers((user?.projects as Record<string, unknown> | undefined)?.[cwd]),
+    // On Windows Claude Code writes the folder with /, older versions with \ (F146-03).
+    local: { ...servers(projects?.[cwd]), ...servers(projects?.[cwd.split(sep).join("/")]) },
   };
 }
 
@@ -103,7 +126,7 @@ const REAL: SetupDeps = {
   run: realRun(process.platform),
   exists: existsSync,
   out: (text) => process.stdout.write(text),
-  registered: (name) => registeredScopes(homedir(), process.cwd(), undefined, name),
+  registered: (name) => registeredScopes(homedir(), process.cwd(), undefined, [name]),
 };
 
 /** The command the client starts the server with. */
@@ -177,35 +200,53 @@ function installGlobally(deps: SetupDeps, from: string | undefined, say: Say): s
   return root;
 }
 
-/** Registers `command` in Claude Code in place of an entry of the same scope; false if it failed (already said why). */
-function register(deps: SetupDeps, scope: Scope, command: string[], say: Say): boolean {
-  const addArgs = ["mcp", "add", "--scope", scope, NAME, "--", ...command];
+/** The servers of each scope as `registered` tells them: only AIgentrica's keys. */
+function knownServers(deps: SetupDeps): Servers {
+  const servers: Servers = { user: {}, project: {}, local: {} };
+  for (const name of NAMES) for (const scope of deps.registered?.(name) ?? []) servers[scope][name] = {};
+  return servers;
+}
+
+/**
+ * Registers `command` in Claude Code in place of an entry of the same scope: its key, undefined if it failed (already
+ * said why). Both keys are removed first, so one server is left; which of them was there is Claude Code's own answer.
+ */
+function register(deps: SetupDeps, scope: Scope, command: string[], say: Say): string | undefined {
+  const known = serverKey(knownServers(deps), scope);
+  const remove = (name: string) => deps.run("claude", ["mcp", "remove", name, "--scope", scope]);
+  const current = remove(NAME);
+  const old = current.missing ? current : remove(OLD_NAME);
+  const key = current.status === 0 ? NAME : old.status === 0 ? OLD_NAME : known;
+  const addArgs = ["mcp", "add", "--scope", scope, key, "--", ...command];
   const manual = () => {
     say(T.setup.manual);
     say(`  ${shown(["claude", ...addArgs])}`);
   };
-  const removed = deps.run("claude", ["mcp", "remove", NAME, "--scope", scope]);
-  if (removed.missing) {
+  if (current.missing) {
     say(T.setup.noClaude);
     manual();
     say(T.setup.otherClients);
-    return false;
+    return undefined;
   }
   const added = deps.run("claude", addArgs);
   if (added.status !== 0) {
     say(T.setup.addFailed);
     if ((added.stderr || added.stdout).trim()) say((added.stderr || added.stdout).trim());
     manual();
-    return false;
+    return undefined;
   }
-  say(T.setup.registered(VERSION, T.setup.scope[scope], removed.status === 0));
+  say(T.setup.registered(VERSION, T.setup.scope[scope], current.status === 0 || old.status === 0));
   say(T.setup.command(shown(command)));
-  return true;
+  if (current.status === 0 && old.status === 0) say(T.setup.doubleRemoved(OLD_NAME, T.setup.scope[scope]));
+  return key;
 }
 
 /** The entries in the other scopes are reported; one with the name before F54 in the same scope is removed. */
-function otherEntries(deps: SetupDeps, scope: Scope, say: Say): void {
-  for (const other of deps.registered?.(NAME).filter((s) => s !== scope) ?? []) say(T.setup.otherScope(T.setup.scope[other], NAME, other));
+function otherEntries(deps: SetupDeps, scope: Scope, key: string, say: Say): void {
+  for (const name of NAMES) {
+    const text = name === key ? T.setup.otherScope : T.setup.otherKey;
+    for (const other of deps.registered?.(name).filter((s) => s !== scope) ?? []) say(text(T.setup.scope[other], name, other));
+  }
   for (const old of deps.registered?.(LEGACY) ?? []) {
     if (old !== scope) say(T.setup.otherScope(T.setup.scope[old], LEGACY, old));
     else if (deps.run("claude", ["mcp", "remove", LEGACY, "--scope", scope]).status === 0) say(T.setup.legacyRemoved(T.setup.scope[scope]));
@@ -229,8 +270,9 @@ export function runSetup(mode: "add" | "install", args: string[], deps: SetupDep
   }
   const root = mode === "install" ? installGlobally(deps, options.from, say) : "";
   if (root === undefined) return 1;
-  if (!register(deps, options.scope, serverCommand(mode, deps.platform, options.flags, root), say)) return 1;
-  otherEntries(deps, options.scope, say);
+  const key = register(deps, options.scope, serverCommand(mode, deps.platform, options.flags, root), say);
+  if (key === undefined) return 1;
+  otherEntries(deps, options.scope, key, say);
   say(T.setup.restart);
   return 0;
 }

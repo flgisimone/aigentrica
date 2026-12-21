@@ -24,7 +24,7 @@ import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts"
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { readRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
-import { registeredScopes } from "./setup.ts";
+import { keyIn, registeredScopes } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, updateHow } from "./update.ts";
 
@@ -72,11 +72,12 @@ function hooksOf(settings: Record<string, unknown>, event: string): Record<strin
   return groups.flatMap((group) => (isObject(group) && Array.isArray(group.hooks) ? group.hooks.filter(isObject) : []));
 }
 
-/** AIgentrica's entry in the project's .mcp.json, if any. */
+/** AIgentrica's entry in the project's .mcp.json, under either key (F146), if any. */
 function projectServer(root: string): unknown {
   try {
     const data: unknown = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"));
-    return isObject(data) && isObject(data.mcpServers) ? data.mcpServers.aigentrica : undefined;
+    const servers = isObject(data) && isObject(data.mcpServers) ? data.mcpServers : {};
+    return servers[keyIn(servers) ?? ""];
   } catch {
     return undefined;
   }
@@ -163,7 +164,7 @@ export function diagnose(deps: DoctorDeps): Check[] {
   else out.push({ level: "ok", text: d.updateOk(VERSION) });
 
   const scopes = registeredScopes(deps.home, deps.root);
-  const legacy = registeredScopes(deps.home, deps.root, undefined, "agentrica");
+  const legacy = registeredScopes(deps.home, deps.root, undefined, ["agentrica"]);
   if (scopes.length === 0) out.push({ level: "fail", text: d.notRegistered, fix: npxCommand("add") });
   else out.push({ level: "ok", text: d.registered(scopes.map((s) => T.setup.scope[s]).join("; ")) });
   for (const scope of legacy) out.push({ level: "warn", text: d.legacy(T.setup.scope[scope]), fix: `claude mcp remove agentrica --scope ${scope}` });

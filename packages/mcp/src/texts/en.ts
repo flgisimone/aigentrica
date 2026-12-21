@@ -278,14 +278,17 @@ export const en: Texts = {
     command: (command: string) => `Server command: ${command}`,
     otherScope: (scope: string, name: string, other: string) =>
       `Warning: AIgentrica is also registered with ${scope}, with a command that may differ. Claude Code uses the registration closest to the project (local, then project, then user). If you do not need it, remove it with: claude mcp remove ${name} --scope ${other}`,
+    otherKey: (scope: string, name: string, other: string) =>
+      `Warning: AIgentrica is also registered with the name «${name}» (${scope}). With two names Claude Code starts two servers and every tool appears twice. If you do not need the second registration in other projects, remove it with: claude mcp remove ${name} --scope ${other}`,
+    doubleRemoved: (name: string, scope: string) => `The «${name}» registration (${scope}) was removed too: with two names every tool would have appeared twice.`,
     legacyRemoved: (scope: string) => `Removed the old «agentrica» registration (${scope}): AIgentrica is the new name of Agentrica.`,
     restart: "Restart Claude Code (or use /mcp) and check with: claude mcp list",
   },
 
   init: {
     subagentProject: (name: string) => `of the ${name} project.`,
-    subagentFirst: (id: string) =>
-      `First step: call the \`mcp__aigentrica__agent\` tool of the AIgentrica MCP server with id \`${id}\`, \`full_rules\` true and the task you received. ` +
+    subagentFirst: (id: string, key: string) =>
+      `First step: call the \`mcp__${key}__agent\` tool of the AIgentrica MCP server with id \`${id}\`, \`full_rules\` true and the task you received. ` +
       "The instructions it returns are your role, with the department's common rules in full (a subagent has its own context), and make the agent appear in the panel: with them there is no need to reread the files named below, which remain the reference if the tool does not answer. Do not load the director of the department: the main session started you and coordinates.",
     inRepo: "git: the folder is already in a repository, no commit",
     noGit: "git: not installed, repository not created",

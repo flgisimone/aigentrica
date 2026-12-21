@@ -15,6 +15,10 @@ import { TEXTS } from "./texts/index.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "aigentrica-init-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
+// F146: init reads where AIgentrica is registered: a home of the tests, not the developer's ~/.claude.json.
+const home = join(tmp, "home");
+mkdirSync(home);
+process.env.HOME = process.env.USERPROFILE = home;
 
 const server = join(import.meta.dirname, "server.ts");
 const identity = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
@@ -37,9 +41,9 @@ test("project files: starter, the package's agents/, subagents and .mcp.json, wi
   assert.match(files.get("plan/README.md")!, /^# Piano di Prova App/);
   assert.match(files.get("CONVENTIONS.md")!, /### 2\.6 Fasi e backlog/);
   assert.match(files.get(".claude/agents/software/sw-cto.md")!, /del progetto Prova App\./);
-  assert.deepEqual(JSON.parse(files.get(".mcp.json")!).mcpServers.aigentrica.args, ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", "it"]);
+  assert.deepEqual(JSON.parse(files.get(".mcp.json")!).mcpServers.AIgentrica.args, ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", "it"]);
   assert.match(files.get("AGENTS.md")!, /rispondi all'utente in italiano/i, "F87-03");
-  const windows = JSON.parse(projectFiles({ name: "X", path: "C:\\x", date: "2026-01-01", platform: "win32" }).get(".mcp.json")!).mcpServers.aigentrica;
+  const windows = JSON.parse(projectFiles({ name: "X", path: "C:\\x", date: "2026-01-01", platform: "win32" }).get(".mcp.json")!).mcpServers.AIgentrica;
   assert.deepEqual([windows.command, ...windows.args], ["cmd", "/c", "npx", "-y", `@aigentrica/mcp@${VERSION}`, "--lang", "it"]);
   for (const [file, text] of files) {
     assert.doesNotMatch(text, /\{\{(PROJECT_|DATE)/, file);
@@ -53,14 +57,47 @@ test("subagents only with --subagents (F34-05): with the flag they load their ag
     const files = [...projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang, subagents: true })].filter(([file]) => file.startsWith(".claude/agents/"));
     assert.equal(files.length, 56, lang);
     for (const [file, text] of files) {
-      assert.match(text, /^tools: .+, mcp__aigentrica__agent, mcp__aigentrica__library$/m, file);
-      assert.match(text, /^---\n[\s\S]+?\n---\n\n(Primo passo|First step): .+`mcp__aigentrica__agent`.+`A[A-Z]+-\d{2}`.+\n\n\S/, file);
+      assert.match(text, /^tools: .+, mcp__AIgentrica__agent, mcp__AIgentrica__library$/m, file);
+      assert.match(text, /^---\n[\s\S]+?\n---\n\n(Primo passo|First step): .+`mcp__AIgentrica__agent`.+`A[A-Z]+-\d{2}`.+\n\n\S/, file);
       // F41-03: a subagent has its own context, so it always asks for the full rules.
       assert.match(text, /^(Primo passo|First step): .+`A[A-Z]+-\d{2}`, `full_rules` true /m, file);
     }
     const cto = new Map(files).get(".claude/agents/software/sw-cto.md")!;
     assert.match(cto, /id `AISA-01`/);
   }
+});
+
+test("init (F146): the new key in a new project, with a warning if the old one is at user scope; --existing keeps the key it finds", () => {
+  const claude = join(home, ".claude.json");
+  const keys = (dir: string) => Object.keys(JSON.parse(readFileSync(join(tmp, dir, ".mcp.json"), "utf8")).mcpServers);
+  const cto = (dir: string) => readFileSync(join(tmp, dir, ".claude", "agents", "software", "sw-cto.md"), "utf8");
+  const warning = TEXTS.it.setup.otherKey(TEXTS.it.setup.scope.user, "aigentrica", "user");
+  const old = JSON.stringify({ mcpServers: { aigentrica: { command: "npx" } } });
+  try {
+    writeFileSync(claude, old);
+    const fresh = init("chiave-nuova");
+    assert.deepEqual(keys("chiave-nuova"), ["AIgentrica"]);
+    assert.ok(fresh.stdout.includes(warning), fresh.stdout);
+    assert.equal(readFileSync(claude, "utf8"), old, "the user's configuration is not touched");
+
+    // A project under way that uses the user's registration: the same key, so one server and the same rules.
+    const underWay = init("chiave-utente", "--existing", "--subagents");
+    assert.deepEqual(keys("chiave-utente"), ["aigentrica"]);
+    assert.match(cto("chiave-utente"), /^tools: .+, mcp__aigentrica__agent, mcp__aigentrica__library$/m);
+    assert.ok(!underWay.stdout.includes(warning));
+
+    writeFileSync(claude, JSON.stringify({ mcpServers: { AIgentrica: { command: "npx" } } }));
+    assert.doesNotMatch(init("chiave-uguale").stdout, /claude mcp remove/);
+  } finally {
+    rmSync(claude);
+  }
+  mkdirSync(join(tmp, "chiave-progetto"));
+  writeFileSync(join(tmp, "chiave-progetto", ".mcp.json"), old);
+  assert.equal(init("chiave-progetto", "--existing", "--subagents").status, 0);
+  assert.equal(readFileSync(join(tmp, "chiave-progetto", ".mcp.json"), "utf8"), old);
+  assert.match(cto("chiave-progetto"), /^tools: .+, mcp__aigentrica__agent, mcp__aigentrica__library$/m);
+  assert.match(cto("chiave-progetto"), /Primo passo: .+`mcp__aigentrica__agent`/);
+  assert.doesNotMatch(cto("chiave-progetto"), /mcp__AIgentrica__/);
 });
 
 test("init creates the project with git on main and develop, and the panel reads its plan", () => {
@@ -127,7 +164,7 @@ test("init --lang en: the panel reads the English plan without problems", () => 
   assert.equal(plan.openPhase?.tasks.length, 7);
   assert.equal(plan.openPhase?.goal.startsWith("a project that starts"), true);
   const english = join(tmp, "english");
-  assert.deepEqual(JSON.parse(readFileSync(join(english, ".mcp.json"), "utf8")).mcpServers.aigentrica.args.slice(-2), ["--lang", "en"]);
+  assert.deepEqual(JSON.parse(readFileSync(join(english, ".mcp.json"), "utf8")).mcpServers.AIgentrica.args.slice(-2), ["--lang", "en"]);
   assert.match(readFileSync(join(english, "AGENTS.md"), "utf8"), /answer the user in English/i);
 });
 

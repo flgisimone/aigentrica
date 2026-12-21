@@ -27,7 +27,7 @@ function place() {
   for (const [file, text] of projectFiles({ name: "Prova", path: root, date: "2026-12-06", platform: "darwin", lang: "it" })) {
     if (/^(plan\/|\.mcp\.json$|\.claude\/settings\.json$)/.test(file)) write(join(root, file), text);
   }
-  write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx" } } }));
+  write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { AIgentrica: { command: "npx" } } }));
   write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, lang: "it" }), 0o600);
   return { home, root };
 }
@@ -83,6 +83,19 @@ test("doctor: an old Stop hook, an older pinned version and a newer release are 
   assert.ok(found.some((c) => c.fix?.includes(STOP_COMMAND)));
   assert.ok(found.some((c) => /0\.1\.0/.test(c.text) && c.fix === npxCommand("add --project")));
   assert.ok(found.some((c) => /999\.0\.0/.test(c.text) && c.fix?.includes("@aigentrica/mcp@999.0.0")));
+});
+
+test("doctor (F146): a project with the key before F146 is registered, and its version and language are read", () => {
+  const { home, root } = place();
+  rmSync(join(home, ".claude.json"));
+  const project = (version: string) => write(join(root, ".mcp.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx", args: ["-y", `@aigentrica/mcp@${version}`, "--lang", "en"] } } }));
+  project(VERSION);
+  const checks = diagnose(deps(home, root));
+  assert.deepEqual(bad(checks), []);
+  assert.ok(checks.some((c) => c.text === T.doctor.registered(T.setup.scope.project)));
+  assert.ok(checks.some((c) => c.text === T.doctor.langProject("en")));
+  project("0.1.0");
+  assert.deepEqual(bad(diagnose(deps(home, root))).map((c) => c.fix), [npxCommand("add --project")]);
 });
 
 test("doctor: old Node, broken configuration, broken settings and check issues are problems", () => {

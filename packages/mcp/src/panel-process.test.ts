@@ -12,7 +12,8 @@ import { after, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { newSessionId, projectKey } from "./history.ts";
 import { takeLock } from "./local-files.ts";
-import { ensurePanel, otherPanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel } from "./panel-process.ts";
+import { ensurePanel, installedVersion, otherPanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel, type Handover } from "./panel-process.ts";
+import { VERSION } from "./prompt.ts";
 import { dataDir } from "./projects.ts";
 import { askThroughFile } from "./questions.ts";
 import { startSession } from "./sessions.ts";
@@ -338,7 +339,7 @@ test("F145-07: every route answers only after Host and cookie, every write only 
   const origin = `http://127.0.0.1:${port}`;
   const json = { cookie, origin, "content-type": "application/json" };
   // With every defence passed, an empty body and no project: what each route answers on its own.
-  const writes = { "/api/client/upgrade": 404, "/api/client/stitch": 404, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/projects/add": 404, "/api/answer": 404, "/api/nothing": 404 };
+  const writes = { "/api/client/upgrade": 404, "/api/client/stitch": 404, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/projects/add": 404, "/api/answer": 404, "/api/panel/restart": 409, "/api/nothing": 404 };
   const reads = { "/": 200, "/api/state": 200, "/api/workspace": 200, "/api/catalog": 200, "/api/github/token": 200, "/api/github/check": 404, "/api/plan": 404, "/api/nothing": 404 };
   try {
     for (const [method, routes] of [["GET", reads], ["POST", writes]] as const) {
@@ -368,6 +369,63 @@ test("F145-07: every route answers only after Host and cookie, every write only 
   }
 });
 
+test("F147-05: installedVersion gives only a newer version of this package", () => {
+  const file = join(temp, "package.json");
+  const write = (value: unknown) => writeFileSync(file, JSON.stringify(value));
+  write({ name: "@aigentrica/mcp", version: "999.0.0" });
+  assert.equal(installedVersion(file), "999.0.0");
+  write({ name: "@aigentrica/mcp", version: VERSION });
+  assert.equal(installedVersion(file), undefined);
+  write({ name: "other", version: "999.0.0" });
+  assert.equal(installedVersion(file), undefined);
+  writeFileSync(file, "{");
+  assert.equal(installedVersion(file), undefined);
+  assert.equal(installedVersion(join(temp, "missing.json")), undefined);
+});
+
+test("F147-05: «Restart» starts the installed version with the same port and token, and the page's cookie opens it", async () => {
+  const h = home();
+  const packageJson = join(h, "package.json");
+  writeFileSync(packageJson, JSON.stringify({ name: "@aigentrica/mcp", version: "999.0.0" }));
+  let next: Promise<Awaited<ReturnType<typeof servePanel>>> | undefined;
+  let passed: Handover | undefined;
+  const old = (await servePanel(h, {
+    updateCheck: false,
+    catalog: [],
+    packageJson,
+    firstPort: await freePort(),
+    // The new panel starts while the old one still holds the lock, as the detached process does.
+    respawn: (handover) => {
+      passed = handover;
+      next = servePanel(h, { updateCheck: false, catalog: [], handover, packageJson: undefined });
+    },
+  }))!;
+  const { port, url } = old.info;
+  const cookie = `aigentrica_panel_${port}=${url.slice(-64)}`;
+  const json = { cookie, origin: `http://127.0.0.1:${port}`, "content-type": "application/json" };
+  try {
+    assert.equal(JSON.parse((await call(port, "GET", "/api/state", { cookie })).body).restart, "999.0.0");
+    const answer = await call(port, "POST", "/api/panel/restart", json, "{}");
+    assert.equal(answer.status, 202);
+    assert.deepEqual(JSON.parse(answer.body), { version: "999.0.0" });
+    assert.deepEqual(passed, { port, token: url.slice(-64) });
+    await old.closed;
+    const served = (await next)!;
+    try {
+      assert.ok(served, "the new panel took the lock the old one released");
+      assert.equal(served.info.url, url);
+      const state = await call(port, "GET", "/api/state", { cookie });
+      assert.equal(state.status, 200, "the same cookie opens the new panel");
+      assert.equal(JSON.parse(state.body).restart, null);
+      assert.equal((await call(port, "POST", "/api/panel/restart", json, "{}")).status, 409);
+    } finally {
+      await served.close();
+    }
+  } finally {
+    await old.close();
+  }
+});
+
 test("SEC-122-04: no GET route changes state; the only writes are the POSTs after the Origin and JSON checks", () => {
   const source = readFileSync(join(import.meta.dirname, "panel-process.ts"), "utf8");
   const part = (from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
@@ -376,7 +434,7 @@ test("SEC-122-04: no GET route changes state; the only writes are the POSTs afte
   assert.equal(source.match(/\b(admit|readRoute|writeRoute)\(/g)!.length, 6, "each is declared once and called once, by handle");
   const reads = part("const READS = ", "/** Answers a POST");
   const writes = part('    if (req.method === "POST") {', "\n    return url;") + part("async function writeRoute(", "\n}\n");
-  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/client/stitch", "/api/client/upgrade", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/projects/add"]);
+  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/client/stitch", "/api/client/upgrade", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/panel/restart", "/api/projects/add"]);
   assert.ok(writes!.indexOf("badOrigin") < writes!.indexOf("needJson") && writes!.indexOf("needJson") < writes!.indexOf("/api/client/upgrade"));
   assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite|prepare\(|approve\(|tokenSave|githubLink|tokenRemove/);
   assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);

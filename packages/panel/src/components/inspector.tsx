@@ -221,6 +221,7 @@ function phaseView(state: PanelState, id: string, plan: readonly PlanPhase[] | n
               )}
             </Field>
           )}
+          {phase.milestone === false && <Field label={t.milestone}>{t.noMilestone}</Field>}
           {phase.file && (
             <Field label={t.file}>
               <span className="font-mono">plan/{phase.file}</span>
@@ -228,7 +229,8 @@ function phaseView(state: PanelState, id: string, plan: readonly PlanPhase[] | n
           )}
         </dl>
         <PhaseFindings state={state} phase={phase.id} />
-        <GitHubActions ops={["O7", "O8", "O9", "O6"]} args={{ phase: phase.id }} what={phase.id} />
+        {/* F147-03 (#43): no milestone to close until O7 creates it. */}
+        <GitHubActions ops={phase.milestone === false ? ["O7", "O8", "O6"] : ["O7", "O8", "O9", "O6"]} args={{ phase: phase.id }} what={phase.id} />
         <div className="flex flex-wrap gap-2">
           <OpenIn to={href("backlog", "", { phase: phase.id })} view={t.views.backlog} />
           <OpenIn to={href("kanban", "", { phase: phase.id })} view={t.views.kanban} />

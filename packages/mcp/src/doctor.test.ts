@@ -311,6 +311,20 @@ test("F143-03: public state repository is a problem; missing permissions, labels
   assert.ok(by("warn").every((c) => c.fix));
 });
 
+test("F147-02 (#38): a token GitHub refuses with 401 is invalid, not missing permissions; 403 stays a permission", async () => {
+  const { home, root, open } = registered();
+  const later = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+  const chain = (write: boolean) => chainOf({ github: SECRET, "github.expires": later, ...(write ? { "github.write": SECRET, "github.write.expires": later } : {}) });
+  const revoked = Object.fromEntries(Object.keys(healthy(open)).map((path) => [path, 401]));
+  const checks = await githubChecks(root, home, { chain: chain(true), get: fakeGitHub(revoked) });
+  assert.deepEqual(checks.map((c) => c.text), [T.doctor.github.invalid, T.doctor.github.writeOk(later)]);
+  assert.match(checks[0]!.fix!, /projects github demo/);
+  assert.ok(!doctorText(checks).includes(SECRET));
+  const denied = await githubChecks(root, home, { chain: chain(false), get: fakeGitHub({ ...healthy(open), "acme/state/issues": 403 }) });
+  assert.ok(denied.some((c) => c.text === T.doctor.github.permissionsMissing(T.doctor.github.permission.issues)), JSON.stringify(denied));
+  assert.ok(!denied.some((c) => c.text === T.doctor.github.invalid));
+});
+
 test("F143-03: without network a single warning, no false problems", async () => {
   const { home, root } = registered();
   const offline = (async () => {

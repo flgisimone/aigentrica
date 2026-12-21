@@ -92,7 +92,9 @@ export function client(secret: string, get: typeof fetch) {
     }
     await response.body?.cancel().catch(() => {});
     if (response.status === 429 || (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0")) throw new Unavailable("rate");
-    if ([401, 403, 404].includes(response.status)) throw new Unavailable("denied");
+    // F147-02 (#38): 401 is a token GitHub does not accept (wrong, revoked or deleted); 403 and 404 a missing permission.
+    if (response.status === 401) throw new Unavailable("invalid");
+    if ([403, 404].includes(response.status)) throw new Unavailable("denied");
     throw new Unavailable("network");
   };
 }
@@ -242,7 +244,7 @@ export async function readGitHubState(root: string, repos: { state: string; code
   // the issues, which O8 brings), so the panel offers O6–O9 on a state repository just created (real test, 2026-12-20).
   const linked = new Set(phases.map((p) => p.id));
   for (const [id, document] of documents) {
-    if (!linked.has(id)) phases.push({ ...document, detail: document.detail && { ...document.detail, issue: null, tasks: [] } });
+    if (!linked.has(id)) phases.push({ ...document, milestone: false, detail: document.detail && { ...document.detail, issue: null, tasks: [] } });
   }
   phases.sort((a, b) => phaseNumber(a.id) - phaseNumber(b.id));
   const all = phases.flatMap((p) => p.detail?.tasks ?? []);

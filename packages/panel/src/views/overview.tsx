@@ -62,9 +62,9 @@ function Status({ state }: { state: PanelState }) {
         {updatedAt && <span className="text-body-sm text-muted-foreground">{t.updatedAt(time(updatedAt))}</span>}
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Metric label={t.metricWorking} value={m.working} note={t.metricWorkingOf(m.used)} to={href("agents")} tone={m.working > 0 ? "ok" : undefined} />
-        <Metric label={t.metricWaiting} value={m.waiting} tone={m.waiting > 0 ? "warn" : undefined} to={href("agents")} />
-        <Metric label={t.metricSilent} value={m.silent} to={href("agents")} />
+        <Metric label={t.metricWorking} value={m.working} note={t.metricWorkingOf(m.used)} to={href("agents", "directory")} tone={m.working > 0 ? "ok" : undefined} />
+        <Metric label={t.metricWaiting} value={m.waiting} tone={m.waiting > 0 ? "warn" : undefined} to={href("agents", "directory")} />
+        <Metric label={t.metricSilent} value={m.silent} to={href("agents", "directory")} />
         <Metric label={t.metricQuestions} value={m.questions} tone={m.questions > 0 ? "warn" : undefined} />
         <Metric label={t.metricCritical} value={m.critical} to={href("findings")} tone={m.critical > 0 ? "warn" : undefined} />
         <TokensMetric />
@@ -202,7 +202,7 @@ function Sessions({ state }: { state: PanelState }) {
   const live = panel?.current?.sessions ?? [];
   const used = latestByAgent(chain(state.activity, state.questions)).length;
   return (
-    <Section id="ops-agents" title={t.agentsOfSession} more={used ? { to: href("agents"), label: t.allAgents(used) } : undefined}>
+    <Section id="ops-agents" title={t.agentsOfSession} more={used ? { to: href("agents", "directory"), label: t.allAgents(used) } : undefined}>
       {!state.history.on && (
         <Alert>
           <HistoryIcon aria-hidden />

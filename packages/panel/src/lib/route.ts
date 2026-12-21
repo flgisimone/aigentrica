@@ -22,9 +22,9 @@ export type Group = (typeof GROUPS)[number]["id"];
 /** The sidebar group of a view; null for System, which is not in the sidebar (F118). */
 export const groupOf = (view: View): Group | null => GROUPS.find((g) => (g.views as readonly View[]).includes(view))?.id ?? null;
 
-// F77 (D1): the directory of the whole catalogue first; «map» is the graph since F77, the address of F52 stays.
+// F145-16: the graph first, so it is what «#/agents» opens; «map» is the graph since F77, the address of F52 stays.
 // «#/agents/departments» (until 1.13) leads to the directory with the «used in session» filter.
-export const AGENT_TABS = ["directory", "timeline", "map", "subagents"] as const;
+export const AGENT_TABS = ["map", "directory", "timeline", "subagents"] as const;
 export type AgentTab = (typeof AGENT_TABS)[number];
 
 export const USAGE_GROUPS = ["byDay", "byAgent", "byModel", "bySession"] as const;
@@ -86,6 +86,9 @@ export function href(view: View, sub = "", params: Record<string, string> = {}):
 export function pick<T extends string>(value: string | null, allowed: readonly T[]): T {
   return allowed.includes(value as T) ? (value as T) : allowed[0]!;
 }
+
+/** The tab of the Agents page for a sub-view: the graph without one, the directory for the old «departments». */
+export const agentTab = (sub: string): AgentTab => pick(sub === "departments" ? "directory" : sub, AGENT_TABS);
 
 /** Goes to an address of the page: the hashchange updates the route. */
 export function navigate(hash: string): void {

@@ -67,6 +67,59 @@ To compare configurations, each case runs at least twice per configuration, with
 
 The threshold for recommending a smaller model (decided in F24): on the same cases it finds at least Opus's defects minus one, has no extra false findings and keeps the format of the findings.
 
+### Five configurations (F144)
+
+F144 measures all 56 roles again, including those never measured, with the steps above and the rules below. Where the two differ, these rules win.
+
+**Configurations.** Model and effort are both passed on every call of the Agent tool, medium included: without an effort, a subagent on the session's model takes the session's effort.
+
+| Configuration | `model` | `effort` | Model expected in the subagent's file |
+|---|---|---|---|
+| Fable 5.2, high | `fable` | `high` | `claude-fable-5-2` |
+| Opus 5.5, medium | `opus` | `medium` | `claude-opus-5-5` |
+| Opus 5.5, low | `opus` | `low` | `claude-opus-5-5` |
+| Sonnet 5.5, medium | `sonnet` | `medium` | `claude-sonnet-5-5` |
+| Haiku 5.5, medium | `haiku` | `medium` | `claude-haiku-5-5` |
+
+**Before a wave**
+
+- Claude Code 2.1.321 or later, the same version for the whole wave if possible; the version and the commit of the agent text are written in the result.
+- `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`, so no second model helps the one being measured, and `CLAUDE_CODE_EFFORT_LEVEL` not set, because it overrides the effort of every run.
+- No `ANTHROPIC_API_KEY`, and usage credits turned off in the account: the runs stay within the subscription.
+- The list of runs (`runs.tsv`: role, configuration, run number, name of the copy, state, subagent id), with every run of the wave «to do».
+
+**Runs**
+
+1. Two runs per role and configuration, in Italian like the earlier waves. Run 1 of the five configurations comes before run 2, so a wave that stops leaves whole comparisons. At most 7 subagents at a time.
+2. After each group the reports are saved and every subagent's file is checked: in every request `message.model` and `effort` are those of the configuration, and there is no call to the advisor.
+3. Claude Code runs a request again on an older model when a safety classifier flags it. A run where this happened does not count and is repeated once; if it happens again, the configuration is «not measurable» for that role and cannot be chosen.
+4. A run cut by a usage limit or an error does not count. It starts again from a fresh copy, never on another model, and its tokens are listed apart. After a limit the wave resumes from the first run in `runs.tsv` that is not done.
+5. A director gets the «Department task» from `eval start` and loads the specialists with the server's `agent` tool: they all work in its context, so on its model. The defects are those of all the tables of the card.
+
+**Assessor.** One per role, a new subagent on Fable 5.2 at high effort, with the same instructions for every role. It gets all the reports of the role together, in mixed order and under anonymous names, without the sentences about the model. Whoever runs the test checks on the card and the project every finding counted as false, and every defect counted as missed in a run that does not pass. A third run goes to the same assessor, which is why it is done in the same session; if that is not possible, a new assessor counts all the role's reports again.
+
+**Choice**
+
+1. **Reference**: the configuration with the most defects found in its first two runs together; if equal, the one with fewer false findings, then the cheaper one. Its line is the highest number of defects and the highest number of false findings among those two runs.
+2. **A run passes** if it finds at least the defects of the line minus one, has no more false findings than the line and keeps the format of the findings.
+3. **A configuration holds** if both its runs pass. If only one does, there is a third run and two out of three decide. If neither does, it does not hold.
+4. **The role gets** the cheapest configuration that holds, by average cost of its counted runs; if none does, the reference.
+5. The result gives the minimum and maximum of defects and false findings of each configuration, never an average alone. It marks the roles where a run that decided the choice was one defect from the threshold.
+
+The `holds` of `eval judge` is not used here: it still compares with the Opus runs of November.
+
+**Cost.** Dollars equivalent to the API prices, per request, from the tokens in the subagents' files. The assessor is counted apart. Prices per million tokens on 2026-12-21 ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)), to be read again if a wave starts after a price change:
+
+| Model | Input | Cache write, 5 min | Cache write, 1 hour | Cache read | Output |
+|---|---|---|---|---|---|
+| Fable 5.2 | $8 | $10 | $16 | $0.20 | $40 |
+| Opus 5.5 | $4 | $5 | $8 | $0.20 | $20 |
+| Sonnet 5.5 | $2 | $2.50 | $4 | $0.10 | $10 |
+| Haiku 5.5, request up to 100,000 input tokens | $0.10 | $0.125 | $0.20 | $0.01 | $0.50 |
+| Haiku 5.5, request over 100,000 input tokens | $0.50 | $0.625 | $1 | $0.05 | $2.50 |
+
+The input tokens of a request include cache reads and writes. The dollars of the earlier waves count every cache read at 10% of the input price, so they are compared with these only after recomputing them from their tokens.
+
 ### With and without AIgentrica (F133)
 
 The same steps also answer a different question: does the agent's text help, or would the model do as well with the task alone? Here the model and the effort stay the same and only the text changes. The two configurations are called arms:

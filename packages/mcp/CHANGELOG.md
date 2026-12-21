@@ -2,6 +2,19 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.12.2 — 2026-12-21
+
+### Changed
+- Panel, Agents: the page opens on the graph, now the first tab. The links of Operations still lead to the catalog. F145.
+- Faster commands: `server.ts` loads only the module of the command it runs, and `list`, `check --hook` and the others no longer load the MCP SDK. On the computer used to measure, `list` went from 626 to 192 ms and `check --hook` from 1075 to 812 ms. F145.
+- Usage: API prices of 2026-12-21, with Fable, the cache read price of each model and Haiku's higher prices for long requests. F144.
+- `eval`: the task for the whole department is in all five cases, and the folder given to the agent leaves out those of later cases. New material for twelve judgement roles in `examples/`. F144.
+- Large functions of the server and of the Prototypes studio are split over tested ones: same tools, commands, texts, exit codes and files on your computer. F145.
+
+### Fixed
+- A panel that starts after its home folder has been removed no longer recreates it: it does not start. F145.
+- The MCP lesson points to `mcp-server.ts`, where the server is now. F145.
+
 ## 2.12.1 — 2026-12-21
 
 ### Fixed

@@ -161,6 +161,14 @@ test("readLivePanel refuses a dead pid, a port that does not answer, a bad URL a
   assert.equal(panelViewers(h), 2);
 });
 
+test("MIRFAK-04: a panel that starts after its home was deleted does not start and does not create it again", async () => {
+  const gone = join(temp, "gone");
+  const served = await servePanel(gone, { updateCheck: false, firstPort: await freePort() });
+  await served?.close();
+  assert.equal(served, null);
+  assert.equal(existsSync(gone), false);
+});
+
 test("ensurePanel gives the live panel without starting another, else starts one and waits for it", async () => {
   const h = home();
   const firstPort = await freePort();

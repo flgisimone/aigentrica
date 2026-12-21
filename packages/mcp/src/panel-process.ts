@@ -99,7 +99,8 @@ export function otherPanel(home = homedir()): string | null {
 /**
  * For the tests (issue 35): stops the panel a server started in a temporary `home`, waiting up to `wait` ms for its
  * panel.json (a test can end before the panel is up). Left running, those panels hold the ports PANEL_PORT… and the
- * last test of the suite to start one finds none free.
+ * last test of the suite to start one finds none free. A panel that comes even later finds no `home`, once the test has
+ * deleted it, and does not start (servePanel).
  */
 export async function stopPanel(home: string, wait = START_WAIT_MS): Promise<void> {
   let info = readPanelJson(home);
@@ -207,7 +208,15 @@ function settings(home: string): { history: boolean; updateCheck: boolean } {
 export async function servePanel(home = homedir(), options: ServeOptions = {}): Promise<ServedPanel | null> {
   const { idleMs = IDLE_MS, checkMs = CHECK_MS, eventsMs = EVENTS_MS, firstPort = PANEL_PORT } = options;
   const dir = dataDir(home);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  // MIRFAK-04: a detached panel can start after its home is gone (a test's folder): not recursive, so it does not create
+  // it again. No existsSync(home): with --permission the server may read only ~/.aigentrica.
+  try {
+    mkdirSync(dir, { mode: 0o700 });
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT") return null;
+    if (code !== "EEXIST") throw error;
+  }
   if (!safeDir(dir)) return null;
   const release = takeLock(panelLockPath(home));
   if (!release) return null;

@@ -36,6 +36,18 @@ export const WORKSPACE_TABS = ["", "activity", "usage"] as const;
 
 export const EVENT_KINDS = ["", "call", "report", "question"] as const;
 
+// F148-02 (#147): Activity has two tabs, the live stream («#/activity») and the earlier sessions («#/activity/past»).
+export const ACTIVITY_TABS = ["", "past"] as const;
+export type ActivityTab = (typeof ACTIVITY_TABS)[number];
+/** The tab of a sub-view; a project whose folder is gone has no live stream, so it opens on the earlier sessions (§1.7). */
+export const activityTab = (sub: string, missing = false): ActivityTab => (missing ? "past" : pick(sub, ACTIVITY_TABS));
+
+/** F148-02 (#147): where the sidebar's Workspace item leads back to: the last project chosen, if still in the registry,
+ *  else the only one; null when there is none to choose for the user. */
+export function backProject<P extends { id: string }>(projects: readonly P[], last: string): P | null {
+  return projects.find((p) => p.id === last) ?? (projects.length === 1 ? projects[0]! : null);
+}
+
 export interface Route {
   view: View;
   sub: string;

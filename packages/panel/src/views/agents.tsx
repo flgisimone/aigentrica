@@ -4,6 +4,7 @@
 // controls (F76)»): no control here starts, stops or retries an agent.
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { PastReportsLink } from "@/components/history";
 import { brandify, DeptTag, Empty, Failed, Filter, LoadingRows, NewMark, StatusBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
@@ -449,6 +450,8 @@ export function Agents() {
           </TabsContent>
         ))}
       </Tabs>
+      {/* F148-02 (#147): the reports of a closed session are in Activity › Earlier sessions. */}
+      <PastReportsLink />
     </>
   );
 }

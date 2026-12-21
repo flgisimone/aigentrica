@@ -290,6 +290,8 @@ const ResultSchema = z.object({
   agent: z.string(),
   /** F133: with or without the AIgentrica text; the results saved before F133 are «with». */
   arm: z.enum(ARMS).default("with"),
+  /** F148 (#49): the language of the run (agent texts and case); null for the results saved before F148. */
+  lang: z.string().nullable().default(null),
   client: z.string().nullable(),
   model: z.string().nullable(),
   effort: z.string().nullable(),
@@ -345,6 +347,7 @@ function declaredRun(name: string, agent: string, who: Declared, now: Date) {
     case: name,
     agent,
     arm: who.arm ?? "with",
+    lang,
     client: declared(who.client),
     model: declared(who.model),
     effort: declared(who.effort),

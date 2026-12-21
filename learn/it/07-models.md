@@ -21,6 +21,8 @@ Il modo onesto di scegliere è misurare:
 
 Un rilievo falso pesa più di uno mancato: ti fa lavorare su un problema che non c'è e mina la fiducia nel resto del resoconto.
 
+Lo stesso metodo ti dice se un'istruzione vale i token che costa. Tieni uguali il modello e il compito e cambia solo il testo: metà delle esecuzioni con le istruzioni, metà con il solo compito. Chi conta non deve sapere quale rapporto è quale, altrimenti tende a vedere ciò che si aspetta. Se i due gruppi si sovrappongono, la risposta onesta è «nessuna differenza vista», non la media che fa più bella figura.
+
 Infine, la scelta non è per sempre. Escono modelli nuovi, cambiano i prezzi, cambiano i testi dei ruoli: una misura vale per la versione su cui l'hai fatta.
 
 ## In AIgentrica
@@ -31,6 +33,8 @@ Ma la soglia decide ruolo per ruolo. Nella terza ondata, sul design, Sonnet ha t
 Il modello consigliato sta nel catalogo, nel campo `models` di [packages/catalog/src/departments.ts](../../packages/catalog/src/departments.ts), solo per i ruoli misurati. Gli altri hanno `inherit`, cioè usano il modello che hai scelto tu, ciascuno con il suo motivo: i direttori e i ruoli di giudizio, come l'architetto o il Code Reviewer, non sono stati misurati perché lì un errore costa caro; gli auditor neppure, perché un loro errore chiude un rilievo non risolto. Il server lo dice nel testo dell'agente, e la scelta resta a te. Il catalogo [/agenti](/agenti) del sito permette di filtrare per modello.
 
 Dalla fase F60 puoi ripetere la misura nel tuo ambiente con il tool `eval` del server, su cinque casi di prova inclusi nel pacchetto, uno per reparto. Copia il progetto, dà il compito a un subagent sul modello da misurare, abbina i rilievi ai difetti attesi senza modello e fa giudicare la causa alla cieca dal modello del tuo client; poi applica la stessa soglia. Vedi [Measuring an agent](../../packages/mcp/README.md#measuring-an-agent), in inglese.
+
+Dalla fase F133 `eval` può eseguire un caso anche senza AIgentrica: lo stesso modello riceve solo il compito. Il valutatore vede id neutri sui rilievi, così non può distinguere da quelli i due rapporti. Il pannello, in «Misure», mostra i casi vinti, pari e persi, con i token in più. Un caso è vinto solo se ogni esecuzione con il metodo batte ogni esecuzione senza.
 
 ## Prova
 Scegli un compito ripetitivo che fai spesso con il tuo assistente, per esempio «trova le funzioni senza test in questa cartella». Prepara una cartella di prova in cui sai già la risposta.

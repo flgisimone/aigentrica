@@ -55,8 +55,10 @@ To compare configurations, each case runs at least twice per configuration, with
 1. The agent text, with the task of the case, is the one the MCP server gives:
 
    ```sh
-   npm run -s agent-text -- aisa-09 "<task of the case>" > instructions.md
+   npm run -s agent-text -- aisa-09 "<task of the case>" --lang en > instructions.md
    ```
+
+   `--lang` takes `it` or `en` and defaults to Italian. Every configuration of a comparison uses the same language.
 
 2. In Claude Code one subagent per run gets that text (from the file, outside the project copy), the path of the copy, and the model and effort of the configuration (`model` and `effort` of the Agent tool). The subagent has no MCP server: in place of the `library` tool named in the text it gets the command that prints the same cards, `npm run -s agent-text -- <id> --cards <card,card>`, to run at the root of this repository. It must work only in the copy, fix nothing and return the whole report as its answer, without writing it to a file: written to a file it often loses the signature with the code name. Runs go in groups of at most 7, and the reports are saved before the next group, so the five-hour limit stops at most one group.
 3. The tokens of each run are read from the subagent's file in `~/.claude/projects/<project>/<session>/subagents/`, once per `requestId` (Claude Code writes one line per block with the same `usage`): input, cache read and written, output, reasoning.
@@ -65,18 +67,36 @@ To compare configurations, each case runs at least twice per configuration, with
 
 The threshold for recommending a smaller model (decided in F24): on the same cases it finds at least Opus's defects minus one, has no extra false findings and keeps the format of the findings.
 
+### With and without AIgentrica (F133)
+
+The same steps also answer a different question: does the agent's text help, or would the model do as well with the task alone? Here the model and the effort stay the same and only the text changes. The two configurations are called arms:
+
+- **with**: the agent's text with the task of the case, as above. Every measurement before F133 is in this arm.
+- **without**: only the task of the case and the report format. The subagent does not use AIgentrica's tools or agents.
+
+The rules of the comparison:
+
+- Same case, model, effort and language in both arms, at least two runs per arm, a fresh copy for every run.
+- The assessor is not told the arm. The copy's name does not say it, and the ids of the findings are replaced with neutral ones, because an id such as `DENEB-01` would give it away. Known limit: ids quoted inside a title or the evidence stay as written, so whoever runs the test checks the reports for them.
+- The F24 threshold does not apply to the «without» arm: it measures the agent's text against Opus with the same text.
+- A case is **won** if every run with the text finds more defects than every run without it or, with as many, has fewer false findings; **lost** if the opposite; **tied** otherwise. The result is given as cases won, tied and lost, with the minimum and maximum of each arm and the extra tokens, never as an average alone.
+
+`eval` runs both arms ([below](#measuring-with-eval)). No comparison has been measured yet: the runs will be listed under [Results](#results).
+
 ## Measuring with eval
 
 Since F60 the steps above are automated by the `eval` tool and command of the MCP server, on five of the cases, one per department: [aibpd-turnio](cases/aibpd-turnio.md), [aica-order-portal](cases/aica-order-portal.md), [aipca-language-school](cases/aipca-language-school.md), [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) and [aiwda-turnio-dashboard](cases/aiwda-turnio-dashboard.md). It is the ordinary way to measure an agent; the manual steps stay for the other cases.
 
-- **start** copies the project into a new temporary folder, without the model in its name, and returns the agent text with the task of the card and the report format: findings in JSON with `file` and `where`.
-- **submit** reads the report with the schema of the `check` tool and matches each finding to the defects of the agent's table: a finding is a candidate for a defect if it names one of its files (the paths in backticks of the «Where» column) and cites one of its anchors (symbols, routes, «headings», plain references such as R3). It returns the task of a blind evaluator: the report without the agent and the model names, the card without the tasks and the other agents' tables, and the candidates.
-- **judge** reads the evaluator's verdicts (`defect` with the defect ids, `false`, `extra` or `acceptable`, one per finding), counts with the rules [below](#how-to-count) and applies the threshold against the Opus runs of [references.json](cases/references.json): the counts per run of our measurements (F37, F49–F51), with date and version of the agent text. The result goes to `~/.aigentrica/eval/` of whoever runs it.
+- **start** copies the project into a new temporary folder, without the model in its name, and returns the agent text with the task of the card and the report format: findings in JSON with `file` and `where`. With the arm `without` (F133) it returns only the task and the report format.
+- **submit** reads the report with the schema of the `check` tool and matches each finding to the defects of the agent's table: a finding is a candidate for a defect if it names one of its files (the paths in backticks of the «Where» column) and cites one of its anchors (symbols, routes, «headings», plain references such as R3). It returns the task of a blind evaluator: the report without the agent and the model names and with neutral finding ids (`F1`, `F2`…, since F133), the card without the tasks and the other agents' tables, and the candidates.
+- **judge** reads the evaluator's verdicts (`defect` with the defect ids, `false`, `extra` or `acceptable`, one per finding), counts with the rules [below](#how-to-count) and applies the threshold against the Opus runs of [references.json](cases/references.json): the counts per run of our measurements (F37, F49–F51), with date and version of the agent text. The result goes to `~/.aigentrica/eval/` of whoever runs it, with the arm and the match between neutral and original ids.
+
+The arm is the `arm` parameter of the tool or `--arm with|without` in the terminal, the same in the three steps; without it the arm is `with`. For the arm `without`, `judge` applies no threshold and says so. In `references.json` a run may have its own `arm`, `date` and `version`; when they are missing the arm is `with`, and date and version are those of the entry. The panel compares the two arms under «Measurements».
 
 Since F62 two more measurements:
 
 - **Department task.** The cards of [aisa-warehouse-manager](cases/aisa-warehouse-manager.md) and [aibpd-turnio](cases/aibpd-turnio.md) have a «Department task» for the director. With the director as agent, `start` gives the director's text with that task and a report format that lists the agents loaded and the agent of each finding; `submit` and `judge` match and count on the union of all the tables of the card, and the evaluator is told that every table is expected. The result adds the team and, per agent, its findings, the defects it found and its false findings. The threshold is the same as for an agent, against the director's entry in `references.json`: the measured base of the team the director chooses (F62-03).
-- **Orchestration.** [orchestration-newsletter](cases/orchestration-newsletter.md) is in `eval` too: `start` gives the steps, `judge` reads the main Claude Code session file (only a `.jsonl` in `~/.claude/projects/`, only the tool calls) and counts C1–C6 as `npm run orchestration` does; C7 is declared. The result counts criteria instead of defects and holds when C1–C7 pass.
+- **Orchestration.** [orchestration-newsletter](cases/orchestration-newsletter.md) is in `eval` too, only in the arm `with`: `start` gives the steps, `judge` reads the main Claude Code session file (only a `.jsonl` in `~/.claude/projects/`, only the tool calls) and counts C1–C6 as `npm run orchestration` does; C7 is declared. The result counts criteria instead of defects and holds when C1–C7 pass.
 
 The card in Markdown stays the only source: `eval` reads the tasks, the defect tables and the «Where» column from it. A change to a card changes the measurement; a change to the number of an agent's defects needs a new reference (a test checks they match). The package's README describes the use ([Measuring an agent](../packages/mcp/README.md#measuring-an-agent)).
 

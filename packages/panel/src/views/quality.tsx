@@ -17,8 +17,9 @@ import { date, signedPct, t, tokens } from "@/lib/i18n";
 import { armComparisons, evalKey, evalSeries, evalShare, isOrchestration, isWithout, type ArmRange, type EvalResult, type EvalSeries } from "@/lib/model";
 
 const verdict = (r: EvalResult) => (isWithout(r) ? t.evalNoThreshold : r.holds === null ? t.evalNoReference : r.holds ? t.evalHolds : t.evalFails);
-const config = (r: EvalResult) => [r.client, r.model, r.effort, isWithout(r) && t.withoutArm].filter(Boolean).join(" · ") || t.evalNotDeclared;
-const subject = (r: EvalResult) => (isOrchestration(r) ? r.case : `${r.case} · ${r.agent}${isWithout(r) ? ` · ${t.withoutArm}` : ""}`);
+const config = (r: EvalResult) => [r.client, r.model, r.effort].filter(Boolean).join(" · ") || t.evalNotDeclared;
+const caseAgent = (r: EvalResult) => (isOrchestration(r) ? r.case : `${r.case} · ${r.agent}`);
+const subject = (r: EvalResult) => `${caseAgent(r)}${isWithout(r) ? ` · ${t.withoutArm}` : ""}`;
 const found = (r: EvalResult) => `${r.found.length} / ${r.found.length + r.missed.length}${isOrchestration(r) ? ` ${t.evalCriteria}` : ""}`;
 
 function VerdictBadge({ r }: { r: EvalResult }) {
@@ -281,9 +282,13 @@ function Measures({ evals }: { evals: ReturnType<typeof useResource<EvalResult[]
                     <TableRow key={`${r.date} ${r.case} ${r.agent}`}>
                       <TableCell>{date(r.date)}</TableCell>
                       <TableHead scope="row" className="font-mono text-xs font-normal">
-                        <a href={inspectHref({ kind: "eval", id: evalKey(r) })}>{subject(r)}</a>
+                        {/* The arm on a second line: beside the case it pushed threshold and tokens out of a 1280 px window. */}
+                        <a href={inspectHref({ kind: "eval", id: evalKey(r) })}>
+                          {caseAgent(r)}
+                          {isWithout(r) && <span className="block text-muted-foreground">{t.withoutArm}</span>}
+                        </a>
                       </TableHead>
-                      <TableCell>{config(r)}</TableCell>
+                      <TableCell className="whitespace-normal">{config(r)}</TableCell>
                       <TableCell className="tabular-nums">{found(r)}</TableCell>
                       <TableCell className="tabular-nums">{r.false}</TableCell>
                       <TableCell className="tabular-nums">{r.extra}</TableCell>

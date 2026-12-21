@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { claudeProjectDir, family, groupTotals, MAIN, parseLine, readUsage, subagentRuns, totals, usageReport } from "./usage.ts";
+import { noFileLinks } from "../test-support.ts";
 
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-usage-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-usage-out-")));
@@ -49,7 +50,8 @@ writeFileSync(join(dir, "s1", "subagents", "agent-x1.jsonl"), reply("req_b", "cl
 writeFileSync(join(dir, "s1", "subagents", "agent-x1.meta.json"), JSON.stringify({ agentType: "sw-qa-engineer", description: "testo" }));
 // A symbolic link that leads out of the folder is not followed.
 writeFileSync(join(outside, "fuori.jsonl"), reply("req_c", "claude-opus-5-5", opusUsage));
-symlinkSync(join(outside, "fuori.jsonl"), join(dir, "link.jsonl"));
+const noLinks = noFileLinks();
+if (!noLinks) symlinkSync(join(outside, "fuori.jsonl"), join(dir, "link.jsonl"));
 
 test("Claude Code folder of the project", () => {
   // The separator is the system's (join): on Windows «\c\projects\…».
@@ -89,9 +91,9 @@ test("a row gives only numbers, model, effort and day", () => {
   assert.equal(parseLine(reply("r", "claude-opus-5-5", { input_tokens: -5, output_tokens: "9" }), "s", MAIN)![1].input, 0);
 });
 
-test("reading: rows deduplicated, subagents with their type, symbolic links skipped", async () => {
+test("reading: rows deduplicated, subagents with their type, symbolic links skipped", async (t) => {
   const { records, skipped } = await readUsage(dir);
-  assert.equal(skipped, 1);
+  await t.test("the symbolic link is skipped", { skip: noLinks }, () => assert.equal(skipped, 1));
   assert.deepEqual(records.map((r) => [r.agent, r.model]).sort(), [
     ["sessione", "claude-opus-5-5"],
     ["sw-qa-engineer", "claude-haiku-5-5"],

@@ -9,6 +9,7 @@ import { join, relative } from "node:path";
 import { after, before, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { uncheckedRealpath } from "../test-support.ts";
 
 const cwd = mkdtempSync(join(tmpdir(), "aigentrica-mcp-"));
 const repo = join(import.meta.dirname, "..", "..", "..");
@@ -108,7 +109,7 @@ test("server instructions within 4096 characters in both languages, with the pan
   for (const texts of [it, en]) assert.ok(texts.server.instructions(o).length <= 4096, texts.locale);
 });
 
-test("check: a project folder the server cannot read gives a clear error, without stopping it", async () => {
+test("check: a project folder the server cannot read gives a clear error, without stopping it", { skip: uncheckedRealpath() }, async () => {
   // The test's permission model reads only the clone: the project folder is outside.
   const result = await client.callTool({ name: "check" });
   assert.equal(result.isError, true);

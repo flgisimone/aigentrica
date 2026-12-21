@@ -6,6 +6,7 @@ import { basename, join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject } from "./check.ts";
 import { pickOpenPhase, readAllPhases, readCodeLink, readDecisions, readFullPlan, readGit, readGitHubRepo, readiness, readPlan, readProject, type Task } from "./project.ts";
+import { noFileLinks } from "../test-support.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-project-")));
 const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-outside-")));
@@ -98,7 +99,7 @@ test("phases, open phase with backlog and criteria, findings from phases and aud
   );
   write("audit/2026-01-01/sec.json", JSON.stringify({ agente: "AICA-02 · sec", rilievi: [{ id: "S-1", titolo: "Uno", priorita: "P2 (per F6)", stato: "Accettata" }, { id: "S-2", titolo: "Due", priorita: "P1", stato: "Risolta in F10" }, null] }));
   write("audit/2026-01-01/rotto.json", "{");
-  symlinkSync(outside, join(root, "audit", "link"));
+  symlinkSync(outside, join(root, "audit", "link"), "junction");
 
   const plan = readPlan(root);
   assert.equal(plan.phases.length, 3);
@@ -220,7 +221,7 @@ test("decision log (F81-02): rows by header with their state and replacement, pr
   assert.deepEqual(readDecisions(dir), { decisions: [{ topic: "Stack", decision: "Node", reason: "F0", status: "", state: "other", supersededBy: null }], proposals: null });
 });
 
-test("a phase file that is a link outside the project is not read", () => {
+test("a phase file that is a link outside the project is not read", { skip: noFileLinks() }, () => {
   writeFileSync(join(outside, "segreto.md"), "# Segreto\n## Rilievi aperti\n- P0: segreto\n");
   write("plan/README.md", "## Fasi\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F9 | [09-link.md](09-link.md) | Link | aperta |\n");
   symlinkSync(join(outside, "segreto.md"), join(root, "plan", "09-link.md"));

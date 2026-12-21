@@ -41,7 +41,7 @@ async function run(args: string[], home: string, cwd: string) {
 test("add: the real path, id = projectKey, version 1 with packageVersion, folder 0700 and file 0600", async () => {
   const { home, root } = place();
   const link = join(temp, `link${n}`);
-  symlinkSync(root, link);
+  symlinkSync(root, link, "junction");
   const result = await run(["add", link], home, temp);
   assert.equal(result.code, 0, result.err);
   const file = JSON.parse(readFileSync(registryPath(home), "utf8"));

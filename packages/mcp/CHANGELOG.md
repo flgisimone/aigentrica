@@ -6,6 +6,7 @@ Each version with its npm publication date and its changes by type: Added, Chang
 
 ### Changed
 - Panel, Agents: the page opens on the graph, now the first tab. The links of Operations still lead to the catalog. F145.
+- Panel: Usage and Measurements move from the sidebar to the top bar, as icons beside System; on a phone they stay in the menu. Between 768 and 1023 px the top bar shows only the name of the page, which used to run into the connection icon. F145.
 - Faster commands: `server.ts` loads only the module of the command it runs, and `list`, `check --hook` and the others no longer load the MCP SDK. On the computer used to measure, `list` went from 626 to 192 ms and `check --hook` from 1075 to 812 ms. F145.
 - Usage: API prices of 2026-12-21, with Fable, the cache read price of each model and Haiku's higher prices for long requests. F144.
 - `eval`: the task for the whole department is in all five cases, and the folder given to the agent leaves out those of later cases. New material for twelve judgement roles in `examples/`. F144.

@@ -19,7 +19,7 @@ export function PaletteButton() {
       <SearchIcon aria-hidden />
       {/* F118-05: with System in the top bar, below 400 px only the icon; the word stays the button's name. */}
       <span className="max-[399px]:sr-only">{t.search}</span>
-      <Kbd aria-hidden className="hidden sm:inline-flex">
+      <Kbd aria-hidden className="hidden sm:inline-flex md:hidden lg:inline-flex">
         {isMac ? "⌘K" : "Ctrl K"}
       </Kbd>
     </Button>

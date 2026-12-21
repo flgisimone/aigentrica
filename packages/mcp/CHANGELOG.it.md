@@ -6,6 +6,7 @@ Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, 
 
 ### Cambiato
 - Pannello, Agenti: la pagina si apre sul grafo, ora la prima scheda. I link di Operazioni portano ancora al catalogo. F145.
+- Pannello: Consumo e Misure passano dalla barra laterale a quella in alto, come icone accanto a Sistema; sul telefono restano nel menu. Fra 768 e 1023 px la barra in alto mostra solo il nome della pagina, che prima finiva sopra l'icona del collegamento. F145.
 - Comandi più veloci: `server.ts` carica solo il modulo del comando che esegue, e `list`, `check --hook` e gli altri non caricano più l'SDK MCP. Sul computer usato per misurare `list` è passato da 626 a 192 ms e `check --hook` da 1075 a 812 ms. F145.
 - Consumo: prezzi dell'API del 2026-12-21, con Fable, il prezzo di lettura della cache di ogni modello e i prezzi più alti di Haiku per le richieste lunghe. F144.
 - `eval`: il compito per l'intero reparto è in tutti e cinque i casi, e la cartella data all'agente lascia fuori quelle dei casi successivi. Materiali nuovi per dodici ruoli di giudizio in `examples/`. F144.

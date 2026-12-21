@@ -15,11 +15,12 @@ export const GROUPS = [
   { id: "session", views: ["overview", "activity", "agents"] },
   { id: "cowork", views: ["conversation", "decisions"] },
   { id: "project", views: PROJECT_VIEWS },
-  { id: "insights", views: ["usage", "quality"] },
 ] as const satisfies readonly { id: string; views: readonly View[] }[];
+/** F145-17: buttons of the top bar, beside System; on a phone, where the bar has no room, they stay in the menu. */
+export const TOP_VIEWS = ["usage", "quality"] as const satisfies readonly View[];
 export type Group = (typeof GROUPS)[number]["id"];
 
-/** The sidebar group of a view; null for System, which is not in the sidebar (F118). */
+/** The sidebar group of a view; null for the views of the top bar: System (F118), Usage and Measurements. */
 export const groupOf = (view: View): Group | null => GROUPS.find((g) => (g.views as readonly View[]).includes(view))?.id ?? null;
 
 // F145-16: the graph first, so it is what «#/agents» opens; «map» is the graph since F77, the address of F52 stays.

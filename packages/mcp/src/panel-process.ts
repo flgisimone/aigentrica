@@ -41,6 +41,13 @@ const START_WAIT_MS = 5_000;
 const EVENTS_MS = 2_000;
 const KEEPALIVE_MS = 25_000;
 const MAX_PANEL_FILE_BYTES = 10_000;
+/** F147-05: the registry checked again every 6 hours while the panel runs (the user's choice, 2026-12-21). */
+const UPDATE_MS = 6 * 3_600_000;
+/** F147-05: how long the panel started by «Restart» waits for the old one to release the lock. */
+const HANDOVER_WAIT_MS = 10_000;
+/** F147-05: what the old panel passes on stdin to the one it starts, so the page's cookie still opens it. */
+export const HandoverSchema = z.strictObject({ port: z.number().int().min(1).max(65535), token: z.string().regex(/^[0-9a-f]{64}$/) });
+export type Handover = z.infer<typeof HandoverSchema>;
 
 export const panelJsonPath = (home = homedir()) => join(dataDir(home), "panel.json");
 const panelLockPath = (home = homedir()) => join(dataDir(home), "panel.lock");
@@ -138,6 +145,31 @@ function spawnPanel(script: string): void {
 }
 
 /**
+ * F147-05: the version of the installed package, from its package.json, if newer than this process: after `npm i -g` the
+ * files on disk are the new version while the panel still runs the old one. Undefined if missing, unreadable or not newer.
+ */
+export function installedVersion(packageJson: string): string | undefined {
+  try {
+    const { name, version } = JSON.parse(readFileSync(packageJson, "utf8")) as { name?: unknown; version?: unknown };
+    return name === "@aigentrica/mcp" && typeof version === "string" && isNewer(version, VERSION) ? version : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * F147-05: starts the same script as `panel --serve --handover`, detached, with port and token on its stdin, never as an
+ * argument visible in the process list.
+ */
+function respawnPanel(handover: Handover): void {
+  const child = spawn(process.execPath, [...process.execArgv, process.argv[1]!, "panel", "--serve", "--handover"], { cwd: tmpdir(), detached: true, stdio: ["pipe", "ignore", "ignore"] });
+  child.on("error", () => {});
+  child.stdin?.on("error", () => {});
+  child.stdin?.end(JSON.stringify(handover));
+  child.unref();
+}
+
+/**
  * The live panel, starting it if there is none and waiting up to 5 seconds for its panel.json; null if it does not come,
  * or at once if a panel of a version this session cannot use runs (otherPanel, F140-07).
  */
@@ -197,6 +229,12 @@ interface ServeOptions {
   updateCheck?: boolean;
   /** F142-04: the tests give a fake keychain and GitHub; by default the system's. */
   writes?: Pick<WriteContext, "chain" | "get">;
+  /** F147-05: port and token of the panel that restarted into this one, read from stdin by `panel --serve --handover`. */
+  handover?: Handover;
+  /** F147-05: the package.json of the installed package; by default this package's, for a global install only; undefined: none. */
+  packageJson?: string | undefined;
+  /** F147-05: how «Restart» starts the new panel; the tests give their own. */
+  respawn?: (handover: Handover) => void;
 }
 
 /** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
@@ -210,6 +248,8 @@ interface Routes {
   home: string;
   ctx: ApiContext;
   writeCtx: WriteContext;
+  /** F147-05: «Restart with vX.Y.Z». */
+  restart: () => { status: number; result?: unknown; text?: string };
 }
 type Reply = { status: number; result: unknown };
 
@@ -240,7 +280,7 @@ async function readRoute(routes: Routes, url: URL, res: ServerResponse): Promise
 }
 
 /** Answers a POST: the only requests that write, each on the page's explicit action. */
-async function writeRoute({ home, ctx, writeCtx }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
   let sent: {
     project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
     tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
@@ -254,6 +294,8 @@ async function writeRoute({ home, ctx, writeCtx }: Routes, url: URL, req: Incomi
   const reply = ({ status, result, text }: { status: number; result?: unknown; text?: string }) => (result ? json(res, result, status) : send(res, status, text ?? T.panel.error));
   // F118-04: the key is the only field read for Stitch and is never sent back (SEC-CFG-02, SEC-CFG-06).
   if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") return reply(await clientWrite(ctx, url.pathname, body.project, body.key));
+  // F147-05: no field read; the panel starts the installed version and closes.
+  if (url.pathname === "/api/panel/restart") return reply(restart());
   // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
   // macOS's keychain dialog at approve (T1, T3). Answer files are never read here (T2).
   if (url.pathname === "/api/github/prepare") return reply(await prepare(writeCtx, body.project, body.operation));
@@ -292,20 +334,29 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     if (code !== "EEXIST") throw error;
   }
   if (!safeDir(dir)) return null;
-  const release = takeLock(panelLockPath(home));
+  const handover = options.handover;
+  let release = takeLock(panelLockPath(home));
+  // F147-05: the old panel closes right after starting this one; its lock goes within a moment.
+  for (const end = Date.now() + HANDOVER_WAIT_MS; !release && handover && Date.now() < end; release = takeLock(panelLockPath(home))) await new Promise((resolve) => setTimeout(resolve, 100));
   if (!release) return null;
 
-  const token = randomBytes(32).toString("hex");
+  // F138-S3: a new token at every start, except after «Restart» (F147-05, AISA-09): the restarted panel keeps the old
+  // one, which only this user's processes can pass (stdin of a child) or read (panel.json 0600, the page's cookie).
+  const token = handover?.token ?? randomBytes(32).toString("hex");
   const pages = pageFiles(join(import.meta.dirname, "page"));
   let port = 0;
   const config = settings(home);
   const kind = installKind(import.meta.filename);
   let latest: string | undefined;
-  // F23: the panel's own check for a new version, once at its start and only with updateCheck on.
-  if (options.updateCheck ?? config.updateCheck)
+  // F23: the panel's own check for a new version, only with updateCheck on: at its start and, since F147-05, every 6 hours.
+  const check = () =>
     void fetchLatest(registryUrl()).then((version) => {
       if (version && isNewer(version, VERSION)) latest = version;
     });
+  const updates = (options.updateCheck ?? config.updateCheck) ? setInterval(check, UPDATE_MS) : undefined;
+  if (updates) check();
+  const packageJson = "packageJson" in options ? options.packageJson : kind === "global" ? join(import.meta.dirname, "..", "..", "..", "package.json") : undefined;
+  const installed = () => (packageJson ? installedVersion(packageJson) : undefined);
   const writers = new Map<string, ReturnType<typeof clientWriter>>();
   const ctx: ApiContext = {
     home,
@@ -313,6 +364,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     historyOn: options.historyOn ?? (config.history && canUseHistory(home)),
     latest: () => latest,
     update: () => (latest ? updateMessage(VERSION, latest, kind) : undefined),
+    installed,
     kind,
     writer: (root) => {
       let writer = writers.get(root);
@@ -321,6 +373,21 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     },
   };
   const writeCtx: WriteContext = { home, resolve: (id) => resolveProject(home, id), ...options.writes };
+  let restarting = false;
+  /**
+   * F147-05: starts the installed version with this port and token, then closes, so the page's cookie opens the new
+   * panel. ponytail: a session that looks for the panel in the moment between the two can start one with a new token;
+   * the page then says it did not come back and to open it again from Claude Code.
+   */
+  const restart = () => {
+    const to = installed();
+    if (!to || restarting) return { status: 409, text: restarting ? T.panel.restarting : T.panel.noRestart };
+    restarting = true;
+    (options.respawn ?? respawnPanel)({ port, token });
+    // ponytail: 200 ms let the answer leave before close() cuts every connection.
+    setTimeout(() => void close(), 200).unref();
+    return { status: 202, result: { version: to } };
+  };
   const viewers = new Set<ServerResponse>();
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
   const server = createServer((req, res) => {
@@ -355,9 +422,9 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = admit(req, res);
     if (!url) return;
-    if (req.method === "POST") return writeRoute({ home, ctx, writeCtx }, url, req, res);
+    if (req.method === "POST") return writeRoute({ home, ctx, writeCtx, restart }, url, req, res);
     if (req.method === "GET" && url.pathname === "/api/events") return events(req, res);
-    if (req.method === "GET" && (await readRoute({ home, ctx, writeCtx }, url, res))) return;
+    if (req.method === "GET" && (await readRoute({ home, ctx, writeCtx, restart }, url, res))) return;
     page(req, res, url.pathname);
   }
   function page(req: IncomingMessage, res: ServerResponse, path: string): void {
@@ -383,7 +450,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
 
   let info: PanelInfo;
   try {
-    port = await listenFixed(server, firstPort);
+    port = await listenFixed(server, handover?.port ?? firstPort);
     info = { version: 1, packageVersion: VERSION, contracts: { session: [...SESSION_VERSIONS], question: [...QUESTION_VERSIONS] }, url: `http://127.0.0.1:${port}/?t=${token}`, port, pid: process.pid, startedAt: new Date().toISOString(), viewers: 0 };
     writePrivate(dir, "panel.json", `${JSON.stringify(info)}\n`);
   } catch (error) {
@@ -429,6 +496,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   const close = () =>
     (closing ??= new Promise<void>((resolve) => {
       clearInterval(idle);
+      clearInterval(updates);
       clearInterval(tick);
       clearInterval(keepalive);
       for (const viewer of viewers) viewer.end();

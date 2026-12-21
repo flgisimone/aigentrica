@@ -9,6 +9,14 @@ export const en = {
   nav: "Panel sections",
   /** The short label of the Design Studio in the bottom Project bar (F118-05); its name stays the full one. */
   designShort: "Design",
+  /** F147-05: «Restart with vX.Y.Z», after an install on disk newer than the panel's process. */
+  restart: {
+    label: (v: string) => `Restart with v${v}`,
+    hint: "The panel switches to the installed version and the page reloads by itself; sessions stay connected.",
+    restarting: "Restarting…",
+    refused: (reason: string) => `The panel did not restart: ${reason}`,
+    lost: "The panel did not come back: open it again from Claude Code (open_panel) or with aigentrica-mcp panel.",
+  },
   upgrade: {
     label: (v: string) => `Update to v${v}`,
     title: (v: string) => `Update AIgentrica to v${v}?`,
@@ -307,6 +315,8 @@ export const en = {
   goal: "Goal",
   issue: "Issue",
   issueLink: (label: string) => `${label} on GitHub (opens in a new tab)`,
+  milestone: "Milestone",
+  noMilestone: "Not on GitHub yet: «Create the milestone» creates it.",
   backlog: "Backlog",
   tasksProgress: (done: number, total: number) => `${done} of ${total} tasks done`,
   taskHead: ["Task", "Description", "Priority", "Status"],
@@ -643,8 +653,11 @@ export const en = {
       github: "Only this project's repositories, read only: Metadata and Issues on the state one, Pull requests and Actions on the code one.",
       "github.write": "Only the state repository, Issues read and write; nothing else.",
     } as Record<"github" | "github.write", string>,
-    pick: (repos: string[]) =>
-      `The link does not choose the repositories: on GitHub, under «Repository access», choose «Only select repositories» and select ${repos.length > 1 ? `both: ${repos.join(" and ")}` : `only ${repos[0]}`}.`,
+    pick: (repos: string[]) => {
+      // F147-03 (#41): state and code may be the same repository, named once.
+      const [one, two] = [...new Set(repos)];
+      return `The link does not choose the repositories: on GitHub, under «Repository access», choose «Only select repositories» and select ${two ? `both: ${one} and ${two}` : `only ${one}`}.`;
+    },
     tokenLabel: "Token",
     tokenHelp: "It starts with github_pat_. Classic tokens and gh's are refused because they open every repository.",
     show: "Show the token",
@@ -665,8 +678,10 @@ export const en = {
       })[reason] ?? "Saving in the system keychain failed. Nothing was saved.",
     saved: (name: string) => `${name} saved`,
     savedTitle: (name: string) => `${name} saved`,
-    savedText: (expires: string) => `In the system keychain, until ${expires}. Here is what it allows and this project's GitHub checks.`,
-    on: (state: string, code: string) => `Permissions on ${state} (state) and ${code} (code)`,
+    // F147-03 (#39): the text introduces only what follows it.
+    savedText: (expires: string, permissions: boolean, checks: boolean) =>
+      `In the system keychain, until ${expires}.${permissions && checks ? " Here is what it allows and this project's GitHub checks." : permissions ? " Here is what it allows." : checks ? " Here are this project's GitHub checks." : ""}`,
+    on: (state: string, code: string) => (state === code ? `Permissions on ${state} (state and code)` : `Permissions on ${state} (state) and ${code} (code)`),
     onState: (state: string) => `Permissions on ${state} (state; writing is checked by the first write you approve)`,
     permission: (name: string, ok: boolean) => `${name}: ${ok ? "yes" : "no"}`,
     noRepos: "No project has GitHub repositories in the registry yet, so the permissions were not checked.",

@@ -135,7 +135,8 @@ test("F141-04: rate limit, refusal, network error and the call budget are Unavai
     [fakeGitHub(ROUTES, { "owner/state/issues": 403 }, { "x-ratelimit-remaining": "0" }).get, "rate"],
     [fakeGitHub(ROUTES, { "owner/state/issues": 429 }).get, "rate"],
     [fakeGitHub(ROUTES, { "owner/code/actions": 403 }).get, "denied"],
-    [fakeGitHub(ROUTES, { "owner/state": 401 }).get, "denied"],
+    [fakeGitHub(ROUTES, { "owner/state": 401 }).get, "invalid"],
+    [fakeGitHub(ROUTES, { "owner/state": 404 }).get, "denied"],
     [fakeGitHub(ROUTES, { "owner/state/milestones": 502 }).get, "network"],
     [(async () => Promise.reject(new TypeError("fetch failed"))) as unknown as typeof fetch, "network"],
   ];
@@ -201,6 +202,8 @@ test("F142-10: a phase of plan/ without its milestone stays, without tasks, so O
   const routes = { ...ROUTES, "owner/state/milestones?state=all&per_page=100&page=1": [{ number: 1, title: "F1 — Uno", state: "open" }] };
   const mixed = await readGitHubState(root, REPOS, SECRET, fakeGitHub(routes).get);
   assert.deepEqual(mixed.phases.map((p) => [p.id, p.detail?.tasks.length]), [["F1", 4], ["F2", 0]]);
+  // F147-03 (#42, #43): only the phase without its milestone says so, for the inspector.
+  assert.deepEqual(mixed.phases.map((p) => p.milestone), [undefined, false]);
   // F0 first: phaseNumber took 0 as falsy and put it last.
   writeFileSync(join(root, "plan", "README.md"), "# Plan\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n| F0 | [00-zero.md](00-zero.md) | Zero | completata |\n");
   writeFileSync(join(root, "plan", "00-zero.md"), "# F0 — Zero\n\n**Obiettivo**: the goal of F0.\n");

@@ -19,7 +19,7 @@ import { PRIORITIES, readSetup, Unavailable, type Sources } from "./github.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
 import { lastTaskId, projectKey, realRoot, savedSessions } from "./history.ts";
 import { openBrowser } from "./panel.ts";
-import { ensurePanel, otherPanel, projectAddress, readLivePanel, servePanel, type PanelInfo } from "./panel-process.ts";
+import { ensurePanel, HandoverSchema, otherPanel, projectAddress, readLivePanel, servePanel, type Handover, type PanelInfo } from "./panel-process.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { readRegistry } from "./projects.ts";
@@ -231,7 +231,7 @@ export async function githubChecks(root: string, home: string, sources: Pick<Sou
     setup = await readSetup(state, secret, get);
   } catch (error) {
     if (!(error instanceof Unavailable)) throw error;
-    if (error.reason !== "denied") return [...out, { level: "warn", text: g.unreachable }];
+    if (error.reason !== "denied") return skipped(error.reason === "invalid", out, g.fixToken(again));
   }
   const permissions = await verifyPermissions(secret, { state, code }, get);
   const missing = (Object.keys(permissions) as Permission[]).filter((k) => !permissions[k]);
@@ -248,6 +248,15 @@ export async function githubChecks(root: string, home: string, sources: Pick<Sou
     out.push(has ? { level: "ok", text: g.milestoneOk(open.id) } : { level: "warn", text: g.milestoneMissing(open.id), fix: g.fixMilestone(state, open.id) });
   }
   return out;
+}
+
+/**
+ * The GitHub checks cut short: F147-02 (#38) a token GitHub does not accept (401) replaces the «token present» line and its
+ * permissions are not checked; no network or the rate limit leave the rest unchecked.
+ */
+function skipped(invalid: boolean, out: Check[], fix: string): Check[] {
+  const g = T.doctor.github;
+  return invalid ? [{ level: "warn", text: g.invalid, fix }, ...out.slice(1)] : [...out, { level: "warn", text: g.unreachable }];
 }
 
 const MARK = { ok: "✓", warn: "!", fail: "✗" } as const;
@@ -335,10 +344,21 @@ export function runStatus(args: string[], home = homedir()): number {
  * F140-04: `panel --serve`, the single panel's process, started detached by an MCP server (panel-process.ts). It exits 0
  * without writing anything if another panel holds the lock, and closes cleanly on the signals.
  */
-async function serve(home: string, print: (line: string, error?: boolean) => unknown): Promise<number> {
+async function serve(home: string, print: (line: string, error?: boolean) => unknown, handover = false): Promise<number> {
+  // F147-05: with --handover, port and token of the panel that restarted into this one, on stdin. A bad input is never
+  // echoed: JSON.parse's message quotes it, and it holds the token.
+  let given: Handover | undefined;
+  if (handover) {
+    try {
+      given = HandoverSchema.parse(JSON.parse(readFileSync(0, "utf8")));
+    } catch {
+      print(T.cli.panelUsage, true);
+      return 2;
+    }
+  }
   let served;
   try {
-    served = await servePanel(home);
+    served = await servePanel(home, given ? { handover: given } : {});
   } catch (error) {
     // All ten ports taken or panel.json not written: one line, which the detached start discards and a person sees.
     print(`aigentrica: ${(error instanceof Error ? error.message : String(error)).replace(/\p{Cc}/gu, " ")}`, true);
@@ -375,16 +395,18 @@ export async function runPanel(
 ): Promise<number> {
   let root: string;
   let serving: boolean | undefined;
+  let handover = false;
   try {
-    const { positionals, values } = parseArgs({ args, options: { lang: { type: "string" }, serve: { type: "boolean" } }, allowPositionals: true });
+    const { positionals, values } = parseArgs({ args, options: { lang: { type: "string" }, serve: { type: "boolean" }, handover: { type: "boolean" } }, allowPositionals: true });
     if (positionals.length > 0) throw new Error();
     serving = values.serve;
+    handover = values.handover === true;
     root = realRoot(".");
   } catch {
     print(T.cli.panelUsage, true);
     return 2;
   }
-  if (serving) return serve(home, print);
+  if (serving) return serve(home, print, handover);
   const panel = await ensure(home);
   if (!panel) {
     const other = otherPanel(home);

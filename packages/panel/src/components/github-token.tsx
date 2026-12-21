@@ -233,7 +233,7 @@ function SaveDialog({ tool, status, open, onOpenChange, onSaved }: { tool: Tool;
           <>
             <DialogHeader>
               {head(g.savedTitle(g.names[tool]))}
-              <DialogDescription className="text-body-md">{g.savedText(day(saved.expires))}</DialogDescription>
+              <DialogDescription className="text-body-md">{g.savedText(day(saved.expires), saved.permissions.length > 0, saved.checks.length > 0)}</DialogDescription>
             </DialogHeader>
             <Result saved={saved} />
             <DialogFooter>

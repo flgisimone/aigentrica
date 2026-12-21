@@ -73,6 +73,8 @@ export type PanelQuestion = Question & { project: string; session: string };
 export interface PanelGlobal {
   version: string;
   update: string | null;
+  /** F147-05: the installed version, when newer than the panel's process: «Restart with vX.Y.Z». */
+  restart: string | null;
   history: HistoryState;
   registry: string;
   /** F140-07: the package versions of live sessions whose files this panel cannot read. */

@@ -494,6 +494,7 @@ test("projectState (F140-06): the chosen project's live sessions together, its q
   const global: PanelGlobal = {
     version: "2.7.0",
     update: null,
+    restart: null,
     history: base.history,
     registry: "ok",
     otherSessions: [],

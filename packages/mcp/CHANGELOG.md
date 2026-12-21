@@ -2,6 +2,17 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.12.4 — 2026-12-21
+
+### Added
+- Panel: after `npm i -g` of a newer version, the version button becomes «Restart with vX.Y.Z»: the panel starts the installed version on the same address and the page reloads by itself, without reconnecting the sessions. While it runs, the panel checks the registry for new versions every 6 hours, not only at its start. F147.
+
+### Fixed
+- GitHub: a token GitHub does not accept (401) is reported as not valid or revoked, no longer as lacking permissions; the «GitHub not read» notice points to System › GitHub › «Check». #38, #44.
+- Panel: «Token saved» introduces only the lists it shows, and names a repository once when state and code are the same. #39, #41.
+- Panel: the inspector of a phase without its milestone on GitHub says so and no longer offers «Close the milestone». #42, #43.
+- GitHub writes: the labels an issue needs are created with their colours before it, and «Create the missing labels» recolours the grey ones GitHub created by itself; the priority is the one the cell starts with, so the reason may name another; in «Bring the backlog to GitHub» a dependency on a done row of another phase is no longer «not on GitHub». #40, #45, #46.
+
 ## 2.12.3 — 2026-12-21
 
 ### Fixed

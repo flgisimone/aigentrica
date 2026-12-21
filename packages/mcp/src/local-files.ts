@@ -1,7 +1,7 @@
 // Private files of ~/.aigentrica shared by the panel file (F122), the registry of projects (F140-03) and the single panel
 // with its session files (F140-04): a folder that is a real directory of this user closed to others, files 0600 written
 // atomically, locks taken exclusively, whether a pid is alive and whether a port answers.
-// Contract of the files: aigentrica-site docs/f140-pannello-per-progetto.md §2.2.
+// Contract of the files: aigentrica-state docs/f140-pannello-per-progetto.md §2.2.
 import { chmodSync, lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join } from "node:path";

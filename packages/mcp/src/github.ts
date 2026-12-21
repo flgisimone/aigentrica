@@ -1,4 +1,4 @@
-// The GitHub reader of the project's state (F141-04), per the F139 mapping (aigentrica-site
+// The GitHub reader of the project's state (F141-04), per the F139 mapping (aigentrica-state
 // docs/f138-studio-workspace-multiprogetto.md §7.2–§7.6): milestone «FN — …» = phase (closed = completed), issue
 // «FN-NN — …» with a milestone = task, labels `prio:`, `rep:`, `stato:`, dependencies from «blocked by». The phase document
 // (goal, criteria, on hold or suspended) stays in plan/, read by readState.

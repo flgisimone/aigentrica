@@ -3,7 +3,7 @@
 // registry: no path ever comes from a request, and every read of a project's files goes through readInside
 // (project.ts), as F138-S3 wants. A live session in a folder not in the registry shows its questions only, and the page
 // can propose to register it (§2.6). The live state of the sessions comes from the history (§2.9): with the history off,
-// sessions and questions only (user's choice, 2026-12-19). Contract: aigentrica-site docs/f140-pannello-per-progetto.md.
+// sessions and questions only (user's choice, 2026-12-19). Contract: aigentrica-state docs/f140-pannello-per-progetto.md.
 import { statSync, type Stats } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";

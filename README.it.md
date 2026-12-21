@@ -41,7 +41,7 @@ aigentrica/
 └── AGENTS.md, CONVENTIONS.md, CLAUDE.md, LIBRARY.md   # regole di lavoro e formato della biblioteca
 ```
 
-Piano (`plan/`), audit (`audit/`) e documenti di lavoro (`docs/`) sono da F56 nel repository privato del sito; fino a F55 restano nella storia di questo repository.
+Piano (`plan/`), audit (`audit/`) e documenti di lavoro (`docs/`) sono in un repository privato da F56 (quello del sito, poi da F149 uno loro); fino a F55 restano nella storia di questo repository.
 
 Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il **team** con cui il progetto viene sviluppato in Claude Code (le agenzie attive sono in [AGENTS.md](AGENTS.md)).
 
@@ -142,7 +142,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
 | F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 
-Il dettaglio di ogni fase è nel piano, nel repository privato del sito (F56).
+Il dettaglio di ogni fase è nel piano, nel repository privato dello stato (F149; da F56 in quello del sito).
 
 ## Avvio
 

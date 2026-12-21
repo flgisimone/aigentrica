@@ -169,146 +169,203 @@ function issueForRow(s: Snapshot, task: Task): Refusal | { title: string; labels
 
 const rowOf = (root: string, id: string) => readState(root).phases.flatMap((p) => p.detail?.tasks ?? []).find((t) => t.id === id);
 
-/** The calls and lines of one operation, or why it is refused (F142-01, «Validazioni prima dell'approvazione»). */
-async function build(root: string, s: Snapshot, op: Operation): Promise<Refusal | { calls: WriteCall[]; lines: string[]; skipped: string[] }> {
+/** The calls and lines of one operation, with the rows left out of it. */
+interface Built {
+  calls: WriteCall[];
+  lines: string[];
+  skipped: string[];
+}
+type Of<O extends Operation["op"]> = Extract<Operation, { op: O }>;
+
+const one = (calls: WriteCall[], line: string): Built => ({ calls, lines: [line], skipped: [] });
+
+function openIssue(s: Snapshot, id: string): Refusal | Snapshot["issues"][number] {
+  const found = issueOf(s, id);
+  if (!found) return refuse(422, T.writes.refused.notOnGitHub(id));
+  return found.open ? found : refuse(422, T.writes.refused.closed(id));
+}
+
+/** O1: the issue of a backlog row. */
+function newIssue(root: string, s: Snapshot, { task: id }: Of<"O1">): Refusal | Built {
+  const r = T.writes.refused;
+  const task = rowOf(root, id);
+  if (!task) return refuse(422, r.notInPlan(id));
+  if (issueOf(s, id)) return refuse(422, r.onGitHub(id));
+  const made = issueForRow(s, task);
+  if (isRefusal(made)) return made;
+  return one([{ method: "POST", path: "issues", body: made }], T.writes.line.open(made.title, id.split("-")[0]!, made.labels.join(", ")));
+}
+
+/** O2: the state label of an open issue, in place of the ones it has. */
+function newState(s: Snapshot, { task, state }: Of<"O2">): Refusal | Built {
+  const found = openIssue(s, task);
+  if (isRefusal(found)) return found;
+  const current = stateLabels(found.labels);
+  const label = stateLabel(s, state);
+  if (current.length === 1 && taskState(current[0]!.slice(6)) === state) return refuse(422, T.writes.refused.sameState(task, label));
+  return one([...current.map((l) => del(found.number, l)), { method: "POST", path: `issues/${found.number}/labels`, body: { labels: [label] } }], T.writes.line.state(found.title, current.join(", "), label));
+}
+
+/** O3: an issue closed as completed, with the link to its evidence. */
+function done(s: Snapshot, { task, evidence }: Of<"O3">): Refusal | Built {
+  if (!EVIDENCE.test(evidence)) return refuse(422, T.writes.refused.evidence);
+  const found = openIssue(s, task);
+  if (isRefusal(found)) return found;
+  const current = stateLabels(found.labels);
+  return one(
+    [{ method: "PATCH", path: `issues/${found.number}`, body: { state: "closed", state_reason: "completed" }, append: evidence }, ...current.map((l) => del(found.number, l))],
+    T.writes.line.done(found.title, evidence, current.join(", ")),
+  );
+}
+
+/** O4: an issue closed as not planned. */
+function cancelled(s: Snapshot, { task }: Of<"O4">): Refusal | Built {
+  const found = openIssue(s, task);
+  if (isRefusal(found)) return found;
+  const current = stateLabels(found.labels);
+  return one([{ method: "PATCH", path: `issues/${found.number}`, body: { state: "closed", state_reason: "not_planned" } }, ...current.map((l) => del(found.number, l))], T.writes.line.cancelled(found.title, current.join(", ")));
+}
+
+/** O5: the phase's milestone on an issue without one. */
+function setMilestone(s: Snapshot, { task }: Of<"O5">): Refusal | Built {
+  const r = T.writes.refused;
+  const found = issueOf(s, task);
+  if (!found) return refuse(422, r.notOnGitHub(task));
+  if (found.milestone !== null) return refuse(422, r.hasMilestone(task));
+  const phase = task.split("-")[0]!;
+  const milestone = milestoneOf(s, phase);
+  if (!milestone) return refuse(422, r.noMilestone(phase));
+  return one([{ method: "PATCH", path: `issues/${found.number}`, body: { milestone: milestone.number } }], T.writes.line.milestone(found.title, phase));
+}
+
+/** O6: the labels `doctor` reports missing (F143-03): each priority; the departments and the states if none is there. */
+function missingLabels(s: Snapshot): Refusal | Built {
+  const missing = [
+    ...PRIORITIES.filter((l) => !s.labels.includes(l)),
+    ...(s.labels.some((l) => l.startsWith("rep:")) ? [] : DEPARTMENTS.map((d) => `rep:${d}`)),
+    ...(s.labels.some((l) => l.startsWith("stato:")) ? [] : OPEN_STATES.map((state) => stateLabel(s, state))),
+  ];
+  if (missing.length === 0) return refuse(422, T.writes.refused.noLabels);
+  const colour = (name: string) => (name in COLOURS ? COLOURS[name as keyof typeof COLOURS] : COLOURS[name.startsWith("rep:") ? "rep" : "stato"]);
+  return one(
+    missing.map((name) => ({ method: "POST", path: "labels", body: { name, color: colour(name) } })),
+    T.writes.line.labels(missing.join(", ")),
+  );
+}
+
+/** O7: the milestone of a phase of the plan. */
+function newMilestone(root: string, s: Snapshot, { phase: id }: Of<"O7">): Refusal | Built {
+  const r = T.writes.refused;
+  const phase = readState(root).phases.find((p) => p.id === id);
+  if (!phase) return refuse(422, r.phaseNotInPlan(id));
+  if (milestoneOf(s, id)) return refuse(422, r.milestoneExists(id));
+  const name = `${id} — ${phase.summary}`;
+  if (!clean(name)) return refuse(422, r.title(id));
+  return one([{ method: "POST", path: "milestones", body: { title: name } }], T.writes.line.newMilestone(name));
+}
+
+const closedInPlan = (task: Task) => task.state === "done" || task.state === "cancelled";
+
+/** O8, first half: the issues of the rows not on GitHub yet; `fresh` are their ids. */
+function backlogIssues(s: Snapshot, phase: string, rows: readonly Task[]): Refusal | (Built & { fresh: Set<string> }) {
   const w = T.writes;
-  const r = w.refused;
-  const one = (calls: WriteCall[], lines: string[]) => ({ calls, lines, skipped: [] });
-  const openIssue = (id: string) => {
-    const found = issueOf(s, id);
-    return !found ? refuse(422, r.notOnGitHub(id)) : !found.open ? refuse(422, r.closed(id)) : found;
-  };
+  const calls: WriteCall[] = [];
+  const lines: string[] = [];
+  const skipped: string[] = [];
+  const fresh = new Set<string>();
+  for (const task of rows) {
+    if (fresh.has(task.id) || issueOf(s, task.id)) {
+      skipped.push(w.line.present(task.id));
+      continue;
+    }
+    if (!task.id.startsWith(`${phase}-`)) return refuse(422, w.refused.otherPhase(task.id, phase));
+    // F142-10 (the user's choice of 2026-12-20): a row done or cancelled in plan/ is not brought, and shown; O1 alone
+    // still refuses it. Before, the first such row refused the whole backlog of a phase in progress.
+    if (closedInPlan(task)) {
+      skipped.push(w.line.closed(task.id));
+      continue;
+    }
+    const made = issueForRow(s, task);
+    if (isRefusal(made)) return made;
+    fresh.add(task.id);
+    calls.push({ method: "POST", path: "issues", body: made, ref: task.id });
+    lines.push(w.line.open(made.title, phase, made.labels.join(", ")));
+  }
+  return { calls, lines, skipped, fresh };
+}
+
+/** O8, second half: the dependencies of the new issues, on issues already there or of the same approval. */
+function backlogDependencies(s: Snapshot, rows: readonly Task[], fresh: ReadonlySet<string>): Built {
+  const { line } = T.writes;
+  const built: Built = { calls: [], lines: [], skipped: [] };
+  for (const task of rows.filter((t) => fresh.has(t.id))) {
+    for (const dep of task.dependsOn ?? []) {
+      const existing = issueOf(s, dep);
+      // A dependency on a row closed in plan/ blocks nothing: dropped and shown.
+      if (!existing && rows.some((t) => t.id === dep && closedInPlan(t))) built.skipped.push(line.depClosed(task.id, dep));
+      else if (!existing && !fresh.has(dep)) built.skipped.push(line.depMissing(task.id, dep));
+      else {
+        built.calls.push({ method: "POST", path: `issues/{${task.id}}/dependencies/blocked_by`, body: { issue_id: existing ? existing.dbId : `{${dep}}` } });
+        built.lines.push(line.dependency(task.id, dep));
+      }
+    }
+  }
+  return built;
+}
+
+/** O8: the whole backlog of a phase with one approval: the issues first, then their dependencies. */
+function wholeBacklog(root: string, s: Snapshot, { phase }: Of<"O8">): Refusal | Built {
+  const r = T.writes.refused;
+  const rows = readState(root).phases.find((p) => p.id === phase)?.detail?.tasks ?? [];
+  if (rows.length === 0) return refuse(422, r.noBacklog(phase));
+  if (rows.length > MAX_ROWS) return refuse(422, r.tooMany(phase, MAX_ROWS));
+  const issues = backlogIssues(s, phase, rows);
+  if (isRefusal(issues)) return issues;
+  if (issues.calls.length === 0) return refuse(422, r.allPresent(phase));
+  const dependencies = backlogDependencies(s, rows, issues.fresh);
+  return { calls: [...issues.calls, ...dependencies.calls], lines: [...issues.lines, ...dependencies.lines], skipped: [...issues.skipped, ...dependencies.skipped] };
+}
+
+/** O9: a milestone with no open issue, closed. */
+function closeMilestone(s: Snapshot, { phase }: Of<"O9">): Refusal | Built {
+  const r = T.writes.refused;
+  const milestone = milestoneOf(s, phase);
+  if (!milestone) return refuse(422, r.noMilestone(phase));
+  if (!milestone.open) return refuse(422, r.milestoneClosed(phase));
+  const open = s.issues.filter((i) => i.milestone === milestone.number && i.open);
+  if (open.length > 0) return refuse(422, r.openIssues(phase, open.map((i) => TASK_ID.exec(i.title)?.[1] ?? `#${i.number}`).join(", ")));
+  return one([{ method: "PATCH", path: `milestones/${milestone.number}`, body: { state: "closed" } }], T.writes.line.closeMilestone(phase));
+}
+
+/** O10: the issue of an audit finding, with the link to its file. */
+async function findingIssue(root: string, s: Snapshot, { source, finding: id }: Of<"O10">): Promise<Refusal | Built> {
+  const r = T.writes.refused;
+  const finding = await readAuditFinding(root, source, id);
+  if (!finding) return refuse(422, r.noFinding(id));
+  if (issueOf(s, id)) return refuse(422, r.onGitHub(id));
+  if (!/^P[0-3]$/.test(finding.priority)) return refuse(422, r.priority(id, finding.priority));
+  const repo = await readGitHubRepo(root);
+  if (!repo) return refuse(422, r.noOrigin);
+  const name = `${id} — ${finding.title}`;
+  if (!clean(name) || CONTROL.test(source)) return refuse(422, r.title(id));
+  const link = `${repo}/blob/HEAD/audit/${source.split("/").map(encodeURIComponent).join("/")}`;
+  const labels = [`prio:${finding.priority}`, ...(finding.department ? [`rep:${finding.department}`] : [])];
+  return one([{ method: "POST", path: "issues", body: { title: name, labels, body: link } }], T.writes.line.finding(name, labels.join(", "), link));
+}
+
+/** The calls and lines of one operation, or why it is refused (F142-01, «Validazioni prima dell'approvazione»). */
+async function build(root: string, s: Snapshot, op: Operation): Promise<Refusal | Built> {
   switch (op.op) {
-    case "O1": {
-      const task = rowOf(root, op.task);
-      if (!task) return refuse(422, r.notInPlan(op.task));
-      if (issueOf(s, op.task)) return refuse(422, r.onGitHub(op.task));
-      const made = issueForRow(s, task);
-      if (isRefusal(made)) return made;
-      return one([{ method: "POST", path: "issues", body: made }], [w.line.open(made.title, op.task.split("-")[0]!, made.labels.join(", "))]);
-    }
-    case "O2": {
-      const found = openIssue(op.task);
-      if (isRefusal(found)) return found;
-      const current = stateLabels(found.labels);
-      const label = stateLabel(s, op.state);
-      if (current.length === 1 && taskState(current[0]!.slice(6)) === op.state) return refuse(422, r.sameState(op.task, label));
-      return one([...current.map((l) => del(found.number, l)), { method: "POST", path: `issues/${found.number}/labels`, body: { labels: [label] } }], [w.line.state(found.title, current.join(", "), label)]);
-    }
-    case "O3": {
-      if (!EVIDENCE.test(op.evidence)) return refuse(422, r.evidence);
-      const found = openIssue(op.task);
-      if (isRefusal(found)) return found;
-      const current = stateLabels(found.labels);
-      return one(
-        [{ method: "PATCH", path: `issues/${found.number}`, body: { state: "closed", state_reason: "completed" }, append: op.evidence }, ...current.map((l) => del(found.number, l))],
-        [w.line.done(found.title, op.evidence, current.join(", "))],
-      );
-    }
-    case "O4": {
-      const found = openIssue(op.task);
-      if (isRefusal(found)) return found;
-      const current = stateLabels(found.labels);
-      return one([{ method: "PATCH", path: `issues/${found.number}`, body: { state: "closed", state_reason: "not_planned" } }, ...current.map((l) => del(found.number, l))], [w.line.cancelled(found.title, current.join(", "))]);
-    }
-    case "O5": {
-      const found = issueOf(s, op.task);
-      if (!found) return refuse(422, r.notOnGitHub(op.task));
-      if (found.milestone !== null) return refuse(422, r.hasMilestone(op.task));
-      const phase = op.task.split("-")[0]!;
-      const milestone = milestoneOf(s, phase);
-      if (!milestone) return refuse(422, r.noMilestone(phase));
-      return one([{ method: "PATCH", path: `issues/${found.number}`, body: { milestone: milestone.number } }], [w.line.milestone(found.title, phase)]);
-    }
-    case "O6": {
-      // The labels `doctor` reports missing (F143-03): each priority; the departments and the states if none is there.
-      const missing = [
-        ...PRIORITIES.filter((l) => !s.labels.includes(l)),
-        ...(s.labels.some((l) => l.startsWith("rep:")) ? [] : DEPARTMENTS.map((d) => `rep:${d}`)),
-        ...(s.labels.some((l) => l.startsWith("stato:")) ? [] : OPEN_STATES.map((state) => stateLabel(s, state))),
-      ];
-      if (missing.length === 0) return refuse(422, r.noLabels);
-      const colour = (name: string) => (name in COLOURS ? COLOURS[name as keyof typeof COLOURS] : COLOURS[name.startsWith("rep:") ? "rep" : "stato"]);
-      return one(
-        missing.map((name) => ({ method: "POST", path: "labels", body: { name, color: colour(name) } })),
-        [w.line.labels(missing.join(", "))],
-      );
-    }
-    case "O7": {
-      const phase = readState(root).phases.find((p) => p.id === op.phase);
-      if (!phase) return refuse(422, r.phaseNotInPlan(op.phase));
-      if (milestoneOf(s, op.phase)) return refuse(422, r.milestoneExists(op.phase));
-      const name = `${op.phase} — ${phase.summary}`;
-      if (!clean(name)) return refuse(422, r.title(op.phase));
-      return one([{ method: "POST", path: "milestones", body: { title: name } }], [w.line.newMilestone(name)]);
-    }
-    case "O8": {
-      const phase = readState(root).phases.find((p) => p.id === op.phase);
-      const rows = phase?.detail?.tasks ?? [];
-      if (rows.length === 0) return refuse(422, r.noBacklog(op.phase));
-      if (rows.length > MAX_ROWS) return refuse(422, r.tooMany(op.phase, MAX_ROWS));
-      const calls: WriteCall[] = [];
-      const lines: string[] = [];
-      const skipped: string[] = [];
-      const fresh = new Set<string>();
-      for (const task of rows) {
-        if (fresh.has(task.id) || issueOf(s, task.id)) {
-          skipped.push(w.line.present(task.id));
-          continue;
-        }
-        if (!task.id.startsWith(`${op.phase}-`)) return refuse(422, r.otherPhase(task.id, op.phase));
-        // F142-10 (the user's choice of 2026-12-20): a row done or cancelled in plan/ is not brought, and shown; O1 alone
-        // still refuses it. Before, the first such row refused the whole backlog of a phase in progress.
-        if (task.state === "done" || task.state === "cancelled") {
-          skipped.push(w.line.closed(task.id));
-          continue;
-        }
-        const made = issueForRow(s, task);
-        if (isRefusal(made)) return made;
-        fresh.add(task.id);
-        calls.push({ method: "POST", path: "issues", body: made, ref: task.id });
-        lines.push(w.line.open(made.title, op.phase, made.labels.join(", ")));
-      }
-      for (const task of rows.filter((t) => fresh.has(t.id))) {
-        for (const dep of task.dependsOn ?? []) {
-          const existing = issueOf(s, dep);
-          // A dependency on a row closed in plan/ blocks nothing: dropped and shown.
-          if (!existing && rows.some((t) => t.id === dep && (t.state === "done" || t.state === "cancelled"))) {
-            skipped.push(w.line.depClosed(task.id, dep));
-            continue;
-          }
-          if (!existing && !fresh.has(dep)) {
-            skipped.push(w.line.depMissing(task.id, dep));
-            continue;
-          }
-          calls.push({ method: "POST", path: `issues/{${task.id}}/dependencies/blocked_by`, body: { issue_id: existing ? existing.dbId : `{${dep}}` } });
-          lines.push(w.line.dependency(task.id, dep));
-        }
-      }
-      if (calls.length === 0) return refuse(422, r.allPresent(op.phase));
-      return { calls, lines, skipped };
-    }
-    case "O9": {
-      const milestone = milestoneOf(s, op.phase);
-      if (!milestone) return refuse(422, r.noMilestone(op.phase));
-      if (!milestone.open) return refuse(422, r.milestoneClosed(op.phase));
-      const open = s.issues.filter((i) => i.milestone === milestone.number && i.open);
-      if (open.length > 0) return refuse(422, r.openIssues(op.phase, open.map((i) => TASK_ID.exec(i.title)?.[1] ?? `#${i.number}`).join(", ")));
-      return one([{ method: "PATCH", path: `milestones/${milestone.number}`, body: { state: "closed" } }], [w.line.closeMilestone(op.phase)]);
-    }
-    case "O10": {
-      const finding = await readAuditFinding(root, op.source, op.finding);
-      if (!finding) return refuse(422, r.noFinding(op.finding));
-      if (issueOf(s, op.finding)) return refuse(422, r.onGitHub(op.finding));
-      if (!/^P[0-3]$/.test(finding.priority)) return refuse(422, r.priority(op.finding, finding.priority));
-      const repo = await readGitHubRepo(root);
-      if (!repo) return refuse(422, r.noOrigin);
-      const name = `${op.finding} — ${finding.title}`;
-      if (!clean(name) || CONTROL.test(op.source)) return refuse(422, r.title(op.finding));
-      const link = `${repo}/blob/HEAD/audit/${op.source.split("/").map(encodeURIComponent).join("/")}`;
-      const labels = [`prio:${finding.priority}`, ...(finding.department ? [`rep:${finding.department}`] : [])];
-      return one([{ method: "POST", path: "issues", body: { title: name, labels, body: link } }], [w.line.finding(name, labels.join(", "), link)]);
-    }
+    case "O1": return newIssue(root, s, op);
+    case "O2": return newState(s, op);
+    case "O3": return done(s, op);
+    case "O4": return cancelled(s, op);
+    case "O5": return setMilestone(s, op);
+    case "O6": return missingLabels(s);
+    case "O7": return newMilestone(root, s, op);
+    case "O8": return wholeBacklog(root, s, op);
+    case "O9": return closeMilestone(s, op);
+    case "O10": return findingIssue(root, s, op);
   }
 }
 

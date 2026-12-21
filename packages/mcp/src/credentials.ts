@@ -200,61 +200,64 @@ export interface TokenDeps {
   get?: typeof fetch;
 }
 
-/**
- * `token status | set <tool> --expires <date> | remove <tool>`, tool github (read) or github.write (F142-03): 0 done,
- * 1 refused or failed, 2 wrong usage. Never prints a token, and never reads the write token's secret (W5): presence and
- * expiry only, so no command opens macOS's dialog; only an approved write in the panel does (F142-04).
- */
-export async function runToken(args: string[], deps: TokenDeps = {}): Promise<number> {
-  const { input = readSecret, out = (text: string) => process.stdout.write(`${text}\n`), err = (text: string) => process.stderr.write(`${text}\n`) } = deps;
-  const chain = "chain" in deps ? deps.chain : keychain(); // undefined passed on purpose: no keychain
+type TokenArgs = { action: "status" } | { action: "set"; tool: Tool; expires: string } | { action: "remove"; tool: Tool };
+
+/** The command asked for, undefined if the arguments are not exactly one of the three. */
+function tokenArgs(args: string[]): TokenArgs | undefined {
   let positionals: string[];
   let expires: string | undefined;
   try {
     ({ positionals, values: { expires } } = parseArgs({ args, options: { lang: { type: "string" }, expires: { type: "string" } }, allowPositionals: true }));
   } catch {
-    positionals = [];
+    return undefined;
   }
   const [action, name, ...rest] = positionals;
-  const tool = name === "github" || name === "github.write" ? (name as Tool) : undefined;
-  const ok =
-    rest.length === 0 &&
-    ((action === "status" && name === undefined && expires === undefined) ||
-      (action === "set" && tool !== undefined && expires !== undefined) ||
-      (action === "remove" && tool !== undefined && expires === undefined));
-  if (!ok) return (err(T.token.usage), 2);
+  if (rest.length > 0) return undefined;
+  if (action === "status") return name === undefined && expires === undefined ? { action } : undefined;
+  if (name !== "github" && name !== "github.write") return undefined;
+  if (action === "set" && expires !== undefined) return { action, tool: name, expires };
+  if (action === "remove" && expires === undefined) return { action, tool: name };
+  return undefined;
+}
 
-  if (action === "status") {
-    if (!chain) return (out(T.token.noKeychain), 0);
-    for (const t of ["github", "github.write"] as const) {
-      const found = t === "github" ? (await token(chain)) !== undefined : await chain.has(t);
-      const date = found ? await expiryOf(chain, t) : undefined;
-      const days = date ? daysLeft(date) : undefined;
-      out(`${t}: ${found ? T.token.present : T.token.absent}${date ? T.token.expires(date, days!) : ""}`);
-      if (days !== undefined && days <= EXPIRY_WARN_DAYS) out(T.token.renew(t));
-    }
-    return 0;
+type Io = Required<Pick<TokenDeps, "out" | "err">>;
+
+async function showTokens(chain: Keychain | undefined, { out }: Io): Promise<number> {
+  if (!chain) return (out(T.token.noKeychain), 0);
+  for (const t of ["github", "github.write"] as const) {
+    const found = t === "github" ? (await token(chain)) !== undefined : await chain.has(t);
+    const date = found ? await expiryOf(chain, t) : undefined;
+    const days = date ? daysLeft(date) : undefined;
+    out(`${t}: ${found ? T.token.present : T.token.absent}${date ? T.token.expires(date, days!) : ""}`);
+    if (days !== undefined && days <= EXPIRY_WARN_DAYS) out(T.token.renew(t));
   }
+  return 0;
+}
 
-  if (action === "remove") {
-    const had = chain !== undefined && (await chain.has(tool!));
-    if (had && !(await chain.remove(tool!))) return (err(T.token.removeFailed), 1); // VEGA-02
-    if (chain && (await chain.has(`${tool!}.expires`))) await chain.remove(`${tool!}.expires`);
-    if (!had) return (err(T.token.notStored), 1);
-    out(T.token.removed);
-    return 0;
-  }
+async function removeToken(chain: Keychain | undefined, tool: Tool, { out, err }: Io): Promise<number> {
+  const had = chain !== undefined && (await chain.has(tool));
+  if (had && !(await chain.remove(tool))) return (err(T.token.removeFailed), 1); // VEGA-02
+  if (chain && (await chain.has(`${tool}.expires`))) await chain.remove(`${tool}.expires`);
+  if (!had) return (err(T.token.notStored), 1);
+  out(T.token.removed);
+  return 0;
+}
 
-  if (!validExpiry(expires!)) return (err(T.token.badExpiry(MAX_EXPIRY_DAYS)), 1);
+async function setToken(chain: Keychain | undefined, tool: Tool, expires: string, input: NonNullable<TokenDeps["input"]>, deps: TokenDeps, { out, err }: Io): Promise<number> {
+  if (!validExpiry(expires)) return (err(T.token.badExpiry(MAX_EXPIRY_DAYS)), 1);
   if (!chain) return (err(T.token.noKeychain), 1);
   const write = tool === "github.write";
   const secret = await input(write ? T.token.promptWrite : T.token.prompt);
   if (secret === undefined) return 1;
-  const outcome = await saveToken(chain, tool!, secret, expires!);
+  const outcome = await saveToken(chain, tool, secret, expires);
   if (outcome !== "saved") return (err(outcome === "invalid" ? T.token.invalid : T.token.failed), 1);
   out(write ? T.token.savedWrite : T.token.saved);
   if (write && !chain.asks) out(T.token.noSecondGesture); // W11
-  const checked = await verifyRegistry(tool!, secret, deps.home ?? homedir(), deps.get);
+  return reportPermissions(write, await verifyRegistry(tool, secret, deps.home ?? homedir(), deps.get), out);
+}
+
+/** The permissions found on the registry's repositories, one line each: 0 if none is missing. */
+function reportPermissions(write: boolean, checked: Awaited<ReturnType<typeof verifyRegistry>>, out: Io["out"]): number {
   if (checked.length === 0) return (out(T.token.noRepos), 0);
   let complete = true;
   for (const { state, code, permissions } of checked) {
@@ -266,6 +269,22 @@ export async function runToken(args: string[], deps: TokenDeps = {}): Promise<nu
   }
   if (!complete) out(write ? T.token.missingWrite : T.token.missing);
   return complete ? 0 : 1;
+}
+
+/**
+ * `token status | set <tool> --expires <date> | remove <tool>`, tool github (read) or github.write (F142-03): 0 done,
+ * 1 refused or failed, 2 wrong usage. Never prints a token, and never reads the write token's secret (W5): presence and
+ * expiry only, so no command opens macOS's dialog; only an approved write in the panel does (F142-04).
+ */
+export async function runToken(args: string[], deps: TokenDeps = {}): Promise<number> {
+  const { input = readSecret, out = (text: string) => process.stdout.write(`${text}\n`), err = (text: string) => process.stderr.write(`${text}\n`) } = deps;
+  const io: Io = { out, err };
+  const command = tokenArgs(args);
+  if (!command) return (err(T.token.usage), 2);
+  const chain = "chain" in deps ? deps.chain : keychain(); // undefined passed on purpose: no keychain
+  if (command.action === "status") return showTokens(chain, io);
+  if (command.action === "remove") return removeToken(chain, command.tool, io);
+  return setToken(chain, command.tool, command.expires, input, deps, io);
 }
 
 /** An expiry the keychain takes: YYYY-MM-DD, from tomorrow to MAX_EXPIRY_DAYS. */

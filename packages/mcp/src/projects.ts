@@ -229,12 +229,104 @@ export function findProject(projects: Project[], target: string): Project | "amb
 
 const validName = (name: string) => name.length <= MAX_NAME && NAME.test(name) && name.trim() !== "";
 
+const out = (text: string) => process.stdout.write(`${text}\n`);
+const err = (text: string) => process.stderr.write(`${text}\n`);
+
+interface Options {
+  name?: string;
+  history?: boolean;
+  state?: string;
+  code?: string;
+  remove?: boolean;
+}
+/** What a subcommand works on: the folder, name or id, its options, and where. */
+interface Call {
+  target: string | undefined;
+  values: Options;
+  home: string;
+  cwd: string;
+}
+
+function listProjects({ home }: Call): number {
+  const read = readRegistry(home);
+  if ("error" in read) throw new RegistryError(read.error, "version" in read ? read.version : "");
+  if (read.projects.length === 0) return (out(T.projects.empty), 0);
+  for (const project of read.projects) {
+    let present = false;
+    try {
+      present = statSync(project.root).isDirectory();
+    } catch {
+      // A missing folder is shown as such.
+    }
+    out(T.projects.row(project.name, project.id, project.root, present));
+  }
+  return 0;
+}
+
+function add({ target, values, home, cwd }: Call): number {
+  const p = T.projects;
+  const result = addProject(target ?? cwd, values.name, home);
+  if ("problem" in result) return (err(p.refused[result.problem]), 1);
+  if ("exists" in result) return (out(p.exists(result.exists.name, result.exists.id)), 0);
+  return (out(p.added(result.added.name, result.added.id, shownRegistryPath)), 0);
+}
+
+function github({ target, values, home }: Call): number {
+  const p = T.projects;
+  const repos = values.remove ? undefined : { state: values.state!, code: values.code! };
+  const found = linkGitHub(home, target!, repos);
+  if (found === "badRepo") return (err(p.badRepo), 2);
+  if (found === "otherOwner") return (err(p.otherOwner(repos!.state, repos!.code)), 2);
+  if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
+  if (!found) return (err(p.notFound(target!)), 1);
+  out(repos ? p.githubSet(found.name, repos.state, repos.code, tokenLink(found.name, repos.state), tokenExpiry(), shellArg(found.root)) : p.githubRemoved(found.name));
+  return 0;
+}
+
+/** By id or name; with --history also the history and the question files of that id, even if the entry is gone. */
+async function remove({ target, values, home }: Call): Promise<number> {
+  const p = T.projects;
+  let found: ReturnType<typeof findProject>;
+  updateRegistry((projects) => {
+    found = findProject(projects, target!);
+    if (!found || found === "ambiguous") return projects;
+    const { id } = found;
+    return projects.filter((x) => x.id !== id);
+  }, home);
+  if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
+  const id = found?.id ?? (KEY.test(target!) ? target! : undefined);
+  if (!found && !(id && values.history)) return (err(p.notFound(target!)), 1);
+  const history = clearPreview(home, id);
+  if (found) out(p.removed(found.name));
+  if (values.history) {
+    for (const dir of history.dirs) rmSync(dir, { recursive: true, force: true });
+    rmSync(join(questionsDir(home), id!), { recursive: true, force: true });
+    // F140-09: and the files of ended sessions. Imported here: questions.ts and sessions.ts import this module.
+    (await import("./questions.ts")).clearEnded(home);
+    out(p.historyCleared(history.sessions));
+  } else if (history.sessions > 0) out(p.historyLeft(history.sessions, id!));
+  return 0;
+}
+
+const forGitHub = (v: Options) => v.state !== undefined || v.code !== undefined || v.remove === true;
+/** The subcommands: whether the target and the options are the ones it takes, and what it does. */
+const COMMANDS = new Map<string | undefined, { fits: (target: string | undefined, v: Options) => boolean; run: (call: Call) => number | Promise<number> }>([
+  ["list", { fits: (target, v) => target === undefined && v.name === undefined && !v.history && !forGitHub(v), run: listProjects }],
+  ["add", { fits: (_, v) => !v.history && !forGitHub(v), run: add }],
+  ["remove", { fits: (target, v) => target !== undefined && v.name === undefined && !forGitHub(v), run: remove }],
+  [
+    "github",
+    {
+      fits: (target, v) => target !== undefined && v.name === undefined && !v.history && (v.remove ? v.state === undefined && v.code === undefined : v.state !== undefined && v.code !== undefined),
+      run: github,
+    },
+  ],
+]);
+
 /** `projects list | add [folder] [--name <name>] | remove <name|id> [--history] | github <name|id> (--state o/r --code o/r | --remove)`. */
 export async function runProjects(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
   const p = T.projects;
-  const out = (text: string) => process.stdout.write(`${text}\n`);
-  const err = (text: string) => process.stderr.write(`${text}\n`);
-  let values: { name?: string; history?: boolean; state?: string; code?: string; remove?: boolean };
+  let values: Options;
   let positionals: string[];
   try {
     const options = { lang: { type: "string" }, name: { type: "string" }, history: { type: "boolean" }, state: { type: "string" }, code: { type: "string" }, remove: { type: "boolean" } } as const;
@@ -242,77 +334,12 @@ export async function runProjects(args: string[], home = homedir(), cwd = proces
   } catch {
     return (err(p.usage), 2);
   }
-  const [command, target, ...rest] = positionals;
-  const repos = values.state !== undefined || values.code !== undefined || values.remove;
-  const wrong =
-    rest.length > 0 ||
-    (command === "github"
-      ? target === undefined || values.name !== undefined || values.history || (values.remove ? values.state !== undefined || values.code !== undefined : values.state === undefined || values.code === undefined)
-      : repos) ||
-    (command === "list" && (target !== undefined || values.name !== undefined || values.history)) ||
-    (command === "add" && values.history) ||
-    (command === "remove" && (target === undefined || values.name !== undefined)) ||
-    !["list", "add", "remove", "github"].includes(command ?? "");
-  if (wrong) return (err(p.usage), 2);
+  const [name, target, ...rest] = positionals;
+  const command = COMMANDS.get(name);
+  if (!command || rest.length > 0 || !command.fits(target, values)) return (err(p.usage), 2);
   if (values.name !== undefined && !validName(values.name)) return (err(p.badName(MAX_NAME)), 2);
-  if (command === "github" && !values.remove && !(isRepo(values.state!) && isRepo(values.code!))) return (err(p.badRepo), 2);
-  // A fine-grained token has one resource owner, so it cannot read both repositories if their owners differ.
-  if (command === "github" && !values.remove && owner(values.state!) !== owner(values.code!)) return (err(p.otherOwner(values.state!, values.code!)), 2);
-
   try {
-    if (command === "list") {
-      const read = readRegistry(home);
-      if ("error" in read) throw new RegistryError(read.error, "version" in read ? read.version : "");
-      if (read.projects.length === 0) return (out(p.empty), 0);
-      for (const project of read.projects) {
-        let present = false;
-        try {
-          present = statSync(project.root).isDirectory();
-        } catch {
-          // A missing folder is shown as such.
-        }
-        out(p.row(project.name, project.id, project.root, present));
-      }
-      return 0;
-    }
-
-    if (command === "add") {
-      const result = addProject(target ?? cwd, values.name, home);
-      if ("problem" in result) return (err(p.refused[result.problem]), 1);
-      if ("exists" in result) return (out(p.exists(result.exists.name, result.exists.id)), 0);
-      return (out(p.added(result.added.name, result.added.id, shownRegistryPath)), 0);
-    }
-
-    if (command === "github") {
-      const found = linkGitHub(home, target!, values.remove ? undefined : { state: values.state!, code: values.code! });
-      if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
-      if (!found || typeof found === "string") return (err(p.notFound(target!)), 1);
-      out(values.remove ? p.githubRemoved(found.name) : p.githubSet(found.name, values.state!, values.code!, tokenLink(found.name, values.state!), tokenExpiry(), shellArg(found.root)));
-      return 0;
-    }
-
-    // remove: by id or name; with --history also the history and the question files of that id, even if the entry is gone.
-    let removed: Project | undefined;
-    let ambiguous = false;
-    updateRegistry((projects) => {
-      const found = findProject(projects, target!);
-      if (found === "ambiguous") ambiguous = true;
-      else removed = found;
-      return removed ? projects.filter((x) => x.id !== removed!.id) : projects;
-    }, home);
-    if (ambiguous) return (err(p.ambiguous(target!)), 1);
-    const id = removed?.id ?? (KEY.test(target!) ? target! : undefined);
-    if (!removed && !(id && values.history)) return (err(p.notFound(target!)), 1);
-    const history = clearPreview(home, id);
-    if (removed) out(p.removed(removed.name));
-    if (values.history) {
-      for (const dir of history.dirs) rmSync(dir, { recursive: true, force: true });
-      rmSync(join(questionsDir(home), id!), { recursive: true, force: true });
-      // F140-09: and the files of ended sessions. Imported here: questions.ts and sessions.ts import this module.
-      (await import("./questions.ts")).clearEnded(home);
-      out(p.historyCleared(history.sessions));
-    } else if (history.sessions > 0) out(p.historyLeft(history.sessions, id!));
-    return 0;
+    return await command.run({ target, values, home, cwd });
   } catch (error) {
     if (!(error instanceof RegistryError)) throw error;
     if (error.reason === "version") err(p.unknownVersion(shownRegistryPath, error.version, VERSION));

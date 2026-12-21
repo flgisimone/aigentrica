@@ -106,8 +106,38 @@ export const isStopCheck = (hook: unknown) => isObject(hook) && /@aigentrica\/mc
 /** Our reminder hook command, in either language (`reminder`, `doctor`). */
 export const isReminder = (command: unknown) => Object.values(TEXTS).some((texts) => reminderCommand(texts.init.reminder) === command);
 
-/** The files of the new project, by relative path, with the placeholders already replaced; subagents only with `subagents`. */
-export function projectFiles(name: string, path: string, date: string, platform: NodeJS.Platform = process.platform, lang: Lang = "it", subagents = false, reminder = true, confirm = true, stopCheck = true): Map<string, string> {
+export interface ProjectOptions {
+  name: string;
+  /** The folder of the code, for tokensave's graph_root. */
+  path: string;
+  date: string;
+  platform?: NodeJS.Platform;
+  lang?: Lang;
+  /** Off unless asked for (F34-05). */
+  subagents?: boolean | undefined;
+  /** The three parts of .claude/settings.json, on unless refused. */
+  reminder?: boolean;
+  confirm?: boolean;
+  stopCheck?: boolean;
+}
+
+/** The project's .claude/settings.json: its hooks and permissions, undefined with none of them. */
+function claudeSettings(lang: Lang, { reminder = true, confirm = true, stopCheck = true }: ProjectOptions): string | undefined {
+  if (!reminder && !confirm && !stopCheck) return undefined;
+  const hooks = {
+    ...(reminder ? { UserPromptSubmit: [{ hooks: [{ type: "command", command: reminderCommand(TEXTS[lang].init.reminder) }] }] } : {}),
+    ...(stopCheck ? { Stop: [{ hooks: [STOP_HOOK] }] } : {}),
+  };
+  const settings = {
+    ...(reminder || stopCheck ? { hooks } : {}),
+    ...(confirm ? { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES } } : {}),
+  };
+  return `${JSON.stringify(settings, null, 2)}\n`;
+}
+
+/** The files of the new project, by relative path, with the placeholders already replaced. */
+export function projectFiles(options: ProjectOptions): Map<string, string> {
+  const { name, path, date, platform = process.platform, lang = "it", subagents = false } = options;
   const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
   const files = new Map<string, string>();
@@ -129,15 +159,8 @@ export function projectFiles(name: string, path: string, date: string, platform:
   const npx = ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", lang];
   const server = platform === "win32" ? { command: "cmd", args: ["/c", "npx", ...npx] } : { command: "npx", args: npx };
   files.set(".mcp.json", `${JSON.stringify({ mcpServers: { aigentrica: server } }, null, 2)}\n`);
-  const hooks = {
-    ...(reminder ? { UserPromptSubmit: [{ hooks: [{ type: "command", command: reminderCommand(TEXTS[lang].init.reminder) }] }] } : {}),
-    ...(stopCheck ? { Stop: [{ hooks: [STOP_HOOK] }] } : {}),
-  };
-  const settings = {
-    ...(reminder || stopCheck ? { hooks } : {}),
-    ...(confirm ? { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES } } : {}),
-  };
-  if (reminder || confirm || stopCheck) files.set(".claude/settings.json", `${JSON.stringify(settings, null, 2)}\n`);
+  const settings = claudeSettings(lang, options);
+  if (settings) files.set(".claude/settings.json", settings);
   return files;
 }
 
@@ -354,68 +377,108 @@ async function projectLang(flag: string | undefined): Promise<Lang> {
   return value;
 }
 
+const SETTINGS_FILE = ".claude/settings.json";
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+interface InitArgs {
+  dir: string;
+  name: string;
+  /** With --for, the code folder: real path, and relative to the support folder. */
+  link: ReturnType<typeof codeLink> | null;
+  existing: boolean;
+  /** The --lang given, if any. */
+  lang: string | undefined;
+  /** The parts of the project that can be asked for or refused. */
+  parts: Required<Pick<ProjectOptions, "subagents" | "reminder" | "confirm" | "stopCheck">>;
+}
+
+/** The checked arguments; a wrong one throws with the message for the user. */
+function initArgs(args: string[]): InitArgs {
+  const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" }, "no-stop-check": { type: "boolean" } }, allowPositionals: true });
+  if (positionals.length > 1) throw new Error(T.init.usage);
+  if (values.lang !== undefined && !isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
+  if (values.for !== undefined && values.existing) throw new Error(T.init.forExisting);
+  const dir = resolve(positionals[0] ?? ".");
+  const link = values.for === undefined ? null : codeLink(values.for, dir);
+  const name = (values.name ?? basename(link?.real ?? dir)).trim();
+  if (!name || /\p{Cc}/u.test(name)) throw new Error(T.init.badName);
+  const parts = { subagents: values.subagents ?? false, reminder: !values["no-reminder"], confirm: !values["no-confirm"], stopCheck: !values["no-stop-check"] };
+  return { dir, name, link, existing: values.existing ?? false, lang: values.lang, parts };
+}
+
+/** Writes the files that are not already there; it never overwrites one. */
+function writeFiles(dir: string, files: [string, string][]): void {
+  for (const [file, text] of files) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true });
+    writeFileSync(join(dir, file), text, { flag: "wx" });
+  }
+}
+
+/** Adds to a settings file already there what it lacks, one line each; one Claude Code could not read stays as it is. */
+function mergeSettings(file: string, { confirm, stopCheck }: InitArgs["parts"]): string[] {
+  const lines: string[] = [];
+  const step = (merge: () => string) => {
+    try {
+      lines.push(merge());
+    } catch (error) {
+      lines.push(reason(error));
+    }
+  };
+  if (confirm)
+    step(() => {
+      const added = addConfirmRules(file);
+      return added > 0 ? T.init.confirmAdded(added) : T.init.confirmPresent;
+    });
+  // The same for the Stop hook (F73-03).
+  if (stopCheck) step(() => (addStopCheck(file) ? T.init.stopCheckAdded : T.init.stopCheckPresent));
+  return lines;
+}
+
+/** --existing: the missing files written, the settings file merged, and what the user reads about the others. */
+function initExisting({ dir, name, parts }: InitArgs, files: Map<string, string>, taken: string[]): string[] {
+  const written = [...files].filter(([file]) => !taken.includes(file));
+  writeFiles(dir, written);
+  const merged = taken.includes(SETTINGS_FILE) ? [T.init.reminderSkipped, ...mergeSettings(join(dir, SETTINGS_FILE), parts)] : [];
+  return [
+    T.init.added(name, dir, written.length),
+    ...(taken.length > 0 ? [T.init.skipped(summarize(taken))] : []),
+    // A user's CLAUDE.md does not import the AGENTS.md just written: say so, without touching it.
+    ...(taken.includes("CLAUDE.md") && !taken.includes("AGENTS.md") ? [T.init.importAgents] : []),
+    ...merged,
+    T.init.noCommit,
+    "",
+    T.init.next,
+    taken.includes(".mcp.json") ? T.init.step1Registered(dir) : T.init.step1(dir),
+    T.init.stepExisting,
+  ];
+}
+
 /** Runs the command; returns the exit code. */
 export async function runInit(args: string[]): Promise<number> {
   try {
-    const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" }, "no-stop-check": { type: "boolean" } }, allowPositionals: true });
-    if (positionals.length > 1) throw new Error(T.init.usage);
-    if (values.lang !== undefined && !isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
-    if (values.for !== undefined && values.existing) throw new Error(T.init.forExisting);
-    const dir = resolve(positionals[0] ?? ".");
-    const link = values.for === undefined ? null : codeLink(values.for, dir);
-    const codeDir = link?.real ?? null;
-    const name = (values.name ?? basename(codeDir ?? dir)).trim();
-    if (!name || /\p{Cc}/u.test(name)) throw new Error(T.init.badName);
-    await projectLang(values.lang);
+    const options = initArgs(args);
+    const { dir, name, link, existing, parts } = options;
+    await projectLang(options.lang);
 
     // With --for the tokensave index is the code's: PROJECT_PATH (graph_root in AGENTS.md) is the code folder.
-    const all = projectFiles(name, codeDir ?? dir, new Date().toISOString().slice(0, 10), process.platform, serverLang, values.subagents, !values["no-reminder"], !values["no-confirm"], !values["no-stop-check"]);
+    const all = projectFiles({ name, path: link?.real ?? dir, date: new Date().toISOString().slice(0, 10), lang: serverLang, ...parts });
     const support = link ? supportFiles(existingFiles(all, serverLang), link.code, link.real, serverLang) : null;
-    const files = support?.files ?? (values.existing ? existingFiles(all, serverLang) : all);
+    const files = support?.files ?? (existing ? existingFiles(all, serverLang) : all);
     const taken = [...files.keys()].filter((file) => existsSync(join(dir, file)));
-    if (taken.length > 0 && !values.existing) throw new Error(T.init.taken(taken.slice(0, 5).join(", "), Math.max(0, taken.length - 5)));
-    const written = [...files].filter(([file]) => !taken.includes(file));
-    for (const [file, text] of written) {
-      mkdirSync(dirname(join(dir, file)), { recursive: true });
-      writeFileSync(join(dir, file), text, { flag: "wx" });
-    }
+    if (taken.length > 0 && !existing) throw new Error(T.init.taken(taken.slice(0, 5).join(", "), Math.max(0, taken.length - 5)));
 
-    // A settings file already there gets the confirmation rules it lacks; one Claude Code could not read stays as it is.
-    let confirm: string[] = [];
-    if (taken.includes(".claude/settings.json") && !values["no-confirm"]) {
-      try {
-        const added = addConfirmRules(join(dir, ".claude", "settings.json"));
-        confirm = [added > 0 ? T.init.confirmAdded(added) : T.init.confirmPresent];
-      } catch (error) {
-        confirm = [error instanceof Error ? error.message : String(error)];
-      }
+    let lines: string[];
+    if (existing) lines = initExisting(options, files, taken);
+    else {
+      writeFiles(dir, [...files]);
+      lines = support && link
+        ? [T.init.forCreated(name, dir, files.size, link.real), support.imported ? T.init.forImport(support.imported) : T.init.forNoImport, initGit(dir), "", T.init.next, T.init.forStep1(dir), T.init.stepExisting]
+        : [T.init.created(name, dir, files.size), initGit(dir), "", T.init.next, T.init.step1(dir), T.init.step2];
     }
-
-    // The same for the Stop hook (F73-03).
-    if (taken.includes(".claude/settings.json") && !values["no-stop-check"]) {
-      try {
-        confirm.push(addStopCheck(join(dir, ".claude", "settings.json")) ? T.init.stopCheckAdded : T.init.stopCheckPresent);
-      } catch (error) {
-        confirm.push(error instanceof Error ? error.message : String(error));
-      }
-    }
-
-    // A user's CLAUDE.md does not import the AGENTS.md just written: say so, without touching it.
-    const claude = [
-      ...(taken.includes("CLAUDE.md") && !taken.includes("AGENTS.md") ? [T.init.importAgents] : []),
-      ...(taken.includes(".claude/settings.json") ? [T.init.reminderSkipped] : []),
-      ...confirm,
-    ];
-    const lines = support && codeDir
-      ? [T.init.forCreated(name, dir, files.size, codeDir), support.imported ? T.init.forImport(support.imported) : T.init.forNoImport, initGit(dir), "", T.init.next, T.init.forStep1(dir), T.init.stepExisting]
-      : values.existing
-      ? [T.init.added(name, dir, written.length), ...(taken.length > 0 ? [T.init.skipped(summarize(taken))] : []), ...claude, T.init.noCommit, "", T.init.next, taken.includes(".mcp.json") ? T.init.step1Registered(dir) : T.init.step1(dir), T.init.stepExisting]
-      : [T.init.created(name, dir, files.size), initGit(dir), "", T.init.next, T.init.step1(dir), T.init.step2];
     process.stdout.write([...lines, ""].join("\n"));
     return 0;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`aigentrica init: ${message.replace(/\p{Cc}/gu, " ")}\n`);
+    process.stderr.write(`aigentrica init: ${reason(error).replace(/\p{Cc}/gu, " ")}\n`);
     return 1;
   }
 }

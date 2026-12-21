@@ -239,7 +239,7 @@ test("remove: a name shared by two projects is ambiguous and nothing changes", a
 
 test("usage errors exit 2 and write nothing", async () => {
   const { home } = place();
-  for (const args of [[], ["nope"], ["list", "x"], ["list", "--history"], ["add", "--history"], ["remove"], ["remove", "a", "b"], ["remove", "a", "--name", "b"], ["add", "--bogus"]]) {
+  for (const args of [[], ["nope"], ["list", "x"], ["list", "--history"], ["add", "--history"], ["remove"], ["remove", "a", "b"], ["remove", "a", "--name", "b"], ["add", "--bogus"], ["constructor"], ["list", "--name", "x"], ["add", "--remove"], ["remove", "a", "--state", "o/r"], ["github"], ["github", "a"], ["github", "a", "--state", "o/r"], ["github", "a", "--remove", "--code", "o/r"], ["github", "a", "--remove", "--history"], ["github", "a", "--remove", "--name", "b"]]) {
     assert.equal((await run(args, home, temp)).code, 2, args.join(" "));
   }
   assert.equal(existsSync(dataDir(home)), false);

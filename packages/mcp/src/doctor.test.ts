@@ -24,7 +24,7 @@ let n = 0;
 function place() {
   const home = join(temp, `home${++n}`);
   const root = join(temp, `project${n}`);
-  for (const [file, text] of projectFiles("Prova", root, "2026-12-06", "darwin", "it")) {
+  for (const [file, text] of projectFiles({ name: "Prova", path: root, date: "2026-12-06", platform: "darwin", lang: "it" })) {
     if (/^(plan\/|\.mcp\.json$|\.claude\/settings\.json$)/.test(file)) write(join(root, file), text);
   }
   write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx" } } }));

@@ -34,7 +34,7 @@ const written = (home: string) =>
 
 type Form = { message: string; requestedSchema: { properties: Record<string, { default?: unknown }> } };
 
-// A person who closes the form takes more than 300 ms (UNSEEN_MS in server.ts): `instant` instead simulates a client
+// A person who closes the form takes more than 300 ms (UNSEEN_MS in mcp-server.ts): `instant` instead simulates a client
 // that declares forms and closes them without showing them, like the VS Code extension (test F29-07).
 const human = (ms = 350) => new Promise((resolve) => setTimeout(resolve, ms));
 

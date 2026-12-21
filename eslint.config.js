@@ -8,6 +8,9 @@ export default defineConfig([
   {
     rules: {
       "@typescript-eslint/no-unused-vars": ["error", { varsIgnorePattern: "^_", argsIgnorePattern: "^_" }],
+      // F145-14: the highest value left after splitting the large functions. It only goes down; a function above it is
+      // split, or says next to it why it stays whole.
+      complexity: ["error", 28],
     },
   },
   {

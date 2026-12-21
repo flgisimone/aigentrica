@@ -11,7 +11,7 @@ import { currentProject } from "@/lib/route";
 const REFRESH_MS = 10_000;
 
 /** «connecting» until the first answer; «lost» when the events or a read fail (F66-UX-05). */
-export type Link = "connecting" | "live" | "lost";
+type Link = "connecting" | "live" | "lost";
 
 export interface PanelData {
   /** The chosen project as the views read it; null while loading, in the Workspace or when its folder is missing. */
@@ -86,8 +86,15 @@ export function usePanel(project: string): PanelData {
   return { state, panel: panel && (fresh ? panel : { ...panel, current: null, unknown: false }), link, updatedAt, refresh };
 }
 
+export interface Resource<T> {
+  data: T | null;
+  failed: boolean;
+  loading: boolean;
+  reload: () => void;
+}
+
 /** Data read only when a view opens it (/api/usage, /api/eval): loading, data or error, and «Refresh». */
-export function useResource<T>(path: string, enabled: boolean) {
+export function useResource<T>(path: string, enabled: boolean): Resource<T> {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -33,6 +33,7 @@ import {
   savePlanned,
   storeRevision,
 } from "./design.ts";
+import { noFileLinks } from "../test-support.ts";
 
 const base = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-design-")));
 after(() => rmSync(base, { recursive: true, force: true }));
@@ -158,13 +159,13 @@ test("the closed schema and the paths: unknown keys, symbolic links and missing 
   // A project folder that is a link leading out is never used.
   const outside = join(base, `outside${count}`);
   mkdirSync(outside);
-  symlinkSync(outside, join(root, "design/linked"));
+  symlinkSync(outside, join(root, "design/linked"), "junction");
   assert.equal(code(() => saveBrief(root, "linked", "x", "x")), "unsafe-path");
   assert.equal(code(() => readDesign(root, "linked")), "unsafe-path");
   assert.ok(!listDesigns(root).some((v) => v.id === "linked"));
   // design/ itself a link leading out: refused, and nothing is created outside.
   const other = fresh();
-  symlinkSync(outside, join(other, "design"));
+  symlinkSync(outside, join(other, "design"), "junction");
   assert.equal(code(() => saveBrief(other, "shop", "x", "x")), "unsafe-path");
   assert.deepEqual(readdirSync(outside), []);
 });
@@ -177,7 +178,7 @@ const plan = (root: string, project: string, ids: string[]) => {
   writeFileSync(file, JSON.stringify(design));
 };
 
-test("F121-04: store from path keeps the bytes and gives their sha256; files outside, folders, missing and too large are refused", () => {
+test("F121-04: store from path keeps the bytes and gives their sha256; files outside, folders, missing and too large are refused", async (t) => {
   const root = fresh();
   saveBrief(root, "shop", "Shop", "brief");
   recordNotice(root, "shop", false);
@@ -194,8 +195,11 @@ test("F121-04: store from path keeps the bytes and gives their sha256; files out
 
   const outside = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-outside-")));
   writeFileSync(join(outside, "x.html"), "x");
-  symlinkSync(join(outside, "x.html"), join(root, "tmp", "link.html"));
-  assert.equal(code(() => storeRevision(root, "shop", { screen: "home", path: "tmp/link.html", source: "model" })), "unsafe-path");
+  const skip = noFileLinks();
+  await t.test("a link that leads outside is refused", { skip }, () => {
+    symlinkSync(join(outside, "x.html"), join(root, "tmp", "link.html"));
+    assert.equal(code(() => storeRevision(root, "shop", { screen: "home", path: "tmp/link.html", source: "model" })), "unsafe-path");
+  });
   assert.equal(code(() => storeRevision(root, "shop", { screen: "home", path: join(outside, "x.html"), source: "model" })), "unsafe-path");
   assert.equal(code(() => storeRevision(root, "shop", { screen: "home", path: "../x.html", source: "model" })), "not-a-file");
   assert.equal(code(() => storeRevision(root, "shop", { screen: "home", path: "tmp", source: "model" })), "not-a-file");
@@ -208,9 +212,10 @@ test("F121-04: store from path keeps the bytes and gives their sha256; files out
   writeFileSync(join(root, "tmp", "big.html"), Buffer.alloc(1_000_001));
   assert.equal(code(() => storeRevision(root, "shop", { screen: "home", path: "tmp/big.html", source: "model" })), "too-large");
   assert.equal(code(() => storeRevision(root, "shop", { screen: "home", path: "tmp/home.html", html: "x", source: "model" })), "path-and-html");
-  // A link that stays inside the project is fine.
-  symlinkSync(join(root, "tmp", "home.html"), join(root, "tmp", "inside.html"));
-  assert.equal(storeRevision(root, "shop", { screen: "home", path: "tmp/inside.html", source: "model" }).n, 4);
+  await t.test("a link that stays inside the project is fine", { skip }, () => {
+    symlinkSync(join(root, "tmp", "home.html"), join(root, "tmp", "inside.html"));
+    assert.equal(storeRevision(root, "shop", { screen: "home", path: "tmp/inside.html", source: "model" }).n, 4);
+  });
   rmSync(outside, { recursive: true, force: true });
 });
 

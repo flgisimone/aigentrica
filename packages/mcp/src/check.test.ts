@@ -7,6 +7,7 @@ import { after, test } from "node:test";
 import { checkProject, checkState, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
 import { authorise, beginReview, decideReview, recordNotice, saveBrief, savePlanned, storeRevision } from "./design.ts";
 import { readAllPhases, readState, type Task } from "./project.ts";
+import { uncheckedRealpath } from "../test-support.ts";
 
 const dirs: string[] = [];
 after(() => dirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -382,7 +383,7 @@ test("phases in progress (F87-02): one is fine, two or more give one warning, «
   assert.equal(stopDecision(warned, false), null, "the Stop hook ignores warnings");
 });
 
-test("the check command: 0 without problems, 1 with problems, 2 with wrong arguments", () => {
+test("the check command: 0 without problems, 1 with problems, 2 with wrong arguments", async (t) => {
   const server = join(import.meta.dirname, "server.ts");
   const run = (...args: string[]) => spawnSync(process.execPath, [server, "check", ...args, "--lang", "it"], { encoding: "utf8" });
   const good = run(project({ "plan/README.md": README("| F1 | — | Uno | da fare |") }));
@@ -398,9 +399,11 @@ test("the check command: 0 without problems, 1 with problems, 2 with wrong argum
   assert.equal(run("a", "b").status, 2);
   assert.equal(run(join(tmpdir(), "aigentrica-non-esiste")).status, 2);
   // Node permission model without read access to the project: it is not «folder not found» (F48-02).
-  const denied = spawnSync(process.execPath, ["--permission", `--allow-fs-read=${join(import.meta.dirname, "..", "..", "..")}`, server, "check", project({}), "--lang", "it"], { encoding: "utf8" });
-  assert.equal(denied.status, 2);
-  assert.match(denied.stderr, /non si può leggere: accesso negato dal permission model di Node/);
+  await t.test("a folder the permission model does not let read", { skip: uncheckedRealpath() }, () => {
+    const denied = spawnSync(process.execPath, ["--permission", `--allow-fs-read=${join(import.meta.dirname, "..", "..", "..")}`, server, "check", project({}), "--lang", "it"], { encoding: "utf8" });
+    assert.equal(denied.status, 2);
+    assert.match(denied.stderr, /non si può leggere: accesso negato dal permission model di Node/);
+  });
 });
 
 test("the Stop hook (F96-04): one reminder also for a task begun before its dependencies and a task done without evidence", () => {

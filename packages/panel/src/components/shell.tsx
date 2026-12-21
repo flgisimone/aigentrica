@@ -1,7 +1,8 @@
-// The shell (F66-04, F76-02): sidebar in groups (Session, Cowork since F81, Project, Insights), collapsible to icons with
+// The shell (F66-04, F76-02): sidebar in groups (Session, Cowork since F81, Project), collapsible to icons with
 // the name in a tooltip, with project, phase in progress, folders and connection at the bottom; a top bar with where you
-// are, search (palette), language, theme, System (F118), «Share the token totals» and attention, the same on the phone,
-// where the sidebar opens in a Sheet and, from 360 px, the Project views are also in a bar at the bottom (F118-05).
+// are, search (palette), language, theme, Usage and Measurements (F145), System (F118), «Share the token totals» and attention.
+// On the phone Usage and Measurements stay in the menu, where the sidebar opens in a Sheet and, from 360 px, the Project
+// views are also in a bar at the bottom (F118-05).
 // A banner when the session is closed (F66-UX-05).
 import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, FileTextIcon, PlayIcon, RefreshCwIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, TriangleAlertIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -34,7 +35,7 @@ import { currentLang, date, t, time } from "@/lib/i18n";
 import { countByPriority, type PanelState } from "@/lib/model";
 import { resolvedTheme, setPrefs, usePrefs } from "@/lib/prefs";
 import type { GitState } from "../../../mcp/src/project.ts";
-import { GROUPS, groupOf, href, PROJECT_VIEWS, WORKSPACE_TABS, type View } from "@/lib/route";
+import { GROUPS, groupOf, href, PROJECT_VIEWS, TOP_VIEWS, WORKSPACE_TABS, type View } from "@/lib/route";
 
 const ICONS: Record<View, LucideIcon> = {
   workspace: LayoutGridIcon,
@@ -233,29 +234,41 @@ function Nav() {
     ));
   }
   return (
-    <Accordion
-      multiple
-      value={GROUPS.map((g) => g.id).filter((id) => !closedGroups.includes(id))}
-      onValueChange={(open) => setPrefs({ closedGroups: GROUPS.map((g) => g.id).filter((id) => !open.includes(id)) })}
-    >
-      {GROUPS.map((group) => (
-        <AccordionItem key={group.id} value={group.id} className="border-none">
-          <SidebarGroup role="group" aria-labelledby={`nav-${group.id}`} className="py-1">
-            <AccordionTrigger
-              id={`nav-${group.id}`}
-              className="eyebrow h-8 items-center rounded-md px-2 py-0 text-sidebar-foreground/80 hover:text-sidebar-foreground hover:no-underline"
-            >
-              {t.navGroups[group.id]}
-            </AccordionTrigger>
-            <AccordionContent className="pb-0 [&_a]:no-underline">
-              <SidebarGroupContent>
-                <NavItems views={group.views} />
-              </SidebarGroupContent>
-            </AccordionContent>
-          </SidebarGroup>
-        </AccordionItem>
-      ))}
-    </Accordion>
+    <>
+      <Accordion
+        multiple
+        value={GROUPS.map((g) => g.id).filter((id) => !closedGroups.includes(id))}
+        onValueChange={(open) => setPrefs({ closedGroups: GROUPS.map((g) => g.id).filter((id) => !open.includes(id)) })}
+      >
+        {GROUPS.map((group) => (
+          <AccordionItem key={group.id} value={group.id} className="border-none">
+            <SidebarGroup role="group" aria-labelledby={`nav-${group.id}`} className="py-1">
+              <AccordionTrigger
+                id={`nav-${group.id}`}
+                className="eyebrow h-8 items-center rounded-md px-2 py-0 text-sidebar-foreground/80 hover:text-sidebar-foreground hover:no-underline"
+              >
+                {t.navGroups[group.id]}
+              </AccordionTrigger>
+              <AccordionContent className="pb-0 [&_a]:no-underline">
+                <SidebarGroupContent>
+                  <NavItems views={group.views} />
+                </SidebarGroupContent>
+              </AccordionContent>
+            </SidebarGroup>
+          </AccordionItem>
+        ))}
+      </Accordion>
+      {isMobile && (
+        <SidebarGroup role="group" aria-labelledby="nav-insights" className="py-1">
+          <h2 id="nav-insights" className="eyebrow text-sm! flex h-8 items-center px-2 text-sidebar-foreground/80">
+            {t.navGroups.insights}
+          </h2>
+          <SidebarGroupContent className="[&_a]:no-underline">
+            <NavItems views={TOP_VIEWS} />
+          </SidebarGroupContent>
+        </SidebarGroup>
+      )}
+    </>
   );
 }
 
@@ -320,10 +333,11 @@ export function ThemeButton() {
   );
 }
 
-/** System (F118-05): a button of the top bar, active while its view is open; «#/system» and the palette still lead there. */
-export function SystemButton() {
+/** A view with a button of the top bar, active while it is open: System (F118-05), Usage and Measurements (F145-17). */
+function ViewButton({ view, className = "" }: { view: View; className?: string }) {
   const { route } = usePanelContext();
-  const active = route.view === "system";
+  const active = route.view === view;
+  const Icon = ICONS[view];
   return (
     <Tooltip>
       <TooltipTrigger
@@ -331,14 +345,14 @@ export function SystemButton() {
           <Button
             variant="ghost"
             size="icon-sm"
-            className={active ? "bg-accent text-brand" : undefined}
-            render={<a href={href("system")} aria-current={active ? "page" : undefined} aria-label={t.views.system} />}
+            className={`${className} ${active ? "bg-accent text-brand" : ""}`}
+            render={<a href={href(view)} aria-current={active ? "page" : undefined} aria-label={t.views[view]} />}
           />
         }
       >
-        <Settings2Icon aria-hidden />
+        <Icon aria-hidden />
       </TooltipTrigger>
-      <TooltipContent>{t.views.system}</TooltipContent>
+      <TooltipContent>{t.views[view]}</TooltipContent>
     </Tooltip>
   );
 }
@@ -388,8 +402,9 @@ export function ProjectBar() {
   );
 }
 
-/** The top bar (F76-02): menu, where you are, then search, language, theme, System and attention.
- * Below 360 px (F118-R1) the brand hides (it is in the menu) and the spacing shrinks, so the header fits 320 px (WCAG 1.4.10). */
+/** The top bar (F76-02): menu, where you are, then search, language, theme, Usage, Measurements, System and attention.
+ * Below 360 px (F118-R1) the brand hides (it is in the menu) and the spacing shrinks, so the header fits 320 px (WCAG 1.4.10).
+ * From 768 to 1023 px, beside the open sidebar, the path is the page's name alone (F145-17). */
 export function TopBar() {
   const { route, panel, project } = usePanelContext();
   const group = route.view === "workspace" ? "workspace" : groupOf(route.view);
@@ -404,14 +419,14 @@ export function TopBar() {
         <ol className="flex items-center gap-2 text-body-md text-muted-foreground">
           {name && (
             <>
-              <li className="truncate">{name}</li>
-              <li aria-hidden>/</li>
+              <li className="hidden truncate lg:block">{name}</li>
+              <li aria-hidden className="hidden lg:block">/</li>
             </>
           )}
           {group && (
             <>
-              <li>{t.navGroups[group]}</li>
-              <li aria-hidden>/</li>
+              <li className="hidden lg:block">{t.navGroups[group]}</li>
+              <li aria-hidden className="hidden lg:block">/</li>
             </>
           )}
           <li aria-current="page" className="truncate font-medium text-foreground">
@@ -424,7 +439,9 @@ export function TopBar() {
         <PaletteButton />
         <LanguageButton />
         <ThemeButton />
-        <SystemButton />
+        {/* The Workspace has its own Usage in the sidebar. */}
+        {route.view !== "workspace" && TOP_VIEWS.map((view) => <ViewButton key={view} view={view} className="hidden md:inline-flex" />)}
+        <ViewButton view="system" />
         <AttentionButton compact />
       </div>
     </header>

@@ -20,7 +20,7 @@ Un server può girare sul tuo computer, avviato dal client e collegato con l'ing
 La specifica cambia nel tempo. Al 2026-11-19 la revisione corrente è la 2026-07-28, che rende il protocollo senza stato e cambia il modo in cui un server chiede dati all'utente durante una chiamata; la fonte è la [specifica MCP](https://modelcontextprotocol.io/specification). Gli SDK possono essere indietro rispetto alla specifica: quando costruisci un server, controlla quale revisione supporta il tuo.
 
 ## In AIgentrica
-AIgentrica è un server MCP locale, solo stdio, scritto con l'SDK ufficiale, in [packages/mcp/src/server.ts](../../packages/mcp/src/server.ts). Offre un prompt per agente e alcuni tool:
+AIgentrica è un server MCP locale, solo stdio, scritto con l'SDK ufficiale, in [packages/mcp/src/mcp-server.ts](../../packages/mcp/src/mcp-server.ts). Offre un prompt per agente e alcuni tool:
 
 - `list_agents` elenca gli agenti, `agent` restituisce il testo di un ruolo con il tuo compito, `library` le schede della biblioteca di un reparto, `check` controlla la forma dei file del piano;
 - `eval` misura un agente su un caso di prova e tiene il risultato sul tuo computer; dalla fase F120 nessun tool manda niente al sito di AIgentrica;

@@ -45,7 +45,7 @@ async function fakeEndpoint(status: number, body: string) {
 
 async function start(env: Record<string, string>, args: string[] = [], forms?: (params: unknown) => ElicitResult) {
   const client = new Client({ name: "test-avvisi", version: "0" }, forms ? { capabilities: { elicitation: { form: {} } } } : {});
-  // A person closes the form in more than 300 ms: faster counts as not shown (server.ts, UNSEEN_MS).
+  // A person closes the form in more than 300 ms: faster counts as not shown (mcp-server.ts, UNSEEN_MS).
   if (forms) {
     client.setRequestHandler(ElicitRequestSchema, async (request) => {
       const answer = forms(request.params);

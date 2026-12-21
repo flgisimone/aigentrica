@@ -90,7 +90,7 @@ test("restore: brings back configuration, eval and history into an empty home", 
   assert.equal(run.result, 0);
   assert.deepEqual(listItems(join(fresh, ".aigentrica")).map((i) => i.parts.join("/")), ["config.json", "eval/2026-12-01-aisa-02.json", `history/${KEY}/${SESSION}`]);
   if (process.platform !== "win32") assert.equal(statSync(join(fresh, ".aigentrica", "history", KEY, SESSION)).mode & 0o777, 0o600);
-  assert.match(run.out, /configurazione sì, 1 risultato di eval, 1 sessione di 1 progetto/);
+  assert.match(run.out, /configurazione sì, registro dei progetti no, 1 risultato di eval, 1 sessione di 1 progetto/);
 });
 
 test("restore: refuses over existing data without --force; --force overwrites the same names and keeps the others", () => {
@@ -123,4 +123,23 @@ test("restore: a folder without the marker is refused; an invalid configuration 
   assert.equal(existsSync(join(h, ".aigentrica", "config.json")), false);
   assert.ok(existsSync(join(h, ".aigentrica", "eval", "a.json")));
   assert.match(run.out, /non è valida/);
+});
+
+test("backup and restore carry the registry of projects; an invalid one in the backup is skipped (F140-09)", () => {
+  const h = home();
+  const registry = `${JSON.stringify({ version: 1, packageVersion: "2.8.0", projects: [] })}\n`;
+  write(join(h, ".aigentrica", "projects.json"), registry);
+  const dest = join(temp, `dest${n}`);
+  assert.match(quiet(() => runBackup([dest], h, NOW)).out, /registro dei progetti: sì/);
+  const folder = join(dest, backupName(NOW));
+  const fresh = home(false);
+  const run = quiet(() => runBackup(["--restore", folder], fresh));
+  assert.equal(run.result, 0);
+  assert.equal(readFileSync(join(fresh, ".aigentrica", "projects.json"), "utf8"), registry);
+  assert.match(run.out, /registro dei progetti sì/);
+  write(join(folder, "projects.json"), '{"version":1,"unknown":true}');
+  const other = home(false);
+  const skipped = quiet(() => runBackup(["--restore", folder], other));
+  assert.equal(existsSync(join(other, ".aigentrica", "projects.json")), false);
+  assert.match(skipped.out, /registro dei progetti della copia non è valido/);
 });

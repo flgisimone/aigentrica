@@ -1,11 +1,12 @@
-// One state for the whole page (F66-03): /api/state read at the start, at every /api/events «change», every 10 s while the
-// page is in view and when it comes back into view. Components read it and keep their own form state, so an update never
-// closes a Sheet, a Dialog or a half-filled form.
-import { useCallback, useEffect, useRef, useState } from "react";
+// One state for the whole page (F66-03): /api/state read at the start, when the project of the address changes, at every
+// /api/events «change», every 10 s while the page is in view and when it comes back into view. Components read it and
+// keep their own form state, so an update never closes a Sheet, a Dialog or a half-filled form.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/toaster";
-import { getJson } from "@/lib/api";
+import { getJson, withProject } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { callKey, withPrevious, type CatalogEntry, type FindingDetail, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
+import { callKey, projectState, type CatalogEntry, type FindingDetail, type PanelGlobal, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
+import { currentProject } from "@/lib/route";
 
 const REFRESH_MS = 10_000;
 
@@ -13,40 +14,55 @@ const REFRESH_MS = 10_000;
 export type Link = "connecting" | "live" | "lost";
 
 export interface PanelData {
+  /** The chosen project as the views read it; null while loading, in the Workspace or when its folder is missing. */
   state: PanelState | null;
+  /** /api/state as the panel process writes it (F140-06): every project's signals and questions. */
+  panel: PanelGlobal | null;
   link: Link;
   updatedAt: Date | null;
-  refresh: () => Promise<void>;
+  /** `github`: read the state from GitHub again (F141-06), which the server allows at most every 15 seconds. */
+  refresh: (github?: boolean) => Promise<void>;
 }
 
-/** What changed between two states, as short notices: a new agent, a new question. */
-function announce(before: PanelState, now: PanelState) {
-  const known = new Set(before.activity.map(callKey));
-  const added = now.activity.filter((a) => !known.has(callKey(a)));
-  if (added.length > 0) toast(t.newAgent(added[0]!.codeName), true);
+/** What changed between two reads, as short notices: a new agent in this project, a new question in any project. */
+function announce(before: PanelGlobal, now: PanelGlobal) {
+  const was = projectState(before);
+  const is = projectState(now);
+  if (was && is && before.current?.id === now.current?.id) {
+    const known = new Set(was.activity.map(callKey));
+    const added = is.activity.filter((a) => !known.has(callKey(a)));
+    if (added.length > 0) toast(t.newAgent(added[0]!.codeName), true);
+  }
   const asked = new Set(before.questions.map((q) => q.id));
   for (const q of now.questions) if (!asked.has(q.id)) toast(t.newQuestion(q.question), true);
 }
 
-export function usePanel(): PanelData {
-  const [state, setState] = useState<PanelState | null>(null);
+/** `project`: the id of the address; the state is read again when it changes, and the old one is not shown meanwhile. */
+export function usePanel(project: string): PanelData {
+  const [read, setRead] = useState<{ project: string; panel: PanelGlobal } | null>(null);
   const [link, setLink] = useState<Link>("connecting");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
-  const last = useRef<PanelState | null>(null);
+  const last = useRef<PanelGlobal | null>(null);
+  // The project asked last: a read of the project left behind that answers late is dropped.
+  const wanted = useRef(project);
+  useEffect(() => {
+    wanted.current = project;
+  }, [project]);
 
-  const refresh = useCallback(async () => {
-    const read = await getJson<PanelState>("/api/state");
-    const next = read && withPrevious(read);
+  // A new project makes a new callback: the events below open again and their «open» reads the state of that project.
+  const refresh = useCallback(async (github = false) => {
+    const next = await getJson<PanelGlobal>(`/api/state?${new URLSearchParams({ project, ...(github ? { refresh: "1" } : {}) })}`);
+    if (project !== wanted.current) return;
     if (!next) {
       if (last.current) setLink("lost");
       return;
     }
     if (last.current) announce(last.current, next);
     last.current = next;
-    setState(next);
+    setRead({ project, panel: next });
     setUpdatedAt(new Date());
     setLink("live");
-  }, []);
+  }, [project]);
 
   useEffect(() => {
     const events = new EventSource("/api/events");
@@ -63,7 +79,11 @@ export function usePanel(): PanelData {
     };
   }, [refresh]);
 
-  return { state, link, updatedAt, refresh };
+  // The signals of the other projects stay while the chosen one is read; its own data does not.
+  const panel = read?.panel ?? null;
+  const fresh = read?.project === project;
+  const state = useMemo(() => (panel && fresh ? projectState(panel) : null), [panel, fresh]);
+  return { state, panel: panel && (fresh ? panel : { ...panel, current: null, unknown: false }), link, updatedAt, refresh };
 }
 
 /** Data read only when a view opens it (/api/usage, /api/eval): loading, data or error, and «Refresh». */
@@ -71,20 +91,25 @@ export function useResource<T>(path: string, enabled: boolean) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const started = useRef(false);
+  // F140-09: the project is part of the resource. An address without one gets it on the next render (the default
+  // project), so a read started before must not be the last: another project reads again, without the old data.
+  const target = withProject(path);
+  const started = useRef("");
 
   const load = useCallback(async () => {
-    const result = await getJson<T>(path);
+    const result = await getJson<T>(target);
+    if (started.current !== target) return; // a late answer for the project left
     setFailed(result === null);
     if (result !== null) setData(result);
     setBusy(false);
-  }, [path]);
+  }, [target]);
 
   useEffect(() => {
-    if (!enabled || started.current) return;
-    started.current = true;
+    if (!enabled || started.current === target) return;
+    if (started.current) setData(null);
+    started.current = target;
     void load();
-  }, [enabled, load]);
+  }, [enabled, load, target]);
 
   // Stable, so a view can read again from an effect (F131-06).
   const reload = useCallback(() => {
@@ -138,7 +163,7 @@ export function useFindingDetail(source: string, id: string) {
   const key = `${source}~${id}`;
   useEffect(() => {
     let live = true;
-    void fetch(`/api/finding?${new URLSearchParams({ source, id })}`)
+    void fetch(withProject(`/api/finding?${new URLSearchParams({ source, id })}`))
       .then(async (r) => (r.ok ? { detail: (await r.json()) as FindingDetail, failed: false } : { detail: null, failed: r.status !== 404 }))
       .catch(() => ({ detail: null, failed: true }))
       .then((value) => live && setResult({ key: `${source}~${id}`, ...value }));
@@ -156,8 +181,10 @@ export function useFindingDetail(source: string, id: string) {
 
 // F80-02: the whole plan, shared by the Projects views and the inspector. It is read again only when plan/ changes
 // (`planAt` of the state moves) or on «Retry», never at every 10-second refresh.
-let planCache: { at: number; load: Promise<PlanPhase[] | null> } | null = null;
-function loadPlan(at: number, force: boolean): Promise<PlanPhase[] | null> {
+let planCache: { at: string; load: Promise<PlanPhase[] | null> } | null = null;
+function loadPlan(changed: number, force: boolean): Promise<PlanPhase[] | null> {
+  // F140-06: one cache for the page, so the project is part of the key.
+  const at = `${currentProject()}:${changed}`;
   if (force || planCache?.at !== at) {
     const load = getJson<PlanPhase[]>("/api/plan");
     planCache = { at, load };

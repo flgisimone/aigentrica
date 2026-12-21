@@ -3,23 +3,23 @@
 import type { EvalResult } from "../../../mcp/src/eval.ts";
 import type { PastQuestion, PastSession, SessionSummary } from "../../../mcp/src/history.ts";
 import type { PastQuestion as HistoryQuestion, TaskCall } from "../../../mcp/src/history.ts";
-import type { Activity, Answer, AnsweredQuestion, CatalogEntry, PreviousSession, Question } from "../../../mcp/src/panel.ts";
-import type { Challenge, Decision, DecisionLog, Finding, FindingDetail, Phase, PlanPhase, Project, Task, TaskState } from "../../../mcp/src/project.ts";
+import type { Activity, Answer, AnsweredQuestion, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
+import type { Challenge, Decision, DecisionLog, Finding, FindingDetail, Phase, PlanPhase, Project, Run, Task, TaskState } from "../../../mcp/src/project.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
 export type { PastQuestion, PastSession, SessionSummary };
 export type { Activity, Answer, AnsweredQuestion, CatalogEntry, Decision, DecisionLog, Challenge, EvalResult, Finding, FindingDetail, Phase, PlanPhase, Question, SubagentRun, Task, TaskCall, TaskState, Totals, UsageReport };
 export type { HistoryQuestion };
 
-/** GET /api/state, as panel.ts writes it. */
+/** The chosen project as the views read it (projectState, F140-06). */
 export interface PanelState {
-  /** `root` (F128-02): the folder the server serves, the only folder of the resume links (SEC-127-05). */
+  /** `root` (F128-02): the project's folder, the only folder of the resume links (SEC-127-05). */
   project: Project & { root: string; problems: string[]; contradictions: string[] };
-  questions: Question[];
-  /** F81-01: the questions of this session already answered, the most recent first (at most 100). */
+  questions: PanelQuestion[];
+  /** F81-01: answered questions; empty since F140-06 (Decisions reads the project's from /api/decisions). */
   answered: AnsweredQuestion[];
-  /** The calls to `agent`, the most recent first. */
-  activity: Activity[];
+  /** The calls to `agent` of every live session, the most recent first, each with its session (F140-06). */
+  activity: (Activity & { session?: string })[];
   subagents: SubagentRun[];
   update: string | null;
   noAgent: boolean;
@@ -28,23 +28,93 @@ export interface PanelState {
   history: HistoryState;
   /** F80-02: the last change in plan/ (ms); the Projects views read /api/plan again when it moves. */
   planAt: number;
+  /** F141-06: plan/ or GitHub, with the notice of a fallback and the latest Actions run. */
+  source: StateSource | null;
   /** F131-06: the last change in design/ (ms); the studio reads /api/design again when it moves. */
   designAt: number;
-  /** F122-08: the last earlier session's agents and answers while this session has loaded none; null otherwise. */
-  previous: PreviousSession | null;
+}
+
+/** A live session of the chosen project (F140-06), newest first, with its calls from the history. */
+export interface LiveSession {
+  session: string;
+  startedAt: string;
+  packageVersion: string;
+  activity: Activity[];
 }
 
 /**
- * F122-08: a new session without agents shows those of the last earlier session (`previous` stays, for the banner); with
- * its first agent the page goes back to this session alone.
+ * F141-06: where the project's state comes from. `repo` is the state repository when the registry gives one; `notice`
+ * says why GitHub was not read and plan/ is used; `run` is the latest Actions run of the code repository.
  */
-export const withPrevious = (state: PanelState): PanelState =>
-  state.previous && state.activity.length === 0
-    ? { ...state, activity: state.previous.activity.map((a) => ({ ...a, ended: true })), answered: [...state.answered, ...state.previous.answered] }
-    : state;
+export interface StateSource {
+  kind: "plan" | "github";
+  repo: string | null;
+  notice: string | null;
+  run: Run | null;
+  readAt: number;
+}
 
-/** F122-08: whether the calls shown are the last session's (withPrevious). */
-export const showsPrevious = (state: PanelState) => (state.activity[0] as { ended?: boolean } | undefined)?.ended === true;
+/** A project of the selector (§1.2), in alphabetical order. */
+export interface ProjectEntry {
+  id: string;
+  name: string;
+  missing: boolean;
+  questions: number;
+  sessions: number;
+}
+
+/** A question of any project, with its project and session (questions/ files, F140-05). */
+export type PanelQuestion = Question & { project: string; session: string };
+
+/**
+ * /api/state of the single panel (F140-06): the selector's projects, every project's questions, the live sessions in folders
+ * not registered (§2.6) and the chosen project, whose `project` is null when its folder is missing.
+ */
+export interface PanelGlobal {
+  version: string;
+  update: string | null;
+  history: HistoryState;
+  registry: string;
+  /** F140-07: the package versions of live sessions whose files this panel cannot read. */
+  otherSessions: string[];
+  projects: ProjectEntry[];
+  unregistered: { project: string; name: string; root: string; session: string }[];
+  questions: PanelQuestion[];
+  unknown: boolean;
+  current: {
+    id: string;
+    name: string;
+    missing: boolean;
+    sessions: LiveSession[];
+    subagents: SubagentRun[];
+    project: PanelState["project"] | null;
+    source: StateSource | null;
+    planAt: number;
+    designAt: number;
+    noAgent: boolean;
+  } | null;
+}
+
+/** The chosen project as the views read it: the calls of all its live sessions together (each with its session). */
+export function projectState(g: PanelGlobal): PanelState | null {
+  const c = g.current;
+  if (!c?.project) return null;
+  const activity = c.sessions.flatMap((s) => s.activity.map((a) => ({ ...a, session: s.session }))).sort((a, b) => (a.time < b.time ? 1 : -1));
+  return {
+    project: c.project,
+    questions: g.questions.filter((q) => q.project === c.id),
+    answered: [],
+    activity,
+    subagents: c.subagents,
+    update: g.update,
+    noAgent: c.noAgent,
+    version: g.version,
+    history: g.history,
+    planAt: c.planAt,
+    source: c.source,
+    designAt: c.designAt,
+  };
+}
 
 export interface HistoryState {
   on: boolean;
@@ -214,13 +284,6 @@ export function alerts({ project, update, noAgent }: Pick<PanelState, "project" 
   return list.filter((a): a is Alert => Boolean(a));
 }
 
-/** F66-IA-08: what asks for attention: open questions and notices. */
-export function attention(state: PanelState): { questions: number; alerts: number; total: number } {
-  const questions = state.questions.length;
-  const count = alerts(state).length;
-  return { questions, alerts: count, total: questions + count };
-}
-
 /** A phase status counts by its first word: «completata (0.10.0)» is completed (F46-UX-01). */
 export const isCompleted = (p: Pick<Phase, "status">) => /^(completata|completed)\b/i.test(p.status);
 
@@ -386,7 +449,7 @@ export interface PanelEvent {
  * The session's events, the most recent first. A report without `reportedAt` (servers before F76) takes the time of its
  * call. A question is shown with the agent whose call came last before it: the server does not record who asked.
  */
-export function events(state: Pick<PanelState, "activity" | "questions">): PanelEvent[] {
+export function events(state: { activity: PanelState["activity"]; questions: readonly Question[] }): PanelEvent[] {
   const calls = chain(state.activity, state.questions);
   const list: PanelEvent[] = [];
   for (const c of calls) {

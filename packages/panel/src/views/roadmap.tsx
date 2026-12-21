@@ -5,7 +5,7 @@
 import { Empty, Failed, Inline, LoadingRows } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { SearchField, useAddressSearch } from "@/components/search";
-import { ViewHeader } from "@/components/shell";
+import { StateSource, ViewHeader } from "@/components/shell";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -82,7 +82,9 @@ export function Roadmap() {
   const tasks = progress(planTasks(plan ?? []));
   return (
     <>
-      <ViewHeader view="roadmap" />
+      <ViewHeader view="roadmap">
+        <StateSource />
+      </ViewHeader>
       {failed ? (
         <Failed text={t.planFailed} onRetry={reload} />
       ) : loading || !plan ? (

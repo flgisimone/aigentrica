@@ -3,15 +3,17 @@
 // are, search (palette), language, theme, System (F118), «Share the token totals» and attention, the same on the phone,
 // where the sidebar opens in a Sheet and, from 360 px, the Project views are also in a bar at the bottom (F118-05).
 // A banner when the session is closed (F66-UX-05).
-import { ActivityIcon, BarChart3Icon, HistoryIcon, ClipboardListIcon, CloudIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
+import { ActivityIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, FileTextIcon, PlayIcon, RefreshCwIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SunIcon, TriangleAlertIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { BrandMark, Inline, Wordmark } from "@/components/common";
 import { PaletteButton } from "@/components/palette-button";
+import { ProjectSelector } from "@/components/project-selector";
 import { usePanelContext } from "@/components/panel-context";
 import { AttentionButton } from "@/components/sheets";
 import { UpgradeButton } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -29,12 +31,13 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { currentLang, date, t, time } from "@/lib/i18n";
-import { countByPriority, showsPrevious, type PanelState } from "@/lib/model";
+import { countByPriority, type PanelState } from "@/lib/model";
 import { resolvedTheme, setPrefs, usePrefs } from "@/lib/prefs";
 import type { GitState } from "../../../mcp/src/project.ts";
-import { GROUPS, groupOf, href, PROJECT_VIEWS, type View } from "@/lib/route";
+import { GROUPS, groupOf, href, PROJECT_VIEWS, WORKSPACE_TABS, type View } from "@/lib/route";
 
 const ICONS: Record<View, LucideIcon> = {
+  workspace: LayoutGridIcon,
   overview: LayoutDashboardIcon,
   activity: ActivityIcon,
   agents: UsersIcon,
@@ -169,6 +172,44 @@ function NavItems({ views }: { views: readonly View[] }) {
   );
 }
 
+const WORKSPACE_ICONS: Record<(typeof WORKSPACE_TABS)[number], LucideIcon> = { "": LayoutGridIcon, activity: ActivityIcon, usage: BarChart3Icon };
+
+/** F140-06: with «All projects» the sidebar shows the Workspace's group alone (§1.4). */
+function WorkspaceNav() {
+  const { route } = usePanelContext();
+  const { setOpenMobile } = useSidebar();
+  const sub = (WORKSPACE_TABS as readonly string[]).includes(route.sub) ? route.sub : "";
+  return (
+    <SidebarGroup role="group" aria-labelledby="nav-workspace">
+      <h2 id="nav-workspace" className="eyebrow flex h-8 items-center px-2 text-sidebar-foreground/80 group-data-[collapsible=icon]:sr-only">
+        {t.navGroups.workspace}
+      </h2>
+      <SidebarGroupContent>
+        <SidebarMenu>
+          {WORKSPACE_TABS.map((tab) => {
+            const Icon = WORKSPACE_ICONS[tab];
+            const active = sub === tab;
+            return (
+              <SidebarMenuItem key={tab || "overview"}>
+                <SidebarMenuButton
+                  isActive={active}
+                  className="data-active:text-brand"
+                  tooltip={t.ws.tabs[tab]}
+                  render={<a href={href("workspace", tab)} aria-current={active ? "page" : undefined} />}
+                  onClick={() => setOpenMobile(false)}
+                >
+                  <Icon aria-hidden />
+                  <span>{t.ws.tabs[tab]}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            );
+          })}
+        </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}
+
 /**
  * The groups open and close as an accordion (F80), remembered in this browser; arriving at a view opens its group. With
  * the sidebar collapsed to icons every group stays open, since there is no label to open it with.
@@ -181,6 +222,7 @@ function Nav() {
   useEffect(() => {
     if (current && closedGroups.includes(current)) setPrefs({ closedGroups: closedGroups.filter((g) => g !== current) });
   }, [current, closedGroups]);
+  if (route.view === "workspace") return <WorkspaceNav />;
   if (sidebar === "collapsed" && !isMobile) {
     return GROUPS.map((group) => (
       <SidebarGroup key={group.id} role="group" aria-label={t.navGroups[group.id]}>
@@ -217,8 +259,16 @@ function Nav() {
   );
 }
 
+/** F140-06: in the Workspace the footer counts the projects and the live sessions (§1.7). */
+function WorkspaceContext() {
+  const { panel } = usePanelContext();
+  if (!panel) return null;
+  const sessions = panel.projects.reduce((n, p) => n + p.sessions, 0) + panel.unregistered.length;
+  return <p className="px-2 text-body-sm text-muted-foreground group-data-[collapsible=icon]:hidden">{t.ws.footer(panel.projects.length, sessions)}</p>;
+}
+
 export function AppSidebar() {
-  const { state } = usePanelContext();
+  const { state, panel, route } = usePanelContext();
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="gap-1 p-3 group-data-[collapsible=icon]:p-2">
@@ -229,8 +279,11 @@ export function AppSidebar() {
             <span className="text-body-sm font-normal text-muted-foreground">{t.panel}</span>
           </span>
         </a>
-        {state && <span className="font-mono text-mono-sm text-muted-foreground group-data-[collapsible=icon]:hidden">v{state.version}</span>}
+        {panel && <span className="font-mono text-mono-sm text-muted-foreground group-data-[collapsible=icon]:hidden">v{panel.version}</span>}
         {state && <UpgradeButton version={state.version} />}
+        <div className="mt-2 group-data-[collapsible=icon]:mt-1">
+          <ProjectSelector />
+        </div>
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label={t.nav}>
@@ -238,7 +291,7 @@ export function AppSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter className="gap-4 border-t p-3 group-data-[collapsible=icon]:p-2">
-        {state && <Context state={state} />}
+        {route.view === "workspace" ? <WorkspaceContext /> : state && <Context state={state} />}
         <Connection />
       </SidebarFooter>
     </Sidebar>
@@ -297,6 +350,7 @@ export function SystemButton() {
  */
 export function ProjectBar() {
   const { route, state } = usePanelContext();
+  if (route.view === "workspace") return null;
   return (
     <nav
       aria-label={t.navGroups.project}
@@ -337,8 +391,9 @@ export function ProjectBar() {
 /** The top bar (F76-02): menu, where you are, then search, language, theme, System and attention.
  * Below 360 px (F118-R1) the brand hides (it is in the menu) and the spacing shrinks, so the header fits 320 px (WCAG 1.4.10). */
 export function TopBar() {
-  const { route } = usePanelContext();
-  const group = groupOf(route.view);
+  const { route, panel, project } = usePanelContext();
+  const group = route.view === "workspace" ? "workspace" : groupOf(route.view);
+  const name = panel?.projects.find((p) => p.id === project)?.name;
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b bg-background/95 px-3 backdrop-blur max-[359px]:px-2 sm:gap-2 md:px-6">
       <SidebarTrigger className="size-9 shrink-0" />
@@ -347,6 +402,12 @@ export function TopBar() {
       </a>
       <nav aria-label={t.breadcrumb} className="hidden min-w-0 flex-1 md:block">
         <ol className="flex items-center gap-2 text-body-md text-muted-foreground">
+          {name && (
+            <>
+              <li className="truncate">{name}</li>
+              <li aria-hidden>/</li>
+            </>
+          )}
           {group && (
             <>
               <li>{t.navGroups[group]}</li>
@@ -354,7 +415,7 @@ export function TopBar() {
             </>
           )}
           <li aria-current="page" className="truncate font-medium text-foreground">
-            {t.views[route.view]}
+            {route.view === "workspace" ? t.ws.tabs[(WORKSPACE_TABS as readonly string[]).includes(route.sub) ? (route.sub as (typeof WORKSPACE_TABS)[number]) : ""] : t.views[route.view]}
           </li>
         </ol>
       </nav>
@@ -370,17 +431,64 @@ export function TopBar() {
   );
 }
 
-/** F122-08: the agents shown are the last session's, until this one loads its first. */
-export function PreviousBanner() {
-  const { state } = usePanelContext();
-  if (!state?.previous || !showsPrevious(state)) return null;
-  const at = state.previous.endedAt;
+const OUTCOMES = ["success", "failure", "cancelled"] as const;
+
+/**
+ * F141-06: where the state of the Project views comes from (plan/ files or the GitHub state repository), the reason when a
+ * configured GitHub was not read, and the latest Actions run, which opens on GitHub. «Refresh from GitHub» reads it again.
+ */
+export function StateSource() {
+  const { state, refresh } = usePanelContext();
+  const [busy, setBusy] = useState(false);
+  const source = state?.source;
+  if (!source) return null;
+  const { run } = source;
+  const outcome = !run ? "" : run.status !== "completed" ? t.stateSource.outcome.running : t.stateSource.outcome[OUTCOMES.find((o) => o === run.conclusion) ?? "other"];
+  const runText = run ? t.stateSource.run(run.name, outcome, run.branch, `${date(run.createdAt)} ${time(run.createdAt)}`) : "";
+  const github = source.kind === "github" && source.repo;
   return (
-    <Alert className="mb-6">
-      <HistoryIcon aria-hidden />
-      <AlertTitle>{t.previousTitle(date(at), time(at))}</AlertTitle>
-      <AlertDescription>{t.previousHelp}</AlertDescription>
-    </Alert>
+    <div className="mt-2 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant="outline">
+          {github ? <CloudIcon aria-hidden /> : <FileTextIcon aria-hidden />}
+          {github ? t.stateSource.github(source.repo!) : t.stateSource.plan}
+        </Badge>
+        {github && <span className="text-body-sm text-muted-foreground">{t.stateSource.readAt(time(new Date(source.readAt)))}</span>}
+        {run &&
+          (run.url ? (
+            <a href={run.url} target="_blank" rel="noreferrer" className={badgeVariants({ variant: "outline" })}>
+              <PlayIcon aria-hidden />
+              {runText}
+            </a>
+          ) : (
+            <Badge variant="outline">
+              <PlayIcon aria-hidden />
+              {runText}
+            </Badge>
+          ))}
+        {source.repo && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void refresh(true).finally(() => setBusy(false));
+            }}
+          >
+            <RefreshCwIcon aria-hidden className={busy ? "motion-safe:animate-spin" : undefined} />
+            {t.stateSource.refresh}
+          </Button>
+        )}
+      </div>
+      {source.notice && (
+        <Alert className="border-warn/50 motion-safe:animate-in motion-safe:fade-in-0">
+          <TriangleAlertIcon aria-hidden className="text-warn" />
+          <AlertTitle>{t.stateSource.fallback}</AlertTitle>
+          <AlertDescription>{source.notice}</AlertDescription>
+        </Alert>
+      )}
+    </div>
   );
 }
 
@@ -397,6 +505,20 @@ export function SessionBanner() {
           {t.retry}
         </Button>
       </AlertDescription>
+    </Alert>
+  );
+}
+
+/** F140-07: live sessions whose files this panel cannot read: they are not in the page, so the page says so, for every project. */
+export function VersionBanner() {
+  const { panel } = usePanelContext();
+  const others = panel?.otherSessions ?? [];
+  if (!panel || others.length === 0) return null;
+  return (
+    <Alert className="mb-6 border-warn/50">
+      <TriangleAlertIcon aria-hidden className="text-warn" />
+      <AlertTitle>{t.ws.otherSessions(others, panel.version)}</AlertTitle>
+      <AlertDescription>{t.ws.otherSessionsHelp}</AlertDescription>
     </Alert>
   );
 }

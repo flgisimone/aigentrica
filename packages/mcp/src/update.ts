@@ -7,6 +7,15 @@ import { T } from "./texts/index.ts";
 
 export const REGISTRY_URL = "https://registry.npmjs.org/-/package/@aigentrica/mcp/dist-tags";
 const TIMEOUT_MS = 3_000;
+
+/**
+ * AIGENTRICA_REGISTRY_URL serves only the tests (fake endpoint) and applies only on 127.0.0.1: a project's .mcp.json
+ * cannot divert the connection to another server. In use the fixed URL remains.
+ */
+export function registryUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const url = env.AIGENTRICA_REGISTRY_URL;
+  return url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url) ? url : REGISTRY_URL;
+}
 const MAX_BYTES = 4_096;
 const SEMVER = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/;
 

@@ -13,7 +13,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { t } from "@/lib/i18n";
-import { dept, optionLabel, type Activity, type Question } from "@/lib/model";
+import { dept, optionLabel, type Activity, type PanelQuestion } from "@/lib/model";
 
 /** Submits with a pending state and an error line; the error is announced (FieldError has role="alert"). */
 function useSubmit(send: () => Promise<string | null>) {
@@ -65,7 +65,7 @@ function Choice({ id, label, description, control }: { id: string; label: string
   );
 }
 
-export function QuestionForm({ question }: { question: Question }) {
+export function QuestionForm({ question }: { question: PanelQuestion }) {
   const ctx = usePanelContext();
   const draft = answerOf(ctx, question.id);
   const { error, busy, onSubmit } = useSubmit(() => ctx.sendAnswer(question));

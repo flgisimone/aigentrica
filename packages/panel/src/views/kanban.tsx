@@ -1,10 +1,10 @@
 // Kanban (F80-06): the tasks by state, of the phase in progress, of one phase or of the whole project, optionally in lanes
 // by phase or department (projects_kanban_board of Stitch, adapted). Read-only, as decided in F79: no dragging, no «New
-// task», the page says the state changes in the plan file. Every column is a section with a heading and a list of
+// task». Since F142-05 the writes to GitHub are in the inspector, after an approval in the page. Every column is a section with a heading and a list of
 // links, so keyboard and screen readers read the board as lists without a separate view.
 import { Assignees, DeptTag, Empty, Failed, Filter, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
-import { ViewHeader } from "@/components/shell";
+import { StateSource, ViewHeader } from "@/components/shell";
 import { Card } from "@/components/ui/card";
 import { usePlan } from "@/hooks/use-panel";
 import { t } from "@/lib/i18n";
@@ -81,7 +81,7 @@ function Board({ tasks, findings, showPhase, label }: { tasks: PlanTask[]; findi
 }
 
 export function Kanban() {
-  const { state, route } = usePanelContext();
+  const { state, route, inspectHref } = usePanelContext();
   const { plan, loading, failed, reload } = usePlan(state?.planAt);
   const openId = state?.project.openPhase?.id;
   // Scope: a phase from the address, the whole project («all»), or by default the phase in progress.
@@ -95,8 +95,18 @@ export function Kanban() {
 
   return (
     <>
-      <ViewHeader view="kanban" />
-      <p className="mb-4 text-sm text-muted-foreground">{t.kanbanReadOnly}</p>
+      <ViewHeader view="kanban">
+        <StateSource />
+      </ViewHeader>
+      <p className="mb-4 text-sm text-muted-foreground">
+        {state?.source?.kind === "github" ? t.kanbanReadOnlyGitHub : t.kanbanReadOnly}
+        {state?.source?.repo && scope !== ALL && (
+          <>
+            {" "}
+            <a href={inspectHref({ kind: "phase", id: scope })}>{t.gh.phaseLink(scope)}</a>
+          </>
+        )}
+      </p>
       <div className="mb-6 flex flex-col gap-3">
         <Filter
           label={t.phaseFilter}

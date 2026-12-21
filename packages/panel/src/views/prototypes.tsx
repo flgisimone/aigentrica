@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useResource } from "@/hooks/use-panel";
+import { withProject } from "@/lib/api";
 import { date, t } from "@/lib/i18n";
 import { setPrefs, usePrefs } from "@/lib/prefs";
 import { href, navigate, pick } from "@/lib/route";
@@ -216,7 +217,7 @@ function Layers({ list, project, selected, onPick }: { list: DesignView[]; proje
         {list.map((v) => (
           <a
             key={v.id}
-            href={href("prototypes", "", { project: v.id })}
+            href={href("prototypes", "", { design: v.id })}
             aria-current={v === project ? "true" : undefined}
             className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1 text-body-sm no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent aria-[current]:font-medium max-lg:min-h-10"
           >
@@ -316,7 +317,8 @@ function VersionRow({ device, name, n, state, extra }: { device: Device; name: s
 
 /** One frame: the preview of a revision at the device's real size, or why it cannot be shown (F131-UX-02). */
 function Frame({ project, screen, name, n, device, scale }: { project: string; screen: string; name: string; n: number; device: Device; scale: number }) {
-  const src = `/design/preview?${new URLSearchParams({ project, screen, n: String(n) })}`;
+  // F140-06: the design project goes in «design=», the panel's project in «project=» (withProject).
+  const src = withProject(`/design/preview?${new URLSearchParams({ design: project, screen, n: String(n) })}`);
   const [check, setCheck] = useState<"loading" | "ok" | "missing">("loading");
   const [loaded, setLoaded] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -618,7 +620,7 @@ function Shortcuts({ open, setOpen }: { open: boolean; setOpen: (open: boolean) 
 /* ---------------------------------------------------------------- Studio */
 
 export function Prototypes({ back }: { back: string }) {
-  const { route, state, setAttentionOpen } = usePanelContext();
+  const { route, state, panel, setAttentionOpen } = usePanelContext();
   const designs = useResource<DesignView[]>("/api/design", true);
   // F131-06: design/ changed (the state is read at every server change and every 10 s in view): read the projects
   // again. Selection, zoom and pan live in the address and in memory, so they stay.
@@ -639,7 +641,8 @@ export function Prototypes({ back }: { back: string }) {
 
   // Selection: project → route → version (device) → revision.
   const list = designs.data ?? [];
-  const project = list.find((v) => v.id === params.project) ?? list[0];
+  // F140-09: `design` names the design project; `project` is the registry's, kept by href() in every link.
+  const project = list.find((v) => v.id === params.design) ?? list[0];
   const view = project && "design" in project ? project : undefined;
   const versions: Version[] = view ? view.routes.flatMap((g) => g.versions.map((v) => ({ ...v, group: g }))) : [];
   const version = versions.find((v) => v.id === params.screen) ?? (params.device ? versions.find((v) => v.device === params.device) : undefined) ?? versions[0];
@@ -662,7 +665,9 @@ export function Prototypes({ back }: { back: string }) {
   const tab = pick(params.tab ?? (view && versions.length === 0 ? "brief" : ""), TABS);
   const comparing = tab === "compare" && rev !== undefined && compare !== undefined;
   const accepted = list.filter((v) => "design" in v && v.design.notice).length;
-  const waiting = state?.questions.length ?? 0;
+  // Every project's questions (F140-IA-01), like the attention button of the shell.
+  const waiting = panel?.questions.length ?? 0;
+  const projectName = panel?.current?.name ?? "";
 
   // A selection no longer valid (after a refresh) moves to the project's first, with a notice (F131-01 flows).
   const gone = Boolean(view && params.screen && !versions.some((v) => v.id === params.screen));
@@ -673,8 +678,9 @@ export function Prototypes({ back }: { back: string }) {
   }, [gone, replace]);
 
   useEffect(() => {
-    document.title = waiting ? `(${waiting}) ${t.title}` : `${t.views.prototypes} · ${t.title}`;
-  }, [waiting]);
+    const where = [t.views.prototypes, projectName].filter(Boolean).join(" · ");
+    document.title = waiting ? `(${waiting}) ${where} · ${t.title}` : `${where} · ${t.title}`;
+  }, [waiting, projectName]);
 
   // Devices: the versions of the selected route; a missing one says why (F131-UX-01).
   const group = version?.group;

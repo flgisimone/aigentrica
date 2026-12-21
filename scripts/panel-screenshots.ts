@@ -3,7 +3,7 @@
 // Usage: npm run -s panel-screenshots -- [--site ../aigentrica-site] [--serve it|en]
 // With --serve (F66) it takes no screenshots: it prints the URL of the test project's panel and keeps it on until Ctrl-C,
 // for trying the page by hand or with `PANEL_URL=<url> npm run dev -w @aigentrica/panel`.
-// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, twenty images per language (since F76 also Activity,
+// It writes <site>/src/assets/pannello/pannello-<view>-<lang>.png, twenty-one images per language (since F140 the Workspace) (since F76 also Activity,
 // System, the light theme, the palette and the inspector; since F78 the inspector of a finding; since F81 Conversation and
 // Decisions). Playwright and the installed
 // Chrome come from the site repository, as for its e2e: no extra dependency here.
@@ -281,6 +281,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
     }
     const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: join(tmp, "claude"), PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` } as Record<string, string>;
     execFileSync(process.execPath, [server, "init", "--name", f.name, "--lang", lang], { cwd: project, env, stdio: "ignore" });
+    // F140-09: the single panel reads only registered projects; with one in the registry the page opens on it.
+    execFileSync(process.execPath, [server, "projects", "add"], { cwd: project, env, stdio: "ignore" });
     rmSync(join(project, "plan"), { recursive: true, force: true });
     for (const [path, text] of Object.entries(f.files)) {
       mkdirSync(join(project, path, ".."), { recursive: true });
@@ -290,6 +292,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
     execFileSync("git", ["-c", "user.name=prova", "-c", "user.email=prova@example.invalid", "commit", "-qm", "piano"], { cwd: project, env });
     writeSessions(claudeProjectDir(project, env));
     writeMeasures(home);
+    // F140-09: the single panel is shared by the sessions and speaks the language of the configuration, not of one session.
+    writeFileSync(join(home, ".aigentrica", "config.json"), `${JSON.stringify({ version: 1, lang })}\n`);
 
     const client = new Client({ name: "panel-screenshots", version: "1.0.0" });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [server, "--lang", lang, "--no-update-check"], cwd: project, env, stderr: "ignore" }));
@@ -320,7 +324,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
 
       // The attention button counts the open question and the notices: when it counts something, the
       // data has arrived. Since F76 the button of the top bar shows only the number: its name says the rest.
-      const attention = page.locator(`button[aria-label$="${lang === "it" ? "aspettano te" : "need you"}"]`);
+      // F140-09: in the Workspace only the question counts, so the label may be singular («1 cosa aspetta te»).
+      const attention = page.locator(lang === "it" ? 'button[aria-label$=" te"]' : 'button[aria-label$=" you"]:not([aria-label^="Nothing"])');
       const ready = attention;
       const view = async (hash: string) => {
         await page.goto(`${base}/#/${hash}`);
@@ -331,14 +336,14 @@ async function shoot(lang: Lang, browser: Browser | null) {
         const height = Math.min(maxHeight, Math.ceil((await page.locator("body").boundingBox())?.height ?? maxHeight));
         await page.screenshot({ path: join(out, `pannello-${name}-${lang}.png`), clip: { x: 0, y: 0, width: 1280, height } });
       };
-      for (const name of ["overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "quality", "usage", "system"] as const) {
+      for (const name of ["workspace", "overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "quality", "usage", "system"] as const) {
         // Agents opens on the catalog (F77): sorted by last call, the agents of the session come first.
         await view(name === "overview" ? "" : name === "agents" ? "agents/directory?sort=recent" : name);
         await save(name);
       }
       // Prototypes studio (F131): full screen without the top bar, so it waits for the Layers tree and the preview. The
       // approved desktop screen of /catalogo, with its mobile version, a route to do and a screen off plan in Layers.
-      await page.goto(`${base}/#/prototypes?project=catalogo&screen=catalogo`);
+      await page.goto(`${base}/#/prototypes?design=catalogo&screen=catalogo`);
       await page.locator("[role=tree]").waitFor({ state: "visible", timeout: 20_000 });
       await page.locator("iframe").waitFor({ state: "visible", timeout: 20_000 });
       await page.waitForTimeout(2000);
@@ -388,8 +393,15 @@ async function shoot(lang: Lang, browser: Browser | null) {
       await save("avvisi", 800);
       if (lang === "it") await checkMotion(page, base);
       if (lang === "it") await checkConversation(page, base);
+      if (lang === "it") await checkQuestion(page, base);
     } finally {
       await client.close();
+      // F140-09: the single panel is a detached process that outlives the session: stop the one this run started.
+      try {
+        process.kill((JSON.parse(readFileSync(join(home, ".aigentrica", "panel.json"), "utf8")) as { pid: number }).pid);
+      } catch {
+        // No panel.json: the panel did not start or has already closed.
+      }
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -407,7 +419,8 @@ async function checkMotion(page: Page, base: string) {
   };
   const count = () => page.evaluate(() => (window as unknown as { vt: number }).vt);
   const go = async (hash: string) => {
-    await page.locator(`[data-sidebar="sidebar"] a[href="${hash}"]`).first().click();
+    // F140-IA-03: every link carries the project of the address.
+    await page.locator(`[data-sidebar="sidebar"] a[href^="${hash}?project="]`).first().click();
     await page.waitForTimeout(800);
   };
   await page.keyboard.press("Escape");
@@ -480,6 +493,28 @@ async function checkConversation(page: Page, base: string) {
   if (overflow > 0) fail(`a 320 px la pagina scorre in orizzontale di ${overflow} px`);
   await page.setViewportSize({ width: 1280, height: 800 });
   console.log("Conversazione e ricerca: apertura in fondo, conteggio, evidenziazione e header a 320 px verificati");
+}
+
+/**
+ * F142-07: a question with a word longer than the card (a URL) wraps inside it. A fieldset is never narrower than its
+ * longest word, so before the fix the options and the note ran over the next column. The word is put in the page here,
+ * after the screenshots, so they keep the fixture's text. Throws on failure, like checkMotion.
+ */
+async function checkQuestion(page: Page, base: string) {
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`${base}/#/`);
+    const legend = page.locator("form legend").first();
+    await legend.waitFor({ state: "visible", timeout: 20_000 });
+    const out = await legend.evaluate((el: HTMLElement) => {
+      el.lastChild!.textContent = `Apri http://127.0.0.1:29991/?t=${"0123456789abcdef".repeat(4)}#/system e rispondi.`;
+      const card = el.closest("form")!.parentElement!.getBoundingClientRect().right;
+      return Math.round(Math.max(...[...el.closest("fieldset")!.querySelectorAll("*")].map((x) => x.getBoundingClientRect().right)) - card);
+    });
+    if (out > 0) throw new Error(`Domanda con un URL lungo (F142-07): a ${width} px il testo esce dalla scheda di ${out} px`);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  console.log("Domanda con un URL lungo: a capo nella scheda a 1280 e 320 px verificato");
 }
 
 if (values.serve === "it" || values.serve === "en") {

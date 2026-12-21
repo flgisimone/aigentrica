@@ -10,6 +10,7 @@ import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
+import { stopPanel } from "./panel-process.ts";
 
 const cwd = mkdtempSync(join(tmpdir(), "aigentrica-avvisi-"));
 // A fake home folder with the configuration already saved (F29): no configuration form, and the server does not
@@ -22,6 +23,7 @@ const clients: Client[] = [];
 after(async () => {
   for (const c of clients) await c.close();
   for (const s of servers) s.close();
+  await stopPanel(home); // issue 35: the port goes back to the suite
   rmSync(cwd, { recursive: true, force: true });
 });
 

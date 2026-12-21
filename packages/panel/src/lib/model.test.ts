@@ -4,7 +4,6 @@ import { test } from "node:test";
 import {
   alerts,
   readiness,
-  attention,
   callsOf,
   chain,
   change,
@@ -40,10 +39,10 @@ import {
   type PanelState,
   type PlanPhase,
   type TaskState,
-  type Question,
+  type PanelQuestion,
 } from "./model.ts";
 import { byState, citedFindings, filterTasks, lanes, phaseGroup, planTasks, progress } from "./model.ts";
-import { conversation, decisionRows, filterDecisions, sessionSource, unreadCount, showsPrevious, usedDepartments, withPrevious, type AnsweredQuestion } from "./model.ts";
+import { conversation, decisionRows, filterDecisions, projectState, sessionSource, unreadCount, usedDepartments, type AnsweredQuestion, type PanelGlobal } from "./model.ts";
 import { groupOf, href, parseHash, parseInspect, pick, withInspect, AGENT_TABS, GROUPS, VIEWS } from "./route.ts";
 
 const call = (id: string, minute: number, extra: Partial<Activity> = {}): Activity => ({
@@ -58,7 +57,7 @@ const call = (id: string, minute: number, extra: Partial<Activity> = {}): Activi
 });
 // The server keeps the most recent first.
 const activity = [call("AISA-05", 4), call("AIWDA-03", 3, { report: "done" }), call("AISA-02", 2, { report: "done" }), call("AISA-01", 1)];
-const question: Question = { id: "q", askedAt: "", header: "", question: "?", options: [], multiple: false };
+const question: PanelQuestion = { id: "q", askedAt: "", header: "", question: "?", options: [], multiple: false, project: "p", session: "s" };
 
 const state = (extra: Partial<PanelState> = {}): PanelState => ({
   project: { name: "p", git: null, code: null, codeNotice: null, phases: [], openPhase: null, findings: [], notice: null, root: "/p", problems: [], contradictions: [] },
@@ -71,25 +70,9 @@ const state = (extra: Partial<PanelState> = {}): PanelState => ({
   version: "1.9.0",
   history: { on: true, path: "~/.aigentrica/history/", days: 90, sessions: 50 },
   planAt: 0,
+  source: null,
   designAt: 0,
-  previous: null,
   ...extra,
-});
-
-test("withPrevious (F122-08): the last session's agents and answers only while this session has none", () => {
-  const answered = { ...question, answer: { choices: ["A"], note: "" }, answeredAt: "" };
-  const previous = { endedAt: "2026-12-15T18:40:00Z", activity, answered: [answered] };
-  const shown = withPrevious(state({ activity: [], previous }));
-  assert.deepEqual(shown.activity, activity.map((a) => ({ ...a, ended: true })));
-  assert.ok(showsPrevious(shown));
-  // Nobody of an ended session is working or coordinating.
-  assert.deepEqual(chain(shown.activity).map((c) => c.status), ["silent", "reported", "reported", "silent"]);
-  assert.deepEqual(shown.answered, [answered]);
-  assert.equal(withPrevious(state({ previous })).activity, activity, "this session's own agents");
-  assert.ok(!showsPrevious(withPrevious(state({ previous }))));
-  assert.equal(withPrevious(state({ previous })).answered.length, 0);
-  const none = state({ activity: [] });
-  assert.equal(withPrevious(none), none);
 });
 
 test("chain: session order and one explicit status per call (F66-UX-01)", () => {
@@ -175,11 +158,9 @@ test("graph: one row per department, one node per turn of an agent, arrows only 
   assert.deepEqual(graph([]), { columns: 0, nodes: [], edges: [], handoffs: [] });
 });
 
-test("alerts and attention count questions and notices (F66-IA-08)", () => {
+test("alerts list the notices (F66-IA-08)", () => {
   const s = state({ questions: [question], update: "9.9.9", project: { ...state().project, problems: ["a:1"], contradictions: [] } });
   assert.deepEqual(alerts(s).map((a) => a.kind), ["update", "error"]);
-  assert.deepEqual(attention(s), { questions: 1, alerts: 2, total: 3 });
-  assert.equal(attention(state({ activity: [] })).total, 0);
 });
 
 test("phases, priorities and findings: completed status, reason, filters, groups (F66-IA-06)", () => {
@@ -235,7 +216,7 @@ test("route since F76: new views, the addresses of 1.12, groups and the inspecto
   assert.equal(parseHash("#/system").view, "system");
   for (const old of ["", "#/", "#/agents/map", "#/plan", "#/findings", "#/quality", "#/usage"]) assert.notEqual(parseHash(old).view, undefined);
   assert.equal(parseHash("#/agents/map").sub, "map", "1.12 addresses keep their sub-view");
-  assert.deepEqual(GROUPS.flatMap((g) => g.views).sort(), VIEWS.filter((v) => v !== "system").sort(), "every view but System in exactly one group");
+  assert.deepEqual(GROUPS.flatMap((g) => g.views).sort(), VIEWS.filter((v) => v !== "system" && v !== "workspace").sort(), "every view but System and the Workspace (F140-06) in exactly one group");
   assert.equal(groupOf("system"), null, "System is a button of the top bar (F118-05)");
   assert.equal(groupOf("overview"), "session");
   assert.equal(groupOf("findings"), "project");
@@ -390,6 +371,7 @@ test("projects (F80): tasks of every phase, progress without cancelled, filters,
     dependsOn: null,
     blockedBy: [],
     evidence: false,
+    at: { file: "plan/x.md" },
   });
   const phase = (id: string, status: string, tasks: ReturnType<typeof task>[] | null): PlanPhase => ({
     id,
@@ -504,4 +486,39 @@ test("readiness (F96-05): the same rule as the server, only for a task «to do»
   assert.equal(readiness({ state: "todo", dependsOn: [], blockedBy: [] }), "ready");
   assert.equal(readiness({ state: "todo", dependsOn: ["F1-01"], blockedBy: ["F1-01"] }), "blocked");
   assert.equal(readiness({ state: "blocked", dependsOn: ["F1-01"], blockedBy: ["F1-01"] }), null);
+});
+
+test("projectState (F140-06): the chosen project's live sessions together, its questions only, null without its files", () => {
+  const base = state();
+  const global: PanelGlobal = {
+    version: "2.7.0",
+    update: null,
+    history: base.history,
+    registry: "ok",
+    otherSessions: [],
+    projects: [],
+    unregistered: [],
+    questions: [question, { ...question, id: "q2", project: "other" }],
+    unknown: false,
+    current: {
+      id: "p",
+      name: "p",
+      missing: false,
+      sessions: [
+        { session: "s2", startedAt: "2026-12-01T10:02:00.000Z", packageVersion: "2.7.0", activity: [call("AISA-05", 4)] },
+        { session: "s1", startedAt: "2026-12-01T10:00:00.000Z", packageVersion: "2.7.0", activity: [call("AISA-02", 5), call("AISA-01", 1)] },
+      ],
+      subagents: [],
+      project: base.project,
+      planAt: 1,
+      source: null,
+      designAt: 2,
+      noAgent: false,
+    },
+  };
+  const s = projectState(global)!;
+  assert.deepEqual(s.activity.map((a) => [a.id, a.session]), [["AISA-02", "s1"], ["AISA-05", "s2"], ["AISA-01", "s1"]], "most recent first, across sessions");
+  assert.deepEqual(s.questions.map((q) => q.id), ["q"]);
+  assert.equal(projectState({ ...global, current: { ...global.current!, missing: true, project: null } }), null);
+  assert.equal(projectState({ ...global, current: null }), null);
 });

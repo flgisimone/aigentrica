@@ -7,8 +7,9 @@
 // command is a prompt and the configuration form appears at the first call if the file is missing. Since F120 the only
 // connection is the version check on the npm registry at startup (update.ts, F23), off with --no-update-check: the
 // rating, token totals, measurements and project sending (F20, F27, F29, F61) were removed.
-// Since F29 it opens by default (before only with --panel, F14; --no-panel turns it off) the local panel on 127.0.0.1 (panel.ts), which reads plan/, audit/ and the git status
-// of the current folder and adds the open_panel and ask_user tools. Since F82 the panel's events (calls, reports,
+// Since F29 the local panel on 127.0.0.1 is on by default (before only with --panel, F14; --no-panel turns it off) and
+// adds the open_panel, ask_user and design tools; since F140-06 it is the single panel of every project
+// (panel-process.ts), which this server starts and feeds with its session file, its question files and the history. Since F82 the panel's events (calls, reports,
 // questions and answers) also go to the local session history (history.ts), on by default, off with --no-history; only
 // the panel reads it, never a tool, and `history --clear` deletes it.
 // Since F32 the names and parameters of tools and prompts are in English (0.9.0, without aliases) and the texts are in the
@@ -19,23 +20,22 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
-import { clientWriter, runAsync } from "./client-config.ts";
-import { clientServers } from "./setup.ts";
 import { ARMS, EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
+import { resolveState } from "./github.ts";
 import { AGENTS_DIR, loadCatalog, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { authorise, beginReview, ignoreStitch, importable, noticeAccepted, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
-import { canUseHistory, openHistory, type History } from "./history.ts";
-import { openBrowser, startPanel, type Panel } from "./panel.ts";
-import { removePanelFile, writePanelFile } from "./panel-file.ts";
-import { readAllPhases, readCodeLink } from "./project.ts";
+import { authorise, beginReview, ignoreStitch, importable, importOptions, IMPORT_DISCARD, IMPORT_OFF, IMPORT_PLAN, noticeAccepted, planScreenFromNote, offPlanId, STITCH_ID, briefColours, decideReview, DesignError, DEVICES, MAX_BRIEF_BYTES, MAX_HTML_BYTES, readBrief, readDesign, readPlanScreens, readyToAuthorise, recordNotice, replaceSection, routes, saveBrief, saveBriefSection, savePlanned, SLUG, SOURCES, storeRevision } from "./design.ts";
+import { canUseHistory, newSessionId, openHistory, projectKey, realRoot, type History } from "./history.ts";
+import { openBrowser, sessionPanel, type Panel } from "./panel.ts";
+import { ensurePanel, otherPanel } from "./panel-process.ts";
+import { startSession } from "./sessions.ts";
+import { readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { chooseLang, isLang, lang, setLang, T } from "./texts/index.ts";
-import { claudeProjectDir, subagentRuns } from "./usage.ts";
-import { fetchLatest, installKind, isNewer, REGISTRY_URL, updateMessage } from "./update.ts";
+import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
 
 // An error at startup stops the server with a single line on stderr, which the client shows in its logs. The message may
 // contain arguments from the client's configuration: control characters (newline, escape) become \uXXXX.
@@ -67,7 +67,7 @@ if (process.argv[2] === "init") {
 // `check` (F42) checks the format of plan/ and audit/ and exits: 1 if it finds problems, for CI (check.ts).
 if (process.argv[2] === "check") {
   const { runCheck } = await import("./check.ts");
-  process.exit(runCheck(process.argv.slice(3)));
+  process.exit(await runCheck(process.argv.slice(3)));
 }
 // `eval` (F60) runs a step of an agent's evaluation on a test case and exits (eval.ts).
 if (process.argv[2] === "eval") {
@@ -87,7 +87,17 @@ if (process.argv[2] === "list" || process.argv[2] === "agent" || process.argv[2]
 // `history` (F82-05) shows the local session history of the current folder or, with --clear, deletes it, and exits.
 if (process.argv[2] === "history") {
   const { runHistory } = await import("./history.ts");
-  process.exit(runHistory(process.argv.slice(3)));
+  process.exit(await runHistory(process.argv.slice(3)));
+}
+// `projects` (F140-03) lists, adds and removes the folders of the registry the single panel reads, and exits (projects.ts).
+if (process.argv[2] === "projects") {
+  const { runProjects } = await import("./projects.ts");
+  process.exit(await runProjects(process.argv.slice(3)));
+}
+// `token` (F141-03) saves, shows and removes the GitHub read token in the system keychain, and exits (credentials.ts).
+if (process.argv[2] === "token") {
+  const { runToken } = await import("./credentials.ts");
+  process.exit(await runToken(process.argv.slice(3)));
 }
 // `doctor`, `status` and `backup` (F83): installation check, project summary, copy of the local data; they exit (doctor.ts, backup.ts).
 if (process.argv[2] === "doctor") {
@@ -180,23 +190,13 @@ try {
 const all = catalog.flatMap((department) => department.agents.map((agent) => ({ department, agent })));
 const codes = catalog.map((d) => d.code) as [DepartmentCode, ...DepartmentCode[]];
 
-// AIGENTRICA_REGISTRY_URL serves only the tests (fake endpoint) and applies only on 127.0.0.1: a project's .mcp.json
-// cannot divert the connection to another server. In use the fixed URL remains.
-const local = (name: string, fixed: string) => {
-  const url = process.env[name];
-  return url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url) ? url : fixed;
-};
 // Sentences for the model queued after the answer of the next AIgentrica tool: the new version notice (once) and the
 // outcome of a configuration form shown by a prompt.
 const notes: string[] = [];
-let update: string | undefined;
-let latest: string | undefined;
 if (withUpdateCheck) {
-  void fetchLatest(local("AIGENTRICA_REGISTRY_URL", REGISTRY_URL)).then((version) => {
+  void fetchLatest(registryUrl()).then((version) => {
     if (!version || !isNewer(version, VERSION)) return;
-    latest = version;
-    update = updateMessage(VERSION, version, installKind(import.meta.filename));
-    notes.push(T.server.updateNote(update));
+    notes.push(T.server.updateNote(updateMessage(VERSION, version, installKind(import.meta.filename))));
   });
 }
 
@@ -208,43 +208,28 @@ const panelAllowed = !permission || (permission.has("net") && permission.has("ch
 let panel: Panel | undefined;
 if (withPanel && (panelAllowed || flags.panel)) {
   try {
-    const root = realpathSync(process.cwd());
+    const root = realRoot(process.cwd());
     const started = Date.now();
-    const team = new Set(all.map(({ agent }) => agent.id));
-    const directory = full.flatMap((department) =>
-      department.agents.map((agent) => ({
-        id: agent.id,
-        codeName: codeName(agent),
-        role: agent.role,
-        department: `${department.code} · ${department.short}`,
-        director: agent.number === 1,
-        model: agent.model,
-        team: team.has(agent.id),
-      })),
-    );
-    // F82: the history only with the panel, which records the events; without write permission it stays off (PRIV-HIST-08).
+    // F82: the history only with the panel, which shows it; without write permission it stays off (PRIV-HIST-08).
+    // F140-04: one id for the session's history and its file for the single panel, with the history off too.
+    const session = newSessionId(new Date(started));
     let history: History | undefined;
     try {
-      if (settings.history && canUseHistory()) history = openHistory(root);
+      if (settings.history && canUseHistory()) history = openHistory(root, homedir(), new Date(started), session);
     } catch {
       // Pruning failed (disk, permissions): the session goes on without history.
     }
-    panel = await startPanel(root, () => update, () => subagentRuns(claudeProjectDir(root), started), directory, history, {
-      latest: () => latest,
-      kind: installKind(import.meta.filename),
-      servers: () => clientServers(homedir(), process.cwd()),
-      writer: clientWriter(runAsync()),
-    });
-    // F122-03: the address for `panel` (F122-04), deleted when the session ends (SEC-122-06). A signal is sent again
-    // after the clean-up, so the process ends as it did before.
-    const { url } = panel;
-    if (writePanelFile({ root, port: Number(new URL(url).port), url, pid: process.pid, startedAt: new Date(started).toISOString() })) {
-      const remove = () => removePanelFile(root);
-      process.once("exit", remove);
-      process.stdin.once("end", remove);
+    // F140-06: no page in this process any more: the single panel reads the session file, the questions and the history.
+    panel = sessionPanel({ project: projectKey(root), session }, history, () => ensurePanel(import.meta.filename));
+    const stopSession = startSession(root, session, homedir(), new Date(started));
+    ensurePanel(import.meta.filename).catch(() => {});
+    if (stopSession) {
+      // The session file goes when the session ends; a signal is sent again after it, so the process ends as before.
+      process.once("exit", stopSession);
+      process.stdin.once("end", stopSession);
       for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
         process.once(signal, () => {
-          remove();
+          stopSession();
           process.kill(process.pid, signal);
         });
     }
@@ -375,10 +360,26 @@ type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean
 // open_panel and ask_user count as that opening.
 let panelShown = false;
 let closedNoticed = false;
+let otherNoticed = false;
+
+/** F140-07: the notice for a panel of a version this session cannot use, null if the panel is usable or off. */
+function panelMismatch(): string | null {
+  const other = panel ? otherPanel() : null;
+  return other && T.server.otherPanel(other, VERSION);
+}
 function showPanelOnce(): void {
-  if (panelShown || !panel) return;
+  if (!panelShown) showPanel();
+}
+
+/** Opens the single panel on this project if no page of it is open, starting the panel if it is not running. */
+function showPanel(): void {
   panelShown = true;
-  if (!panel.hasViewers()) openBrowser(panel.url);
+  void panel
+    ?.url()
+    .then((url) => {
+      if (url && !panel?.hasViewers()) void openBrowser(url);
+    })
+    .catch(() => {});
 }
 
 /** Queued after a tool's answer: the pending sentences (new version, outcome of a form). */
@@ -388,6 +389,11 @@ function remind<T extends ToolResult>(result: T, ...extra: (string | undefined)[
   if (!closedNoticed && panel?.closedAfterViewing()) {
     closedNoticed = true;
     notes.push(T.server.panelClosed);
+  }
+  const mismatch = otherNoticed ? null : panelMismatch();
+  if (mismatch) {
+    otherNoticed = true;
+    notes.push(mismatch);
   }
   const lines = [...extra.filter((line) => line !== undefined), ...notes.splice(0)];
   if (lines.length === 0) return result;
@@ -505,15 +511,18 @@ server.registerTool(
 // F42: the format of plan/ and audit/ of the project folder, without models; it only reads.
 server.registerTool(
   "check",
-  { title: T.server.check.title, description: T.server.check.description, annotations: READ_ONLY },
-  () => {
+  // F141-05: it reads GitHub when the project is configured, so the world is open.
+  { title: T.server.check.title, description: T.server.check.description, annotations: { ...READ_ONLY, openWorldHint: true } },
+  async () => {
     let root: string;
     try {
       root = realpathSync(process.cwd());
     } catch (error) {
       return { isError: true, content: [{ type: "text", text: T.server.check.unreadable(reason(error)) }] };
     }
-    return remind({ content: [{ type: "text", text: checkText(checkProject(root), readAllPhases(root)) }] });
+    // F141-05: the state from its source, as the check command.
+    const state = await resolveState(root);
+    return remind({ content: [{ type: "text", text: checkText(checkProject(root, state), state) }] });
   },
 );
 
@@ -589,11 +598,13 @@ function registerPanelTools(panel: Panel) {
       description: T.server.openPanel.description,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    () => {
+    async () => {
       panelShown = true;
-      openBrowser(panel.url);
+      const url = await panel.url();
+      if (!url) return { isError: true, content: [{ type: "text", text: panelMismatch() ?? T.server.openPanel.failed }] };
+      void openBrowser(url);
       return remind({
-        content: [{ type: "text", text: T.server.openPanel.opened(panel.url) }],
+        content: [{ type: "text", text: T.server.openPanel.opened(url) }],
       });
     },
   );
@@ -640,6 +651,12 @@ function registerPanelTools(panel: Panel) {
       if (new Set(labels).size !== labels.length) {
         return { isError: true, content: [{ type: "text", text: a.duplicate }] };
       }
+      // F140-07: a panel that cannot read this session's question would never show it: the choice goes to the terminal.
+      const mismatch = panelMismatch();
+      if (mismatch) {
+        otherNoticed = true;
+        return { content: [{ type: "text", text: mismatch }] };
+      }
       const progressToken = extra._meta?.progressToken;
       const wait = progressToken === undefined ? WAIT_WITHOUT_PROGRESS_MS : WAIT_WITH_PROGRESS_MS;
       let progress = 0;
@@ -654,12 +671,12 @@ function registerPanelTools(panel: Panel) {
                 })
                 .catch(() => {});
             }, PROGRESS_MS);
-      panelShown = true;
-      if (!panel.hasViewers()) openBrowser(panel.url);
+      showPanel();
       try {
         const answer = await panel.ask(
           { question, header: header ?? "", options, multiple: multiple ?? false },
           AbortSignal.any([extra.signal, AbortSignal.timeout(wait)]),
+          { kind: "ask_user", expiresAt: new Date(Date.now() + wait) },
         );
         const chosen = answer.choices.length ? a.chosen(answer.choices.join("; ")) : a.none;
         return remind({ content: [{ type: "text", text: answer.note ? `${chosen}\n${a.note(answer.note)}` : chosen }] });
@@ -684,12 +701,18 @@ function registerPanelTools(panel: Panel) {
 function registerDesign(panel: Panel, wait: number) {
   const d = T.design;
   const text = (value: string, isError = false): ToolResult => ({ ...(isError ? { isError } : {}), content: [{ type: "text", text: value }] });
+  /** No answer; with a panel of another version (F140-07) the notice says why, every time, as ask_user does. */
+  function noAnswer(): ToolResult {
+    const mismatch = panelMismatch();
+    if (mismatch) otherNoticed = true;
+    return remind(text(d.noAnswer), mismatch ?? undefined);
+  }
   /** The user's choice among `options` (label → value), with the note; undefined without an answer. */
   async function choose<V extends string>(header: string, question: string, options: { label: string; description: string; value: V }[], signal: AbortSignal) {
-    panelShown = true;
-    if (!panel.hasViewers()) openBrowser(panel.url);
+    if (panelMismatch()) return undefined;
+    showPanel();
     try {
-      const answer = await panel.ask({ header, question, options: options.map(({ label, description }) => ({ label, description })), multiple: false }, AbortSignal.any([signal, AbortSignal.timeout(wait)]));
+      const answer = await panel.ask({ header, question, options: options.map(({ label, description }) => ({ label, description })), multiple: false }, AbortSignal.any([signal, AbortSignal.timeout(wait)]), { kind: "design", expiresAt: new Date(Date.now() + wait) });
       const picked = options.find((o) => o.label === answer.choices[0]);
       return picked ? { value: picked.value, note: answer.note } : undefined;
     } catch {
@@ -775,7 +798,7 @@ function registerDesign(panel: Panel, wait: number) {
             { label: n.accept, description: n.acceptDescription, value: "yes" },
             { label: n.decline, description: n.declineDescription, value: "no" },
           ], extra.signal);
-          if (!answer) return text(d.noAnswer);
+          if (!answer) return noAnswer();
           recordNotice(root, project, answer.value === "yes");
           return remind(text(answer.value === "yes" ? d.noticeAccepted : d.noticeDeclined));
         }
@@ -798,7 +821,7 @@ function registerDesign(panel: Panel, wait: number) {
             { label: r.reject, description: r.rejectDescription, value: "rejected" },
           ], extra.signal);
           // Without an answer the revision stays «in_review»: a later review asks again.
-          if (!answer) return text(d.noAnswer);
+          if (!answer) return noAnswer();
           decideReview(root, project, screen, n, answer.value, answer.note);
           return remind(text([d.decided[answer.value], answer.note ? d.note(answer.note) : ""].filter(Boolean).join("\n")));
         }
@@ -819,26 +842,25 @@ function registerDesign(panel: Panel, wait: number) {
           const discarded: string[] = [];
           const pending: string[] = [];
           let stopped = false;
-          // ":" is not in a slug: these values never match a screen's id.
-          const OFF = ":off";
-          const DISCARD = ":discard";
           for (const [k, s] of todo.entries()) {
-            const options = [
-              ...free.filter((p) => !chosen.some((c) => c.screen === p.id)).map((p) => ({ label: p.id, description: `${p.route} · ${p.device}`, value: p.id })),
-              { label: i.offPlan, description: i.offPlanDescription, value: OFF },
-              { label: i.discard, description: i.discardDescription, value: DISCARD },
-            ];
+            const left = free.filter((p) => !chosen.some((c) => c.screen === p.id));
+            const options = importOptions(left, i);
             const header = i.header(k + 1, todo.length);
             const question = i.question(s.title, s.id);
             let answer = await choose(header, question, options, extra.signal);
-            // Off plan without a reason: asked once more, then left pending.
-            if (answer?.value === OFF && !answer.note) answer = await choose(header, `${question}\n\n${i.noteNeeded}`, options, extra.signal);
+            // Off plan without a reason, or «Plan screen» without a free id in the note: asked once more, then left pending.
+            if (answer?.value === IMPORT_OFF && !answer.note) answer = await choose(header, `${question}\n\n${i.noteNeeded}`, options, extra.signal);
+            else if (answer?.value === IMPORT_PLAN && !planScreenFromNote(answer.note, left)) answer = await choose(header, `${question}\n\n${i.planIdNeeded}`, options, extra.signal);
             if (!answer) {
               stopped = true;
               break;
             }
-            if (answer.value === DISCARD) discarded.push(s.id);
-            else if (answer.value !== OFF) chosen.push({ stitch: s.id, screen: answer.value });
+            const planned = answer.value === IMPORT_PLAN ? planScreenFromNote(answer.note, left) : undefined;
+            if (answer.value === IMPORT_DISCARD) discarded.push(s.id);
+            else if (answer.value === IMPORT_PLAN) {
+              if (planned) chosen.push({ stitch: s.id, screen: planned });
+              else pending.push(s.id);
+            } else if (answer.value !== IMPORT_OFF) chosen.push({ stitch: s.id, screen: answer.value });
             else if (!answer.note) pending.push(s.id);
             else {
               const id = offPlanId(s.title, taken);
@@ -862,7 +884,7 @@ function registerDesign(panel: Panel, wait: number) {
           { label: a.yes, description: a.yesDescription, value: "yes" },
           { label: a.no, description: a.noDescription, value: "no" },
         ], extra.signal);
-        if (!answer) return text(d.noAnswer);
+        if (!answer) return noAnswer();
         if (answer.value !== "yes") return remind(text(d.notAuthorised));
         authorise(root, project, revisions);
         return remind(text(d.authorised(list)));

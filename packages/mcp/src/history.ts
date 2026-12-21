@@ -28,6 +28,12 @@ const DAY_MS = 86_400_000;
 
 /** The folder of a project: the first 32 hex digits of the SHA-256 of its real path (PRIV-HIST-02). */
 export const projectKey = (root: string) => createHash("sha256").update(root).digest("hex").slice(0, 32);
+/**
+ * F140-09: the real path a project's id is computed from, the same for the server, the commands and the registry. The
+ * native call gives the case stored on disk (macOS) and the long names in place of 8.3 ones (Windows), so one folder
+ * always has one id.
+ */
+export const realRoot = (path: string): string => realpathSync.native(path);
 export const KEY = /^[0-9a-f]{32}$/;
 /** A session file: start time and a random part, e.g. 20261205T101500Z-1a2b3c4d.jsonl. */
 export const SESSION = /^\d{8}T\d{6}Z-[0-9a-f]{8}$/;
@@ -112,6 +118,9 @@ export interface History {
   /** Resolves when the queued writes are done (tests). */
   flush(): Promise<void>;
 }
+
+/** A session's id (SESSION), also the name of its history file; since F140-04 made by the server, with the history off too. */
+export const newSessionId = (now = new Date()) => `${now.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z-${randomUUID().slice(0, 8)}`;
 
 /** With the Node permission model the history is written only if the folder is readable and writable (PRIV-HIST-08). */
 export const canUseHistory = (home = homedir()) => canUseConfig(join(historyDir(home), "x"));
@@ -235,11 +244,27 @@ export function lastTaskId(root: string, home = homedir()): string | undefined {
   return undefined;
 }
 
+/**
+ * F140-06: every saved session of the project with key `key`, read only, for the single panel: no pruning and no
+ * writing. `key` must be a project key (KEY); a session id is compared with the files, never used as a path.
+ */
+export function projectHistory(key: string, home = homedir()): Pick<History, "sessions" | "session" | "task"> {
+  const dir = KEY.test(key) ? join(historyDir(home), key) : "";
+  const files = () => (dir ? sessionFiles(dir) : []);
+  return {
+    sessions: () => summaries(files()),
+    session(wanted) {
+      const file = files().find((f) => f.id === wanted);
+      return file ? toSession(file.id, readEvents(file.path)) : null;
+    },
+    task: (taskId) => taskCalls(files().map((f) => toSession(f.id, readEvents(f.path))), taskId),
+  };
+}
+
 /** Opens this session's history for the project in `root`: prunes, then writes a new file at the first event. */
-export function openHistory(root: string, home = homedir(), now = new Date()): History {
+export function openHistory(root: string, home = homedir(), now = new Date(), id = newSessionId(now)): History {
   pruneHistory(home, now.getTime());
   const dir = join(historyDir(home), projectKey(root));
-  const id = `${now.toISOString().slice(0, 19).replace(/[-:]/g, "")}Z-${randomUUID().slice(0, 8)}`;
   const path = join(dir, `${id}.jsonl`);
   let queue = Promise.resolve();
   let written = 0;
@@ -281,7 +306,7 @@ export function clearPreview(home: string, key?: string): { sessions: number; by
 }
 
 /** `history [--clear [--all] [--yes]]` (F82-05): the status, or what is deleted, and with --yes the deletion. */
-export function runHistory(args: string[], home = homedir(), cwd = process.cwd()): number {
+export async function runHistory(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
   let values: { clear?: boolean; all?: boolean; yes?: boolean };
   try {
     ({ values } = parseArgs({ args, options: { lang: { type: "string" }, clear: { type: "boolean" }, all: { type: "boolean" }, yes: { type: "boolean" } } }));
@@ -293,7 +318,7 @@ export function runHistory(args: string[], home = homedir(), cwd = process.cwd()
   const h = T.history;
   let key: string;
   try {
-    key = projectKey(realpathSync(cwd));
+    key = projectKey(realRoot(cwd));
   } catch {
     process.stderr.write(`${h.usage}\n`);
     return 2;
@@ -316,6 +341,8 @@ export function runHistory(args: string[], home = homedir(), cwd = process.cwd()
     return 0;
   }
   for (const dir of target.dirs) rmSync(dir, { recursive: true, force: true });
+  // F140-09: also the session and question files of ended sessions. Imported here: questions.ts imports this module.
+  (await import("./questions.ts")).clearEnded(home);
   process.stdout.write(`${h.cleared(target.sessions, size)}\n`);
   return 0;
 }

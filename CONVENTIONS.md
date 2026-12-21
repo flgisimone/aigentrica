@@ -124,7 +124,7 @@ Since F17 the website is in the private repository `flgisimone/aigentrica-site` 
 ## 13. Tests and checks
 
 ### 13.1 What to test
-Test behaviour and risks: the catalogue (counts, unique code names, numbering, malformed files), the MCP server and, in the website repository, that the website shows the catalogue data. A fixed bug gets its regression test.
+Test behaviour and risks: the catalogue (counts, unique code names, numbering, malformed files), the MCP server and, in the website repository, that the website shows the catalogue data. A fixed bug gets its regression test. A phase that reads or writes an external service (GitHub so far) is also tried against the real service before the release, not only against the fakes of the tests: a test repository or account, the user's credentials typed by the user in the local command, never in the chat, and a cleanup at the end (since F141). During such a test `verify` runs only after the credential is removed from the keychain, and no credential function opens the system keychain by default, so a test never reads a real one (since F143).
 
 ### 13.2 Unit tests
 With `node --test` next to the code (`packages/*/src/*.test.ts`, `scripts/*.test.ts`; `npm test`), with no extra dependencies.

@@ -7,6 +7,7 @@ import { Assignees, CopyButton, DeptTag, Failed, Inline, LoadingRows, PriorityBa
 import { MessageList } from "@/components/conversation";
 import { QuestionForm } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
+import { GitHubActions, type WriteOp } from "@/components/writes";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -227,6 +228,7 @@ function phaseView(state: PanelState, id: string, plan: readonly PlanPhase[] | n
           )}
         </dl>
         <PhaseFindings state={state} phase={phase.id} />
+        <GitHubActions ops={["O7", "O8", "O9", "O6"]} args={{ phase: phase.id }} what={phase.id} />
         <div className="flex flex-wrap gap-2">
           <OpenIn to={href("backlog", "", { phase: phase.id })} view={t.views.backlog} />
           <OpenIn to={href("kanban", "", { phase: phase.id })} view={t.views.kanban} />
@@ -416,6 +418,7 @@ function taskView(state: PanelState, id: string, plan: readonly PlanPhase[] | nu
           )}
         </dl>
         <PhaseLink id={task.phase} />
+        <GitHubActions ops={taskOps(state.source?.kind, task.state)} args={{ task: task.id }} what={task.id} />
         {cited.length > 0 && <CitedFindings cited={cited} all={state.project.findings} />}
         <TaskCalls state={state} id={task.id} />
         {phase && phase.criteria.length > 0 && (
@@ -435,6 +438,16 @@ function taskView(state: PanelState, id: string, plan: readonly PlanPhase[] | nu
       </>
     ),
   };
+}
+
+/**
+ * F142-05: the writes a task can ask for. From plan/ it opens its issue; from GitHub it changes the state, closes it or
+ * puts it in the milestone. A task already done or cancelled only gets its milestone; the server checks the rest.
+ */
+function taskOps(source: "plan" | "github" | undefined, state: string): WriteOp[] {
+  const closed = state === "done" || state === "cancelled";
+  if (source === "github") return closed ? ["O5"] : ["O2", "O3", "O4", "O5"];
+  return closed ? [] : ["O1"];
 }
 
 /** Opens the inspector on a phase, keeping the view below (F78, «without losing the starting view»). */
@@ -547,6 +560,7 @@ function findingView(state: PanelState, key: string): Shown | null {
         </dl>
         {phase ? <p className="text-body-sm text-muted-foreground">{t.phaseFindingNote}</p> : f.id && <AuditDetail finding={f} />}
         {phase && <PhaseLink id={f.source} />}
+        {!phase && f.id && <GitHubActions ops={["O10"]} args={{ source: f.source, finding: f.id }} what={f.id} />}
         <OpenIn to={href("findings", "", { source: f.source })} view={t.views.findings} />
       </>
     ),

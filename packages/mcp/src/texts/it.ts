@@ -11,9 +11,13 @@ const AGENT_NOT_FOUND = "Agente non trovato: usa list_agents per vedere gli id."
 const RESUME =
   "Ogni volta che proponi /clear dai anche, in un blocco da copiare, il messaggio da incollare dopo: fase, task_id e stato da cui ripartire (fatto, prossimo passo).";
 
+/** F143-04: il token di GitHub non passa mai dalla chat; nelle istruzioni del server e nel testo dei direttori. */
+export const TOKEN_RULE =
+  "Mai chiedere né accettare un token di GitHub in chat: indica il pannello (Sistema › GitHub › «Salva token») o il comando nel suo terminale, aigentrica-mcp token set github --expires <AAAA-MM-GG>; se ne incolla uno in chat, digli di revocarlo su GitHub.";
+
 /** Il formato di plan/ (F58-06): nel testo dei direttori e nella descrizione di check, non nelle istruzioni del server. */
 const PLAN_FORMAT =
-  "Formato di plan/: README.md con la tabella «## Fasi» (Fase | File | Contenuto | Stato; id F0, F1…; stato da fare, in corso, sospesa o completata; «sospesa» per una fase aperta ma in attesa di qualcun altro; con più fasi in corso il pannello mostra quella del task_id) e un file NN-nome.md per fase con «**Obiettivo**:», «## Backlog» in tabella (# | Attività | Priorità; id FN-NN; facoltative le colonne Stato: da fare, in corso, bloccata, in revisione, fatta, annullata, Reparto: sigle o id di agenti, Dipende da: id di attività di qualsiasi fase) e «## Criteri di accettazione»; «## Fatto» elenca le attività come «- FN-NN:» con l'evidenza (commit, comando con esito, file in audit/<id>/evidenze/).";
+  "Formato di plan/: README.md con la tabella «## Fasi» (Fase | File | Contenuto | Stato; id F0, F1…; stato da fare, in corso, sospesa o completata; «sospesa» per una fase aperta ma in attesa di qualcun altro; con più fasi in corso il pannello mostra quella del task_id) e un file NN-nome.md per fase con «**Obiettivo**:», «## Backlog» in tabella (# | Attività | Priorità; id FN-NN; facoltative le colonne Stato: da fare, in corso, bloccata, in revisione, fatta, annullata, Reparto: sigle o id di agenti, Dipende da: id di attività di qualsiasi fase) e «## Criteri di accettazione»; «## Fatto» elenca le attività come «- FN-NN:» con l'evidenza (commit, comando con esito, file in audit/<id>/evidenze/). Con GitHub configurato (projects github) le attività stanno nel repository privato dello stato: milestone «FN — …» = fase (chiusa = completata); issue «FN-NN — …» con quella milestone = attività; etichette prio: una sola fra P0–P3, rep: sigle o id di agenti, stato: solo sulle issue aperte (chiusa = fatta, chiusa come non pianificata = annullata); dipendenze dalla relazione «blocked by»; un'attività fatta chiude la descrizione con il link all'evidenza (commit o file in audit/<id>/evidenze/). plan/ tiene README.md (la fase «sospesa») e i file di fase con obiettivo e criteri, senza backlog.";
 
 export const it = {
   /** Locale per numeri e ore. */
@@ -29,8 +33,10 @@ export const it = {
     updateNote: (message: string) => `Avviso per l'utente, da riferire una volta: ${message}`,
     panelFailed: (reason: string) => `pannello non avviato: ${reason}`,
     panelSkipped: (reason: string) => `pannello non avviato (${reason}), il server continua senza`,
+    otherPanel: (panel: string, session: string) =>
+      `Avviso per l'utente: il pannello acceso su questo computer è AIgentrica ${panel} e non funziona con questa sessione (${session}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione. Fino ad allora le scelte si chiedono nel terminale.`,
     panelClosed:
-      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso con questa sessione). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
+      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
     configInvalid: "Configurazione non salvata: il modulo aveva dati non validi.",
     configBadSquad: (reason: string) => `Configurazione non salvata: ${reason}. Dillo all'utente: può riprovare con il comando configure di AIgentrica.`,
@@ -56,7 +62,7 @@ export const it = {
       "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
-      " I dati restano sul computer: ad AIgentrica non parte niente; fuori va solo, se attivo, il controllo delle versioni nuove sul registro npm." +
+      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello. " + TOKEN_RULE +
       (o.panel
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte. Quando un agente finisce il suo compito, manda il suo resoconto con report."
         : "") +
@@ -134,7 +140,8 @@ export const it = {
 
     openPanel: {
       title: "Apri il pannello di AIgentrica",
-      description: "Apre nel browser il pannello locale del progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
+      description: "Apre nel browser il pannello locale su questo progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
+      failed: "Il pannello non si è avviato. `npx @aigentrica/mcp doctor`, dal terminale del progetto, controlla l'installazione.",
       opened: (url: string) => `Pannello aperto nel browser. Se non si è aperto, l'utente può aprire questo URL, valido solo su questo computer: ${url}`,
     },
 
@@ -193,7 +200,7 @@ export const it = {
     lead: (code: string) =>
       `Sei il direttore del reparto: per il compito scegli gli specialisti che servono e l'ordine (list_agents con department ${code} li elenca). ` +
       "La sessione li carica con agent uno alla volta, ognuno dal passaggio di consegne del precedente, non dalla sua risposta intera; alla fine consolidi i risultati e li presenti all'utente, che li conferma. " +
-      `${RESUME} ` +
+      `${RESUME} ${TOKEN_RULE} ` +
       PLAN_FORMAT,
     reportsTo: (director: string, id: string) =>
       `Riporti a ${director}, il direttore del reparto: se in questa sessione non è ancora stato caricato, caricalo prima con agent (id ${id}). ` +
@@ -316,7 +323,7 @@ export const it = {
     reminderAdded: (file: string) => `Promemoria aggiunto in ${file}: Claude Code lo legge dalla prossima sessione.`,
     reminderPresent: "Il promemoria c'è già in .claude/settings.json: nessuna modifica.",
     reminderBadSettings: ".claude/settings.json non è un oggetto JSON con hooks e UserPromptSubmit nella forma di Claude Code: non l'ho toccato. Correggilo o aggiungi l'hook a mano (vedi «Promemoria» nel README di @aigentrica/mcp).",
-    confirmAdded: (count: number) => `.claude/settings.json: aggiunte ${count} regole di conferma in permissions.ask (push, merge, pubblicazione, deploy); il resto è invariato.`,
+    confirmAdded: (count: number) => `.claude/settings.json: aggiunte ${count} regole in permissions.ask (push, merge, pubblicazione, deploy) e permissions.deny (file di ~/.aigentrica e portachiavi); il resto è invariato.`,
     confirmPresent: "Le regole di conferma sono già in .claude/settings.json: nulla di cambiato.",
     confirmBadSettings: ".claude/settings.json non è un oggetto JSON con permissions.ask nella forma di Claude Code: non l'ho toccato e le regole di conferma non sono state aggiunte (vedi «Conferme» nel README di @aigentrica/mcp).",
     stopCheckAdded: ".claude/settings.json: aggiunto l'hook Stop che fa girare check alla fine di ogni risposta; il resto è invariato.",
@@ -344,6 +351,10 @@ export const it = {
     badAnswer: "Risposta non valida.",
     notFound: "Non trovato.",
     notBuilt: "La pagina del pannello non è costruita: esegui npm run build -w @aigentrica/panel dalla radice del repository.",
+    unknownProject: "Questo progetto non è nel registro.",
+    folderMissing: "La cartella del progetto non c'è più.",
+    notLive: "La sessione non è più accesa, o la sua cartella non è quella che dice.",
+    registryFailed: "Non è stato possibile scrivere il registro: prova aigentrica-mcp projects add dalla cartella del progetto.",
   },
 
   project: {
@@ -394,6 +405,7 @@ export const it = {
     stateDone: (id: string, state: string, inDone: boolean) =>
       inDone ? `l'attività ${id} è in «Fatto», ma il suo stato è «${state}».` : `l'attività ${id} ha lo stato «${state}», ma non è in «Fatto».`,
     duplicate: (id: string, first: number) => `l'id ${id} compare già alla riga ${first}.`,
+    duplicateIn: (id: string, first: string) => `l'id ${id} è già usato in ${first}.`,
     noChecks: (phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma non ha la sezione «Verifiche» con i comandi eseguiti e il loro esito.`,
     checksNoOutcome: (phase: string, line: number) => `la fase ${phase} è completata (plan/README.md:${line}), ma «Verifiche» non riporta un comando fra backtick con il suo esito (es. \`npm run verify\`: 120/120).`,
     emptyRetrospective: (phase: string, line: number) =>
@@ -582,6 +594,9 @@ export const it = {
     import: {
       header: (k: number, n: number) => `Importa da Stitch (${k} di ${n})`,
       question: (title: string, id: string) => `La schermata di Stitch «${title}» (${id}) non è ancora nello Studio Design. A quale schermata del piano corrisponde? Puoi vederla in Stitch.`,
+      plan: "Schermata del piano",
+      planDescription: (ids: string) => `Scrivi il suo id nella nota. Libere: ${ids}.`,
+      planIdNeeded: "Scrivi nella nota l'id di una delle schermate libere del piano.",
       offPlan: "Fuori piano",
       offPlanDescription: "Archiviata con il motivo che scrivi nella nota.",
       discard: "Scarta",
@@ -590,7 +605,7 @@ export const it = {
       steps: (lines: string) => `Da importare: scarica l'HTML di ogni schermata in un file, senza leggerlo, poi store con path e stitch_screen:\n${lines}`,
       line: (stitch: string, screen: string, reason?: string) => `- ${stitch} → ${screen}${reason ? `, extra «${reason}»` : ""}`,
       discarded: (n: number) => `Scartate: ${n}.`,
-      pending: (list: string) => `Fuori piano senza motivo, rimaste in sospeso: ${list}. Rilancia import per decidere.`,
+      pending: (list: string) => `Rimaste in sospeso (fuori piano senza motivo, o schermata del piano senza id): ${list}. Rilancia import per decidere.`,
       stopped: "L'utente non ha risposto: le altre schermate non sono state registrate. Rilancia import.",
       nothing: "Niente di nuovo da importare: ogni schermata di Stitch è già archiviata o scartata.",
     },
@@ -635,10 +650,157 @@ export const it = {
     cleared: (sessions: number, size: string) => `Cancellate ${sessions} sessioni (${size}).`,
   },
 
+  projects: {
+    usage: "Uso: aigentrica-mcp projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history] | github <nome o id> --state <owner/repo> --code <owner/repo> | github <nome o id> --remove",
+    empty: "Nessun progetto registrato. Per aggiungere la cartella in cui sei: aigentrica-mcp projects add",
+    row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (cartella non trovata)"}`,
+    added: (name: string, id: string, path: string) => `Registrato ${name} (${id}) in ${path}.`,
+    exists: (name: string, id: string) => `${name} (${id}) è già registrato.`,
+    removed: (name: string) => `Tolto ${name} dal registro.`,
+    historyLeft: (sessions: number, id: string) =>
+      `La cronologia del progetto resta (${sessions} sessioni). Per cancellarla: aigentrica-mcp projects remove ${id} --history`,
+    historyCleared: (sessions: number) => `Cancellate la cronologia (${sessions} sessioni) e le domande del progetto.`,
+    notFound: (target: string) => `Nessun progetto registrato con nome o id «${target}». Per vederli: aigentrica-mcp projects list`,
+    badRepo: "--state e --code vogliono un repository GitHub come owner/repo. Non è stato cambiato nulla.",
+    githubSet: (name: string, state: string, code: string, link: string, expires: string, folder: string) =>
+      `${name}: stato letto da ${state}, controlli da ${code}.\nIl repository dello stato deve essere privato: lo verifica aigentrica-mcp doctor.\n\n` +
+      `Passi successivi:\n` +
+      `3. Crea il token a grana fine da questo link: nome, proprietario, scadenza a 90 giorni e permessi di sola lettura sono già scelti.\n   ${link}\n` +
+      `   In «Repository access» scegli «Only select repositories», seleziona ${state} e ${code}, poi «Generate token».\n` +
+      `4. Salva il token da questo terminale, non nella chat di Claude: mentre lo incolli non si vede.\n   aigentrica-mcp token set github --expires ${expires}\n` +
+      `   Se su GitHub hai cambiato la scadenza, scrivi quella data.\n` +
+      `5. Controlla la configurazione di questo progetto (doctor legge il progetto della cartella che gli dai, o di quella in cui sei):\n   aigentrica-mcp doctor ${folder}`,
+    otherOwner: (state: string, code: string) =>
+      `--state e --code devono avere lo stesso proprietario su GitHub (${state.split("/")[0]} e ${code.split("/")[0]}): un token a grana fine legge i repository di un solo proprietario. Non è stato cambiato nulla.`,
+    githubRemoved: (name: string) => `${name}: repository GitHub tolti, lo stato si legge da plan/.`,
+    ambiguous: (target: string) => `Più progetti si chiamano «${target}»: usa l'id che mostra aigentrica-mcp projects list.`,
+    badName: (max: number) => `Il nome deve avere da 1 a ${max} caratteri, senza caratteri di controllo.`,
+    refused: {
+      notDir: "Non è una cartella che esiste.",
+      system: "Non si registra la radice del disco.",
+      home: "Non si registra la cartella home né una cartella che la contiene: scegli la cartella del progetto.",
+      data: "Non si registra ~/.aigentrica né una cartella al suo interno.",
+    },
+    unknownVersion: (path: string, version: string, mine: string) =>
+      `${path} ha il formato ${version}, che questa versione (${mine}) non legge: aggiorna aigentrica-mcp. Il file non è stato cambiato.`,
+    registryError: {
+      invalid: (path: string) => `${path} non è valido: correggilo o cancellalo. Il file non è stato cambiato.`,
+      unsafe: (_path: string) => "La cartella ~/.aigentrica deve essere tua e chiusa agli altri utenti (permessi 0700): niente è stato scritto.",
+      busy: (path: string) => `${path} è in uso da un altro processo: riprova fra poco.`,
+      full: (_path: string) => "Il registro ha già 100 progetti: togline uno prima di aggiungerne altri.",
+    },
+  },
+
+  token: {
+    usage:
+      "Uso: aigentrica-mcp token status | token set github|github.write --expires <AAAA-MM-GG> | token remove github|github.write\ngithub è un token GitHub a grana fine (github_pat_…), in sola lettura: Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice.\ngithub.write è un secondo token a grana fine, solo per le scritture che approvi nel pannello: solo il repository dello stato, Issues in lettura e scrittura (Metadata in lettura viene con esso), nient'altro. --expires è la scadenza scelta su GitHub.",
+    badExpiry: (days: number) => `--expires vuole la scadenza del token come AAAA-MM-GG, da domani a ${days} giorni (i token di GitHub durano al massimo un anno). Non è stato salvato nulla.`,
+    expires: (date: string, days: number) => (days < 0 ? `, scaduto il ${date}` : days === 0 ? `, scade oggi (${date})` : `, scade il ${date} (fra ${days} ${days === 1 ? "giorno" : "giorni"})`),
+    renew: (tool: string) => `  Crea un nuovo token a grana fine con gli stessi permessi e salvalo di nuovo con: aigentrica-mcp token set ${tool} --expires <AAAA-MM-GG>`,
+    prompt: "Token di GitHub (non si vede mentre scrivi): ",
+    promptWrite: "Token di scrittura di GitHub (non si vede mentre scrivi): ",
+    invalid: "Non è un token GitHub a grana fine (comincia con github_pat_; i token classici e quello di gh sono rifiutati perché aprono tutti i repository). Non è stato salvato nulla.",
+    saved: "Token di GitHub salvato nel portachiavi del sistema. Lo legge solo il lettore GitHub di AIgentrica, al momento della chiamata: il modello, la cronologia e il pannello non lo vedono mai.",
+    savedWrite:
+      "Token di scrittura di GitHub salvato nel portachiavi del sistema, senza app autorizzate a leggerlo. Lo legge solo il pannello, dopo che approvi una scrittura nella sua pagina: allora macOS ti chiede la password del portachiavi. Inseriscila e scegli Consenti, mai Sempre (permetterebbe a qualunque programma di leggerlo senza chiedere). Una richiesta del portachiavi che non segue un tuo clic nel pannello: Rifiuta.",
+    noSecondGesture: "Su questo sistema il portachiavi non chiede nulla prima di ogni lettura: qualunque programma che avvii può leggere il token di scrittura. Tieni breve la sua scadenza e toglilo quando non serve (token remove github.write).",
+    failed: "Il salvataggio nel portachiavi del sistema non è riuscito. Non è stato salvato nulla.",
+    noKeychain: "Qui non c'è un portachiavi del sistema utilizzabile (Windows, o Linux senza secret-tool): AIgentrica legge lo stato del progetto da plan/.",
+    notStored: "Nessun token di GitHub nel portachiavi del sistema.",
+    removeFailed: "Il portachiavi del sistema non ha tolto il token: è ancora lì. Riprova, o toglilo dall'app del portachiavi.",
+    removed:
+      "Token di GitHub tolto dal portachiavi del sistema.\nSe può essere trapelato, revocalo anche su GitHub (https://github.com/settings/personal-access-tokens), creane uno nuovo e controlla il registro di sicurezza.",
+    present: "presente (portachiavi del sistema)",
+    absent: "assente",
+    verifying: (state: string, code: string) => `Permessi su ${state} (stato) e ${code} (codice):`,
+    verifyingWrite: (state: string) => `Permessi su ${state} (stato; la scrittura la verifica la prima scrittura che approvi):`,
+    permission: (name: string, ok: boolean) => `  ${name}: ${ok ? "sì" : "NO"}`,
+    missing: "Al token manca un permesso: resta salvato, e finché non lo ha lo stato si legge da plan/. Modifica il token su GitHub (https://github.com/settings/personal-access-tokens) e ripeti token set.",
+    missingWrite: "Al token di scrittura manca un permesso sul repository dello stato: il pannello non può scrivere con esso. Modifica il token su GitHub (https://github.com/settings/personal-access-tokens): Issues in lettura e scrittura, poi ripeti token set github.write.",
+    noRepos: "Nessun progetto ha ancora repository GitHub, quindi i permessi non sono stati verificati: aigentrica-mcp projects github <nome o id> --state <owner/repo> --code <owner/repo>",
+  },
+
+  github: {
+    /** F141-06: the status of a phase computed from its milestone, in the words of plan/. */
+    phaseStatus: { completed: "completata", inProgress: "in corso", todo: "da fare" },
+    noToken: "Il progetto legge lo stato da GitHub, ma non c'è un token GitHub: stato letto da plan/. Salvalo nel pannello, Sistema › GitHub › «Salva token», che controlla anche la configurazione, o nel tuo terminale, non nella chat: aigentrica-mcp token set github --expires <AAAA-MM-GG>, poi aigentrica-mcp doctor.",
+    problems: {
+      milestoneNoId: (title: string) => `la milestone «${title}» non ha l'id della fase all'inizio del titolo (F1 — …): lasciata fuori dallo stato.`,
+      duplicatePhase: (id: string) => `la fase ${id} ha già un'altra milestone: questa è lasciata fuori dallo stato.`,
+      taskNoId: (title: string) => `la issue «${title}» non ha l'id dell'attività all'inizio del titolo (F1-01 — …): lasciata fuori dallo stato.`,
+      otherPhase: (id: string, phase: string) => `l'attività ${id} è nella milestone della fase ${phase}, ma il suo id è di un'altra fase.`,
+      priority: (id: string, values: string) => `l'attività ${id} deve avere una sola etichetta prio: da P0 a P3${values ? ` (ha: ${values})` : ""}.`,
+      stateOnClosed: (id: string, values: string) => `l'attività ${id} è chiusa, ma ha ancora l'etichetta stato:${values}: toglila, lo stato lo dà la issue chiusa.`,
+      manyStates: (id: string, values: string) => `l'attività ${id} ha più di un'etichetta stato: (${values}).`,
+      noEvidence: (id: string) => `l'attività ${id} è chiusa come fatta, ma la descrizione della issue non finisce con il link all'evidenza (un commit o un file di audit/<id>/evidenze/).`,
+    },
+    unavailable: {
+      public: (repo: string) => `${repo} è pubblico: lo stato si legge solo da un repository privato. Stato letto da plan/.`,
+      budget: (max: number) => `Leggere lo stato da GitHub richiede più di ${max} chiamate: stato letto da plan/.`,
+      rate: "Raggiunto il limite di chiamate di GitHub: stato letto da plan/ finché non si azzera.",
+      denied: "GitHub ha rifiutato la lettura (token scaduto o senza un permesso: aigentrica-mcp token status): stato letto da plan/.",
+      network: "GitHub non è raggiungibile: stato letto da plan/.",
+    },
+  },
+
+  /** F142-04: the approved writes on GitHub (writes.ts); the page shows `line` and `notice` before the approval. */
+  writes: {
+    badOperation: "Operazione non riconosciuta: il pannello scrive solo le operazioni dell'elenco chiuso, con i loro soli argomenti. Non è stato scritto nulla.",
+    notConfigured: "Il progetto non ha repository GitHub nel registro: collegali nel pannello, Sistema › GitHub › «Collega i repository», o con aigentrica-mcp projects github. Non è stato scritto nulla.",
+    noWriteToken: "Manca il token di scrittura di GitHub: salvalo nel pannello, Sistema › GitHub › «Salva token», o nel tuo terminale, non nella chat, con aigentrica-mcp token set github.write --expires <AAAA-MM-GG>. Non è stato scritto nulla.",
+    writeExpired: (date: string) => `Il token di scrittura di GitHub è scaduto (${date}): creane uno nuovo e salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github.write --expires <AAAA-MM-GG>. Non è stato scritto nulla.`,
+    badApproval: "Questa approvazione non vale più (già usata, scaduta dopo 10 minuti o diversa da quella mostrata): prepara di nuovo l'operazione. Non è stato scritto nulla.",
+    registryChanged: "Il repository dello stato nel registro è cambiato dopo l'approvazione: prepara di nuovo l'operazione e controlla owner e repository. Non è stato scritto nulla.",
+    keychainRefused: "Il portachiavi non ha dato il token di scrittura (richiesta rifiutata, o nessuna risposta entro 2 minuti). Non è stato scritto nulla; l'approvazione è consumata.",
+    keychainAsks: "Dopo l'approvazione macOS ti chiederà la password del portachiavi per il token di scrittura: inseriscila e scegli Consenti, mai Sempre. Una richiesta del portachiavi che non segue un tuo clic nel pannello: Rifiuta.",
+    keychainSilent: "Su questo sistema il portachiavi non chiede conferma prima di leggere il token di scrittura: l'approvazione in questa pagina è l'unico controllo.",
+    refused: {
+      notInPlan: (id: string) => `${id} non è nel backlog di plan/.`,
+      onGitHub: (id: string) => `${id} ha già una issue su GitHub.`,
+      notOnGitHub: (id: string) => `${id} non ha una issue su GitHub.`,
+      closed: (id: string) => `La issue di ${id} è già chiusa.`,
+      noMilestone: (phase: string) => `Manca la milestone della fase ${phase}: creala prima (operazione «Crea la milestone»).`,
+      priority: (id: string, value: string) => `${id} deve avere una priorità da P0 a P3${value ? ` (ha: ${value})` : ""}.`,
+      department: (id: string, value: string) => `${id}: ${value} non è un agente del catalogo.`,
+      closedRow: (id: string) => `${id} è già fatta o annullata in plan/: aprila e chiudila con le operazioni di chiusura.`,
+      title: (id: string) => `Il titolo di ${id} ha caratteri di controllo o supera 256 caratteri.`,
+      sameState: (id: string, label: string) => `${id} è già in ${label}.`,
+      evidence: "L'evidenza deve essere il link a un commit o a un file di audit/<id>/evidenze/ su github.com.",
+      hasMilestone: (id: string) => `La issue di ${id} ha già una milestone: le attività non si spostano fra fasi.`,
+      noLabels: "Le etichette prio:, rep: e stato: ci sono già.",
+      phaseNotInPlan: (phase: string) => `La fase ${phase} non è in plan/README.md.`,
+      milestoneExists: (phase: string) => `La fase ${phase} ha già una milestone.`,
+      noBacklog: (phase: string) => `La fase ${phase} non ha righe di backlog in plan/.`,
+      tooMany: (phase: string, max: number) => `Il backlog di ${phase} ha più di ${max} righe: portale in più volte.`,
+      otherPhase: (id: string, phase: string) => `${id} è nel backlog di ${phase}, ma il suo id è di un'altra fase.`,
+      allPresent: (phase: string) => `Tutte le attività di ${phase} sono già su GitHub.`,
+      milestoneClosed: (phase: string) => `La milestone di ${phase} è già chiusa.`,
+      openIssues: (phase: string, ids: string) => `La fase ${phase} ha ancora issue aperte: ${ids}.`,
+      noFinding: (id: string) => `Il rilievo ${id} non è in audit/.`,
+      noOrigin: "La cartella del progetto non ha un remote origin su GitHub: il link al rilievo non si può scrivere.",
+    },
+    line: {
+      open: (title: string, phase: string, labels: string) => `Apre la issue «${title}» nella milestone ${phase}, etichette ${labels}`,
+      state: (title: string, from: string, to: string) => `«${title}»: ${from ? `toglie ${from}, ` : ""}mette ${to}`,
+      done: (title: string, link: string, labels: string) => `Chiude «${title}» come completata, aggiunge in fondo alla descrizione ${link}${labels ? `, toglie ${labels}` : ""}`,
+      cancelled: (title: string, labels: string) => `Chiude «${title}» come annullata${labels ? `, toglie ${labels}` : ""}`,
+      milestone: (title: string, phase: string) => `Mette «${title}» nella milestone ${phase}`,
+      labels: (names: string) => `Crea le etichette ${names}`,
+      newMilestone: (title: string) => `Crea la milestone «${title}»`,
+      closeMilestone: (phase: string) => `Chiude la milestone ${phase}`,
+      dependency: (id: string, dep: string) => `${id} bloccata da ${dep}`,
+      present: (id: string) => `${id}: già su GitHub, saltata`,
+      depMissing: (id: string, dep: string) => `${id} bloccata da ${dep}: ${dep} non è su GitHub, dipendenza saltata`,
+      closed: (id: string) => `${id}: già fatta o annullata in plan/, non portata`,
+      depClosed: (id: string, dep: string) => `${id} bloccata da ${dep}: ${dep} è già fatta o annullata, dipendenza tolta`,
+      finding: (title: string, labels: string, link: string) => `Apre la issue «${title}», etichette ${labels}, descrizione ${link}`,
+    },
+  },
+
   doctor: {
     usage: "Uso: aigentrica-mcp doctor [cartella del progetto] [--no-update-check]",
-    panelOn: (port: number) => `Pannello di questo progetto: acceso sulla porta ${port}`,
-    panelOff: "Pannello di questo progetto: spento",
+    panelOn: (port: number) => `Pannello: acceso sulla porta ${port}`,
+    panelOff: "Pannello: spento. Si avvia con la prima sessione di Claude Code che usa AIgentrica.",
     title: (version: string) => `AIgentrica ${version}: controllo dell'installazione (non cambia nulla)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: serve la versione 22 o successiva.`,
@@ -677,6 +839,33 @@ export const it = {
     checkIssues: (errors: number, contradictions: number) => `check di plan/ e audit/: ${errors} ${errors === 1 ? "errore" : "errori"}, ${contradictions} ${contradictions === 1 ? "contraddizione" : "contraddizioni"}.`,
     summary: (fails: number, warns: number) =>
       fails + warns === 0 ? "Tutto a posto." : `${fails} ${fails === 1 ? "problema" : "problemi"}, ${warns} ${warns === 1 ? "avviso" : "avvisi"}.`,
+    /** F143-03: GitHub setup of a project registered with projects github. */
+    github: {
+      noToken: (state: string) => `GitHub: lo stato è su ${state}, ma non c'è il token: lo stato si legge da plan/.`,
+      expired: (date: string) => `GitHub: il token è scaduto il ${date}: lo stato si legge da plan/.`,
+      expiring: (date: string, days: number) => `GitHub: il token scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
+      fixToken: (command: string) => `${command} stampa i passi con il link per creare il token; poi salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github --expires <AAAA-MM-GG> nel terminale, non nella chat`,
+      tokenOk: (date: string | undefined) => `GitHub: token presente${date ? `, scade il ${date}` : ""}.`,
+      writeOk: (date: string | undefined) => `GitHub: token di scrittura presente${date ? `, scade il ${date}` : ""}.`,
+      writeExpired: (date: string) => `GitHub: il token di scrittura è scaduto il ${date}: il pannello non può scrivere.`,
+      writeExpiring: (date: string, days: number) => `GitHub: il token di scrittura scade il ${date} (${days === 0 ? "oggi" : days === 1 ? "domani" : `fra ${days} giorni`}).`,
+      fixWrite: "crea un nuovo token a grana fine (solo il repository dello stato, Issues in lettura e scrittura), poi salvalo nel pannello, Sistema › GitHub › «Salva token», o con aigentrica-mcp token set github.write --expires <AAAA-MM-GG> nel terminale, non nella chat",
+      unreachable: "GitHub non è raggiungibile o ha raggiunto il limite di chiamate: controlli di GitHub saltati.",
+      permission: { metadata: "Metadata", issues: "Issues", pulls: "Pull requests", actions: "Actions" },
+      permissionsMissing: (names: string) => `GitHub: al token mancano permessi di lettura: ${names}.`,
+      fixPermissions: (state: string, code: string) =>
+        `modifica il token su https://github.com/settings/personal-access-tokens: repository ${state} e ${code}, lettura di Metadata, Issues, Pull requests e Actions`,
+      permissionsOk: "GitHub: il token legge i due repository con i permessi che servono.",
+      public: (state: string) => `GitHub: il repository dello stato ${state} è pubblico, e AIgentrica non lo legge.`,
+      fixPublic: (state: string) => `rendilo privato su https://github.com/${state}/settings (Danger Zone › Change visibility)`,
+      private: (state: string) => `GitHub: il repository dello stato ${state} è privato.`,
+      labelsMissing: (labels: string) => `GitHub: mancano le etichette ${labels}.`,
+      fixLabels: (state: string) => `creale su https://github.com/${state}/labels (prio:P0–P3, rep: con le sigle dei reparti, stato: come in plan/)`,
+      labelsOk: "GitHub: etichette prio:, rep: e stato: presenti.",
+      milestoneMissing: (id: string) => `GitHub: la fase aperta ${id} non ha una milestone aperta «${id} — …».`,
+      fixMilestone: (state: string, id: string) => `creala su https://github.com/${state}/milestones/new con il titolo «${id} — <nome della fase>»`,
+      milestoneOk: (id: string) => `GitHub: la fase aperta ${id} ha la sua milestone.`,
+    },
   },
   status: {
     usage: "Uso: aigentrica-mcp status [cartella del progetto]",
@@ -700,20 +889,22 @@ export const it = {
     nothing: "Nessun dato di AIgentrica da copiare in ~/.aigentrica/.",
     insideData: "La destinazione è dentro ~/.aigentrica/: scegli un'altra cartella.",
     failed: (reason: string) => `Copia non riuscita (${reason}).`,
-    done: (dest: string, config: boolean, evals: number, sessions: number, projects: number, size: string) =>
+    done: (dest: string, config: boolean, registry: boolean, evals: number, sessions: number, projects: number, size: string) =>
       [
         `Copia fatta in ${dest} (${size}, leggibile solo dal tuo utente):`,
         `- configurazione: ${config ? "sì" : "no"}`,
+        `- registro dei progetti: ${registry ? "sì" : "no"}`,
         `- risultati di eval: ${evals}`,
         `- storico: ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}`,
         `Per ripristinarla: aigentrica-mcp backup --restore "${dest}"`,
       ].join("\n"),
     notBackup: (folder: string, marker: string) => `${folder} non è una copia di AIgentrica (manca ${marker}).`,
-    dataPresent: (config: boolean, evals: number, sessions: number) =>
-      `~/.aigentrica/ ha già dati (configurazione: ${config ? "sì" : "no"}, eval: ${evals}, sessioni: ${sessions}). Con --force i file con lo stesso nome vengono sovrascritti, gli altri restano.`,
-    restored: (config: boolean, evals: number, sessions: number, projects: number) =>
-      `Ripristinati in ~/.aigentrica/: configurazione ${config ? "sì" : "no"}, ${evals} ${evals === 1 ? "risultato" : "risultati"} di eval, ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}. Valgono dalla prossima sessione.`,
+    dataPresent: (config: boolean, registry: boolean, evals: number, sessions: number) =>
+      `~/.aigentrica/ ha già dati (configurazione: ${config ? "sì" : "no"}, registro: ${registry ? "sì" : "no"}, eval: ${evals}, sessioni: ${sessions}). Con --force i file con lo stesso nome vengono sovrascritti, gli altri restano.`,
+    restored: (config: boolean, registry: boolean, evals: number, sessions: number, projects: number) =>
+      `Ripristinati in ~/.aigentrica/: configurazione ${config ? "sì" : "no"}, registro dei progetti ${registry ? "sì" : "no"}, ${evals} ${evals === 1 ? "risultato" : "risultati"} di eval, ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}. Valgono dalla prossima sessione.`,
     badConfig: "La configurazione della copia non è valida e non è stata ripristinata.",
+    badRegistry: "Il registro dei progetti della copia non è valido e non è stato ripristinato: aggiungi di nuovo i progetti con aigentrica-mcp projects add.",
   },
 
   cli: {
@@ -724,8 +915,9 @@ export const it = {
     panelUsage: "Uso: aigentrica-mcp panel, dalla cartella del progetto (o da una sua sottocartella).",
     panelOpened: "Pannello aperto nel browser.",
     panelUrl: (url: string) => `Il browser non si è aperto: apri questo indirizzo (valido solo su questo computer): ${url}`,
-    panelOff: (folder: string) =>
-      `Nessun pannello acceso per ${folder}. Il pannello vive con la sessione di Claude Code: apri Claude Code in questa cartella, poi riprova.`,
+    panelOther: (panel: string, ours: string) =>
+      `Pannello: è acceso AIgentrica ${panel}, che non funziona con questa versione (${ours}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione.`,
+    panelNotStarted: "Il pannello non si è avviato. `aigentrica-mcp doctor` controlla l'installazione.",
   },
 };
 

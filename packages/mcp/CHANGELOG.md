@@ -2,6 +2,65 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.11.0 — 2026-12-20
+
+### Added
+- Approved writes on GitHub from the panel: a closed list of operations on the state repository (open the issue of a task or a finding, change the state, close as done with the evidence link or as cancelled, put in the phase's milestone, create the missing labels, create or close a phase's milestone, bring a phase's backlog with its «blocked by» dependencies). Each one validated first, shown word for word with the state repository of the registry, approved once in the panel's page, which writes it. Nothing else is written: no comments, free text, assignees, deletions or renamed titles. F142.
+- `token set github.write --expires <YYYY-MM-DD>`: a second fine-grained token, Issues on the state repository only, saved in the keychain with no application allowed to read it, so on macOS every read asks your password; no command reads it back. `token status` shows both tokens, `token remove github.write` deletes it. F142.
+- `init` writes `permissions.deny` rules: Claude Code does not read or change `~/.aigentrica/` and does not run the keychain tools (`security`, `secret-tool`). F142.
+
+### Changed
+- The server instructions and the README name the approved writes among the outbound requests. README «Approved writes on GitHub», with the rule: titles go to GitHub, no people's names and no @mentions. F142.
+- `learn/phases.md` lists phase F142. F142.
+
+## 2.10.0 — 2026-12-20
+
+### Added
+- `doctor` checks the GitHub setup of the project of its folder, if registered with `projects github` and with the token saved: token and expiry, the permissions on the two repositories, a private state repository, the labels `prio:P0`–`P3`, `rep:` and `stato:`, the milestone of the phase open in `plan/`. Each missing item comes with the link where to fix it; read only, without the network a single warning, without GitHub no request. F143.
+- README «Setting up the state on GitHub»: five steps, always in this order (private state repository, `projects github`, token, `token set`, `doctor`). F143.
+
+### Changed
+- `projects github` prints steps 3–5: the fine-grained token link with name, owner, a 90-day expiry and read-only permissions already chosen, the `token set` command with the expiry date, and `doctor` with the project folder. It refuses `--state` and `--code` of two owners: a fine-grained token reads the repositories of one owner only. F143.
+- The server instructions and the directors' text: the token is never asked for or accepted in the chat; the command to run in the user's terminal is given instead. Without a token, the panel's source notice points to `token set` and `doctor`. F143.
+- The promise texts (server instructions, README, the `doctor` line) name the read-only GitHub requests of `doctor`. F143.
+- `learn/phases.md` lists phase F143. F143.
+
+## 2.9.0 — 2026-12-20
+
+### Added
+- The state of a project can be read from GitHub: milestones `FN — …` are the phases, issues `FN-NN — …` with a milestone are the tasks, the labels `prio:`, `rep:` and `stato:` give priority, departments and state, the «blocked by» relations the dependencies, a link at the end of the description the evidence. `plan/` keeps `README.md` and the phase files with goal and criteria. Only a private state repository, only issues of owners, members and collaborators; authors, assignees and comments are never read. F141.
+- `projects github <name or id> --state <owner/repo> --code <owner/repo>` (and `--remove`) fixes in the registry the state repository and the code one, whose latest Actions run the panel shows. The registry becomes version 2 only while a project has GitHub repositories. F141.
+- `token set github --expires <YYYY-MM-DD>`, `token status` and `token remove github` keep a fine-grained read-only token (`github_pat_…`) in the system keychain (macOS, Linux), never in a file or an environment variable; `token set` checks Metadata, Issues, Pull requests and Actions on the repositories in the registry. F141.
+- `check` reports what GitHub does not enforce: a milestone or an issue without its id or in another phase, a missing or repeated `prio:`, an unknown `rep:` or `stato:`, a `stato:` on a closed issue, a task done without evidence while its milestone is open. F141.
+- In the panel, Plan, Roadmap, Backlog and Kanban show where the state comes from («Source: plan/ files» or «Source: GitHub · repository» with the time of the read), the latest Actions run as a link, and «Refresh from GitHub»; the state is read again every 5 minutes. F141.
+
+### Changed
+- Without a token or without the network, the state of a project registered with GitHub is read from `plan/` with a notice that says why, without errors. The Stop hook never calls GitHub. F141.
+- The server connects to the internet in two cases: the npm registry and, only for a project registered with `projects github` and a saved token, read-only requests to `api.github.com`. F141.
+- `learn/phases.md` lists phase F141. F141.
+
+## 2.8.0 — 2026-12-19
+
+### Added
+- One panel for every project and every Claude Code session, instead of one per session: a process of its own on `127.0.0.1` (port 29990, or one of the next nine), started by the first session that needs it and closed 15 minutes after the last session ends and the last question is answered. F140.
+- The registry of projects in `~/.aigentrica/projects.json` and the `projects` command: `projects list`, `projects add [folder] [--name <name>]`, `projects remove <name or id> [--history]`. It is the only file with the paths of your folders; everywhere else a project is a hash of its path. F140.
+- In the panel: the project selector at the top of the sidebar, with the questions and open sessions of each project and a dot for the questions of the other projects; the project in the address (`?project=<id>`); the Workspace (`#/workspace`) with a card per project, the activity and usage of all projects and «Add to the registry» for a folder with an open session that is not registered; one card per open session in Operations; the questions of every project in «Needs you», grouped by project. F140.
+- Each open session writes a small file in `~/.aigentrica/sessions/`, and the questions of `ask_user` and `design` wait in `~/.aigentrica/questions/<id>/` until you answer them from the panel. A question survives a panel that closes: the session starts the panel again and the question shows up. F140.
+- A session and a panel of different versions tell you: the page names a session whose files it cannot read, the session names a panel it cannot use (in the first tool, in `open_panel`, `ask_user`, `design`, `doctor` and `panel`), with what to do. F140.
+- `backup` also copies the registry of projects, and `backup --restore` brings it back unless it is not valid. F140.
+
+### Changed
+- `open_panel` and `aigentrica-mcp panel` open the single panel on the project of the session or of the nearest registered folder, and start it if it is not running. F140.
+- The `design` import question stays within 4 options: with more than 2 free screens of the plan, «Plan screen» takes the screen's id in the note. F140.
+- `history --clear` and `projects remove --history` also delete the files of sessions that ended and their questions. F140.
+- `learn/phases.md` lists phases F132, F138, F139 and F140. F140.
+
+### Fixed
+- The registry is read only if it is a regular file of your user, as the other files of `~/.aigentrica/`. F140.
+
+### Breaking
+- The server no longer opens a panel of its own and no longer writes `~/.aigentrica/panels/`: a bookmark to the old per-project port (20000–29999) no longer works; use the single panel's address. The addresses left in `~/.aigentrica/panels/` are deleted once their session has ended. A session of 2.7.0 or earlier keeps its own panel until you reconnect AIgentrica (`/mcp` › reconnect). F140.
+
 ## 2.7.0 — 2026-12-18
 
 ### Added

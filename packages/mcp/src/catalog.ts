@@ -18,6 +18,10 @@ export function loadCatalog(lang: Lang = "it"): Department[] {
   return loadFrom(AGENTS_DIR, lang);
 }
 
+// The agent ids of the whole catalogue, read once and only when needed (`check` on «Reparto» and on GitHub `rep:` labels).
+let ids: Set<string> | undefined;
+export const agentIds = () => (ids ??= new Set(loadCatalog().flatMap((d) => d.agents.map((a) => a.id))));
+
 /** The subagents that init copies, per language (F59): starter/<lang>/.claude/agents/, in the repository and the package. */
 export const subagentsDir = (lang: Lang) => join(dirname(AGENTS_DIR), "starter", lang, ".claude", "agents");
 

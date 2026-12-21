@@ -1,0 +1,418 @@
+// The single panel's process (F140-04): one HTTP server for every session and project, started detached by the first MCP
+// server with `aigentrica-mcp panel --serve` and closed after 15 minutes with no live session. The panel decides alone
+// whether it runs: it takes panel.lock exclusively, so two servers starting it together leave only one (§2.5). Its address
+// is in ~/.aigentrica/panel.json (0600) with a token new at every start (F138-S3) and the port actually taken (F138-S7).
+// Since F140-05 the MCP servers start it (ensurePanel) and it shows the questions written in files (questions.ts); since
+// F140-06 it serves the whole page for every project of the registry (panel-api.ts). Contract: aigentrica-site
+// docs/f140-pannello-per-progetto.md §2.4 and §2.5.
+import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { lstatSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
+import { loadCatalog } from "./catalog.ts";
+import { clientWriter, runAsync } from "./client-config.ts";
+import { configPath, DEFAULTS, readConfig } from "./config.ts";
+import { readResults } from "./eval.ts";
+import { canUseHistory } from "./history.ts";
+import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
+import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
+import { clientWrite, directory, panelState, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { dataDir } from "./projects.ts";
+import { VERSION } from "./prompt.ts";
+import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
+import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
+import { lang, T } from "./texts/index.ts";
+import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
+import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
+
+/**
+ * The fixed port and the 9 tried after it if it is taken: the last ten of the range 20000-29999 the per-project panels
+ * used until F140-06, below the ephemeral ranges (Linux from 32768, macOS and Windows from 49152), SEC-122-09.
+ */
+export const PANEL_PORT = 29_990;
+export const PANEL_PORTS = 10;
+export const IDLE_MS = 15 * 60_000;
+export const CHECK_MS = 60_000;
+export const START_WAIT_MS = 5_000;
+/** How often the page's events check for a change, only with a page open. */
+export const EVENTS_MS = 2_000;
+const KEEPALIVE_MS = 25_000;
+const MAX_PANEL_FILE_BYTES = 10_000;
+
+export const panelJsonPath = (home = homedir()) => join(dataDir(home), "panel.json");
+const panelLockPath = (home = homedir()) => join(dataDir(home), "panel.lock");
+
+/** SEC-122-03: the only address passed to the browser. */
+const PANEL_URL = /^http:\/\/127\.0\.0\.1:(\d{1,5})\/\?t=[0-9a-f]{64}$/;
+const PanelSchema = z.strictObject({
+  version: z.literal(1),
+  packageVersion: z.string().max(50),
+  contracts: z.strictObject({ session: z.array(z.number().int().positive()).max(20), question: z.array(z.number().int().positive()).max(20) }),
+  url: z.string().regex(PANEL_URL),
+  port: z.number().int().min(1).max(65535),
+  pid: z.number().int().positive(),
+  startedAt: z.iso.datetime(),
+  /** F140-06: open pages; the servers read it instead of opening the browser at every question. */
+  viewers: z.number().int().min(0).max(1000),
+});
+export type PanelInfo = z.infer<typeof PanelSchema>;
+
+/** The JSON of panel.json if it is a regular file of this user in a safe folder, not too big; undefined otherwise. */
+function readPanelRaw(home: string): unknown {
+  const path = panelJsonPath(home);
+  try {
+    if (!safeDir(dataDir(home))) return undefined;
+    const stat = lstatSync(path);
+    if (!stat.isFile() || (process.platform !== "win32" && stat.uid !== process.getuid?.()) || stat.size > MAX_PANEL_FILE_BYTES) return undefined;
+    return JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    return undefined;
+  }
+}
+
+/** panel.json if it passes every check, without asking its panel; null otherwise (A10:2025: fail closed). */
+function readPanelJson(home: string): PanelInfo | null {
+  const parsed = PanelSchema.safeParse(readPanelRaw(home));
+  return parsed.success && PANEL_URL.exec(parsed.data.url)?.[1] === String(parsed.data.port) ? parsed.data : null;
+}
+
+/**
+ * F140-07: the package version of a panel this session cannot use, null if there is none. Such a panel wrote panel.json
+ * in a format this package does not read, or does not read this package's session and question files. Only the envelope
+ * is trusted (§2.3: version, packageVersion and, for panel.json, pid, which says whether that panel still runs; a file
+ * without it counts as running, F140-SEC-07-01). ensurePanel does not start another panel next to it: the lock would
+ * stop it anyway.
+ */
+export function otherPanel(home = homedir()): string | null {
+  const raw = readPanelRaw(home) as { version?: unknown; packageVersion?: unknown; pid?: unknown } | undefined;
+  if (!raw || typeof raw.packageVersion !== "string" || !PACKAGE_VERSION.test(raw.packageVersion)) return null;
+  if (Number.isInteger(raw.pid) && (raw.pid as number) > 0 && !pidAlive(raw.pid as number)) return null;
+  const info = readPanelJson(home);
+  const reads = (have: number[], need: readonly number[]) => need.every((v) => have.includes(v));
+  if (info && reads(info.contracts.session, SESSION_VERSIONS) && reads(info.contracts.question, QUESTION_VERSIONS)) return null;
+  return info || raw.version !== 1 ? raw.packageVersion : null;
+}
+
+/**
+ * For the tests (issue 35): stops the panel a server started in a temporary `home`, waiting up to `wait` ms for its
+ * panel.json (a test can end before the panel is up). Left running, those panels hold the ports PANEL_PORT… and the
+ * last test of the suite to start one finds none free.
+ */
+export async function stopPanel(home: string, wait = START_WAIT_MS): Promise<void> {
+  let info = readPanelJson(home);
+  for (const end = Date.now() + wait; !info && Date.now() < end; info = readPanelJson(home)) await new Promise((resolve) => setTimeout(resolve, 100));
+  if (!info) return;
+  try {
+    process.kill(info.pid, "SIGTERM");
+  } catch {
+    // Already closed.
+  }
+}
+
+/** panel.json if it passes every check and its panel answers (pid alive, port open), else null. */
+export async function readLivePanel(home = homedir()): Promise<PanelInfo | null> {
+  const info = readPanelJson(home);
+  return info && pidAlive(info.pid) && (await portAnswers(info.port)) ? info : null;
+}
+
+/** F140-06: the open pages of the live panel, read at every tool answer, so without asking the port; 0 without a panel. */
+export function panelViewers(home = homedir()): number {
+  const info = readPanelJson(home);
+  return info && pidAlive(info.pid) ? info.viewers : 0;
+}
+
+/** F140-06: the panel's address opened on one project (route.ts reads `project` from the hash, the token stays in the query). */
+export const projectAddress = (info: PanelInfo, project: string): string => `${info.url}#/?project=${encodeURIComponent(project)}`;
+
+/** Starts `aigentrica-mcp panel --serve` detached from this process, with the same Node and flags. */
+export function spawnPanel(script: string): void {
+  // F140-09: not in the session's folder, which on Windows could not be deleted or renamed while the panel runs.
+  const child = spawn(process.execPath, [...process.execArgv, script, "panel", "--serve"], { cwd: tmpdir(), detached: true, stdio: "ignore" });
+  // A failed start must not stop the session's server: ensurePanel then finds no panel.json and gives null.
+  child.on("error", () => {});
+  child.unref();
+}
+
+/**
+ * The live panel, starting it if there is none and waiting up to 5 seconds for its panel.json; null if it does not come,
+ * or at once if a panel of a version this session cannot use runs (otherPanel, F140-07).
+ */
+export async function ensurePanel(script: string, home = homedir(), start = spawnPanel, wait = START_WAIT_MS): Promise<PanelInfo | null> {
+  if (otherPanel(home)) return null;
+  const live = await readLivePanel(home);
+  if (live) return live;
+  start(script);
+  for (const end = Date.now() + wait; Date.now() < end; ) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const started = await readLivePanel(home);
+    if (started) return started;
+  }
+  return null;
+}
+
+export interface ServedPanel {
+  info: PanelInfo;
+  /** Resolves when the panel has closed, by itself after the idle time or with close(). */
+  closed: Promise<void>;
+  close(): Promise<void>;
+}
+
+/** Listens on the first free port among the fixed one and the next 9; throws if all are taken. */
+async function listenFixed(server: Server, first: number): Promise<number> {
+  for (let port = first; port < first + PANEL_PORTS; port++) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(port, "127.0.0.1", () => {
+          server.off("error", reject);
+          resolve();
+        });
+      });
+      return port;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EADDRINUSE" && code !== "EACCES") throw error;
+    }
+  }
+  throw new Error(`ports ${first}-${first + PANEL_PORTS - 1} taken`);
+}
+
+/**
+ * The panel process: takes panel.lock, listens, writes panel.json and closes after `idleMs` with no live session. Null if
+ * another live panel holds the lock or the folder is not safe: the caller exits without writing anything.
+ */
+export interface ServeOptions {
+  idleMs?: number;
+  checkMs?: number;
+  eventsMs?: number;
+  firstPort?: number;
+  /** The tests give their own; by default the whole catalogue in the server's language. */
+  catalog?: readonly CatalogEntry[];
+  /** By default config.json's history and updateCheck, as the servers read them. */
+  historyOn?: boolean;
+  updateCheck?: boolean;
+  /** F142-04: the tests give a fake keychain and GitHub; by default the system's. */
+  writes?: Pick<WriteContext, "chain" | "get">;
+}
+
+/** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
+function settings(home: string): { history: boolean; updateCheck: boolean } {
+  const read = readConfig(configPath(home));
+  return "config" in read ? { ...DEFAULTS, ...read.config } : DEFAULTS;
+}
+
+export async function servePanel(home = homedir(), options: ServeOptions = {}): Promise<ServedPanel | null> {
+  const { idleMs = IDLE_MS, checkMs = CHECK_MS, eventsMs = EVENTS_MS, firstPort = PANEL_PORT } = options;
+  const dir = dataDir(home);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (!safeDir(dir)) return null;
+  const release = takeLock(panelLockPath(home));
+  if (!release) return null;
+
+  const token = randomBytes(32).toString("hex");
+  const pages = pageFiles(join(import.meta.dirname, "page"));
+  let port = 0;
+  const config = settings(home);
+  const kind = installKind(import.meta.filename);
+  let latest: string | undefined;
+  // F23: the panel's own check for a new version, once at its start and only with updateCheck on.
+  if (options.updateCheck ?? config.updateCheck)
+    void fetchLatest(registryUrl()).then((version) => {
+      if (version && isNewer(version, VERSION)) latest = version;
+    });
+  const writers = new Map<string, ReturnType<typeof clientWriter>>();
+  const ctx: ApiContext = {
+    home,
+    catalog: options.catalog ?? directory(loadCatalog(lang)),
+    historyOn: options.historyOn ?? (config.history && canUseHistory(home)),
+    latest: () => latest,
+    update: () => (latest ? updateMessage(VERSION, latest, kind) : undefined),
+    kind,
+    writer: (root) => {
+      let writer = writers.get(root);
+      if (!writer) writers.set(root, (writer = clientWriter(runAsync(process.platform, root))));
+      return writer;
+    },
+  };
+  const writeCtx: WriteContext = { home, resolve: (id) => resolveProject(home, id), ...options.writes };
+  const viewers = new Set<ServerResponse>();
+  // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
+  const server = createServer((req, res) => {
+    // F140-S-05: an error in a request (a malformed URL makes new URL throw) must not stop the panel of every session.
+    handle(req, res).catch(() => {
+      if (!res.headersSent) send(res, 400, T.panel.error);
+      else res.end();
+    });
+  });
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (req.headers.host !== `127.0.0.1:${port}`) return send(res, 421, T.panel.badHost);
+    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
+    const cookieName = `aigentrica_panel_${port}`;
+    if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("t")) {
+      if (!sameSecret(url.searchParams.get("t") ?? undefined, token)) return refuse(req, res, `${T.panel.badToken} ${T.panel.openFromTool}`);
+      res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
+      res.end();
+      return;
+    }
+    const given = cookie(req, cookieName);
+    if (!sameSecret(given, token)) return refuse(req, res, given === undefined ? T.panel.openFromTool : T.panel.staleSession);
+    const json = (value: unknown, status = 200) => send(res, status, JSON.stringify(value), "application/json; charset=utf-8");
+    if (req.method === "GET") {
+      if (url.pathname === "/api/state") return json(await panelState(ctx, url.searchParams.get("project"), url.searchParams.get("refresh") === "1"));
+      if (url.pathname === "/api/workspace") return json(workspace(home));
+      // F77-01: the catalogue for the directory, fixed while the panel runs.
+      if (url.pathname === "/api/catalog") return json(ctx.catalog);
+      // F60-07: the saved results of the eval tool, from ~/.aigentrica/eval/.
+      if (url.pathname === "/api/eval") return json(readResults());
+      if (url.pathname === "/api/events") return events(req, res);
+      // F142-08: presence and expiry of the tokens, never a secret.
+      if (url.pathname === "/api/github/token") return json(await tokenStatus(writeCtx, url.searchParams.get("project")));
+      // F142-09 L5: doctor's GitHub checks, read only.
+      if (url.pathname === "/api/github/check") {
+        const { status, result } = await githubCheck(writeCtx, url.searchParams.get("project"));
+        return json(result, status);
+      }
+      if (await projectRoute(ctx, url.pathname, url.searchParams, res)) return;
+    }
+    if (req.method !== "POST") return page(req, res, url.pathname);
+    // The writes: fixed Origin and JSON (SEC-CFG-01).
+    if (req.headers.origin !== `http://127.0.0.1:${port}`) return send(res, 403, T.panel.badOrigin);
+    if (!req.headers["content-type"]?.startsWith("application/json")) return send(res, 415, T.panel.needJson);
+    let body: {
+      project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
+      tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
+    };
+    try {
+      body = JSON.parse(await readBody(req));
+    } catch {
+      return send(res, 400, T.panel.badRequest);
+    }
+    // F118-04: the key is the only field read for Stitch and is never sent back (SEC-CFG-02, SEC-CFG-06).
+    if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") {
+      const { status, result, text } = await clientWrite(ctx, url.pathname, body?.project, body?.key);
+      return result ? json(result, status) : send(res, status, text);
+    }
+    // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
+    // macOS's keychain dialog at approve (T1, T3). Answer files are never read here (T2).
+    if (url.pathname === "/api/github/prepare" || url.pathname === "/api/github/approve") {
+      const { status, result, text } = url.pathname.endsWith("/prepare")
+        ? await prepare(writeCtx, body?.project, body?.operation)
+        : await approve(writeCtx, body?.project, body?.approval, body?.fingerprint);
+      return result ? json(result, status) : send(res, status, text ?? T.panel.error);
+    }
+    // F142-08 «Save token»: the token only in this body, saved as `token set` does, never sent back (R1, R2).
+    // F142-09: «Link» and «Unlink» (as projects github), «Remove» a token (as token remove).
+    const setup = { "/api/github/token": tokenSave, "/api/github/link": githubLink, "/api/github/token/remove": tokenRemove }[url.pathname];
+    if (setup) {
+      const { status, result } = await setup(writeCtx, body ?? {});
+      return json(result, status);
+    }
+    // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.
+    if (url.pathname === "/api/projects/add") {
+      const { status, text, id } = registerSession(home, body?.project, body?.session);
+      return id ? json({ id }, status) : send(res, status, text);
+    }
+    // F140-05: the answer written next to its question (questions.ts).
+    if (url.pathname === "/api/answer") {
+      const written = writeAnswer(home, { project: body?.project, session: body?.session, qid: body?.id }, body);
+      if (written === "missing") return send(res, 404, T.panel.notPending);
+      if (written === "bad") return send(res, 400, T.panel.badAnswer);
+      res.writeHead(204, SECURITY_HEADERS);
+      res.end();
+      return;
+    }
+    return send(res, 404, T.panel.notFound);
+  }
+  function page(req: IncomingMessage, res: ServerResponse, path: string): void {
+    const file = req.method === "GET" ? pages.get(path) : undefined;
+    if (file) {
+      res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": file.type });
+      res.end(file.body);
+    } else if (req.method === "GET" && path === "/" && !pages.has("/")) send(res, 503, T.panel.notBuilt);
+    else send(res, 404, T.panel.notFound);
+  }
+  // The page's events: «change» when signature() moves, read only while a page is open; panel.json says how many.
+  let seen = "";
+  function events(req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
+    res.write("retry: 3000\n\n");
+    viewers.add(res);
+    writeInfo();
+    req.on("close", () => {
+      viewers.delete(res);
+      writeInfo();
+    });
+  }
+
+  let info: PanelInfo;
+  try {
+    port = await listenFixed(server, firstPort);
+    info = { version: 1, packageVersion: VERSION, contracts: { session: [...SESSION_VERSIONS], question: [...QUESTION_VERSIONS] }, url: `http://127.0.0.1:${port}/?t=${token}`, port, pid: process.pid, startedAt: new Date().toISOString(), viewers: 0 };
+    writePrivate(dir, "panel.json", `${JSON.stringify(info)}\n`);
+  } catch (error) {
+    server.close();
+    release();
+    throw error;
+  }
+  // F138-P6, F140-09: the files of ended sessions are deleted when the panel starts.
+  clearEnded(home);
+
+  // F140-S-06: only a missing file or another pid count as «not this panel's»; a read that fails for another reason
+  // (too many open files, a file being written) does not close the panel of every session.
+  const ownsFile = () => {
+    try {
+      return (JSON.parse(readFileSync(panelJsonPath(home), "utf8")) as { pid?: unknown }).pid === process.pid;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code !== "ENOENT";
+    }
+  };
+  // Written again only when the number of pages changes, and only while the file is this panel's.
+  function writeInfo(): void {
+    if (info.viewers === viewers.size || closing || !ownsFile()) return;
+    info = { ...info, viewers: viewers.size };
+    try {
+      writePrivate(dir, "panel.json", `${JSON.stringify(info)}\n`);
+    } catch {
+      // The servers then see an old number: at worst one browser window more or less.
+    }
+  }
+  const tick = setInterval(() => {
+    if (viewers.size === 0) return;
+    const now = signature(home);
+    if (now !== seen) {
+      seen = now;
+      for (const viewer of viewers) viewer.write("event: change\ndata: {}\n\n");
+    }
+  }, eventsMs);
+  const keepalive = setInterval(() => viewers.forEach((viewer) => viewer.write(": ping\n\n")), KEEPALIVE_MS);
+  let busyAt = Date.now();
+  let finish!: () => void;
+  const closed = new Promise<void>((resolve) => (finish = resolve));
+  let closing: Promise<void> | undefined;
+  const close = () =>
+    (closing ??= new Promise<void>((resolve) => {
+      clearInterval(idle);
+      clearInterval(tick);
+      clearInterval(keepalive);
+      for (const viewer of viewers) viewer.end();
+      server.closeAllConnections();
+      server.close(() => resolve());
+    }).then(() => {
+      // Only this panel's file: a panel started after a crash of this one has already written its own.
+      if (ownsFile()) rmSync(panelJsonPath(home), { force: true });
+      release();
+      finish();
+    }));
+  const idle = setInterval(() => {
+    // panel.json gone or another panel's (folder deleted, a panel started after a stall of this one): the sessions no
+    // longer find this panel, which closes instead of holding the port.
+    if (!ownsFile()) return void close();
+    const now = Date.now();
+    if (liveSessions(home, now).length > 0 || pendingQuestions(home, now).length > 0) busyAt = now;
+    else if (now - busyAt >= idleMs) void close();
+  }, checkMs);
+  return { info, closed, close };
+}

@@ -14,7 +14,8 @@
 // Nothing is written in the code folder.
 // Since F69 `.claude/settings.json` also has `permissions.ask` rules for the irreversible actions (CONFIRM_RULES): Claude
 // Code asks the user before running them, whatever the model remembers. With --existing they are merged into a settings
-// file already there, adding only the missing ones; --no-confirm leaves them out.
+// file already there, adding only the missing ones; --no-confirm leaves them out. Since F142-04 also `permissions.deny`
+// (DENY_RULES, F142-03 W10), merged and left out the same way.
 // Since F73 a `Stop` hook runs `check --hook` at the end of every answer: with contradictions in plan/ or audit/ the
 // answer does not close, once. Merged the same way into a settings file already there; --no-stop-check leaves it out.
 import { execFileSync } from "node:child_process";
@@ -73,6 +74,26 @@ export function reminderCommand(text: string): string {
 export const CONFIRM_RULES = ["Bash(git push:*)", "Bash(git merge:*)", "Bash(gh pr merge:*)", "Bash(npm publish:*)", "Bash(vercel:*)"];
 
 /**
+ * F142-03 W10, F142-04: what the session must not reach, as `permissions.deny` rules: the panel's files (its address and
+ * token, the answers, the registry) and the keychain tool's reads and changes. A threshold, not a boundary: Claude Code
+ * matches the text of a command and the file tools, not a script that opens the files itself (aigentrica-site
+ * plan/142-scritture-approvate.md, «Documentazione di Claude Code»). The boundary is macOS's dialog on github.write.
+ */
+export const DENY_RULES = [
+  "Read(~/.aigentrica/**)",
+  "Edit(~/.aigentrica/**)",
+  "Bash(security find-generic-password:*)",
+  "Bash(security dump-keychain:*)",
+  "Bash(security delete-generic-password:*)",
+  "Bash(security add-generic-password:*)",
+  "Bash(security -i:*)",
+  // F142-06 BETELGEUSE-01: the same on Linux, where secret-tool asks nothing (W11).
+  "Bash(secret-tool lookup:*)",
+  "Bash(secret-tool clear:*)",
+  "Bash(secret-tool store:*)",
+];
+
+/**
  * The command of the Stop hook (F73-03): `check --hook` of this package at the exact version, from the npx cache when it
  * is there (about 0.6 s; 3.5 s the first time, when npx downloads it). The same text in sh, PowerShell and cmd.
  */
@@ -114,7 +135,7 @@ export function projectFiles(name: string, path: string, date: string, platform:
   };
   const settings = {
     ...(reminder || stopCheck ? { hooks } : {}),
-    ...(confirm ? { permissions: { ask: CONFIRM_RULES } } : {}),
+    ...(confirm ? { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES } } : {}),
   };
   if (reminder || confirm || stopCheck) files.set(".claude/settings.json", `${JSON.stringify(settings, null, 2)}\n`);
   return files;
@@ -234,8 +255,9 @@ export function addReminder(dir: string, lang: Lang): "added" | "present" {
 }
 
 /**
- * Merges CONFIRM_RULES into `permissions.ask` of an existing `.claude/settings.json` (F69-01, init --existing): only the
- * missing rules, at the end, leaving the rest as it is. Returns how many it added.
+ * Merges CONFIRM_RULES into `permissions.ask` and DENY_RULES into `permissions.deny` of an existing
+ * `.claude/settings.json` (F69-01, F142-04, init --existing): only the missing rules, at the end, leaving the rest as it
+ * is. Returns how many it added.
  */
 export function addConfirmRules(file: string): number {
   let count = 0;
@@ -243,11 +265,13 @@ export function addConfirmRules(file: string): number {
     const permissions = settings.permissions ?? {};
     if (!isObject(permissions)) throw new Error();
     const ask = permissions.ask ?? [];
-    if (!Array.isArray(ask)) throw new Error();
-    const missing = CONFIRM_RULES.filter((rule) => !ask.includes(rule));
-    count = missing.length;
+    const deny = permissions.deny ?? [];
+    if (!Array.isArray(ask) || !Array.isArray(deny)) throw new Error();
+    const missingAsk = CONFIRM_RULES.filter((rule) => !ask.includes(rule));
+    const missingDeny = DENY_RULES.filter((rule) => !deny.includes(rule));
+    count = missingAsk.length + missingDeny.length;
     if (count === 0) return false;
-    settings.permissions = { ...permissions, ask: [...ask, ...missing] };
+    settings.permissions = { ...permissions, ask: [...ask, ...missingAsk], deny: [...deny, ...missingDeny] };
     return true;
   });
   return count;

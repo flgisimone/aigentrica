@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.7.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.11.0 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -138,6 +138,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F126 | Lezione «Lavorare senza terminale»: app desktop di Claude, Remote Control con quello che conserva Anthropic, pannello accanto e link di ripresa | completata (2.6.0) |
 | F129 | Pulizia dei rilievi aperti: configurazione del client con `claude.cmd` su Windows (shim di npm avviato senza `cmd.exe`) | completata (2.6.1) |
 | F131 | Studio dei prototipi: studio a schermo pieno nel pannello (livelli, area di lavoro con zoom, dettagli), dispositivi come versioni della stessa rotta con il mobile per primo, aggiornamento automatico, timeout di Stitch | completata (2.7.0) |
+| F140 | Un solo pannello organizzato per progetto: registro dei progetti, selettore e Workspace, sessioni e domande attraverso file in `~/.aigentrica/`, avviso fra sessione e pannello di versioni diverse | completata (2.8.0) |
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
 | F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 

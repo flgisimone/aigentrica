@@ -4,7 +4,7 @@ import { useState } from "react";
 import { XIcon } from "lucide-react";
 import { Assignees, Empty, Failed, Filter, Inline, LoadingRows, PriorityBadge, Readiness, StateBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
-import { ViewHeader } from "@/components/shell";
+import { StateSource, ViewHeader } from "@/components/shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,7 +40,9 @@ export function Backlog() {
 
   return (
     <>
-      <ViewHeader view="backlog" />
+      <ViewHeader view="backlog">
+        <StateSource />
+      </ViewHeader>
       <div className="mb-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor="task-search" className="w-20 text-sm font-normal text-muted-foreground">

@@ -7,21 +7,14 @@ import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
+import { agentIds } from "./catalog.ts";
 import { cellsOf } from "./cases.ts";
-import { loadCatalog } from "./catalog.ts";
+import { localState, resolveState } from "./github.ts";
 import { approvedRevisions, listDesigns } from "./design.ts";
-import { ASSIGNEE, assignees, blockingDependencies, CHECK_OUTCOME, COLUMNS, doneEntry, hasEvidence, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readAllPhases, readiness, readInside, section, supersededBy, taskState, type PlanPhase, type TaskState } from "./project.ts";
+import { ASSIGNEE, assignees, blockingDependencies, CHECK_OUTCOME, COLUMNS, doneEntry, hasEvidence, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readiness, readInside, readState, section, supersededBy, tableAt, taskState, type Issue, type PlanPhase, type State, type TaskState } from "./project.ts";
 import { T } from "./texts/index.ts";
 
-export interface Issue {
-  /** Path relative to the project folder, with «/». */
-  file: string;
-  /** Line (from 1), if the place is found. */
-  line?: number | undefined;
-  message: string;
-  /** A warning (F87-02) is information: it does not make `check` fail and the Stop hook ignores it. */
-  kind: "error" | "contradiction" | "warning";
-}
+export type { Issue };
 
 /** «plan/01-one.md:12: …», the compilers' form: editors make it clickable. */
 export const formatIssue = (issue: Issue) => `${issue.file}${issue.line ? `:${issue.line}` : ""}: ${issue.message}`;
@@ -46,33 +39,18 @@ function why(e: unknown): string {
 
 export { cellsOf };
 
-/** The first table under the `## …` heading: the header and the data rows with their line number (from 1). */
-function tableAt(lines: readonly string[], headings: readonly string[]): { header: string[]; rows: { line: number; cells: string[] }[] } | null {
-  const wanted = new Set(headings.map((h) => `## ${h}`));
-  const start = lines.findIndex((line) => wanted.has(line.trim()));
-  if (start === -1) return null;
-  const rows: { line: number; cells: string[] }[] = [];
-  for (let i = start + 1; i < lines.length && !lines[i]!.startsWith("## "); i++) {
-    if (lines[i]!.trim().startsWith("|")) rows.push({ line: i + 1, cells: cellsOf(lines[i]!) });
-  }
-  return { header: rows[0]?.cells ?? [], rows: rows.slice(2) };
-}
 
-// The agent ids of the whole catalogue, read once and only when a backlog has the «Reparto» column.
-let ids: Set<string> | undefined;
-const agentIds = () => (ids ??= new Set(loadCatalog().flatMap((d) => d.agents.map((a) => a.id))));
-
-/** A backlog task with its «Dipende da» cell (F96-01), checked against the whole plan after every phase is read. */
+/** A task with its dependencies (F96-01), checked against the whole plan; from the model since F141-02. */
 interface Dependent {
   id: string;
   file: string;
-  line: number;
+  line?: number | undefined;
   dependsOn: string[];
-  /** From «Stato», else from «Fatto» as the panel reads it; null when the «Stato» value is not a state. */
+  /** The model's state; null when the written state is not one (`unknownState`). */
   state: TaskState | null;
 }
 
-function checkPhaseFile(root: string, file: string, phase: { id: string; status: string; line: number }, issues: Issue[], tasks: Dependent[]) {
+function checkPhaseFile(root: string, file: string, phase: { id: string; status: string; line: number }, issues: Issue[], github: boolean) {
   const path = `plan/${file}`;
   let text: string;
   try {
@@ -93,7 +71,8 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   const issue = ISSUE_LINE.exec(text);
   if (issue && !ISSUE_VALUE.test(issue[1]!.trim())) error(T.check.badIssue, text.slice(0, issue.index).split("\n").length);
   const backlog = tableAt(lines, HEADINGS.backlog);
-  if (!backlog) return error(T.check.noBacklog);
+  // F141-05: with GitHub configured the backlog is on GitHub (F139 §7.2); a backlog still in the file is checked as before.
+  if (!backlog) return github ? undefined : error(T.check.noBacklog);
   // The priority is found by header: some closed phases have «Repository» or «Ruoli» in its place (F28, F29), and
   // there is no priority to check there.
   const priorityColumn = backlog.header.findIndex((h) => COLUMNS.priority.test(h));
@@ -101,7 +80,6 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
   // F80-01: optional columns, found by header; a backlog without them is checked as before.
   const stateColumn = backlog.header.findIndex((h) => COLUMNS.state.test(h));
   const departmentColumn = backlog.header.findIndex((h) => COLUMNS.department.test(h));
-  const dependsOnColumn = backlog.header.findIndex((h) => COLUMNS.dependsOn.test(h));
   // «Stato» is compared with «Fatto» only when «Fatto» names tasks by id: a «Fatto» written as prose (F26 of
   // AIgentrica's plan) says nothing about each task, and the column alone counts. F96-03: a phase not completed with
   // the column is always compared, and each task done needs evidence in its entry (GOV-06); a completed phase keeps
@@ -124,11 +102,6 @@ function checkPhaseFile(root: string, file: string, phase: { id: string; status:
     if (priorityColumn !== -1 && !PRIORITY.test(priority)) error(T.check.taskPriority(id), line);
     const entry = entryOf(id);
     const inDone = entry !== null;
-    // Every id is collected, also without the column: another phase may depend on this task.
-    const dependsOn = dependsOnColumn === -1 ? [] : assignees(cells[dependsOnColumn] ?? "");
-    // The state of a dependency reads «Fatto» in both forms in every phase, as the panel does: it is a new rule.
-    const fromDone = doneEntry(done, id) !== null ? "done" : "todo";
-    tasks.push({ id, file: path, line, dependsOn, state: stateColumn === -1 ? fromDone : taskState(cells[stateColumn] ?? "") });
     if (stateColumn !== -1) {
       const value = (cells[stateColumn] ?? "").trim();
       const state = taskState(value);
@@ -242,7 +215,7 @@ function checkDecisions(lines: readonly string[], issues: Issue[]) {
   }
 }
 
-function checkPlan(root: string, issues: Issue[]) {
+function checkPlan(root: string, issues: Issue[], github: boolean) {
   let readme: string;
   try {
     readme = readInside(root, join(root, "plan", "README.md"));
@@ -256,7 +229,6 @@ function checkPlan(root: string, issues: Issue[]) {
   const rows = tableAt(lines, HEADINGS.phases)?.rows;
   if (!rows) return issues.push({ file: "plan/README.md", message: T.check.noPhases, kind: "error" });
   const seen = new Map<string, number>();
-  const tasks: Dependent[] = [];
   // F87-02: more phases in progress are allowed, with a warning that names the one the panel shows.
   const inProgress = rows.filter(({ cells }) => cells[0] && isInProgress(cells[3] ?? ""));
   if (inProgress.length > 1) {
@@ -280,9 +252,31 @@ function checkPlan(root: string, issues: Issue[]) {
       error(T.check.badLink(target, id));
       continue;
     }
-    checkPhaseFile(root, target, { id, status, line }, issues, tasks);
+    checkPhaseFile(root, target, { id, status, line }, issues, github);
   }
+}
+
+/**
+ * The rules on the model (F141-02), the same whatever the source: the dependencies and, since F141-05 (#143), a task id
+ * used in two places. A phase or a task without an id is left out, as the format checks report it. Every id counts,
+ * also in a backlog without the column.
+ */
+export function checkState(state: State): Issue[] {
+  const issues: Issue[] = [];
+  const all = state.phases
+    .filter((phase) => phase.id)
+    .flatMap((phase) => phase.detail?.tasks ?? [])
+    .filter((task) => task.id);
+  // The same id twice in one phase file is reported by checkPhaseFile with its line; here the id in another file or issue.
+  const first = new Map<string, string>();
+  for (const task of all) {
+    const at = first.get(task.id);
+    if (at === undefined) first.set(task.id, task.at.file);
+    else if (at !== task.at.file) issues.push({ file: task.at.file, line: task.at.line, message: T.check.duplicateIn(task.id, at), kind: "error" });
+  }
+  const tasks = all.map((task): Dependent => ({ id: task.id, file: task.at.file, line: task.at.line, dependsOn: task.dependsOn ?? [], state: task.unknownState === undefined ? task.state : null }));
   checkDependencies(tasks, issues);
+  return issues;
 }
 
 // The schema of a findings file, on keys already brought to one language (normalize): Italian (rilievi, agente,
@@ -488,10 +482,14 @@ function checkDesign(root: string, issues: Issue[]) {
   }
 }
 
-/** Checks plan/, audit/ and design/ of `root` (the project folder, already resolved with realpath). */
-export function checkProject(root: string): Issue[] {
+/**
+ * Checks plan/, audit/ and design/ of `root` (the project folder, already resolved with realpath), with the state from
+ * `state`: plan/ by default, from resolveState for `check` (F141-05). The problems of its source come first.
+ */
+export function checkProject(root: string, state: State = readState(root)): Issue[] {
   const issues: Issue[] = [];
-  checkPlan(root, issues);
+  checkPlan(root, issues, state.github === true);
+  issues.push(...(state.problems ?? []), ...checkState(state));
   checkAudit(root, issues);
   checkDesign(root, issues);
   return issues;
@@ -515,17 +513,21 @@ function readinessLines(phases: readonly PlanPhase[]): string[] {
   ];
 }
 
-export function checkText(issues: readonly Issue[], phases: readonly PlanPhase[] = []): string {
+export function checkText(issues: readonly Issue[], state: Pick<State, "phases" | "notice" | "github"> = { phases: [], notice: null }): string {
+  // F141-05: only why a configured GitHub was not read; plan/'s own notices (no plan) are the panel's (F35).
+  const notice = state.github ? state.notice : null;
   const errors = issues.filter((i) => i.kind === "error");
   const contradictions = issues.filter((i) => i.kind === "contradiction");
   const warnings = issues.filter((i) => i.kind === "warning");
   const block = (title: string, list: readonly Issue[]) => (list.length ? [title, ...list.map((i) => `- ${formatIssue(i)}`)] : []);
   return [
+    // F141-05: why the state is read from plan/ although GitHub is configured; information, as in the panel (F35).
+    ...(notice ? [notice] : []),
     ...(hasProblems(issues) ? [] : [T.check.ok]),
     ...block(T.check.errors(errors.length), errors),
     ...block(T.check.contradictions(contradictions.length), contradictions),
     ...block(T.check.warnings(warnings.length), warnings),
-    ...readinessLines(phases),
+    ...readinessLines(state.phases),
   ].join("\n");
 }
 
@@ -569,7 +571,8 @@ function runHook(dir: string | undefined): number {
     const input: unknown = process.stdin.isTTY ? {} : JSON.parse(readFileSync(0, "utf8") || "{}");
     const { cwd, stop_hook_active } = (typeof input === "object" && input !== null ? input : {}) as { cwd?: unknown; stop_hook_active?: unknown };
     const root = realpathSync(dir ?? process.env.CLAUDE_PROJECT_DIR ?? (typeof cwd === "string" ? cwd : "."));
-    const decision = stopDecision(checkProject(root), stop_hook_active === true);
+    // F141-05: plan/ only, no network at every answer (the user's choice, 2026-12-20); `check` reads GitHub.
+    const decision = stopDecision(checkProject(root, localState(root)), stop_hook_active === true);
     if (decision) process.stdout.write(`${decision}\n`);
   } catch {
     // Nothing to print: the answer closes as it would without the hook.
@@ -578,7 +581,7 @@ function runHook(dir: string | undefined): number {
 }
 
 /** The `aigentrica-mcp check [folder] [--hook]` command: prints the reports; 1 with errors or contradictions, else 0. */
-export function runCheck(args: string[]): number {
+export async function runCheck(args: string[]): Promise<number> {
   let dir: string;
   try {
     // The server already read --lang at startup; here it is just accepted.
@@ -597,8 +600,10 @@ export function runCheck(args: string[]): number {
     process.stderr.write(`${isAbsent(e) ? T.check.noDir(dir) : `${dir}: ${T.check.unreadable(why(e))}`}\n`);
     return 2;
   }
-  const issues = checkProject(root);
-  process.stdout.write(`${checkText(issues, readAllPhases(root))}\n`);
+  // F141-05: the state from its source, GitHub when configured, else plan/ with the notice of why.
+  const state = await resolveState(root);
+  const issues = checkProject(root, state);
+  process.stdout.write(`${checkText(issues, state)}\n`);
   return hasProblems(issues) ? 1 : 0;
 }
 

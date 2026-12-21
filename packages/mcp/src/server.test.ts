@@ -62,8 +62,8 @@ test("four read-only tools and eval, which writes only locally; no tool opens a 
   const evalTool = tools.find((t) => t.name === "eval")!;
   assert.deepEqual([evalTool.annotations?.readOnlyHint, evalTool.annotations?.openWorldHint], [false, false]);
   for (const name of ["rate_agent", "share_usage", "submit_project"]) assert.ok(!(client.getInstructions() ?? "").includes(name), name);
-  // F39-04: what leaves the computer.
-  assert.match(client.getInstructions() ?? "", /I dati restano sul computer: ad AIgentrica non parte niente; fuori va solo, se attivo, il controllo delle versioni nuove sul registro npm\./);
+  // F39-04: what leaves the computer; F141-08: GitHub reads too; F142-07: the approved writes.
+  assert.match(client.getInstructions() ?? "", /I dati restano sul computer: ad AIgentrica non parte niente\. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub \(check, doctor e pannello\) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello\./);
   // F35: phases in plan/ and sessions per phase also in projects installed with add. F58-06: the format is in the
   // check description and in the directors' text, the instructions point there.
   assert.match(client.getInstructions() ?? "", /Il lavoro va per fasi in plan\/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan\/ o audit\/\. Durante una fase passa ad agent il task_id dell'attività del backlog \(es\. F3-02\)\. Se plan\/ manca, proponi di crearlo leggendo il codice\./);
@@ -81,6 +81,22 @@ test("four read-only tools and eval, which writes only locally; no tool opens a 
   assert.match(client.getInstructions() ?? "", resume);
   assert.match(text(director), resume);
   assert.doesNotMatch(text(specialist), resume);
+  // F143-04: the GitHub token never in the chat, in the instructions and in the director's text.
+  const { TOKEN_RULE } = await import("./texts/it.ts");
+  assert.ok((client.getInstructions() ?? "").includes(TOKEN_RULE));
+  assert.ok(text(director).includes(TOKEN_RULE));
+  assert.match(TOKEN_RULE, /Mai chiedere né accettare un token di GitHub in chat.+Sistema › GitHub › «Salva token».+suo terminale.+token set github.+revocarlo/);
+});
+
+test("F143-04: the token rule in both languages: no token in the chat, the command for the user's own terminal", async () => {
+  const it = await import("./texts/it.ts");
+  const en = await import("./texts/en.ts");
+  const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", panel: false };
+  assert.match(en.TOKEN_RULE, /Never ask for or accept a GitHub token in the chat.+System › GitHub › «Save token».+their own terminal.+token set github.+revoke/);
+  for (const [texts, rule] of [[it.it, it.TOKEN_RULE], [en.en, en.TOKEN_RULE]] as const) {
+    assert.ok(texts.server.instructions(o).includes(rule));
+    assert.match(texts.github.noToken, /token set github.+doctor/);
+  }
 });
 
 test("server instructions within 4096 characters in both languages, with the panel (F35-R1)", async () => {
@@ -113,12 +129,20 @@ test("eval: submit gives the evaluator's task; missing report or unknown agent o
   assert.match(text(other), /AISA-04, AISA-05/);
 });
 
-test("F120: the only outbound request of the package is the npm version check (update.ts)", () => {
+test("F120, F141, F142: the outbound requests are the npm version check (update.ts) and GitHub's API (credentials.ts, github.ts, writes.ts)", () => {
   const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
   const calling = sources.filter((f) => /\bfetch\b|node:https?["']|\bnet\.connect\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")));
-  // panel.ts listens on 127.0.0.1 (node:http server), update.ts asks the npm registry.
-  assert.deepEqual(calling.sort(), ["panel.ts", "update.ts"]);
-  assert.ok(!/\bfetch\(/.test(readFileSync(join(import.meta.dirname, "panel.ts"), "utf8")), "the panel opens no connection");
+  // panel.ts and panel-process.ts (F140-04) listen on 127.0.0.1 (node:http server), panel-api.ts (F140-06) answers its
+  // requests, update.ts asks the npm registry, credentials.ts (F141-03) and github.ts (F141-04) GitHub's API with the
+  // user's read token, writes.ts (F142-04) the approved writes with github.write.
+  assert.deepEqual(calling.sort(), ["credentials.ts", "github.ts", "panel-api.ts", "panel-process.ts", "panel.ts", "update.ts", "writes.ts"]);
+  for (const f of ["credentials.ts", "github.ts"]) {
+    const source = readFileSync(join(import.meta.dirname, f), "utf8");
+    assert.deepEqual([...new Set(source.match(/https:\/\/[^/"'`\s]+/g))], ["https://api.github.com"], `${f} calls GitHub's API only`);
+    const code = source.replace(/^\s*(?:\/\/|\/\*\*|\*).*$/gm, "");
+    assert.ok(!/\/user\b|\/collaborators|\/comments|\/reactions|\/check-runs|\/check-suites/.test(code), `${f}: never /user, collaborators, comments, reactions or the Checks API`);
+  }
+  for (const f of ["panel.ts", "panel-process.ts", "panel-api.ts"]) assert.ok(!/\bfetch\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")), `${f}: the panel opens no connection`);
   for (const f of sources) assert.ok(!/https:\/\/aigentrica\.it\/api/.test(readFileSync(join(import.meta.dirname, f), "utf8")), f);
 });
 
@@ -235,7 +259,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "cases.ts", "check.ts", "client-config.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-file.ts", "project.ts", "update.ts", "usage.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-api.ts", "panel-process.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "state.ts", "update.ts", "usage.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "texts"));
     for (const file of ["index.ts", "it.ts", "en.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
     const catalogSrc = join(import.meta.dirname, "..", "..", "catalog", "src");

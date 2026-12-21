@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { AGENTS_DIR, subagentsDir } from "./catalog.ts";
-import { CONFIRM_RULES, existingFiles, projectFiles, reminderCommand, STOP_COMMAND, subagentProject } from "./init.ts";
+import { CONFIRM_RULES, DENY_RULES, existingFiles, projectFiles, reminderCommand, STOP_COMMAND, subagentProject } from "./init.ts";
 import { checkProject } from "./check.ts";
 import { readPlan } from "./project.ts";
 import { VERSION } from "./prompt.ts";
@@ -252,7 +252,7 @@ test("init --existing with .claude/settings.json already there: it does not add 
   const result = init("con-impostazioni", "--existing");
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Il promemoria non è stato aggiunto.+npx @aigentrica\/mcp reminder/);
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8")), { permissions: { ask: CONFIRM_RULES }, hooks: { Stop: [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }] } }, "only the confirmation rules (F69-01) and the Stop hook (F73-03)");
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8")), { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES }, hooks: { Stop: [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }] } }, "only the confirmation and deny rules (F69-01, F142-04) and the Stop hook (F73-03)");
   const fresh = init("con-hook", "--existing");
   assert.doesNotMatch(fresh.stdout, /promemoria non è stato aggiunto/);
   assert.match(readFileSync(join(tmp, "con-hook", ".claude", "settings.json"), "utf8"), /UserPromptSubmit/);
@@ -261,12 +261,16 @@ test("init --existing with .claude/settings.json already there: it does not add 
 test("confirmations (F69-01): permissions.ask with the irreversible actions in a new project; --no-confirm leaves them out", () => {
   for (const lang of ["it", "en"] as const) {
     const settings = JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", lang).get(".claude/settings.json")!);
-    assert.deepEqual(settings.permissions, { ask: CONFIRM_RULES }, lang);
+    assert.deepEqual(settings.permissions, { ask: CONFIRM_RULES, deny: DENY_RULES }, lang);
   }
   for (const rule of ["git push", "git merge", "gh pr merge", "npm publish", "vercel"]) assert.ok(CONFIRM_RULES.includes(`Bash(${rule}:*)`), rule);
+  // F142-03 W10: the panel's files and the keychain tool's reads and changes; F142-06: secret-tool on Linux too.
+  const home = "~/.aigentrica/" + "*".repeat(2); // written apart: scripts/language.test.ts reads a slash and a star as a comment
+  for (const rule of [`Read(${home})`, `Edit(${home})`, ...["find-generic-password", "dump-keychain", "delete-generic-password", "add-generic-password", "-i"].map((c) => `Bash(security ${c}:*)`), ...["lookup", "clear", "store"].map((c) => `Bash(secret-tool ${c}:*)`)])
+    assert.ok(DENY_RULES.includes(rule), rule);
   const onlyReminder = JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, true, false).get(".claude/settings.json")!);
   assert.equal(onlyReminder.permissions, undefined);
-  assert.deepEqual(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, true, false).get(".claude/settings.json")!), { permissions: { ask: CONFIRM_RULES } });
+  assert.deepEqual(JSON.parse(projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, true, false).get(".claude/settings.json")!), { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES } });
   assert.ok(!projectFiles("X", "/x", "2026-01-01", "linux", "it", false, false, false, false).has(".claude/settings.json"));
   assert.equal(init("senza-conferme", "--no-confirm").status, 0);
   assert.equal(JSON.parse(readFileSync(join(tmp, "senza-conferme", ".claude", "settings.json"), "utf8")).permissions, undefined);
@@ -282,8 +286,8 @@ test("confirmations (F69-01): init --existing merges the missing rules into sett
   prepare("conf-pieno", JSON.stringify(before, null, "\t").replace(/\n/g, "\r\n"));
   let result = init("conf-pieno", "--existing");
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /aggiunte 4 regole di conferma/);
-  const expected = { ...before, permissions: { ...before.permissions, ask: ["Bash(git push:*)", "Bash(rm:*)", ...CONFIRM_RULES.slice(1)] }, hooks: { Stop: [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }] } };
+  assert.match(result.stdout, new RegExp(`aggiunte ${4 + DENY_RULES.length} regole`));
+  const expected = { ...before, permissions: { ...before.permissions, ask: ["Bash(git push:*)", "Bash(rm:*)", ...CONFIRM_RULES.slice(1)], deny: ["Read(.env)", ...DENY_RULES] }, hooks: { Stop: [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }] } };
   assert.equal(readFileSync(file("conf-pieno"), "utf8"), JSON.stringify(expected, null, "\t").replace(/\n/g, "\r\n"), "same indentation and line endings, no final newline added");
   // A second run finds them all and changes nothing.
   result = init("conf-pieno", "--existing");
@@ -366,7 +370,7 @@ test("init --for (F65-01/02): support folder with git, link, import and access; 
     const support = join(tmp, `${name}-piano`);
     const read = (file: string) => readFileSync(join(support, file), "utf8");
     assert.deepEqual(JSON.parse(read("aigentrica.json")), { code: `../${name}` });
-    assert.deepEqual(JSON.parse(read(".claude/settings.json")).permissions, { ask: CONFIRM_RULES, additionalDirectories: [`../${name}`] });
+    assert.deepEqual(JSON.parse(read(".claude/settings.json")).permissions, { ask: CONFIRM_RULES, deny: DENY_RULES, additionalDirectories: [`../${name}`] });
     assert.ok(JSON.parse(read(".claude/settings.json")).hooks.UserPromptSubmit, "the reminder as today");
     assert.equal(read("CLAUDE.md"), imported ? `@AGENTS.md\n${imported}\n` : "@AGENTS.md\n");
     assert.match(read("plan/README.md"), new RegExp(`^# Piano di ${name}\\n\\nIl codice è in \`\\.\\./${name}\``));

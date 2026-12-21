@@ -12,11 +12,11 @@ import { safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { VERSION } from "./prompt.ts";
 import { T } from "./texts/index.ts";
 
-export const MAX_PROJECTS = 100;
+const MAX_PROJECTS = 100;
 export const MAX_NAME = 80;
 export const MAX_REGISTRY_BYTES = 200_000;
 /** The versions of projects.json this package reads (F138-S8): any other is refused, never overwritten. 2 since F141-04. */
-export const REGISTRY_VERSIONS = [1, 2] as const;
+const REGISTRY_VERSIONS = [1, 2] as const;
 
 // «owner/repo» on GitHub (F141-04); a name of dots only would move the URL to another path of the API.
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
@@ -58,7 +58,7 @@ export const tokenExpiry = (now = Date.now(), days = TOKEN_DAYS) => new Date(now
 export const dataDir = (home = homedir()) => join(home, ".aigentrica");
 export const registryPath = (home = homedir()) => join(dataDir(home), "projects.json");
 export const questionsDir = (home = homedir()) => join(dataDir(home), "questions");
-export const shownRegistryPath = "~/.aigentrica/projects.json";
+const shownRegistryPath = "~/.aigentrica/projects.json";
 
 // Closed schema (§2.4): an unknown key makes the file invalid. The name has no control or format characters (F140-S-04:
 // bidi marks would change how other names read in the panel).
@@ -82,7 +82,7 @@ export type Project = z.infer<typeof ProjectSchema>;
 /** A registry of a known version and shape, for `backup --restore` (F140-09). */
 export const validRegistry = (data: unknown) => RegistrySchema.safeParse(data).success;
 
-export type RegistryRead = { projects: Project[] } | { error: "version"; version: string } | { error: "invalid" | "unsafe" };
+type RegistryRead = { projects: Project[] } | { error: "version"; version: string } | { error: "invalid" | "unsafe" };
 
 /** The registry: missing means empty. An entry whose id is not the key of its root is dropped (§2.2), and so is a repeated id. */
 export function readRegistry(home = homedir()): RegistryRead {
@@ -117,7 +117,7 @@ const inside = (child: string, parent: string) => {
   return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
 };
 
-export type RootProblem = "notDir" | "system" | "home" | "data";
+type RootProblem = "notDir" | "system" | "home" | "data";
 
 /** Why a folder cannot be registered (F138-S3, F140-A-03), or null; `real` is its real path. */
 export function rootProblem(folder: string, home = homedir()): { problem: RootProblem } | { real: string } {
@@ -142,7 +142,7 @@ export function rootProblem(folder: string, home = homedir()): { problem: RootPr
   return { real };
 }
 
-export class RegistryError extends Error {
+class RegistryError extends Error {
   readonly reason: "version" | "invalid" | "unsafe" | "busy" | "full";
   readonly version: string;
   constructor(reason: RegistryError["reason"], version = "") {
@@ -185,7 +185,7 @@ export function defaultName(real: string, id: string): string {
   return name || id.slice(0, 8);
 }
 
-export type AddResult = { added: Project } | { exists: Project } | { problem: RootProblem };
+type AddResult = { added: Project } | { exists: Project } | { problem: RootProblem };
 
 /** Registers a folder by its real path; the name defaults to the folder's. */
 export function addProject(folder: string, name: string | undefined, home = homedir(), now = new Date()): AddResult {
@@ -220,7 +220,7 @@ export function linkGitHub(home: string, target: string, github: { state: string
 }
 
 /** The entry with this id, or the only one with this name; "ambiguous" if the name is shared. */
-export function findProject(projects: Project[], target: string): Project | "ambiguous" | undefined {
+function findProject(projects: Project[], target: string): Project | "ambiguous" | undefined {
   const byId = projects.find((p) => p.id === target);
   if (byId) return byId;
   const byName = projects.filter((p) => p.name === target);

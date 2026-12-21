@@ -9,7 +9,7 @@ import { T } from "./texts/index.ts";
 export type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
 /** What the tool uses of the server's session (mcp-server.ts). */
-export interface DesignSession {
+interface DesignSession {
   panel: Panel;
   /** How long a question waits for the user, in ms. */
   wait: number;

@@ -20,11 +20,10 @@ export const MAX_HTML_BYTES = 1_000_000;
 export const MAX_BRIEF_BYTES = 100_000;
 export const DEVICES = ["desktop", "tablet", "mobile"] as const;
 export const SOURCES = ["stitch", "model"] as const;
-export const STATES = ["generated", "in_review", "approved", "rejected", "superseded"] as const;
+const STATES = ["generated", "in_review", "approved", "rejected", "superseded"] as const;
 export type RevisionState = (typeof STATES)[number];
 /** The outcomes of a review the user can pick (F108-02, step 5): changes put the revision back to «generated». */
-export const OUTCOMES = ["approved", "changes", "rejected"] as const;
-export type Outcome = (typeof OUTCOMES)[number];
+type Outcome = "approved" | "changes" | "rejected";
 
 const ISO = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/);
 const TEXT = (max: number) => z.string().max(max).refine((s) => !/[\p{Cc}]/u.test(s.replace(/[\n\t]/g, "")));
@@ -48,7 +47,7 @@ const SCREEN = z.strictObject({
   // Numbered 1, 2, 3…: the file of revision n is screens/<screen>/<n>.html.
   revisions: z.array(REVISION).refine((list) => list.every((r, i) => r.n === i + 1)),
 });
-export const DESIGN_SCHEMA = z
+const DESIGN_SCHEMA = z
   .strictObject({
     version: z.literal(1),
     name: TEXT(120).pipe(z.string().min(1)),
@@ -85,9 +84,9 @@ export const DESIGN_SCHEMA = z
   })
   .refine((d) => !(d.notice && d.stitch === false));
 export type Design = z.infer<typeof DESIGN_SCHEMA>;
-export type Screen = Design["screens"][string];
+type Screen = Design["screens"][string];
 
-export type DesignErrorCode =
+type DesignErrorCode =
   | "slug"
   | "unsafe-path"
   | "no-project"
@@ -247,9 +246,9 @@ export function recordNotice(root: string, project: string, accepted: boolean): 
   return design;
 }
 
-export type Planned = NonNullable<Design["planned"]>[number];
+type Planned = NonNullable<Design["planned"]>[number];
 /** The headings of the plan's screen tables (F121-03), in both languages. */
-export const SCREENS_HEADINGS = ["Schermate", "Screens"] as const;
+const SCREENS_HEADINGS = ["Schermate", "Screens"] as const;
 const COLUMN = {
   id: /^id$/i,
   route: /^(rotta|route|percorso|path|url)$/i,
@@ -263,7 +262,7 @@ export function routeId(route: string): string {
   return id || "home";
 }
 
-export interface PlanScreens {
+interface PlanScreens {
   /** null: no phase file has a screens table. */
   planned: Planned[] | null;
   files: string[];
@@ -345,7 +344,7 @@ export function savePlanned(root: string, project: string, planned: Planned[] | 
 /** True if a screen from Stitch can be stored: the current notice was accepted (F108-PRIV-01). */
 export const noticeAccepted = (design: Design) => design.notice?.version === NOTICE_VERSION;
 
-export interface RevisionInput {
+interface RevisionInput {
   screen: string;
   name?: string | undefined;
   device?: (typeof DEVICES)[number] | undefined;
@@ -412,7 +411,7 @@ export function importable(design: Design, screens: { id: string; title: string 
 export const IMPORT_PLAN = ":plan";
 export const IMPORT_OFF = ":off";
 export const IMPORT_DISCARD = ":discard";
-export interface ImportLabels {
+interface ImportLabels {
   plan: string;
   planDescription: (ids: string) => string;
   offPlan: string;
@@ -492,7 +491,7 @@ export function routes(design: Design): RouteGroup[] {
 }
 
 /** The planned screens still without a revision: the ids store suggests when it refuses one off the list. */
-export const plannedToDo = (design: Design) => (design.planned ?? []).filter((p) => !design.screens[p.id]?.revisions.length).map((p) => p.id);
+const plannedToDo = (design: Design) => (design.planned ?? []).filter((p) => !design.screens[p.id]?.revisions.length).map((p) => p.id);
 
 /** F108-PRIV-01: nothing from Stitch without the current notice, or after «continue without Stitch». */
 function checkSource(design: Design, project: string, source: RevisionInput["source"]): void {

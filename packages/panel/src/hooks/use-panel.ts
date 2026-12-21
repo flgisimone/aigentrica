@@ -11,7 +11,7 @@ import { currentProject } from "@/lib/route";
 const REFRESH_MS = 10_000;
 
 /** «connecting» until the first answer; «lost» when the events or a read fail (F66-UX-05). */
-export type Link = "connecting" | "live" | "lost";
+type Link = "connecting" | "live" | "lost";
 
 export interface PanelData {
   /** The chosen project as the views read it; null while loading, in the Workspace or when its folder is missing. */

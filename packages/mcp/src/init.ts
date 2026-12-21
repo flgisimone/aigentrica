@@ -50,7 +50,7 @@ const SERVER_TOOLS = ["mcp__aigentrica__agent", "mcp__aigentrica__library"];
  * A subagent copied with --subagents (F34-05): the server tools among its `tools` and, before the text, the first step
  * that loads its agent with agent. So it goes through the server and the panel shows it among the agents in use.
  */
-export function serverSubagent(text: string, id: string, lang: Lang): string {
+function serverSubagent(text: string, id: string, lang: Lang): string {
   const end = text.indexOf("\n---\n", 4) + "\n---\n".length;
   const head = text.slice(0, end).replace(/^tools: (.+)$/m, (_, tools: string) => `tools: ${[tools, ...SERVER_TOOLS].join(", ")}`);
   return `${head}\n${TEXTS[lang].init.subagentFirst(id)}\n${text.slice(end)}`;
@@ -106,7 +106,7 @@ export const isStopCheck = (hook: unknown) => isObject(hook) && /@aigentrica\/mc
 /** Our reminder hook command, in either language (`reminder`, `doctor`). */
 export const isReminder = (command: unknown) => Object.values(TEXTS).some((texts) => reminderCommand(texts.init.reminder) === command);
 
-export interface ProjectOptions {
+interface ProjectOptions {
   name: string;
   /** The folder of the code, for tokensave's graph_root. */
   path: string;
@@ -182,7 +182,7 @@ export function existingFiles(files: Map<string, string>, lang: Lang): Map<strin
  * The files of `init --for` (F65-01), from those of --existing: `code` is the code folder relative to the support folder,
  * with «/», and `codeDir` the same folder on disk, to choose which of its rules CLAUDE.md imports.
  */
-export function supportFiles(files: Map<string, string>, code: string, codeDir: string, lang: Lang): { files: Map<string, string>; imported: string | null } {
+function supportFiles(files: Map<string, string>, code: string, codeDir: string, lang: Lang): { files: Map<string, string>; imported: string | null } {
   const out = new Map(files);
   out.set(LINK_FILE, `${JSON.stringify({ code }, null, 2)}\n`);
   const rules = ["AGENTS.md", "CLAUDE.md"].find((file) => existsSync(join(codeDir, file)));
@@ -257,7 +257,7 @@ function editSettings(file: string, bad: string, edit: (settings: Record<string,
  * if missing, otherwise adds the hook to `hooks.UserPromptSubmit` leaving the rest as it is. If the reminder is already
  * there, in either language, it does not repeat it.
  */
-export function addReminder(dir: string, lang: Lang): "added" | "present" {
+function addReminder(dir: string, lang: Lang): "added" | "present" {
   const file = join(dir, ".claude", "settings.json");
   const hook = { type: "command", command: reminderCommand(TEXTS[lang].init.reminder) };
   if (!existsSync(file)) {
@@ -282,7 +282,7 @@ export function addReminder(dir: string, lang: Lang): "added" | "present" {
  * `.claude/settings.json` (F69-01, F142-04, init --existing): only the missing rules, at the end, leaving the rest as it
  * is. Returns how many it added.
  */
-export function addConfirmRules(file: string): number {
+function addConfirmRules(file: string): number {
   let count = 0;
   editSettings(file, T.init.confirmBadSettings, (settings) => {
     const permissions = settings.permissions ?? {};
@@ -304,7 +304,7 @@ export function addConfirmRules(file: string): number {
  * Adds the Stop hook (F73-03, init --existing and --for) to `hooks.Stop` of an existing `.claude/settings.json`, leaving
  * the rest as it is; not if it is already there, at any version. Returns whether it added it.
  */
-export function addStopCheck(file: string): boolean {
+function addStopCheck(file: string): boolean {
   return editSettings(file, T.init.stopCheckBadSettings, (settings) => {
     const hooks = settings.hooks ?? {};
     if (!isObject(hooks)) throw new Error();

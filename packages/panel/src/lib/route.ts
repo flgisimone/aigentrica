@@ -32,10 +32,8 @@ export type UsageGroup = (typeof USAGE_GROUPS)[number];
 
 // F140-06: the Workspace (the selector's «All projects») has its own three views, as sub-views of «#/workspace».
 export const WORKSPACE_TABS = ["", "activity", "usage"] as const;
-export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
 
 export const EVENT_KINDS = ["", "call", "report", "question"] as const;
-export type EventFilter = (typeof EVENT_KINDS)[number];
 
 export interface Route {
   view: View;

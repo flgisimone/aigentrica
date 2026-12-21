@@ -24,7 +24,7 @@ export const DEVICES: readonly Device[] = ["mobile", "tablet", "desktop"];
 /** The frame of each device at its real size (F131-05 structure): width, height, corner radius in px. */
 export const FRAME: Record<Device, Size & { r: number }> = { mobile: { w: 390, h: 844, r: 24 }, tablet: { w: 820, h: 1180, r: 16 }, desktop: { w: 1440, h: 900, r: 8 } };
 export const TABS = ["revisions", "compare", "brief"] as const;
-export type Tab = (typeof TABS)[number];
+type Tab = (typeof TABS)[number];
 export const LABEL = 24; // the label above a frame, in screen px
 export const GAP = 48; // between the two frames of a comparison
 export const CANVAS_MIN = 360;

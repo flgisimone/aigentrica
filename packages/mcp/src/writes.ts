@@ -28,7 +28,7 @@ import { lang, T } from "./texts/index.ts";
 export const APPROVAL_MS = 10 * 60_000;
 const MAX_PENDING = 20;
 /** The rows of one backlog brought to GitHub with one approval (O8). */
-export const MAX_ROWS = 100;
+const MAX_ROWS = 100;
 const MAX_GITHUB_TITLE = 256;
 const DEPARTMENTS = ["AIBPD", "AICA", "AIPCA", "AISA", "AIWDA"];
 /** The states an open issue carries as `stato:`; done and cancelled are the issue closed (O3, O4). */
@@ -58,7 +58,7 @@ export type Operation = z.infer<typeof Operation>;
  * `{F1-02}` in a path and `"{F1-02}"` as issue_id are issues created earlier in the same approval. `append` adds a
  * link to the issue's body as it is at the moment of the write (O3).
  */
-export interface WriteCall {
+interface WriteCall {
   method: "POST" | "PATCH" | "DELETE";
   path: string;
   body?: Record<string, unknown>;
@@ -373,7 +373,7 @@ const fingerprintOf = (p: Omit<Pending, "fingerprint" | "expiresAt">) =>
   createHash("sha256").update(JSON.stringify([p.project, p.state, p.operation, p.calls, p.lines])).digest("hex");
 
 /** The page's reply to prepare: what the approval shows, word for word. */
-export interface Prepared {
+interface Prepared {
   approval: string;
   fingerprint: string;
   /** owner/repo of the state repository, from the registry. */
@@ -429,7 +429,7 @@ async function writeReady(chain: Keychain | undefined, now: number): Promise<Ref
 }
 
 /** One line per call executed, and the first failure with the permissions GitHub says it needs. */
-export interface Executed {
+interface Executed {
   done: number;
   total: number;
   lines: string[];
@@ -509,13 +509,10 @@ async function execute(p: Pending, secret: string, get: typeof fetch): Promise<E
   return result;
 }
 
-/** For the tests: the approvals waiting. */
-export const pendingCount = () => pending.size;
-
 const TOOLS: readonly Tool[] = ["github", "github.write"];
 
 /** F142-08: what the page shows before «Save token»: presence and expiry only (W5: no secret read, no dialog). */
-export interface TokenStatus {
+interface TokenStatus {
   keychain: boolean;
   /** Whether reading github.write asks the user (macOS); false: the page warns, as noSecondGesture (R5). */
   asks: boolean;
@@ -553,7 +550,7 @@ export async function tokenStatus(ctx: WriteContext, projectId: unknown): Promis
 }
 
 /** Why a token was not saved; the page has a text for each (R2: the server never echoes the token). */
-export type TokenRefusal = "badRequest" | "noKeychain" | "replace" | "badExpiry" | "invalid" | "failed" | "notStored" | "unknownProject" | "badRepo" | "otherOwner";
+type TokenRefusal = "badRequest" | "noKeychain" | "replace" | "badExpiry" | "invalid" | "failed" | "notStored" | "unknownProject" | "badRepo" | "otherOwner";
 
 /**
  * F142-08 «Save token»: R1 the same checks as `token set` (saveToken), R3 a token already there replaced only with

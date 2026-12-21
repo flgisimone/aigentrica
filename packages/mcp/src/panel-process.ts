@@ -34,11 +34,11 @@ import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, toke
  */
 export const PANEL_PORT = 29_990;
 export const PANEL_PORTS = 10;
-export const IDLE_MS = 15 * 60_000;
-export const CHECK_MS = 60_000;
-export const START_WAIT_MS = 5_000;
+const IDLE_MS = 15 * 60_000;
+const CHECK_MS = 60_000;
+const START_WAIT_MS = 5_000;
 /** How often the page's events check for a change, only with a page open. */
-export const EVENTS_MS = 2_000;
+const EVENTS_MS = 2_000;
 const KEEPALIVE_MS = 25_000;
 const MAX_PANEL_FILE_BYTES = 10_000;
 
@@ -129,7 +129,7 @@ export function panelViewers(home = homedir()): number {
 export const projectAddress = (info: PanelInfo, project: string): string => `${info.url}#/?project=${encodeURIComponent(project)}`;
 
 /** Starts `aigentrica-mcp panel --serve` detached from this process, with the same Node and flags. */
-export function spawnPanel(script: string): void {
+function spawnPanel(script: string): void {
   // F140-09: not in the session's folder, which on Windows could not be deleted or renamed while the panel runs.
   const child = spawn(process.execPath, [...process.execArgv, script, "panel", "--serve"], { cwd: tmpdir(), detached: true, stdio: "ignore" });
   // A failed start must not stop the session's server: ensurePanel then finds no panel.json and gives null.
@@ -154,7 +154,7 @@ export async function ensurePanel(script: string, home = homedir(), start = spaw
   return null;
 }
 
-export interface ServedPanel {
+interface ServedPanel {
   info: PanelInfo;
   /** Resolves when the panel has closed, by itself after the idle time or with close(). */
   closed: Promise<void>;
@@ -185,7 +185,7 @@ async function listenFixed(server: Server, first: number): Promise<number> {
  * The panel process: takes panel.lock, listens, writes panel.json and closes after `idleMs` with no live session. Null if
  * another live panel holds the lock or the folder is not safe: the caller exits without writing anything.
  */
-export interface ServeOptions {
+interface ServeOptions {
   idleMs?: number;
   checkMs?: number;
   eventsMs?: number;

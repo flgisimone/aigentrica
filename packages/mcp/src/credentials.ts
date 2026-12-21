@@ -190,7 +190,7 @@ function readSecret(prompt: string): Promise<string | undefined> {
   });
 }
 
-export interface TokenDeps {
+interface TokenDeps {
   chain?: Keychain | undefined;
   input?: (prompt: string) => Promise<string | undefined>;
   out?: (text: string) => void;
@@ -288,7 +288,7 @@ export async function runToken(args: string[], deps: TokenDeps = {}): Promise<nu
 }
 
 /** An expiry the keychain takes: YYYY-MM-DD, from tomorrow to MAX_EXPIRY_DAYS. */
-export const validExpiry = (date: string) => {
+const validExpiry = (date: string) => {
   const days = DATE.test(date) ? daysLeft(date) : Number.NaN;
   return days >= 1 && days <= MAX_EXPIRY_DAYS;
 };

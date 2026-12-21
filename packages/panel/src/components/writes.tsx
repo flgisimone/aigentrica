@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { post } from "@/lib/api";
-import { operation as body, type WriteArgs } from "@/lib/operation";
+import { operation as body, outcome, refusal, type Executed, type Outcome, type WriteArgs } from "@/lib/operation";
 import { serverLang, t } from "@/lib/i18n";
 
 export type WriteOp = keyof typeof t.gh.ops;
@@ -30,13 +30,7 @@ interface Prepared {
   skipped: string[];
   notice: string;
 }
-interface Executed {
-  done: number;
-  total: number;
-  failed?: { status: number; permissions: string | null; public?: true };
-}
-
-type Step = { at: "input" } | { at: "preparing" } | { at: "review"; prepared: Prepared } | { at: "writing"; prepared: Prepared } | { at: "done"; text: string; detail: string; failed: boolean; server: boolean };
+type Step = { at: "input" } | { at: "preparing" } | { at: "review"; prepared: Prepared } | { at: "writing"; prepared: Prepared } | ({ at: "done" } & Outcome);
 
 /** The «On GitHub» section: shown only when the registry gives the project a state repository. */
 export function GitHubActions({ ops, args, what }: { ops: readonly WriteOp[]; args: WriteArgs; what: string }) {
@@ -64,26 +58,31 @@ function WriteDialog({ op, args, what, onClose }: { op: WriteOp; args: WriteArgs
   const title = useRef<HTMLHeadingElement>(null);
   const needsInput = op === "O2" || op === "O3";
   const [step, setStep] = useState<Step>({ at: needsInput ? "input" : "preparing" });
-  const [newState, setNewState] = useState("");
-  const [evidence, setEvidence] = useState("");
+  // The field O2 and O3 ask for: the new state, the link to the evidence.
+  const [value, setValue] = useState("");
   const [error, setError] = useState("");
 
   // Every setState after the answer, so the first request can start from an effect.
   const request = async () => {
-    const operation = body(op, args, op === "O2" ? { state: newState } : op === "O3" ? { evidence: evidence.trim() } : {});
+    const operation = body(op, args, op === "O2" ? { state: value } : op === "O3" ? { evidence: value.trim() } : {});
     const reply = await post("/api/github/prepare", { operation });
     if (reply.status === 200) return setStep({ at: "review", prepared: reply.json as Prepared });
-    const text = reply.status === 0 ? t.noResponse : reply.text || t.noResponse;
     // A refusal before any approval: back to the fields to correct them, or the reason with «Prepare again».
+    const refused = refusal(reply, t);
     if (needsInput) {
-      setError(text);
+      setError(refused.text);
       setStep({ at: "input" });
-    } else setStep({ at: "done", text, detail: "", failed: true, server: reply.status !== 0 });
+    } else setStep({ at: "done", ...refused });
   };
   const prepare = () => {
     setError("");
     setStep({ at: "preparing" });
     void request();
+  };
+  const again = () => {
+    if (!needsInput) return prepare();
+    setError("");
+    setStep({ at: "input" });
   };
   // Operations without arguments are prepared as the Dialog opens, once (the ref survives StrictMode's second run).
   const started = useRef(false);
@@ -102,28 +101,18 @@ function WriteDialog({ op, args, what, onClose }: { op: WriteOp; args: WriteArgs
     title.current?.focus();
     setStep({ at: "writing", prepared });
     const reply = await post("/api/github/approve", { approval: prepared.approval, fingerprint: prepared.fingerprint });
-    const result = reply.status === 200 ? (reply.json as Executed) : null;
-    if (!result) return setStep({ at: "done", text: reply.status === 0 ? t.noResponse : reply.text || t.noResponse, detail: "", failed: true, server: reply.status !== 0 });
+    const result = reply.status === 200 ? (reply.json as Executed | null) : null;
+    if (!result) return setStep({ at: "done", ...refusal(reply, t) });
     if (result.done > 0) void refresh(true);
-    const f = result.failed;
-    if (!f) {
-      toast(t.gh.toast(what));
-      return setStep({ at: "done", text: t.gh.written(result.done, result.total), detail: "", failed: false, server: false });
-    }
-    setStep({
-      at: "done",
-      failed: true,
-      text: f.public ? t.gh.public : f.status === 0 ? t.gh.noAnswer : t.gh.failed(result.done, result.total, f.status),
-      detail: f.permissions ? t.gh.permissions(f.permissions) : "",
-      server: false,
-    });
+    if (!result.failed) toast(t.gh.toast(what));
+    setStep({ at: "done", ...outcome(result, t) });
   };
 
-  const busy = step.at === "preparing" || step.at === "writing";
+  const writing = step.at === "writing";
   return (
     // While writing the Dialog stays open: the keychain may wait up to 2 minutes and the outcome must be seen.
-    <Dialog open onOpenChange={(open) => !open && step.at !== "writing" && onClose()}>
-      <DialogContent className="sm:max-w-lg" initialFocus={title} showCloseButton={step.at !== "writing"}>
+    <Dialog open onOpenChange={(open) => !open && !writing && onClose()}>
+      <DialogContent className="sm:max-w-lg" initialFocus={title} showCloseButton={!writing}>
         <DialogHeader>
           <DialogTitle ref={title} tabIndex={-1} className="outline-none">
             {t.gh.ops[op]}
@@ -131,88 +120,96 @@ function WriteDialog({ op, args, what, onClose }: { op: WriteOp; args: WriteArgs
           <DialogDescription>{what}</DialogDescription>
         </DialogHeader>
 
-        {step.at === "input" && (
-          <form
-            id="gh-input"
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              prepare();
-            }}
-          >
-            {op === "O2" ? (
-              <FieldSet>
-                <FieldLegend variant="label">{t.gh.newState}</FieldLegend>
-                <RadioGroup value={newState} onValueChange={(v) => setNewState(String(v))}>
-                  {OPEN_STATES.map((s) => (
-                    <div key={s} className="flex items-center gap-2">
-                      <RadioGroupItem id={`gh-state-${s}`} value={s} />
-                      <Label htmlFor={`gh-state-${s}`} className="font-normal">
-                        {t.states[s]}
-                      </Label>
-                    </div>
-                  ))}
-                </RadioGroup>
-              </FieldSet>
-            ) : (
-              <Field>
-                <FieldLabel htmlFor="gh-evidence">{t.gh.evidence}</FieldLabel>
-                <Input id="gh-evidence" type="url" required value={evidence} placeholder="https://github.com/…" onChange={(e) => setEvidence(e.target.value)} />
-                <FieldDescription>{t.gh.evidenceHint}</FieldDescription>
-              </Field>
-            )}
-          </form>
-        )}
-
-        <div aria-live="polite" className="flex flex-col gap-3">
-          {busy && (
-            <p className="flex items-center gap-2 text-body-sm text-muted-foreground">
-              <Spinner aria-hidden />
-              {step.at === "writing" ? t.gh.waiting : t.gh.preparing}
-            </p>
-          )}
-          {error && step.at === "input" && (
-            <Alert variant="destructive">
-              <TriangleAlertIcon aria-hidden />
-              <AlertDescription lang={serverLang}>{error}</AlertDescription>
-            </Alert>
-          )}
-          {step.at === "done" && step.text && (
-            <Alert variant={step.failed ? "destructive" : "default"}>
-              {step.failed && <TriangleAlertIcon aria-hidden />}
-              <AlertDescription lang={step.server ? serverLang : undefined}>
-                {step.text}
-                {step.detail && <span className="mt-1 block font-mono text-xs break-all">{step.detail}</span>}
-              </AlertDescription>
-            </Alert>
-          )}
-        </div>
-
+        {step.at === "input" && <OperationInput op={op} value={value} onChange={setValue} onSubmit={prepare} />}
+        <Progress step={step} error={error} />
         {(step.at === "review" || step.at === "writing") && <Review prepared={step.prepared} />}
 
         <DialogFooter>
-          {step.at !== "writing" && (
-            <DialogClose render={<Button variant="outline" />}>{step.at === "done" ? t.gh.close : t.gh.cancel}</DialogClose>
-          )}
+          {!writing && <DialogClose render={<Button variant="outline" />}>{step.at === "done" ? t.gh.close : t.gh.cancel}</DialogClose>}
           {step.at === "input" && (
-            <Button type="submit" form="gh-input" disabled={offline || (op === "O2" && !newState)}>
+            <Button type="submit" form="gh-input" disabled={offline || (op === "O2" && !value)}>
               {t.gh.prepare}
             </Button>
           )}
           {(step.at === "review" || step.at === "writing") && (
-            <Button disabled={step.at === "writing" || offline} onClick={() => void approve(step.prepared)}>
-              {step.at === "writing" && <Spinner aria-hidden />}
+            <Button disabled={writing || offline} onClick={() => void approve(step.prepared)}>
+              {writing && <Spinner aria-hidden />}
               {t.gh.approve}
             </Button>
           )}
           {step.at === "done" && step.failed && (
-            <Button variant="outline" disabled={offline} onClick={() => (needsInput ? (setError(""), setStep({ at: "input" })) : prepare())}>
+            <Button variant="outline" disabled={offline} onClick={again}>
               {t.gh.again}
             </Button>
           )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The field of the operations that need one: the new state (O2) or the link to the evidence (O3). */
+function OperationInput({ op, value, onChange, onSubmit }: { op: WriteOp; value: string; onChange: (value: string) => void; onSubmit: () => void }) {
+  return (
+    <form
+      id="gh-input"
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      {op === "O2" ? (
+        <FieldSet>
+          <FieldLegend variant="label">{t.gh.newState}</FieldLegend>
+          <RadioGroup value={value} onValueChange={(v) => onChange(String(v))}>
+            {OPEN_STATES.map((s) => (
+              <div key={s} className="flex items-center gap-2">
+                <RadioGroupItem id={`gh-state-${s}`} value={s} />
+                <Label htmlFor={`gh-state-${s}`} className="font-normal">
+                  {t.states[s]}
+                </Label>
+              </div>
+            ))}
+          </RadioGroup>
+        </FieldSet>
+      ) : (
+        <Field>
+          <FieldLabel htmlFor="gh-evidence">{t.gh.evidence}</FieldLabel>
+          <Input id="gh-evidence" type="url" required value={value} placeholder="https://github.com/…" onChange={(e) => onChange(e.target.value)} />
+          <FieldDescription>{t.gh.evidenceHint}</FieldDescription>
+        </Field>
+      )}
+    </form>
+  );
+}
+
+/** What is happening, announced to the screen reader: the wait, why prepare refused the fields, the outcome. */
+function Progress({ step, error }: { step: Step; error: string }) {
+  return (
+    <div aria-live="polite" className="flex flex-col gap-3">
+      {(step.at === "preparing" || step.at === "writing") && (
+        <p className="flex items-center gap-2 text-body-sm text-muted-foreground">
+          <Spinner aria-hidden />
+          {step.at === "writing" ? t.gh.waiting : t.gh.preparing}
+        </p>
+      )}
+      {error && step.at === "input" && (
+        <Alert variant="destructive">
+          <TriangleAlertIcon aria-hidden />
+          <AlertDescription lang={serverLang}>{error}</AlertDescription>
+        </Alert>
+      )}
+      {step.at === "done" && (
+        <Alert variant={step.failed ? "destructive" : "default"}>
+          {step.failed && <TriangleAlertIcon aria-hidden />}
+          <AlertDescription lang={step.server ? serverLang : undefined}>
+            {step.text}
+            {step.detail && <span className="mt-1 block font-mono text-xs break-all">{step.detail}</span>}
+          </AlertDescription>
+        </Alert>
+      )}
+    </div>
   );
 }
 

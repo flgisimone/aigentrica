@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { VERSION } from "./prompt.ts";
-import { cmdLine, registeredScopes, runSetup, serverCommand, type RunResult, type SetupDeps } from "./setup.ts";
+import { clientServers, cmdLine, registeredScopes, runSetup, serverCommand, type RunResult, type SetupDeps } from "./setup.ts";
 import { T } from "./texts/index.ts";
 
 const PKG = `@aigentrica/mcp@${VERSION}`;
@@ -139,6 +139,15 @@ test("registeredScopes: user and local from ~/.claude.json, project from .mcp.js
   assert.deepEqual(registeredScopes("/casa", "/prog", read), ["user", "project", "local"]);
   assert.deepEqual(registeredScopes("/casa", "/altro", read), ["user"]);
   assert.deepEqual(registeredScopes("/vuota", "/rotto", read), []);
+});
+
+test("clientServers (F146): on Windows the local scope is found under the folder written with /, as Claude Code writes it", () => {
+  const folder = join("/lavoro", "prog"); // with \ on Windows
+  const read = (path: string) => {
+    if (path !== join("/casa", ".claude.json")) throw new Error("ENOENT");
+    return JSON.stringify({ projects: { "/lavoro/prog": { mcpServers: { aigentrica: {} } } } });
+  };
+  assert.deepEqual(clientServers("/casa", folder, read).local, { aigentrica: {} });
 });
 
 test("add --local with AIgentrica already in user scope: it registers and warns with the command to remove the other (F30-08)", () => {

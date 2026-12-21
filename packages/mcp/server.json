@@ -7,12 +7,12 @@
     "source": "github",
     "subfolder": "packages/mcp"
   },
-  "version": "2.12.2",
+  "version": "2.12.3",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@aigentrica/mcp",
-      "version": "2.12.2",
+      "version": "2.12.3",
       "transport": {
         "type": "stdio"
       }

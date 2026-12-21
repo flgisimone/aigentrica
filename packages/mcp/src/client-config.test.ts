@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -112,6 +112,21 @@ const reader = (files: Record<string, string>) => (path: string) => {
   return text;
 };
 const ENTRY = ["mcp", "add-json", "stitch", '{"headers":{"X-Goog-Api-Key":"a%PATH%\\"b"}}', "--scope", "user"];
+
+test("on Windows a claude.exe in the project folder does not run in place of the real one (AISA-09, F146)", { skip: process.platform !== "win32" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "aigentrica-cwd-"));
+  try {
+    copyFileSync(process.execPath, join(dir, "claude.exe"));
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(NoDefaultCurrentDirectoryInExePath|PATH)$/i.test(key)));
+    const code = (set: string) => `${set}const { runAsync } = await import(${JSON.stringify(new URL("./client-config.ts", import.meta.url).href)}); const r = await runAsync("win32", ${JSON.stringify(dir)})("claude", ["--version"]); process.stdout.write(String(r.status === 0));`;
+    const run = (set: string) => spawnSync(process.execPath, ["--input-type=module", "-e", code(set)], { env: { ...env, PATH: "" }, encoding: "utf8" }).stdout;
+    assert.equal(run(""), "true", "without the variable it does run");
+    assert.equal(run('process.env.NoDefaultCurrentDirectoryInExePath = "1"; '), "false");
+    assert.match(readFileSync(new URL("./server.ts", import.meta.url), "utf8"), /^process\.env\.NoDefaultCurrentDirectoryInExePath = "1";$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("shimTarget: npm's shim leads to its program, started without cmd.exe and with the arguments as they are", () => {
   const env = { Path: "C:\\Windows;C:\\npm" };

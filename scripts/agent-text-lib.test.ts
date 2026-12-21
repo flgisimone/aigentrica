@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { test } from "node:test";
 import { loadCatalog } from "../packages/mcp/src/catalog.ts";
 import { selectSquad } from "../packages/mcp/src/prompt.ts";
@@ -19,4 +21,14 @@ test("sizesReport: stessa data, stessi numeri; token stimati come byte / 4", () 
   assert.equal(sizesReport("2026-11-25"), sizesReport("2026-11-25"));
   assert.match(sizesReport("2026-11-25"), /## Italiano[\s\S]*## Inglese/);
   assert.equal(tokens(10), 3);
+});
+
+test("agent-text --lang (F133-04): the agent text in the language asked, Italian by default, other values a usage error", () => {
+  const run = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "agent-text.ts"), "aisa-02", "Check the build", ...args], { encoding: "utf8" });
+  assert.match(run("--lang", "en").stdout, /^You are AISA-02 · ALTAIR/m);
+  assert.match(run("--lang", "en").stdout, /Check the build/);
+  assert.match(run().stdout, /^Sei AISA-02 · ALTAIR/m);
+  const wrong = run("--lang", "fr");
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /--lang it\|en/);
 });

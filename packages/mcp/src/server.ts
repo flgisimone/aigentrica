@@ -20,8 +20,8 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
+import { ARMS, EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
 import { resolveState } from "./github.ts";
-import { EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
 import { AGENTS_DIR, loadCatalog, type Department, type DepartmentCode } from "./catalog.ts";
 import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, migrateLegacyConfig, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -546,6 +546,7 @@ server.registerTool(
       model: z.string().max(200).optional().describe(T.eval.model),
       effort: z.string().max(200).optional().describe(T.eval.effort),
       tokens: z.number().int().nonnegative().optional().describe(T.eval.tokens),
+      arm: z.enum(ARMS).optional().describe(T.eval.arm),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
@@ -554,6 +555,7 @@ server.registerTool(
     const error = (value: string) => ({ isError: true, content: [{ type: "text" as const, text: value }] });
     try {
       if (name === ORCHESTRATION_CASE) {
+        if (who.arm === "without") return error(T.eval.noWithout);
         if (action === "start") return text(T.eval.orchestrationStart(VERSION));
         if (action !== "judge") return error(T.eval.usage);
         if (session === undefined) return error(T.eval.missing("session", action));
@@ -566,11 +568,11 @@ server.registerTool(
       if (action === "start") {
         const found = findAgent(selectSquad(full), agent);
         if (!found) return error(T.server.agent.notFound);
-        const { dir, text: agentTextForRun } = startRun(c, found);
-        return text(`${T.eval.started(dir, c.name, found.agent.id)}\n\n${agentTextForRun}`);
+        const { dir, text: agentTextForRun } = startRun(c, found, undefined, undefined, who.arm);
+        return text(`${T.eval.started(dir, c.name, found.agent.id, who.arm)}\n\n${agentTextForRun}`);
       }
       if (report === undefined) return error(T.eval.missing("report", action));
-      if (action === "submit") return text(`${T.eval.submitted}\n\n${submitRun(c, agent, report).task}`);
+      if (action === "submit") return text(`${T.eval.submitted}\n\n${submitRun(c, agent, report, undefined, who.arm).task}`);
       if (verdicts === undefined) return error(T.eval.missing("verdicts", action));
       const { result, path } = judgeRun(c, agent, report, verdicts, who);
       return text(T.eval.result(result, path));

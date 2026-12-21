@@ -135,7 +135,16 @@ export function caseDefects(root = EXAMPLES_DIR): Map<string, string[]> {
   return out;
 }
 
+/** F133: the eval arm, with the AIgentrica text or with the case task alone, on the same model. */
+export const ARMS = ["with", "without"] as const;
+export type Arm = (typeof ARMS)[number];
+
 export interface ReferenceRun {
+  /** F133: absent in the runs measured before F133, which are all «with». */
+  arm?: Arm;
+  /** F133: date and version of this run when they differ from the reference's (a «without» run measured later). */
+  date?: string;
+  version?: string;
   model: string;
   effort: string | null;
   found: number;
@@ -161,9 +170,12 @@ export interface Threshold {
   opusFalse: number;
 }
 
-/** The F24 threshold: at least Opus's defects minus one, no false finding more than Opus. Without an Opus reference, undefined. */
+/** The arm of a reference run: «with» when it does not say. */
+const armOf = (run: Pick<ReferenceRun, "arm">): Arm => run.arm ?? "with";
+
+/** The F24 threshold: at least Opus's defects minus one, no false finding more than Opus, on the «with» Opus runs. Without one, undefined. */
 export function threshold(reference: Reference | undefined, found: number, falseFindings: number): Threshold | undefined {
-  const opus = reference?.runs.filter((r) => r.model === "opus") ?? [];
+  const opus = reference?.runs.filter((r) => r.model === "opus" && armOf(r) === "with") ?? [];
   if (opus.length === 0) return undefined;
   const opusFound = Math.max(...opus.map((r) => r.found));
   const opusFalse = Math.max(...opus.map((r) => r.false));

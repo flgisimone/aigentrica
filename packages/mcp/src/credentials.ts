@@ -42,7 +42,7 @@ export type Exec = (file: string, args: string[], input: string, timeout?: numbe
 
 const exec: Exec = (file, args, input, timeout = EXEC_MS) =>
   new Promise((resolve) => {
-    const child = execFile(file, args, { timeout, maxBuffer: 64 * 1024 }, (error, stdout) =>
+    const child = execFile(file, args, { timeout, maxBuffer: 64 * 1024, windowsHide: true }, (error, stdout) =>
       resolve({ code: !error ? 0 : typeof error.code === "number" ? error.code : -1, stdout }),
     );
     child.stdin?.on("error", () => {}); // a tool that exits before reading

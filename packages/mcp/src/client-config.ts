@@ -91,7 +91,7 @@ export function runAsync(platform: NodeJS.Platform = process.platform, cwd?: str
     new Promise<RunResult>((resolve) => {
       let stdout = "";
       let stderr = "";
-      const child = spawn(command, args, { cwd, timeout: TIMEOUT_MS, windowsVerbatimArguments: verbatim, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(command, args, { cwd, timeout: TIMEOUT_MS, windowsVerbatimArguments: verbatim, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
       child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString("utf8")));
       child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString("utf8")));
       // The error is not passed on: its `spawnargs` holds the arguments, the key among them (SEC-CFG-06).

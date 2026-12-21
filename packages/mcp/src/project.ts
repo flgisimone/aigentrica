@@ -407,6 +407,7 @@ export async function readAuditFinding(root: string, source: string, id: string)
   };
 }
 
+// windowsHide: the panel has no console (panel-process.ts), so on Windows every git would open a window, every 10 seconds.
 const run = promisify(execFile);
 
 /** Branch and number of changed files; null if the folder is not a git repository or git is missing. */
@@ -414,7 +415,7 @@ export async function readGit(root: string): Promise<GitState | null> {
   try {
     // No fsmonitor (a command chosen by the repository config) and no lock: the panel only reads.
     const args = ["--no-optional-locks", "-c", "core.fsmonitor=false", "status", "--porcelain=v1", "--branch"];
-    const { stdout } = await run("git", args, { cwd: root, timeout: 2000 });
+    const { stdout } = await run("git", args, { cwd: root, timeout: 2000, windowsHide: true });
     const [head = "", ...rest] = stdout.split("\n").filter(Boolean);
     const branch = head.replace(/^## /, "").replace(/^No commits yet on /, "").split("...")[0] ?? "";
     const untracked = rest.filter((line) => line.startsWith("??")).length;
@@ -427,7 +428,7 @@ export async function readGit(root: string): Promise<GitState | null> {
 /** The GitHub address of the `origin` remote («https://github.com/owner/repo»), read without network; null otherwise. */
 export async function readGitHubRepo(root: string): Promise<string | null> {
   try {
-    const { stdout } = await run("git", ["remote", "get-url", "origin"], { cwd: root, timeout: 2000 });
+    const { stdout } = await run("git", ["remote", "get-url", "origin"], { cwd: root, timeout: 2000, windowsHide: true });
     const repo = GITHUB_REMOTE.exec(stdout.trim())?.[1];
     return repo ? `https://github.com/${repo}` : null;
   } catch {

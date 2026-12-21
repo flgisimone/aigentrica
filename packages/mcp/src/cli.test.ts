@@ -59,3 +59,17 @@ test("library: the requested cards or, without cards, the index; unknown card gi
     assert.match(wrong.stderr, /^Uso: aigentrica-mcp list/);
   }
 });
+
+test("F145-04: the commands load only their own module, never the MCP SDK", () => {
+  // Resolving the SDK stops the process: what a command does not use is not even looked for.
+  const hook = `import { registerHooks } from "node:module"; registerHooks({ resolve(name, context, next) { if (name.startsWith("@modelcontextprotocol/")) throw new Error("SDK loaded"); return next(name, context); } });`;
+  const guarded = (...args: string[]) =>
+    spawnSync(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(hook)}`, SERVER, ...args, "--lang", "it"], { cwd: HOME, input: "", encoding: "utf8", env: { ...process.env, HOME, USERPROFILE: HOME } });
+  for (const args of [["list"], ["check", "--hook"], ["projects", "list"], ["history"]]) {
+    const run = guarded(...args);
+    assert.equal(run.status, 0, `${args.join(" ")}: ${run.stderr}`);
+    assert.doesNotMatch(run.stderr, /SDK loaded/);
+  }
+  // The guard sees the SDK where it is used: the server itself.
+  assert.match(guarded("--no-panel", "--no-update-check").stderr, /SDK loaded/);
+});

@@ -438,7 +438,7 @@ test("F142-06 G-S, MCP tools: no tool writes on GitHub; only the panel process i
   assert.deepEqual(importers, ["panel-process.ts"]);
   const routes = sources.filter((name) => readFileSync(join(import.meta.dirname, name), "utf8").includes("/api/github/"));
   assert.deepEqual(routes, ["panel-process.ts"], "no MCP server code posts to the write routes");
-  const server = readFileSync(join(import.meta.dirname, "server.ts"), "utf8");
+  const server = readFileSync(join(import.meta.dirname, "mcp-server.ts"), "utf8");
   const tools = [...server.matchAll(/registerTool\(\s*"([a-z_]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(tools, ["agent", "ask_user", "check", "design", "eval", "library", "list_agents", "open_panel", "report"]);
   assert.doesNotMatch(server, /github\.write|approve\(|prepare\(|saveToken|tokenSave|linkGitHub|githubLink|tokenRemove/, "F142-08, F142-09: no MCP tool takes a token or links a repository");

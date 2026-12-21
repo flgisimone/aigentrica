@@ -109,7 +109,7 @@ test("F140-06 sessionPanel: calls and reports in the history, questions only thr
   const project = projectKey(root);
   const session = newSessionId();
   const history = openHistory(root, home, new Date(), session);
-  // The single panel lists only the questions of live sessions: this one has its session file, as server.ts writes it.
+  // The single panel lists only the questions of live sessions: this one has its session file, as mcp-server.ts writes it.
   const stop = startSession(root, session, home);
   let viewers = 0;
   let live: { url: string } | null = null;

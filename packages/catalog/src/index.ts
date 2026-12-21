@@ -61,7 +61,7 @@ const ROLE_FILE = /^(\d{2})-([a-z0-9-]+)\.md$/;
 /**
  * Finds the agents/ folder walking up from `from`.
  * Used inside the repository (website, tests, development). The MCP server does not use it: it passes loadCatalog a
- * fixed folder, because the current folder is the user's project (packages/mcp/src/server.ts).
+ * fixed folder, because the current folder is the user's project (packages/mcp/src/mcp-server.ts).
  */
 export function findAgentsDir(from: string = process.cwd()): string {
   // turbopackIgnore: the website reads the catalogue only at build time (pre-generated pages), so Next must not trace

@@ -1,5 +1,5 @@
 // The right column of the Prototypes studio: the revisions of the screen, the comparison and the brief.
-import type { Design, DesignView } from "../../../../mcp/src/design.ts";
+import type { Design } from "../../../../mcp/src/design.ts";
 import { Empty } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { StitchStatus } from "@/components/stitch";
@@ -12,38 +12,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { date, t } from "@/lib/i18n";
 import { href } from "@/lib/route";
-import { TABS, type CompareMode, type Tab, type Version } from "@/lib/studio";
+import { TABS, type CompareMode, type Selection } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
 function noticeText(design: Design) {
   return design.notice ? t.design.notice.accepted(date(design.notice.acceptedAt)) : design.stitch === false ? t.design.notice.declined : t.design.notice.missing;
 }
 
-export function Inspector({
-  project,
-  version,
-  rev,
-  compare,
-  others,
-  tab,
-  mode,
-  setMode,
-  accepted,
-  go,
-}: {
-  project: DesignView | undefined;
-  version: Version | undefined;
-  rev: number | undefined;
-  compare: number | undefined;
-  others: number[];
-  tab: Tab;
-  mode: CompareMode;
-  setMode: (m: CompareMode) => void;
-  accepted: number;
-  go: (changes: Record<string, string>) => void;
-}) {
-  const view = project && "design" in project ? project : undefined;
-  const screen = view && version ? view.design.screens[version.id] : undefined;
+export function Inspector({ selection, mode, setMode, accepted, go }: { selection: Selection; mode: CompareMode; setMode: (m: CompareMode) => void; accepted: number; go: (changes: Record<string, string>) => void }) {
+  const { view, version, screen, rev, compare, others, tab } = selection;
   const params = usePanelContext().route.params;
   return (
     <Tabs value={tab} onValueChange={(value) => go({ tab: String(value) })} className="flex h-full min-h-0 flex-col gap-0">

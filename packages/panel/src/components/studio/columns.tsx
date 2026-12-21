@@ -1,6 +1,11 @@
-// The side columns of the Prototypes studio: when there is room for them, and the handle that resizes one.
-import { useState, useSyncExternalStore, type PointerEvent } from "react";
-import { clamp } from "@/lib/studio";
+// The side columns of the Prototypes studio, Layers and Inspector, around the canvas: beside it with a handle that
+// resizes them, or in a Sheet where there is no room.
+import { useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
+import { S } from "@/components/studio/common";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { setPrefs, usePrefs } from "@/lib/prefs";
+import { clamp, columnRange, columnWidth, type Column } from "@/lib/studio";
 
 /** Below 1024 px the side columns become Sheets (F131-UI-01). */
 const wide = "(min-width: 1024px)";
@@ -12,7 +17,7 @@ const subscribeWide = (onChange: () => void) => {
 export const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(wide).matches);
 
 /** A resize handle (F131-05 structure, WCAG 2.5.7): drag, arrows ±16, Shift ±64, double click for the default. */
-export function Handle({ label, value, range, dir, onChange, onCommit }: { label: string; value: number; range: { def: number; min: number; max: number }; dir: 1 | -1; onChange: (v: number) => void; onCommit: (v: number | null) => void }) {
+function Handle({ label, value, range, dir, onChange, onCommit }: { label: string; value: number; range: { def: number; min: number; max: number }; dir: 1 | -1; onChange: (v: number) => void; onCommit: (v: number | null) => void }) {
   const [start, setStart] = useState<{ x: number; value: number } | null>(null);
   const set = (v: number) => onChange(clamp(v, range.min, range.max));
   return (
@@ -50,5 +55,59 @@ export function Handle({ label, value, range, dir, onChange, onCommit }: { label
     >
       <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border transition-colors group-hover:w-1 group-hover:bg-primary group-focus-visible:w-1 group-focus-visible:bg-ring" />
     </div>
+  );
+}
+
+/** `sheet`: the column open in the Sheet, below 1024 px; `children` is the canvas. */
+export function StudioColumns({ isWide, sheet, onCloseSheet, layers, inspector, children }: { isWide: boolean; sheet: Column | null; onCloseSheet: () => void; layers: ReactNode; inspector: ReactNode; children: ReactNode }) {
+  const { studioWidths } = usePrefs();
+  const [widths, setWidths] = useState(() => ({ layers: columnWidth("layers", studioWidths.layers), inspector: columnWidth("inspector", studioWidths.inspector) }));
+  const commit = (column: Column) => (v: number | null) => setPrefs({ studioWidths: { ...studioWidths, [column]: v } });
+  return (
+    <>
+      <div className="flex min-h-0 flex-1">
+        {isWide && (
+          <>
+            <aside aria-label={S.layers} className="flex min-h-0 shrink-0 flex-col border-r bg-sidebar" style={{ width: widths.layers }}>
+              <ScrollArea className="min-h-0 flex-1">{layers}</ScrollArea>
+            </aside>
+            <Handle
+              label={S.resizeLayers}
+              value={widths.layers}
+              range={columnRange("layers", widths.inspector, window.innerWidth)}
+              dir={1}
+              onChange={(v) => setWidths({ ...widths, layers: v })}
+              onCommit={commit("layers")}
+            />
+          </>
+        )}
+        {children}
+        {isWide && (
+          <>
+            <Handle
+              label={S.resizeInspector}
+              value={widths.inspector}
+              range={columnRange("inspector", widths.layers, window.innerWidth)}
+              dir={-1}
+              onChange={(v) => setWidths({ ...widths, inspector: v })}
+              onCommit={commit("inspector")}
+            />
+            <aside aria-label={S.inspector} className="flex min-h-0 shrink-0 flex-col border-l bg-sidebar" style={{ width: widths.inspector }}>
+              {inspector}
+            </aside>
+          </>
+        )}
+      </div>
+      {!isWide && (
+        <Sheet open={sheet !== null} onOpenChange={(open) => !open && onCloseSheet()}>
+          <SheetContent side={sheet === "inspector" ? "right" : "left"} className="gap-0 p-0">
+            <SheetHeader className="border-b">
+              <SheetTitle>{sheet === "inspector" ? S.inspector : S.layers}</SheetTitle>
+            </SheetHeader>
+            {sheet === "inspector" ? inspector : <ScrollArea className="min-h-0 flex-1">{layers}</ScrollArea>}
+          </SheetContent>
+        </Sheet>
+      )}
+    </>
   );
 }

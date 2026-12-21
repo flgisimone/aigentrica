@@ -1,13 +1,19 @@
 // What the parts of the Prototypes studio share: the texts, the device icons and the badges of the states.
 import { Badge } from "@/components/ui/badge";
 import { t } from "@/lib/i18n";
-import { projectState, type DesignProject, type Device } from "@/lib/studio";
-import type { RevisionState } from "../../../../mcp/src/design.ts";
+import { missingReason, projectState, type DesignProject, type Device } from "@/lib/studio";
+import type { RevisionState, RouteGroup } from "../../../../mcp/src/design.ts";
 import { MonitorIcon, SmartphoneIcon, TabletIcon } from "lucide-react";
 
 export const S = t.design.studio;
 export const ICON = { mobile: SmartphoneIcon, tablet: TabletIcon, desktop: MonitorIcon } as const;
 export const deviceName = (d: Device) => t.design.devices[d];
+
+/** Why the route has no version for a device, in words (F131-UX-01). */
+export function missingText(group: RouteGroup | undefined, d: Device): string {
+  const reason = missingReason(group, d);
+  return reason === "all" ? S.deviceMissingAll : reason === "mobile" ? S.deviceMissingMobile : S.deviceMissing(deviceName(d).toLowerCase());
+}
 
 const TONE: Record<RevisionState, string> = {
   generated: "",

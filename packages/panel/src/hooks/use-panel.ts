@@ -86,8 +86,15 @@ export function usePanel(project: string): PanelData {
   return { state, panel: panel && (fresh ? panel : { ...panel, current: null, unknown: false }), link, updatedAt, refresh };
 }
 
+export interface Resource<T> {
+  data: T | null;
+  failed: boolean;
+  loading: boolean;
+  reload: () => void;
+}
+
 /** Data read only when a view opens it (/api/usage, /api/eval): loading, data or error, and «Refresh». */
-export function useResource<T>(path: string, enabled: boolean) {
+export function useResource<T>(path: string, enabled: boolean): Resource<T> {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);

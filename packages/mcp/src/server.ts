@@ -16,6 +16,10 @@ import { chooseLang, isLang, setLang } from "./texts/index.ts";
   setLang(chooseLang(isLang(flag) ? flag : undefined, read && "config" in read ? read.config.lang : undefined));
 }
 
+// F146-04 (AISA-09): on Windows a program started by name is looked for in the current folder first, so a claude.exe or
+// npm.exe in the user's project would run in place of the real one. With this only PATH counts, for the children too.
+process.env.NoDefaultCurrentDirectoryInExePath = "1";
+
 /** Each command gets its arguments, exits with the code it returns and never starts the server. */
 const COMMANDS = new Map<string | undefined, (args: string[]) => number | Promise<number>>([
   // F18: creates a project, that is writes its files.
@@ -45,6 +49,8 @@ const COMMANDS = new Map<string | undefined, (args: string[]) => number | Promis
   // F23: register the server in Claude Code.
   ["add", async (args) => (await import("./setup.ts")).runSetup("add", args)],
   ["install", async (args) => (await import("./setup.ts")).runSetup("install", args)],
+  // F146-04: an installation with the key before F146 moves to «AIgentrica», rules included. To remove at 3.0.
+  ["rename", async (args) => (await import("./rename.ts")).runRename(args)],
 ]);
 const command = COMMANDS.get(process.argv[2]);
 if (command) process.exit(await command(process.argv.slice(3)));

@@ -98,6 +98,25 @@ test("doctor (F146): a project with the key before F146 is registered, and its v
   assert.deepEqual(bad(diagnose(deps(home, root))).map((c) => c.fix), [npxCommand("add --project")]);
 });
 
+test("doctor (F146-04): the old key is not a warning and gives the command; two keys and rules with the other name are", () => {
+  const { home, root } = place();
+  const user = (...keys: string[]) => write(join(home, ".claude.json"), JSON.stringify({ mcpServers: Object.fromEntries(keys.map((key) => [key, { command: "npx" }])) }));
+  rmSync(join(root, ".mcp.json"));
+  user("aigentrica");
+  const old = diagnose(deps(home, root));
+  assert.deepEqual(bad(old).filter((c) => c.fix === npxCommand("rename")), []);
+  assert.ok(old.some((c) => c.level === "ok" && c.text === T.doctor.oldKey(npxCommand("rename"))));
+  user("aigentrica", "AIgentrica");
+  assert.deepEqual(bad(diagnose(deps(home, root))).filter((c) => c.text === T.doctor.twoKeys), [{ level: "warn", text: T.doctor.twoKeys, fix: npxCommand("rename") }]);
+  user("AIgentrica");
+  const local = join(root, ".claude", "settings.local.json");
+  write(local, JSON.stringify({ permissions: { deny: ["mcp__aigentrica__design"] } }));
+  assert.ok(bad(diagnose(deps(home, root, { folder: "x y" }))).some((c) => c.text === T.doctor.otherIdentifier("AIgentrica", local, 0) && c.fix === npxCommand('rename "x y"')));
+  user("aigentrica");
+  write(local, JSON.stringify({ permissions: { deny: ["mcp__AIgentrica__design"] } }));
+  assert.ok(bad(diagnose(deps(home, root))).some((c) => c.text === T.doctor.otherIdentifier("aigentrica", local, 0)));
+});
+
 test("doctor: old Node, broken configuration, broken settings and check issues are problems", () => {
   const { home, root } = place();
   write(join(home, ".aigentrica", "config.json"), "{ not json", 0o600);

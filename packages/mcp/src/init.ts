@@ -233,11 +233,18 @@ function summarize(files: string[]): string {
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** `value` as JSON with the indentation of `text` (its first indented line, else 2 spaces), its line endings and final newline. */
+export function sameFormat(text: string, value: unknown): string {
+  const indent = /^([ \t]+)\S/m.exec(text)?.[1] ?? 2;
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const json = JSON.stringify(value, null, indent).replace(/\n/g, eol);
+  return /\r?\n$/.test(text) ? `${json}${eol}` : json;
+}
+
 /**
  * Changes an existing `.claude/settings.json` with `edit`, which returns false if there is nothing to do. A file that is
  * not a JSON object, or whose parts are not in Claude Code's shape (edit throws), is not touched: `bad` is thrown. The
- * rewritten file keeps its indentation (the first of the first indented line, 2 spaces if there is none), line endings
- * and final newline.
+ * rewritten file keeps its format (sameFormat).
  */
 function editSettings(file: string, bad: string, edit: (settings: Record<string, unknown>) => boolean): boolean {
   let settings: unknown;
@@ -250,10 +257,7 @@ function editSettings(file: string, bad: string, edit: (settings: Record<string,
   } catch {
     throw new Error(bad);
   }
-  const indent = /^([ \t]+)\S/m.exec(text)?.[1] ?? 2;
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const json = JSON.stringify(settings, null, indent).replace(/\n/g, eol);
-  writeFileSync(file, /\r?\n$/.test(text) ? `${json}${eol}` : json);
+  writeFileSync(file, sameFormat(text, settings));
   return true;
 }
 

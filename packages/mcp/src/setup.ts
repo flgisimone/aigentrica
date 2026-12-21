@@ -10,7 +10,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { VERSION } from "./prompt.ts";
 import { isLang, T } from "./texts/index.ts";
@@ -67,8 +67,8 @@ function realRun(platform: NodeJS.Platform) {
 /**
  * The scopes with an «aigentrica» entry in Claude Code's files: `mcpServers` of ~/.claude.json (user), of the current
  * folder in `projects` of the same file (local) and of ./.mcp.json (project). An unreadable file does not count.
- * ponytail: it does not follow CLAUDE_CONFIG_DIR, a change of Claude Code's format or, on Windows, a `projects` key written
- * in another form (/ slashes): the warning is a help, not a check; to review with the Windows test (F23-10).
+ * ponytail: it does not follow CLAUDE_CONFIG_DIR, a change of Claude Code's format or, on Windows, a folder saved with the
+ * drive letter in the other case (c:/ and C:/ are two entries): the warning is a help, not a check.
  */
 export function registeredScopes(home: string, cwd: string, read = (path: string) => readFileSync(path, "utf8"), name = NAME): Scope[] {
   const servers = clientServers(home, cwd, read);
@@ -90,10 +90,12 @@ export function clientServers(home: string, cwd: string, read = (path: string) =
     return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
   };
   const user = json(join(home, ".claude.json"));
+  const projects = user?.projects as Record<string, unknown> | undefined;
   return {
     user: servers(user),
     project: servers(json(join(cwd, ".mcp.json"))),
-    local: servers((user?.projects as Record<string, unknown> | undefined)?.[cwd]),
+    // On Windows Claude Code writes the folder with /, older versions with \ (F146).
+    local: { ...servers(projects?.[cwd]), ...servers(projects?.[cwd.split(sep).join("/")]) },
   };
 }
 

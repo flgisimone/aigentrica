@@ -2,6 +2,7 @@
 // questions in files, a stand-in for the single panel answers them, and the result reaches the client.
 // The browser does not open: the server runs with a PATH holding only fake openers.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ import { pageFiles, parseAnswer, sessionPanel } from "./panel.ts";
 import { pendingQuestions, writeAnswer } from "./questions.ts";
 import { startSession } from "./sessions.ts";
 import { VERSION } from "./prompt.ts";
+import { en } from "./texts/en.ts";
 import { T } from "./texts/index.ts";
 import { stopPanel } from "./panel-process.ts";
 
@@ -311,6 +313,145 @@ test("F108-04: the design tool with a real client: the server asks through the f
   } finally {
     await client.close();
     await stopPanel(dir);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** A server with the panel on, in English, on a temporary project that is also its home, and its design tool. */
+async function designServer(name: string) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), name)));
+  const client = new Client({ name: "test", version: "0" });
+  const start = () =>
+    client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [join(import.meta.dirname, "server.ts"), "--lang", "en", "--panel", "--agents", "aiwda", "--no-update-check"],
+        cwd: dir,
+        env: { PATH: dir, HOME: dir, USERPROFILE: dir },
+        stderr: "pipe",
+      }),
+    );
+  /** The answer's lines, with «!» first if it is an error. */
+  const design = async (args: Record<string, unknown>) => {
+    const result = await client.callTool({ name: "design", arguments: { project: "shop", ...args } });
+    return `${result.isError ? "!" : ""}${(result.content as { text: string }[]).map((c) => c.text).join("\n")}`;
+  };
+  return { dir, start, design, client };
+}
+
+test("F145-05: the design tool, action by action: missing fields, refusals, the plan's screens and import's questions", async () => {
+  const d = en.design;
+  const { dir, start, design, client } = await designServer("aigentrica-design-actions-");
+  const file = () => JSON.parse(readFileSync(join(dir, "design/shop/design.json"), "utf8"));
+  const brief = () => readFileSync(join(dir, "design/shop/brief.md"), "utf8");
+  const plan = (rows: string[]) => writeFileSync(join(dir, "plan", "01-shop.md"), `## Screens\n\n| Route | Device | Description |\n|---|---|---|\n${rows.join("\n")}\n`);
+  await start();
+  try {
+    // Before the project exists.
+    const noProject = `!${d.errors["no-project"]("shop")}`;
+    for (const action of ["screens", "notice", "authorise"]) assert.equal(await design({ action }), noProject, action);
+    assert.equal(await design({ action: "import", screens: [] }), noProject);
+    assert.equal(await design({ action: "review", screen: "home" }), noProject);
+    // The fields each action needs, checked before the project.
+    assert.equal(await design({ action: "brief" }), `!${d.missing("text")}`);
+    assert.equal(await design({ action: "review" }), `!${d.missing("screen")}`);
+    assert.equal(await design({ action: "import" }), `!${d.missing("screens")}`);
+    assert.equal(await design({ action: "store" }), `!${d.missing("screen")}`);
+    assert.equal(await design({ action: "store", screen: "home" }), `!${d.missing("path, html")}`);
+    assert.equal(await design({ action: "store", screen: "home", html: "x" }), `!${d.missing("source")}`);
+
+    assert.equal(await design({ action: "brief", text: "# Product Brief\n\nColours: #112233" }), d.briefSaved("shop"));
+    assert.equal(await design({ action: "brief", text: "Fast.", section: " Goals " }), d.sectionSaved("shop", "Goals"));
+    assert.match(brief(), /^## Goals\n\nFast\.$/m);
+
+    // Without tables in the plan: no list, and store takes any id.
+    assert.equal(await design({ action: "screens" }), d.noPlan);
+    const stored = await design({ action: "store", screen: "free", html: "<p>1</p>", source: "model" });
+    assert.equal(stored, `${d.stored("shop", "free", 1, 8, createHash("sha256").update("<p>1</p>").digest("hex"))}\n${d.noPlan}`);
+
+    // The plan's screens: the mobile prompt first in each route, the skipped rows with their line, then what changed.
+    mkdirSync(join(dir, "plan"));
+    plan(["| /pay | desktop | Pay |", "| /pay | mobile | Pay |", "| /cart | mobile | |", "| /bad | watch | |"]);
+    const skipped = d.skippedLine("plan/01-shop.md", 8, d.skipped.device!);
+    const line = (id: string, route: string, device: string) => d.screenLine(id, route, device, "F1");
+    assert.equal(await design({ action: "screens" }), [d.screensRead(3, "plan/01-shop.md"), line("pay-mobile", "/pay", "mobile"), line("pay", "/pay", "desktop"), line("cart", "/cart", "mobile"), skipped].join("\n"));
+    assert.ok(brief().includes(d.screenPrompt({ id: "pay-mobile", route: "/pay", device: "mobile", phase: "F1", description: "Pay" }, "shop", "#112233")));
+    plan(["| /pay | desktop | Pay |", "| /pay | mobile | Pay |", "| /help | mobile | |", "| /about | mobile | |"]);
+    assert.equal((await design({ action: "screens" })).split("\n").slice(-2).join("\n"), `${d.added("help, about")}\n${d.removed("cart")}`);
+    assert.equal(await design({ action: "store", screen: "promo", html: "x", source: "model" }), `!${d.errors["off-plan"]("promo", "pay, pay-mobile, help, about")}`);
+    assert.match(await design({ action: "store", screen: "promo", html: "x", source: "model", extra: "campaign" }), new RegExp(`\\n${d.offPlan("campaign")}$`));
+
+    // The notice: import needs it, and a refusal closes the way to Stitch until it is asked again.
+    const importing = { action: "import", screens: [{ id: "s1", title: "Pay" }, { id: "s2", title: "Promo" }, { id: "s3", title: "Old" }, { id: "s4", title: "Lost" }, { id: "s5", title: "Help" }, { id: "s6", title: "About" }] };
+    assert.equal(await design(importing), `!${d.errors["no-notice"]("shop")}`);
+    const declined = design({ action: "notice" });
+    assert.equal(await answerFile(dir, d.notice.decline), d.notice.question);
+    assert.equal(await declined, d.noticeDeclined);
+    assert.equal(await design(importing), `!${d.errors["without-stitch"]("shop")}`);
+    const accepted = design({ action: "notice" });
+    await answerFile(dir, d.notice.accept);
+    assert.equal(await accepted, d.noticeAccepted);
+    assert.equal(await design({ action: "import", screens: [] }), d.import.nothing);
+
+    // import, one question per screen. Four free: «Plan screen» with the id in the note, asked once more if it is wrong.
+    const i = d.import;
+    const imported = design(importing);
+    const ask = (k: number) => i.question(importing.screens[k]!.title, importing.screens[k]!.id);
+    assert.equal(await answerFile(dir, i.plan, "nope"), ask(0));
+    assert.equal(await answerFile(dir, i.plan, "Pay-Mobile"), `${ask(0)}\n\n${i.planIdNeeded}`);
+    assert.equal(await answerFile(dir, i.offPlan), ask(1));
+    assert.equal(await answerFile(dir, i.offPlan, "campaign"), `${ask(1)}\n\n${i.noteNeeded}`);
+    assert.equal(await answerFile(dir, i.discard), ask(2));
+    assert.equal(await answerFile(dir, i.offPlan), ask(3));
+    assert.equal(await answerFile(dir, i.offPlan), `${ask(3)}\n\n${i.noteNeeded}`);
+    assert.equal(await answerFile(dir, i.plan, "help"), ask(4));
+    // Two free left: each is an option of its own.
+    assert.equal(await answerFile(dir, "about"), ask(5));
+    assert.equal(
+      await imported,
+      [i.steps([i.line("s1", "pay-mobile"), i.line("s2", "promo-2", "campaign"), i.line("s5", "help"), i.line("s6", "about")].join("\n")), i.discarded(1), i.pending("s4")].join("\n"),
+    );
+    assert.deepEqual(file().ignored, ["s3"]);
+
+    // review: changes with a note, a rejection without one; then nothing is left to review or to authorise.
+    const changes = design({ action: "review", screen: "free" });
+    await answerFile(dir, d.review.changes, "Bigger");
+    assert.equal(await changes, `${d.decided.changes}\n${d.note("Bigger")}`);
+    const rejected = design({ action: "review", screen: "free" });
+    await answerFile(dir, d.review.reject);
+    assert.equal(await rejected, d.decided.rejected);
+    assert.equal(await design({ action: "review", screen: "free" }), `!${d.errors["not-reviewable"]("free 1: rejected")}`);
+    assert.equal(await design({ action: "authorise" }), `!${d.errors["not-approved"]("pay, pay-mobile, help, about, free, promo")}`);
+    writeFileSync(join(dir, "design/shop/design.json"), "{");
+    assert.equal(await design({ action: "screens" }), `!${d.errors["invalid-file"]("design/shop/design.json")}`);
+  } finally {
+    await client.close();
+    await stopPanel(dir);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("F145-05: with a panel this session cannot read, the design tool asks nothing, records nothing and says why", async () => {
+  const d = en.design;
+  const { dir, start, design, client } = await designServer("aigentrica-design-other-");
+  mkdirSync(join(dir, ".aigentrica"), { mode: 0o700 });
+  writeFileSync(join(dir, ".aigentrica", "panel.json"), JSON.stringify({ version: 2, packageVersion: "9.0.0", pid: process.pid }), { mode: 0o600 });
+  await start();
+  try {
+    const noAnswer = `${d.noAnswer}\n${en.server.otherPanel("9.0.0", VERSION)}`;
+    await design({ action: "brief", text: "# Brief" });
+    for (const _ of [1, 2]) assert.equal(await design({ action: "notice" }), noAnswer, "every time, as ask_user");
+    await design({ action: "store", screen: "home", html: "x", source: "model" });
+    assert.equal(await design({ action: "review", screen: "home" }), noAnswer);
+    const path = join(dir, "design/shop/design.json");
+    const saved = JSON.parse(readFileSync(path, "utf8"));
+    assert.equal(saved.screens.home.revisions[0].state, "in_review", "a later review asks again");
+    saved.screens.home.revisions[0].state = "approved";
+    writeFileSync(path, JSON.stringify({ ...saved, notice: { version: 1, acceptedAt: "2026-12-21T10:00:00Z" } }));
+    assert.equal(await design({ action: "authorise" }), noAnswer);
+    assert.equal(await design({ action: "import", screens: [{ id: "s1", title: "Pay" }] }), d.import.stopped);
+  } finally {
+    await client.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

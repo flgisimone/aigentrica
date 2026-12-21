@@ -2,6 +2,16 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.12.0 — 2026-12-21
+
+### Added
+- `eval` measures a case without AIgentrica too, on the same model: `arm` in the tool, `--arm with|without` in the terminal, the same in `start`, `submit` and `judge`. With `without`, `start` gives only the task and the report format, and `judge` applies no threshold and says so. The result keeps the arm; results saved before count as `with`. Not for `orchestration-newsletter`. F133.
+- In the panel, Measurements compares the two arms per case, agent, model and effort: cases won, tied and lost, minimum and maximum of each arm, extra tokens. While there is no comparison it explains what it measures and gives the commands to start one. F133.
+
+### Changed
+- The blind evaluator gets the findings with neutral ids (`F1`, `F2`…) in place of the agent's, which revealed the arm; the result keeps the match with the original ids. For a department task it is no longer told that the report is the work of a team. F133.
+- The lesson «Choosing a model» explains how to measure whether an instruction is worth its tokens; `learn/phases.md` lists phase F133. F133.
+
 ## 2.11.0 — 2026-12-20
 
 ### Added

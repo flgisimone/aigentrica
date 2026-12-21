@@ -13,6 +13,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import {
   AGENT_HEADING,
+  ARMS,
   EVAL_CASES,
   EXAMPLES_DIR,
   isCaseName,
@@ -21,6 +22,7 @@ import {
   ORCHESTRATION_CASE,
   sections,
   threshold,
+  type Arm,
   type CaseAgent,
   type CaseName,
   type Defect,
@@ -33,7 +35,7 @@ import { checkOrchestration, toolCalls } from "./orchestration.ts";
 import { agentText, findAgent, selectSquad, VERSION, type Found } from "./prompt.ts";
 import { lang, T } from "./texts/index.ts";
 
-export { EVAL_CASES, EXAMPLES_DIR, isCaseName, loadCase, ORCHESTRATION_CASE, places, threshold, type CaseName, type EvalCase } from "./cases.ts";
+export { ARMS, EVAL_CASES, EXAMPLES_DIR, isCaseName, loadCase, ORCHESTRATION_CASE, places, threshold, type Arm, type CaseName, type EvalCase } from "./cases.ts";
 
 /** The results of the runs, one JSON each; the path comes only from os.homedir(), like the configuration. */
 export const evalDir = (home = homedir()) => join(home, ".aigentrica", "eval");
@@ -60,12 +62,19 @@ export interface Started {
   text: string;
 }
 
-/** start: a fresh copy of the project in a temporary folder (its name says nothing about the model) and the agent text. */
-export function startRun(c: EvalCase, found: Found, root = EXAMPLES_DIR, tmp = tmpdir()): Started {
+/** A department report (team and agent of each finding) only with the director's text: without it the report is plain (F133). */
+const teamReport = (c: EvalCase, id: string, arm: Arm) => isDepartment(c, id) && arm === "with";
+
+/**
+ * start: a fresh copy of the project in a temporary folder (its name says nothing about the model) and the agent text.
+ * F133: in the «without» arm only the task of the case and the report format, to measure the same model without AIgentrica.
+ */
+export function startRun(c: EvalCase, found: Found, root = EXAMPLES_DIR, tmp = tmpdir(), arm: Arm = "with"): Started {
   const agent = caseAgent(c, found.agent.id);
   const dir = mkdtempSync(join(tmp, "aigentrica-eval-"));
   cpSync(join(root, "projects", c.project), dir, { recursive: true });
-  return { dir, text: agentText(found, `${agent.task}\n\n${isDepartment(c, agent.id) ? T.eval.departmentFormat : T.eval.reportFormat}`) };
+  const task = `${agent.task}\n\n${teamReport(c, agent.id, arm) ? T.eval.departmentFormat : T.eval.reportFormat}`;
+  return { dir, text: arm === "with" ? agentText(found, task) : task };
 }
 
 /** The JSON of a report or of the verdicts: the whole text, a ```json block or what lies between the first { and the last }. */
@@ -167,11 +176,21 @@ export function cardFor(c: EvalCase, agentId: string): string {
   return [head.trim(), ...kept.map(({ heading, lines }) => `## ${heading}\n${lines.join("\n").trimEnd()}`)].join("\n\n");
 }
 
-/** submit: matching and the evaluator's task, with the anonymous report, the card and the candidates. */
-export function submitRun(c: EvalCase, agentId: string, report: string, root = EXAMPLES_DIR): { matching: Matching; task: string } {
+/**
+ * F133-03: the findings with neutral ids F1…Fn in the order of the report, and the map neutral → original id. The ids an
+ * agent gives (DENEB-01…) would tell the evaluator the arm; the same report always gets the same ids, so judge can redo it.
+ */
+// ponytail: ids cited inside title or evidence stay as written; rewrite them too if a run shows they reveal the arm.
+function neutralIds(findings: readonly AuditFinding[]): { findings: AuditFinding[]; ids: Record<string, string> } {
+  const named = findings.map((f, i) => ({ ...f, id: `F${i + 1}` }));
+  return { findings: named, ids: Object.fromEntries(named.map((f, i) => [f.id, findings[i]!.id])) };
+}
+
+/** submit: matching and the evaluator's task, with the anonymous report (neutral ids), the card and the candidates. */
+export function submitRun(c: EvalCase, agentId: string, report: string, root = EXAMPLES_DIR, arm: Arm = "with"): { matching: Matching; task: string } {
   const agent = caseAgent(c, agentId);
   const department = isDepartment(c, agent.id);
-  const findings = parseReport(report, department);
+  const { findings } = neutralIds(parseReport(report, teamReport(c, agent.id, arm)));
   const matching = matchFindings(agent, findings);
   const lines = agent.defects.map((d) => `- ${d.id}: ${matching.candidates[d.id]!.join(", ") || "—"}`);
   const candidates = [...lines, `- ${T.eval.noCandidate}: ${matching.unmatched.join(", ") || "—"}`].join("\n");
@@ -258,6 +277,8 @@ export interface Declared {
   model?: string | undefined;
   effort?: string | undefined;
   tokens?: number | undefined;
+  /** F133: the arm the run was started with; «with» when not given. */
+  arm?: Arm | undefined;
 }
 
 const ResultSchema = z.object({
@@ -265,6 +286,8 @@ const ResultSchema = z.object({
   version: z.string(),
   case: z.string(),
   agent: z.string(),
+  /** F133: with or without the AIgentrica text; the results saved before F133 are «with». */
+  arm: z.enum(ARMS).default("with"),
   client: z.string().nullable(),
   model: z.string().nullable(),
   effort: z.string().nullable(),
@@ -281,6 +304,8 @@ const ResultSchema = z.object({
   team: z.array(z.string()).optional(),
   /** F62-02: department run, the counts of each agent of the team. */
   byAgent: z.record(z.string(), AgentCountsSchema).optional(),
+  /** F133-03: neutral id the evaluator saw → id in the agent's report. */
+  ids: z.record(z.string(), z.string()).optional(),
 });
 export type EvalResult = z.infer<typeof ResultSchema>;
 
@@ -289,17 +314,23 @@ const declared = (value: string | undefined) => (value?.trim() ? value.trim().sl
 /** judge: counts, threshold and the result saved in ~/.aigentrica/eval/. */
 export function judgeRun(c: EvalCase, agentId: string, report: string, verdicts: string, who: Declared, home = homedir(), now = new Date()): { result: EvalResult; path: string } {
   const agent = caseAgent(c, agentId);
-  const department = isDepartment(c, agent.id);
-  const { findings, team, by } = readReport(report, department);
+  const arm = who.arm ?? "with";
+  const department = teamReport(c, agent.id, arm);
+  const { findings: reported, team, by: byOriginal } = readReport(report, department);
+  const { findings, ids } = neutralIds(reported);
+  const neutral = new Map(Object.entries(ids).map(([id, original]) => [original, id]));
+  const by = new Map([...byOriginal].map(([original, member]) => [neutral.get(original)!, member]));
   const { outcomes, ...counts } = countVerdicts(agent, findings, verdicts);
   const reference = loadReference(c.name, agent.id);
-  const bar = threshold(reference, counts.found.length, counts.false);
+  // F133: the F24 threshold measures the agent text against Opus with it; a run without the text has no threshold.
+  const bar = arm === "with" ? threshold(reference, counts.found.length, counts.false) : undefined;
   const result: EvalResult = {
     ...declaredRun(c.name, agent.id, who, now),
     ...counts,
     holds: bar?.holds ?? null,
     reference: bar && reference ? { opusFound: bar.opusFound, opusFalse: bar.opusFalse, version: reference.version, date: reference.date } : null,
     ...(department ? { team, byAgent: countByAgent(team, by, outcomes) } : {}),
+    ids,
   };
   return { result, path: saveResult(result, home, now) };
 }
@@ -311,6 +342,7 @@ function declaredRun(name: string, agent: string, who: Declared, now: Date) {
     version: VERSION,
     case: name,
     agent,
+    arm: who.arm ?? "with",
     client: declared(who.client),
     model: declared(who.model),
     effort: declared(who.effort),
@@ -334,6 +366,7 @@ export const ORCHESTRATION_AGENT = "C1-C7";
  * only the tool calls (orchestration.ts); C1–C6 are counted, C7 (the panel) is declared. All seven pass: it holds.
  */
 export function judgeOrchestration(session: string, panel: boolean, who: Declared, home = homedir(), now = new Date()): { result: EvalResult; details: string[]; path: string } {
+  if (who.arm === "without") throw new EvalError(T.eval.noWithout);
   let file: string;
   let projects: string;
   try {
@@ -393,9 +426,9 @@ const usage = () => (process.stderr.write(`${T.eval.usage}\n`), 2);
  */
 export function runEval(args: string[]): number {
   let positionals: string[];
-  let values: { client?: string | undefined; model?: string | undefined; effort?: string | undefined; tokens?: string | undefined; panel?: boolean | undefined };
+  let values: { client?: string | undefined; model?: string | undefined; effort?: string | undefined; tokens?: string | undefined; panel?: boolean | undefined; arm?: string | undefined };
   try {
-    const options = { lang: { type: "string" }, client: { type: "string" }, model: { type: "string" }, effort: { type: "string" }, tokens: { type: "string" }, panel: { type: "boolean" } } as const;
+    const options = { lang: { type: "string" }, client: { type: "string" }, model: { type: "string" }, effort: { type: "string" }, tokens: { type: "string" }, panel: { type: "boolean" }, arm: { type: "string" } } as const;
     ({ positionals, values } = parseArgs({ args, options, allowPositionals: true }));
   } catch {
     return usage();
@@ -403,8 +436,12 @@ export function runEval(args: string[]): number {
   const [step, name = "", agentId = "", ...files] = positionals;
   const tokens = values.tokens === undefined ? undefined : Number(values.tokens);
   if (tokens !== undefined && !(Number.isInteger(tokens) && tokens >= 0)) return usage();
-  const { panel, ...who } = values;
+  const { panel, arm: armValue, ...declaredValues } = values;
+  const arm = ARMS.find((a) => a === (armValue ?? "with"));
+  if (!arm) return usage();
+  const who = { ...declaredValues, arm };
   if (name === ORCHESTRATION_CASE) {
+    if (arm === "without") return (process.stderr.write(`${T.eval.noWithout}\n`), 1);
     if (step === "start" && positionals.length === 2) return (process.stdout.write(`${T.eval.orchestrationStart(VERSION)}\n`), 0);
     if (step !== "judge" || positionals.length !== 3) return usage();
     try {
@@ -432,10 +469,10 @@ export function runEval(args: string[]): number {
     if (step === "start") {
       const found = findAgent(selectSquad(loadCatalog(lang)), agentId);
       if (!found) throw new EvalError(T.cli.agentNotFound);
-      const { dir, text } = startRun(c, found);
-      process.stdout.write(`${T.eval.started(dir, c.name, found.agent.id)}\n\n${text}`);
+      const { dir, text } = startRun(c, found, undefined, undefined, arm);
+      process.stdout.write(`${T.eval.started(dir, c.name, found.agent.id, arm)}\n\n${text}`);
     } else if (step === "submit") {
-      process.stdout.write(`${T.eval.submitted}\n\n${submitRun(c, agentId, read(files[0]!)).task}\n`);
+      process.stdout.write(`${T.eval.submitted}\n\n${submitRun(c, agentId, read(files[0]!), undefined, arm).task}\n`);
     } else {
       const { result, path } = judgeRun(c, agentId, read(files[0]!), read(files[1]!), { ...who, tokens });
       process.stdout.write(`${T.eval.result(result, path)}\n`);

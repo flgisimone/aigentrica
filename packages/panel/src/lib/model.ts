@@ -515,16 +515,104 @@ export interface EvalSeries {
   previous: EvalResult | undefined;
 }
 
-/** The series of the saved measurements, the most recently measured first. */
+/** F133: the arm of a measurement; those of servers before F133 have none and are «with». */
+export const isWithout = (r: Partial<Pick<EvalResult, "arm">>) => r.arm === "without";
+
+/** The series of the saved measurements, the most recently measured first; the «without» runs are a series of their own. */
 export function evalSeries(results: readonly EvalResult[]): EvalSeries[] {
   const groups = new Map<string, EvalResult[]>();
   for (const r of [...results].sort((a, b) => a.date.localeCompare(b.date))) {
-    const key = `${r.case}~${r.agent}`;
+    const key = `${r.case}~${r.agent}${isWithout(r) ? "~without" : ""}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return [...groups.entries()]
     .map(([key, runs]) => ({ key, runs, last: runs[runs.length - 1]!, previous: runs[runs.length - 2] }))
     .sort((a, b) => b.last.date.localeCompare(a.last.date));
+}
+
+/** F133: the runs of one arm in a comparison, as min–max ranges; tokens only from the runs that declare them. */
+export interface ArmRange {
+  runs: number;
+  found: [number, number];
+  false: [number, number];
+  tokens: [number, number] | null;
+  medianTokens: number | null;
+}
+
+export type Outcome = "won" | "tied" | "lost" | "incomplete";
+
+/** F133: one case, agent, model and effort measured with and without AIgentrica. */
+export interface Comparison {
+  key: string;
+  subject: Pick<EvalResult, "case" | "agent" | "model" | "effort">;
+  with: ArmRange | null;
+  without: ArmRange | null;
+  outcome: Outcome;
+  /** «with» median tokens over «without» median tokens, minus one; null without tokens in both arms. */
+  extraTokens: number | null;
+  /** The most recent run of the comparison, for the inspector. */
+  last: EvalResult;
+}
+
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+};
+const span = (values: number[]): [number, number] => [Math.min(...values), Math.max(...values)];
+
+function armRange(runs: readonly EvalResult[]): ArmRange | null {
+  if (runs.length === 0) return null;
+  const tokens = runs.flatMap((r) => (r.tokens === null ? [] : [r.tokens]));
+  return {
+    runs: runs.length,
+    found: span(runs.map((r) => r.found.length)),
+    false: span(runs.map((r) => r.false)),
+    tokens: tokens.length ? span(tokens) : null,
+    medianTokens: tokens.length ? median(tokens) : null,
+  };
+}
+
+/** A run beats another if it finds more defects or, with as many, has fewer false findings. */
+const beats = (a: EvalResult, b: EvalResult) => a.found.length > b.found.length || (a.found.length === b.found.length && a.false < b.false);
+
+/**
+ * F133 (decision of 2026-12-18): won if every run with AIgentrica beats every run without, lost if the contrary, tied
+ * otherwise; incomplete with one arm only. With few runs many cases are tied: the rule is cautious on purpose.
+ */
+function outcomeOf(withRuns: readonly EvalResult[], withoutRuns: readonly EvalResult[]): Outcome {
+  if (withRuns.length === 0 || withoutRuns.length === 0) return "incomplete";
+  const all = (p: (a: EvalResult, b: EvalResult) => boolean) => withRuns.every((w) => withoutRuns.every((o) => p(w, o)));
+  return all(beats) ? "won" : all((w, o) => beats(o, w)) ? "lost" : "tied";
+}
+
+/**
+ * F133-R6: the measurements grouped by case, agent, model and effort, only where there is a run without AIgentrica
+ * (the others are in «Measurements»); the orchestration case has no «without» arm. Outcomes counted, never averaged;
+ * the extra tokens as the range across the comparisons that have tokens in both arms.
+ */
+export function armComparisons(results: readonly EvalResult[]) {
+  const groups = new Map<string, EvalResult[]>();
+  for (const r of results) {
+    if (isOrchestration(r)) continue;
+    const key = [r.case, r.agent, r.model ?? "", r.effort ?? ""].join("~");
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const rows: Comparison[] = [...groups.entries()]
+    .filter(([, runs]) => runs.some(isWithout))
+    .map(([key, runs]) => {
+      const withRuns = runs.filter((r) => !isWithout(r));
+      const withoutRuns = runs.filter(isWithout);
+      const a = armRange(withRuns);
+      const b = armRange(withoutRuns);
+      const last = runs.reduce((x, y) => (y.date > x.date ? y : x));
+      const extraTokens = a?.medianTokens != null && b?.medianTokens ? a.medianTokens / b.medianTokens - 1 : null;
+      return { key, subject: { case: last.case, agent: last.agent, model: last.model, effort: last.effort }, with: a, without: b, outcome: outcomeOf(withRuns, withoutRuns), extraTokens, last };
+    })
+    .sort((x, y) => y.last.date.localeCompare(x.last.date));
+  const count = (o: Outcome) => rows.filter((r) => r.outcome === o).length;
+  const extras = rows.flatMap((r) => (r.extraTokens === null ? [] : [r.extraTokens]));
+  return { rows, won: count("won"), tied: count("tied"), lost: count("lost"), extraTokens: extras.length ? span(extras) : null, tokenCases: extras.length };
 }
 
 // Projects (F80): roadmap, backlog and Kanban from /api/plan, read-only.

@@ -9,6 +9,7 @@ import {
   change,
   countByPriority,
   evalKey,
+  armComparisons,
   evalSeries,
   evalShare,
   events,
@@ -313,6 +314,49 @@ test("eval series (F78-06): by case and agent, oldest first, last against the on
   assert.equal(evalShare(r("x", "c", "a", 0, 0)), null);
   assert.equal(evalKey(series[1]!.last), "2026-11-29T08:00:00Z~warehouse~AISA-01");
   assert.deepEqual(parseInspect(`eval:${evalKey(series[1]!.last)}`), { kind: "eval", id: "2026-11-29T08:00:00Z~warehouse~AISA-01" });
+});
+
+test("with and without (F133): grouped by case, agent, model and effort; won, tied and lost on separate ranges; extra tokens as a range", () => {
+  const r = (date: string, arm: "with" | "without", found: number, falseFindings: number, tokens: number | null, model = "sonnet", agent = "AISA-04") =>
+    ({ date, case: "aisa-warehouse-manager", agent, arm, model, effort: null, tokens, false: falseFindings, found: Array.from({ length: found }, (_, i) => `D${i}`), missed: [] }) as unknown as EvalResult;
+  const results = [
+    // won: every run with beats every run without (5 found against at most 4; 5 = 5 with fewer false)
+    r("2026-12-01T08:00:00Z", "with", 5, 0, 110),
+    r("2026-12-01T09:00:00Z", "with", 6, 0, 130),
+    r("2026-12-01T10:00:00Z", "without", 4, 1, 100),
+    r("2026-12-01T11:00:00Z", "without", 3, 0, 100),
+    // tied: the ranges overlap
+    r("2026-12-02T08:00:00Z", "with", 5, 0, 200, "opus"),
+    r("2026-12-02T09:00:00Z", "with", 3, 0, null, "opus"),
+    r("2026-12-02T10:00:00Z", "without", 4, 0, 250, "opus"),
+    // lost: same found, more false
+    r("2026-12-03T08:00:00Z", "with", 4, 2, null, "haiku"),
+    r("2026-12-03T09:00:00Z", "without", 4, 1, null, "haiku"),
+    // only «with»: not a comparison; only «without»: incomplete
+    r("2026-12-04T08:00:00Z", "with", 4, 0, null, "sonnet", "AISA-07"),
+    r("2026-12-05T08:00:00Z", "without", 4, 0, null, "sonnet", "AISA-10"),
+    { ...r("2026-12-06T08:00:00Z", "without", 4, 0, null), case: "orchestration-newsletter" } as EvalResult,
+  ];
+  const c = armComparisons(results);
+  assert.deepEqual(c.rows.map((x) => [x.subject.agent, x.subject.model, x.outcome]), [
+    ["AISA-10", "sonnet", "incomplete"],
+    ["AISA-04", "haiku", "lost"],
+    ["AISA-04", "opus", "tied"],
+    ["AISA-04", "sonnet", "won"],
+  ]);
+  assert.deepEqual([c.won, c.tied, c.lost], [1, 1, 1]);
+  const sonnet = c.rows.at(-1)!;
+  assert.deepEqual([sonnet.with!.found, sonnet.with!.false, sonnet.with!.runs, sonnet.without!.found, sonnet.without!.tokens], [[5, 6], [0, 0], 2, [3, 4], [100, 100]]);
+  assert.equal(sonnet.extraTokens!.toFixed(2), "0.20");
+  // Tokens only from the runs that declare them: opus with 200 against 250.
+  assert.equal(c.rows[2]!.extraTokens!.toFixed(2), "-0.20");
+  assert.deepEqual(c.extraTokens!.map((x) => x.toFixed(2)), ["-0.20", "0.20"]);
+  assert.equal(c.tokenCases, 2);
+  assert.equal(c.rows[0]!.with, null);
+  // The «without» runs are a series of their own; a result before F133 (no arm) is «with».
+  const { arm: _, ...old } = r("2026-11-30T08:00:00Z", "with", 4, 0, null) as EvalResult & { arm?: string };
+  assert.deepEqual(evalSeries([...results.slice(0, 4), old as EvalResult]).map((s) => [s.key, s.runs.length]), [["aisa-warehouse-manager~AISA-04~without", 2], ["aisa-warehouse-manager~AISA-04", 3]]);
+  assert.deepEqual(armComparisons([]), { rows: [], won: 0, tied: 0, lost: 0, extraTokens: null, tokenCases: 0 });
 });
 
 test("projects (F80): tasks of every phase, progress without cancelled, filters, Kanban columns and lanes, cited findings", () => {

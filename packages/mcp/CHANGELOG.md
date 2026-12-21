@@ -2,6 +2,11 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. The version is pinned in the server command (`@aigentrica/mcp@<version>`): an update arrives only when you change it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.12.1 — 2026-12-21
+
+### Fixed
+- Windows: the panel no longer opens a console window. It runs without a console and, while its page was visible, it started `git` every 10 seconds with a window of its own; `git`, `claude` and the keychain tools now start hidden.
+
 ## 2.12.0 — 2026-12-21
 
 ### Added

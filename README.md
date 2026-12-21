@@ -43,7 +43,7 @@ aigentrica/
 └── AGENTS.md, CONVENTIONS.md, CLAUDE.md, LIBRARY.md   # working rules and library format (in Italian)
 ```
 
-The plan (`plan/`), audits (`audit/`) and working documents (`docs/`) moved to the website's private repository in F56; up to F55 they remain in this repository's history.
+The plan (`plan/`), audits (`audit/`) and working documents (`docs/`) moved to a private repository in F56 (the website's, then from F149 a repository of their own); up to F55 they remain in this repository's history.
 
 The departments serve twice: they are the **content** of the product and also the **team** the project is developed with in Claude Code (the active departments are listed in [AGENTS.md](AGENTS.md)).
 

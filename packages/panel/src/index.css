@@ -30,7 +30,7 @@
   color-scheme: dark;
 
   /* Palette of the Stitch mockups (F85-08, decision «Design del pannello (F85)»): Material 3 roles on the shadcn names.
-     Contrast of every text and control on the five surfaces in aigentrica-site,
+     Contrast of every text and control on the five surfaces in aigentrica-state,
      audit/2026-12-05-movimento/evidenze/contrasto-stitch.txt. Since F120-08 the website uses the same palette, dark and light
      (aigentrica-site, src/app/globals.css): a change to the colours goes in both files. */
   --background: #11131b;
@@ -248,7 +248,7 @@
   color: var(--muted-foreground);
 }
 
-/* Motion (F85, requirements in aigentrica-site plan/85-movimento.md): only transform and opacity, the tokens of :root,
+/* Motion (F85, requirements in aigentrica-state plan/85-movimento.md): only transform and opacity, the tokens of :root,
    nothing continuous. The view enters with a view transition (panel-context.tsx), sidebar and top bar stay still. */
 #content {
   view-transition-name: view;

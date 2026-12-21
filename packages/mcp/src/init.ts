@@ -76,7 +76,7 @@ export const CONFIRM_RULES = ["Bash(git push:*)", "Bash(git merge:*)", "Bash(gh 
 /**
  * F142-03 W10, F142-04: what the session must not reach, as `permissions.deny` rules: the panel's files (its address and
  * token, the answers, the registry) and the keychain tool's reads and changes. A threshold, not a boundary: Claude Code
- * matches the text of a command and the file tools, not a script that opens the files itself (aigentrica-site
+ * matches the text of a command and the file tools, not a script that opens the files itself (aigentrica-state
  * plan/142-scritture-approvate.md, «Documentazione di Claude Code»). The boundary is macOS's dialog on github.write.
  */
 export const DENY_RULES = [

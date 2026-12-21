@@ -1,7 +1,7 @@
 // Registry of projects (F140-03): ~/.aigentrica/projects.json, the list of folders the single panel may read. It is the
 // only file with the projects' real paths (F138-P1): everywhere else a project is its id, the projectKey of history.ts,
 // so the history needs no migration. Written only by `aigentrica-mcp projects` and, from F140-06, by the panel after an
-// approval in the page, never by an MCP tool (F138-S3). Contract: aigentrica-site docs/f140-pannello-per-progetto.md §2.
+// approval in the page, never by an MCP tool (F138-S3). Contract: aigentrica-state docs/f140-pannello-per-progetto.md §2.
 import { lstatSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";

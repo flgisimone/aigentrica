@@ -432,7 +432,7 @@ export const it = {
       "start: copia nuova del progetto del caso in una cartella temporanea e testo dell'agente con il compito del caso. " +
       "submit: legge il rapporto dell'agente (rilievi JSON con file e dove), abbina i rilievi ai difetti attesi per file e ancora e restituisce il compito di un valutatore alla cieca. " +
       "judge: legge i verdetti del valutatore, conta trovati, mancati, falsi ed extra validi, applica la soglia di F24 rispetto al riferimento di Opus e salva il risultato in ~/.aigentrica/eval/, che il pannello mostra. " +
-      "Con il direttore come agente (AISA-01 su aisa-warehouse-manager, AIBPD-01 su aibpd-turnio) misura la squadra che il direttore sceglie per un compito unico di reparto, sull'unione delle tabelle (F62). " +
+      "Con il direttore del reparto come agente (es. AISA-01 su aisa-warehouse-manager) misura la squadra che il direttore sceglie per un compito unico di reparto, sull'unione delle tabelle (F62). " +
       "Caso orchestration-newsletter: start dà la richiesta da provare in un progetto nuovo, judge conta C1–C6 sul file di sessione di Claude Code (session) con C7 dichiarato (panel). " +
       "arm without (F133): lo stesso caso senza AIgentrica, per confrontare sullo stesso modello: start dà solo il compito e il formato del rapporto, judge non applica soglie.",
     action: "start, submit o judge.",
@@ -505,7 +505,7 @@ export const it = {
     },
     usage:
       "Uso: aigentrica-mcp eval start CASO AGENTE | submit CASO AGENTE RAPPORTO | judge CASO AGENTE RAPPORTO VERDETTI [--client C] [--model M] [--effort E] [--tokens N] [--arm with|without] (RAPPORTO e VERDETTI sono file; --arm without: il compito del caso senza AIgentrica, lo stesso braccio nei tre passi). " +
-      "Casi: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard; il direttore come AGENTE per il compito di reparto (AISA-01, AIBPD-01). " +
+      "Casi: aibpd-turnio, aica-order-portal, aipca-language-school, aisa-warehouse-manager, aiwda-turnio-dashboard; il direttore del reparto come AGENTE per il compito di reparto (es. AISA-01). " +
       "Orchestrazione: eval start orchestration-newsletter | judge orchestration-newsletter SESSIONE.jsonl [--panel] (--panel: C7 visto nel pannello).",
     notSession: (path: string) => `${path} non è un file di sessione di Claude Code: atteso un .jsonl dentro ~/.claude/projects/.`,
     panelDeclared: "dichiarato a mano",

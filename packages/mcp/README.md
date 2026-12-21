@@ -365,7 +365,7 @@ npx -y @aigentrica/mcp@2.12.0 eval start aisa-warehouse-manager AISA-04 --arm wi
 
 Two more measurements since 1.5.0:
 
-- **A department's team.** With the director as `agent` (`AISA-01` on `aisa-warehouse-manager`, `AIBPD-01` on `aibpd-turnio`) the subagent gets a single department task and works as the director: it chooses the specialists and loads them with `agent`. The report lists the agents loaded and, on every finding, the agent that found it; the evaluator judges it against all the tables of the card, and the result adds the team and, for each agent, the defects it found and its false findings.
+- **A department's team.** With the department's director as `agent` (for example `AISA-01` on `aisa-warehouse-manager`; every case has one) the subagent gets a single department task and works as the director: it chooses the specialists and loads them with `agent`. The report lists the agents loaded and, on every finding, the agent that found it; the evaluator judges it against all the tables of the card, and the result adds the team and, for each agent, the defects it found and its false findings.
 - **Orchestration.** `eval start orchestration-newsletter` gives the request to try in a new project; `judge` with `session` (the Claude Code session file, a `.jsonl` in `~/.claude/projects/`) counts criteria C1–C6 from the tool calls alone, without reading the texts, and takes C7, the panel, as you declare it (`panel`). It holds if all seven pass. From the terminal: `eval judge orchestration-newsletter session.jsonl --panel`.
 
 The cases are public and may end up in a model's training data: a result is an indication, not a certification.

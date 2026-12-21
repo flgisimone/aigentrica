@@ -6,6 +6,7 @@
 - **Configurations**: Opus 5.5 at medium effort and Sonnet 5.5, two runs each per role; Haiku for AIWDA-10, two runs (decision at the opening of F50). AIWDA-08 has here the second case it had been waiting for since F30.
 - **Browser**: fixed screenshots (decision of F50-03, 2026-11-27): the four pages at 1280 and 390 px, full page, generated once with Playwright in `screenshots/`, the same for every run. The subagents do not open the browser. Every defect of the case can also be seen from the files.
 - **Language**: in F59 (2026-11-30) the project was translated into English; the defects tied to the language moved with it (Z1 is now `lang="it"` on English pages, W1 and W2 use English glossary terms and Italian menu labels). The F50 counts were made on the Italian version.
+- **Left out of the copy**: `usability-test/`, `replacement/`, `attendance/`, the materials of later cases that `eval` does not copy.
 
 ## Tasks (`task` argument, to copy as they are)
 
@@ -20,6 +21,14 @@
 | AIWDA-08 | Run a read-only accessibility review of the HTML pages, of `css/` and of `js/app.js` against WCAG 2.2 level AA: report the violations with the criterion, file, line and proposed correction. |
 | AIWDA-09 | Examine read-only the panel's usability (HTML pages and `js/app.js`): report risky actions without protection, errors that lose work, validations that reject correct data and inconsistent behaviours, with file, line and proposed correction. |
 | AIWDA-10 | Review read-only every visible text of the panel (HTML pages and messages in `js/app.js`) against `docs/glossary.md`: report terms outside the glossary, unclear labels and buttons, error and confirmation messages to rewrite and inconsistent formats, with file, line and proposed text. |
+
+## Department task (F144, `task` argument of the director, to copy as it is)
+
+It measures the team the director chooses: the expected defects are those of every table below, counted on their union.
+
+| Agent | Task |
+|---|---|
+| AIWDA-01 | Before the redesign, review read-only the whole panel (research, flows, information architecture, interface, design system, dashboard and charts, accessibility against WCAG 2.2 level AA, usability, texts against the glossary) from the pages, `css/`, `js/app.js`, `docs/`, `research/` and `screenshots/`, and report the problems with priority, file, line and proposed correction. Do not fix anything. |
 
 ## AIWDA-02 · UX Researcher
 

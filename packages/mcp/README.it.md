@@ -363,7 +363,7 @@ npx -y @aigentrica/mcp@2.12.0 eval start aisa-warehouse-manager AISA-04 --arm wi
 
 Due misure in più dalla 1.5.0:
 
-- **La squadra di un reparto.** Con il direttore come `agent` (`AISA-01` su `aisa-warehouse-manager`, `AIBPD-01` su `aibpd-turnio`) il subagent riceve un compito unico di reparto e lavora da direttore: sceglie gli specialisti e li carica con `agent`. Il rapporto elenca gli agenti caricati e, su ogni rilievo, l'agente che l'ha trovato; il valutatore lo giudica su tutte le tabelle della scheda e il risultato aggiunge la squadra e, per ogni agente, i difetti trovati e i falsi.
+- **La squadra di un reparto.** Con il direttore del reparto come `agent` (per esempio `AISA-01` su `aisa-warehouse-manager`; ogni caso ne ha uno) il subagent riceve un compito unico di reparto e lavora da direttore: sceglie gli specialisti e li carica con `agent`. Il rapporto elenca gli agenti caricati e, su ogni rilievo, l'agente che l'ha trovato; il valutatore lo giudica su tutte le tabelle della scheda e il risultato aggiunge la squadra e, per ogni agente, i difetti trovati e i falsi.
 - **Orchestrazione.** `eval start orchestration-newsletter` dà la richiesta da provare in un progetto nuovo; `judge` con `session` (il file di sessione di Claude Code, un `.jsonl` in `~/.claude/projects/`) conta i criteri C1–C6 dalle sole chiamate ai tool, senza leggere i testi, e prende C7, il pannello, come lo dichiari (`panel`). Regge se passano tutti e sette. Dal terminale: `eval judge orchestration-newsletter sessione.jsonl --panel`.
 
 I casi sono pubblici e possono finire nei dati di addestramento di un modello: un risultato è un'indicazione, non una certificazione.

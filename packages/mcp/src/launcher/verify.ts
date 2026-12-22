@@ -115,8 +115,11 @@ function checkPredicate(slsa: Record<string, unknown>, version: string): string 
   return commit;
 }
 
-/** Steps 3-5: the audit passed and our package carries both attestations with the release identity. */
-function checkAudit(input: VerifyInput, digest: string): Provenance {
+/**
+ * Step 3: npm verified the registry signature of every installed package: none in `invalid` nor in `missing`, exit 0.
+ * npm lists in `verified` only the packages with attestations, so the report's `verified` is returned for step 4.
+ */
+function checkSignatures(input: VerifyInput): unknown[] {
   const out = record(json(input.auditStdout, "npm audit signatures output", true));
   if (!out) throw later("npm audit signatures gave no report");
   const invalidList = out.invalid;
@@ -125,9 +128,19 @@ function checkAudit(input: VerifyInput, digest: string): Provenance {
   if (invalidList.length > 0) throw invalid(`registry signature invalid for ${invalidList.length} packages`);
   if (missing.length > 0) throw invalid(`registry signature missing for ${missing.length} packages`);
   if (input.auditExitCode !== 0) throw later(`npm audit signatures exited with ${input.auditExitCode}`);
-  const entries = out.verified.filter((entry) => at(entry, "name") === PACKAGE);
+  return out.verified;
+}
+
+/** Steps 3-4: our package is among the verified ones, which means with attestations; its report entry. */
+function ownEntry(input: VerifyInput): unknown {
+  const entries = checkSignatures(input).filter((entry) => at(entry, "name") === PACKAGE);
   if (entries.length !== 1 || at(entries[0], "version") !== input.version) throw later(`${PACKAGE}@${input.version} not among the verified packages`);
-  const bundles = at(entries[0], "attestationBundles");
+  return entries[0];
+}
+
+/** Steps 3-5: the audit passed and our package carries both attestations with the release identity. */
+function checkAudit(input: VerifyInput, digest: string): Provenance {
+  const bundles = at(ownEntry(input), "attestationBundles");
   if (!Array.isArray(bundles)) throw later("attestations not served yet");
   const of = (type: string) => bundles.filter((b) => at(b, "predicateType") === type).map((b) => at(b, "bundle"));
   const publish = of(PUBLISH_PREDICATE);
@@ -180,6 +193,25 @@ export function verifyStaging(input: VerifyInput): Verdict {
     if (!input.force && input.now < since + input.waitHours * 3_600_000) throw later(`published less than ${input.waitHours} h ago`);
     checkTree(input);
     return { ok: true, ...provenance };
+  } catch (error) {
+    if (error instanceof Stop) return { ok: false, retry: error.retry, reason: error.message };
+    return { ok: false, retry: false, reason: `unexpected: ${(error as Error).message}` };
+  }
+}
+
+/**
+ * Only for the end-to-end test of F150-10 (scripts/prova-aggiornamento.ts), passed as CycleOptions.verify, which no
+ * configuration, flag or environment variable reaches: verifyStaging without the attestations, whose Fulcio certificate a
+ * registry on 127.0.0.1 cannot have. Registry signatures (with the test registry's key) and the tree are checked as in
+ * verifyStaging; without attestations npm does not list the package in `verified`, so its signature counts as checked by
+ * being in neither `invalid` nor `missing`. The attestation checks are proved on the real 2.12.5 data in verify.test.ts.
+ */
+export function verifyWithoutProvenance(input: VerifyInput): Verdict {
+  try {
+    sha512Hex(input.integrity);
+    checkSignatures(input);
+    checkTree(input);
+    return { ok: true, commit: "0".repeat(40), logIndex: "0", integratedTime: input.publishedAt };
   } catch (error) {
     if (error instanceof Stop) return { ok: false, retry: error.retry, reason: error.message };
     return { ok: false, retry: false, reason: `unexpected: ${(error as Error).message}` };

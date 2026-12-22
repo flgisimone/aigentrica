@@ -28,6 +28,8 @@ export interface BridgeOptions {
   failed(version: string, reason: string): void;
   /** The version switched to, after the notifications. */
   switched(from: string, to: string): void;
+  /** The version gone back to, because `from` did not start or fell soon after the switch (ADR D3). */
+  restored(from: string, to: string): void;
   /** The verified version to go back to from this one, if any. */
   previous(version: string): string | undefined;
   /** No child can run any more: the caller exits. */
@@ -282,7 +284,10 @@ export class Bridge {
     if (this.switchedAt > 0 && this.now() - this.switchedAt < (this.o.rollbackMs ?? ROLLBACK_WINDOW_MS)) {
       this.o.failed(child.version, "exited soon after the switch");
       const back = this.o.previous(child.version);
-      if (back) return this.replace(back);
+      if (back) {
+        this.replace(back);
+        return this.o.restored(child.version, back);
+      }
     }
     this.restarts = [...this.restarts.filter((t) => this.now() - t < 60_000), this.now()];
     if (this.restarts.length > MAX_RESTARTS) return this.o.gone("the server keeps stopping");
@@ -298,6 +303,7 @@ export class Bridge {
     if (!back) return this.o.gone(`${child.version}: ${reason}`);
     const next = this.launch(back, true);
     this.active = next;
+    this.o.restored(child.version, back);
     if (!this.initialized && this.initRequest) {
       // The client still waits for its initialize: the previous version answers it.
       this.deliver(next, this.initRequest);

@@ -122,6 +122,15 @@ function serve(paths: LauncherPaths, version: string, serverArgs: readonly strin
         state.current = to;
       });
     },
+    // F150-10: update.json says the version that runs, so the panel and doctor do not show the fallen one as in use.
+    restored: (from, to) => {
+      markInUse(paths, to);
+      updateState(paths, (state) => {
+        state.current = to;
+        if (state.previous === to) delete state.previous;
+      });
+      log("restored", { from, to });
+    },
     previous: (v) => usableVersion(paths, readState(paths), v),
     gone: (reason) => {
       log("gone", { reason });

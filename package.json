@@ -16,7 +16,8 @@
     "agent-text": "node scripts/agent-text.ts",
     "orchestration": "node scripts/orchestration.ts",
     "tool-chains": "node scripts/tool-chains.ts",
-    "panel-screenshots": "node scripts/panel-screenshots.ts"
+    "panel-screenshots": "node scripts/panel-screenshots.ts",
+    "prova:aggiornamento": "node scripts/prova-aggiornamento.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

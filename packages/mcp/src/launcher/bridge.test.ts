@@ -35,6 +35,7 @@ function setup(behaviours: Record<string, Behaviour> = {}, previous: Record<stri
   const client: Message[] = [];
   const failed: string[] = [];
   const switched: string[] = [];
+  const restored: string[] = [];
   const gone: string[] = [];
   let clock = 1_000_000;
   const spawn: SpawnChild = (version, events) => {
@@ -53,6 +54,7 @@ function setup(behaviours: Record<string, Behaviour> = {}, previous: Record<stri
     toClient: (m) => client.push(m),
     failed: (v, r) => failed.push(`${v}: ${r}`),
     switched: (from, to) => switched.push(`${from}→${to}`),
+    restored: (from, to) => restored.push(`${from}→${to}`),
     previous: (v) => previous[v],
     gone: (r) => gone.push(r),
     now: () => clock,
@@ -67,7 +69,7 @@ function setup(behaviours: Record<string, Behaviour> = {}, previous: Record<stri
     bridge.fromClient({ jsonrpc: "2.0", method: "notifications/initialized" });
     await tick();
   };
-  return { bridge, children, client, failed, switched, gone, child, tick, init, advance: (ms: number) => (clock += ms) };
+  return { bridge, children, client, failed, switched, restored, gone, child, tick, init, advance: (ms: number) => (clock += ms) };
 }
 
 const methods = (messages: Message[]) => messages.map((m) => m.method ?? `#${String(m.id)}`);
@@ -160,6 +162,7 @@ test("D3: a version that falls within a minute of the switch gives way to the pr
   const back = t.child("2.13.0", 1);
   assert.deepEqual(methods(back.received).slice(0, 2), ["initialize", "notifications/initialized"]);
   assert.equal(t.bridge.version, "2.13.0");
+  assert.deepEqual(t.restored, ["2.14.0→2.13.0"], "said, so update.json names the version that runs (F150-10)");
   assert.deepEqual(t.client.find((m) => m.id === 10), { jsonrpc: "2.0", id: 10, result: { tools: [{ name: "t2.13.0" }] } }, "queued while restarting, then answered");
 });
 
@@ -171,6 +174,7 @@ test("D3 at startup: no answer to initialize → the previous version answers th
   assert.equal(t.bridge.version, "2.13.0");
   assert.deepEqual(t.client, [{ jsonrpc: "2.0", id: 0, result: { serverInfo: { version: "2.13.0" } } }]);
   assert.match(t.failed[0]!, /2\.14\.0: no answer to initialize/);
+  assert.deepEqual(t.restored, ["2.14.0→2.13.0"]);
 });
 
 test("without a version to go back to, a version that does not start ends the session", async () => {

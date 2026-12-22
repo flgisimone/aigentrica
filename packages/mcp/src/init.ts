@@ -27,6 +27,7 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
 import { LINK_FILE } from "./project.ts";
+import { addProject, setProjectLang } from "./projects.ts";
 import { registeredScopes } from "./setup.ts";
 import { isLang, lang as serverLang, setLang, T, TEXTS, type Lang } from "./texts/index.ts";
 
@@ -450,6 +451,22 @@ function initExisting({ dir, name, parts }: InitArgs, files: Map<string, string>
   ];
 }
 
+/**
+ * F150-09: the project goes into the registry of projects with its name and language, which until F150-07 was --lang in
+ * its .mcp.json: the server started in that folder takes it from there (project-lang.ts) and the panel shows the project.
+ * A folder the registry refuses (the home, a system folder) or a registry that cannot be written: one line, not an error.
+ */
+function registerProject(dir: string, name: string, lang: Lang, home = homedir()): string {
+  try {
+    const added = addProject(dir, name, home);
+    if ("problem" in added) return T.init.notRegistered;
+    setProjectLang(home, "added" in added ? added.added.id : added.exists.id, lang);
+    return T.init.registered(lang);
+  } catch {
+    return T.init.notRegistered;
+  }
+}
+
 /** F150-07: the step to register AIgentrica for the user, if Claude Code does not have it yet. */
 function registration(home = homedir()): string[] {
   return registeredScopes(home, home).includes("user") ? [] : [T.init.needsInstall];
@@ -477,6 +494,8 @@ export async function runInit(args: string[]): Promise<number> {
         ? [T.init.forCreated(name, dir, files.size, link.real), support.imported ? T.init.forImport(support.imported) : T.init.forNoImport, initGit(dir), "", T.init.next, ...registration(), T.init.forStep1(dir), T.init.stepExisting]
         : [T.init.created(name, dir, files.size), initGit(dir), "", T.init.next, ...registration(), T.init.step1(dir), T.init.step2];
     }
+    // The support folder is the project (its plan/); the code folder is not registered.
+    lines.splice(1, 0, registerProject(dir, name, serverLang));
     process.stdout.write([...lines, ""].join("\n"));
     return 0;
   } catch (error) {

@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa con `npx -y @aigentrica/mcp@2.12.5 install` (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.12.5 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -156,7 +156,7 @@ npm run stats     # download npm di @aigentrica/mcp e stelle su GitHub
 
 ## Come si lavora
 
-Il metodo di lavoro è lo stesso che `npx @aigentrica/mcp init` porta nei progetti nuovi (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)):
+Il metodo di lavoro è lo stesso che `aigentrica-mcp init` porta nei progetti nuovi (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)):
 
 - **una fase alla volta**: un file in `plan/` con backlog (attività `FN-NN` con priorità `P0`–`P3`) e criteri di accettazione confermati dall'utente, un branch `fase/fN-nome` da `develop`, chiusura con la procedura di [CONVENTIONS §13.7](CONVENTIONS.md); il metodo è in [CONVENTIONS §2.6](CONVENTIONS.md);
 - **agenzie su richiesta**: i ruoli sono un modo di lavorare, i subagent si avviano solo per gli audit;

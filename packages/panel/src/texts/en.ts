@@ -43,29 +43,60 @@ export const en = {
     langFailed: "Language not saved: set it with aigentrica-mcp projects lang.",
     noClaude: "Claude Code's command was not found: the local-scope entry stays (claude mcp remove aigentrica --scope local in that folder).",
   },
+  /** F150-09: the sidebar's «Update to» without the launcher (only the install command) and the signal of a problem with it. */
   upgrade: {
     label: (v: string) => `Update to v${v}`,
-    title: (v: string) => `Update AIgentrica to v${v}?`,
-    what: (scope: string, from: string, to: string) =>
-      `In Claude Code's configuration (${scope} scope) the pinned version goes from ${from} to ${to}. The rest of the file does not change. The server in use stays ${from} until you restart Claude Code.`,
-    projectNote: "The project scope is .mcp.json, which is versioned in git: the change will show up in the next commit.",
-    global: "AIgentrica is installed with npm -g: run this command in a terminal, then restart Claude Code.",
-    notPinned: "The command that starts AIgentrica has no pinned version: register it again with this command, then restart Claude Code.",
+    title: (v: string) => `AIgentrica v${v} is out`,
+    install:
+      "This installation does not update by itself. Run this command in a terminal: AIgentrica is registered once for your user and from then on updates by itself. Then restart Claude Code; if a project still has its own installation, System › Migration shows it.",
     source: "AIgentrica runs from a clone of the repository: update the clone and build it again, then restart Claude Code.",
-    confirm: "Update the configuration",
-    writing: "Updating…",
-    done: (v: string) => `Configuration updated to v${v}. Restart Claude Code to use it.`,
-    failed: (reason: string): string =>
-      reason === "no-claude"
-        ? "The claude command was not found: run this command in a terminal."
-        : reason === "busy"
-          ? "Another change to the configuration is in progress: try again in a moment."
-          : reason === "offline"
-            ? "The session does not answer: the configuration has not changed."
-            : "Claude Code did not accept the change; the previous entry was put back. Run this command in a terminal.",
+    problem: "Update to check",
+    notice: "AIgentrica now updates by itself, after checking each new version.",
+    noticeLink: "Settings in System",
+    noticeClose: "Close the notice",
+    problemHint: "Something stopped the automatic update: see System › Automatic update.",
     copy: "Copy the command",
     copied: "Command copied",
     scopes: { user: "user", project: "project", local: "local" },
+  },
+  /** F150-09: System › «Automatic update», from ~/.aigentrica/update.json and config.json. */
+  auto: {
+    head: "Automatic update",
+    hint: (hours: number) =>
+      `Every 6 hours AIgentrica checks the npm registry. It installs a new version at least ${hours} hours after its publication, only after checking the registry's signatures and that it was built from AIgentrica's repository; then it switches when no call is running. New tools appear without restarting Claude Code; prompts and the server's instructions at the next session.`,
+    noLauncher: "This installation does not update by itself: run this command in a terminal to move to the one that does.",
+    switchLabel: "Update by itself",
+    switchHint: "Off: only a notice when a new version is out. The change counts from the next check.",
+    checkOff: "The version check is off (updateCheck false or --no-update-check): no notice and no automatic update.",
+    locked: "~/.aigentrica/config.json is invalid or cannot be written: fix it (aigentrica-mcp doctor says what is wrong) to use the switch.",
+    saved: (on: boolean): string => (on ? "Automatic update on: it counts from the next check." : "Automatic update off: only the notice remains."),
+    failed: (reason: string) => `Not saved: ${reason}`,
+    refused: (version: string, kept: string) => `v${version} was refused or did not start: v${kept} stays in use.`,
+    deprecated: (version: string) => `v${version} is deprecated on the npm registry: a newer clean version will replace it.`,
+    inactive: {
+      off: "The automatic update is off.",
+      root: "Claude Code runs as root: the automatic update never downloads as root.",
+      npm: "npm was not found next to Node: the automatic update cannot download.",
+      other: "The automatic update is not active: see aigentrica-mcp doctor.",
+    },
+    inUse: "Version in use",
+    previous: (v: string) => `previous v${v}`,
+    lastCheck: "Last check",
+    notReached: "registry not reached",
+    latestSeen: (v: string) => `latest on the registry v${v}`,
+    lastUpdate: "Last update",
+    updated: (v: string, when: string) => `v${v}, ${when}`,
+    lastError: "Last error",
+    never: "never",
+    now: "To update now without waiting for the next check or the hours after publication (the checks stay), run in a terminal:",
+  },
+  /** F150-09: System › Status, the language of the open project in the registry (as aigentrica-mcp projects lang). */
+  projectLang: {
+    label: "Language of this project",
+    hint: "The agents' and AIgentrica's language in this project, from the next session of Claude Code in its folder.",
+    server: (lang: string) => `As the server (${lang})`,
+    saved: (name: string, lang: string) => `${name}: ${lang}, from the next session.`,
+    failed: (reason: string) => `Language not saved: ${reason}`,
   },
   /** The Design Studio and Stitch (F118-07, plan/118 §4–6, PRIV-STITCH-01). */
   studio: {
@@ -240,7 +271,7 @@ export const en = {
     notice: "Plan to create",
     code: "Code folder",
     error: (n: number) => `${n} format ${plural(n, "error", "errors")} in plan/ or audit/`,
-    errorText: "While they remain, plan and findings may be incomplete. Ask Claude to fix them, or run npx @aigentrica/mcp check.",
+    errorText: "While they remain, plan and findings may be incomplete. Ask Claude to fix them, or run aigentrica-mcp check.",
     contradiction: (n: number) => `${n} ${plural(n, "contradiction", "contradictions")} in the plan or the audits`,
     contradictionText: "Each one names two places that disagree, without saying which is right: you choose and ask Claude to align the other.",
     where: (n: number) => (n === 1 ? "Where" : `Where (${n} places)`),
@@ -572,7 +603,7 @@ export const en = {
   pastSessions: "Earlier sessions",
   historyOn: (path: string, days: number, sessions: number) =>
     `The session history is on: calls, reports, questions and answers stay on this computer in ${path} for ${days} days and ${sessions} sessions per project. Nothing is sent and the model does not read it.`,
-  historyHow: "To turn it off: --no-history in the server command or the configure command. To delete it: npx @aigentrica/mcp history --clear from the project folder.",
+  historyHow: "To turn it off: --no-history in the server command or the configure command. To delete it: aigentrica-mcp history --clear from the project folder.",
   historyOff: "The session history is off: sessions do not stay after the client closes. Turn it on with the configure command or by removing --no-history.",
   historyOffEmpty: "No earlier sessions: the history is off.",
   noPastSessions: "No earlier sessions of this project: they appear here after the client closes.",
@@ -606,7 +637,7 @@ export const en = {
   statusHead: "Status",
   address: "Address",
   reopenLabel: "Reopen the panel",
-  reopenHint: "Once the tab is closed: `npx @aigentrica/mcp panel` from the project's terminal (in Claude Code `!npx @aigentrica/mcp panel`). As an app: in Chrome and Edge, browser menu › Install AIgentrica; it works while Claude Code is open in this project.",
+  reopenHint: "Once the tab is closed: `aigentrica-mcp panel` from the project's terminal (in Claude Code `!aigentrica-mcp panel`). As an app: in Chrome and Edge, browser menu › Install AIgentrica; it works while Claude Code is open in this project.",
   versionLabel: "Version",
   serverLang: "Server language",
   // Cowork (F81)

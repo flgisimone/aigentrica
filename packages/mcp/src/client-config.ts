@@ -1,5 +1,5 @@
-// F118-04: the panel changes Claude Code's configuration, only after a confirmation in the page: the pinned version of
-// the «aigentrica» entry and, on request, the Stitch server with its API key. Threat model SEC-CFG-01..09 and privacy
+// F118-04: the panel changes Claude Code's configuration, only after a confirmation in the page: the Stitch server with
+// its API key (until F150-09 also the pinned version of the «aigentrica» entry, now the launcher's job). Threat model SEC-CFG-01..09 and privacy
 // requirements PRIV-STITCH-01..06 in plan/118 of the website repository.
 // - The server never writes ~/.claude.json or .mcp.json: the client does, with `claude mcp`, without a shell.
 // - The answers are a closed set (`ConfigResult`): neither the key nor the output of `claude` ever goes back to the page.
@@ -18,14 +18,12 @@ export const STITCH_URL = "https://stitch.googleapis.com/mcp";
 export const STITCH_TIMEOUT_MS = 600_000;
 /** A key: printable ASCII without spaces, so no CR/LF or other header injection (SEC-CFG-03). */
 export const KEY = /^[\x21-\x7E]{10,512}$/;
-const PINNED = /^@aigentrica\/mcp@\d{1,6}\.\d{1,6}\.\d{1,6}$/;
-const NAME = "aigentrica";
 const TIMEOUT_MS = 20_000;
 /** The scope Claude Code uses when a name is in more than one: the closest to the project. */
 const NEAREST: readonly Scope[] = ["local", "project", "user"];
 
 export type Run = (command: string, args: string[]) => Promise<RunResult>;
-export type ConfigFailure = "bad-key" | "exists" | "not-pinned" | "no-update" | "no-claude" | "failed" | "busy";
+export type ConfigFailure = "bad-key" | "exists" | "no-claude" | "failed" | "busy";
 export type ConfigResult = { ok: true; scope: Scope } | { ok: false; reason: ConfigFailure };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -41,17 +39,6 @@ export function stitchScope(servers: Record<Scope, Record<string, unknown>>): Sc
         // An invalid url is not Stitch.
       }
     }
-  }
-  return null;
-}
-
-/** The «aigentrica» entry in effect and whether its version is pinned with @x.y.z in the args (SEC-CFG-07). */
-export function aigentricaEntry(servers: Record<Scope, Record<string, unknown>>): { scope: Scope; entry: Record<string, unknown>; pinned: boolean } | null {
-  for (const scope of NEAREST) {
-    const entry = servers[scope][NAME];
-    if (!isRecord(entry)) continue;
-    const pinned = Array.isArray(entry.args) && entry.args.filter((arg) => typeof arg === "string" && PINNED.test(arg)).length === 1;
-    return { scope, entry, pinned };
   }
   return null;
 }
@@ -125,19 +112,6 @@ export function clientWriter(run: Run) {
     }
   };
   return {
-    /** The «aigentrica» entry with only its @x.y.z changed; if the new one cannot be added, the old one goes back (SEC-CFG-05). */
-    upgrade: (servers: Record<Scope, Record<string, unknown>>, latest: string) =>
-      once(async () => {
-        const found = aigentricaEntry(servers);
-        if (!found?.pinned || !Array.isArray(found.entry.args)) return { ok: false, reason: "not-pinned" };
-        const args = found.entry.args.map((arg: unknown) => (typeof arg === "string" && PINNED.test(arg) ? `@aigentrica/mcp@${latest}` : arg));
-        const removed = await run("claude", ["mcp", "remove", NAME, "--scope", found.scope]);
-        if (removed.missing) return { ok: false, reason: "no-claude" };
-        if (removed.status !== 0) return { ok: false, reason: "failed" };
-        if ((await addJson(NAME, { ...found.entry, args }, found.scope)).status === 0) return { ok: true, scope: found.scope };
-        await addJson(NAME, found.entry, found.scope);
-        return { ok: false, reason: "failed" };
-      }),
     /** Stitch at user scope, never replacing an entry already there. */
     stitch: (servers: Record<Scope, Record<string, unknown>>, key: unknown) =>
       once(async () => {

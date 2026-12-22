@@ -36,7 +36,7 @@ export const it = {
     otherPanel: (panel: string, session: string) =>
       `Avviso per l'utente: il pannello acceso su questo computer è AIgentrica ${panel} e non funziona con questa sessione (${session}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione. Fino ad allora le scelte si chiedono nel terminale.`,
     panelClosed:
-      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
+      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!aigentrica-mcp panel` in Claude Code, o `aigentrica-mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
     configInvalid: "Configurazione non salvata: il modulo aveva dati non validi.",
     configBadSquad: (reason: string) => `Configurazione non salvata: ${reason}. Dillo all'utente: può riprovare con il comando configure di AIgentrica.`,
@@ -62,7 +62,7 @@ export const it = {
       "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
-      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello. " + TOKEN_RULE +
+      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, l'aggiornamento automatico (controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello. " + TOKEN_RULE +
       (o.panel
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte. Quando un agente finisce il suo compito, manda il suo resoconto con report."
         : "") +
@@ -141,7 +141,7 @@ export const it = {
     openPanel: {
       title: "Apri il pannello di AIgentrica",
       description: "Apre nel browser il pannello locale su questo progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
-      failed: "Il pannello non si è avviato. `npx @aigentrica/mcp doctor`, dal terminale del progetto, controlla l'installazione.",
+      failed: "Il pannello non si è avviato. `aigentrica-mcp doctor`, dal terminale del progetto, controlla l'installazione.",
       opened: (url: string) => `Pannello aperto nel browser. Se non si è aperto, l'utente può aprire questo URL, valido solo su questo computer: ${url}`,
     },
 
@@ -221,10 +221,11 @@ export const it = {
   },
 
   update: {
-    global: (latest: string) => `Per aggiornare: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
-    npx: (latest: string) => `Per aggiornare cambia la versione in @aigentrica/mcp@${latest} nel comando del server (claude mcp add o .mcp.json), poi riavvia il client.`,
+    noLauncher: "aigentrica: update funziona con l'installazione che si aggiorna da sola; prima esegui npx -y @aigentrica/mcp install.",
+    global: (latest: string) => `Per passare all'installazione che si aggiorna da sola: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
+    npx: (latest: string) => `Per passare all'installazione globale che si aggiorna da sola: npx -y @aigentrica/mcp@${latest} install, poi aigentrica-mcp migrate nel progetto e riavvia il client.`,
     source: "Per aggiornare il clone: git pull, poi riavvia il client.",
-    launcher: "L'aggiornamento automatico è spento: esegui aigentrica-mcp update in un terminale, o riaccendi autoUpdate; gli strumenti nuovi compaiono senza riavviare il client.",
+    launcher: "L'aggiornamento automatico non è attivo: riaccendilo nel pannello (Sistema › Aggiornamento automatico) o con autoUpdate in ~/.aigentrica/config.json, oppure esegui aigentrica-mcp update in un terminale; gli strumenti nuovi compaiono senza riavviare il client.",
     message: (latest: string, current: string, how: string) => `È uscita la versione ${latest} di AIgentrica (in uso la ${current}). ${how}`,
   },
 
@@ -333,7 +334,7 @@ export const it = {
     skipped: (files: string) => `Saltati perché esistono già: ${files}`,
     /** Il promemoria dell'hook UserPromptSubmit (F39-01), a ogni richiesta: niente ' " $ ` % ! \ perché passa dalla shell. */
     reminder: "AIgentrica: se questa richiesta è un lavoro sul progetto, carica prima l’agente adatto con il tool agent di AIgentrica (sceglilo con list_agents); senza agenti solo se l’utente lo chiede.",
-    reminderSkipped: "Il promemoria non è stato aggiunto perché .claude/settings.json c'era già: per aggiungerlo senza toccare il resto lancia npx @aigentrica/mcp reminder.",
+    reminderSkipped: "Il promemoria non è stato aggiunto perché .claude/settings.json c'era già: per aggiungerlo senza toccare il resto lancia aigentrica-mcp reminder.",
     reminderUsage: "uso: aigentrica-mcp reminder [cartella] [--lang it|en]",
     reminderAdded: (file: string) => `Promemoria aggiunto in ${file}: Claude Code lo legge dalla prossima sessione.`,
     reminderPresent: "Il promemoria c'è già in .claude/settings.json: nessuna modifica.",
@@ -345,6 +346,8 @@ export const it = {
     stopCheckPresent: "L'hook Stop di check è già in .claude/settings.json: nulla di cambiato.",
     stopCheckBadSettings: ".claude/settings.json non è un oggetto JSON con hooks e Stop nella forma di Claude Code: non l'ho toccato e l'hook di check non è stato aggiunto (vedi «Check alla fine della risposta» nel README di @aigentrica/mcp).",
     importAgents: "Il tuo CLAUDE.md non è stato toccato: aggiungi una riga «@AGENTS.md» perché Claude Code legga le regole di AIgentrica.",
+    registered: (lang: string) => `registro dei progetti: aggiunto, con la lingua ${lang} (il server la prende da lì; la cambia aigentrica-mcp projects lang)`,
+    notRegistered: "registro dei progetti: non aggiunto (cartella non ammessa o ~/.aigentrica non scrivibile); aggiungilo con aigentrica-mcp projects add",
     noCommit: "git: nessun commit, i file nuovi sono da rivedere e da aggiungere tu",
     stepExisting: "  2. chiedi a Claude «Crea le fasi del progetto dal codice esistente»: scrive solo plan/, si ferma al backlog e propone /clear",
     /** L'ultima riga di plan/README.md con --existing, al posto dell'ordine delle fasi. */
@@ -356,9 +359,9 @@ export const it = {
     badHost: "Host non valido.",
     title: "AIgentrica · pannello",
     badToken: "Indirizzo del pannello non valido.",
-    openFromTool: "Per aprire il pannello: `npx @aigentrica/mcp panel` dal terminale del progetto (in Claude Code `!npx @aigentrica/mcp panel`), oppure chiedi a Claude di aprirlo.",
+    openFromTool: "Per aprire il pannello: `aigentrica-mcp panel` dal terminale del progetto (in Claude Code `!aigentrica-mcp panel`), oppure chiedi a Claude di aprirlo.",
     staleSession:
-      "Questa pagina è di una sessione di Claude Code già chiusa. Per aprire il pannello della sessione attuale: `npx @aigentrica/mcp panel` dal terminale del progetto (in Claude Code `!npx @aigentrica/mcp panel`).",
+      "Questa pagina è di una sessione di Claude Code già chiusa. Per aprire il pannello della sessione attuale: `aigentrica-mcp panel` dal terminale del progetto (in Claude Code `!aigentrica-mcp panel`).",
     badOrigin: "Origine non valida.",
     needJson: "Serve JSON.",
     badRequest: "Richiesta non valida.",
@@ -371,6 +374,7 @@ export const it = {
     unknownProject: "Questo progetto non è nel registro.",
     folderMissing: "La cartella del progetto non c'è più.",
     migrateBusy: "Una migrazione è già in corso: riprova fra poco.",
+    configLocked: "~/.aigentrica/config.json non è valido o non si può scrivere da qui: non l'ho cambiato. Correggilo a mano o con aigentrica-mcp doctor.",
     migrateChanged: "I file del progetto sono cambiati dopo l'anteprima: non ho scritto nulla. Ricarica e controlla di nuovo.",
     notLive: "La sessione non è più accesa, o la sua cartella non è quella che dice.",
     registryFailed: "Non è stato possibile scrivere il registro: prova aigentrica-mcp projects add dalla cartella del progetto.",
@@ -378,7 +382,7 @@ export const it = {
 
   project: {
     noPlan:
-      "Questo progetto non ha ancora un piano (plan/README.md). Per crearlo esegui `npx @aigentrica/mcp init --existing`, che aggiunge le regole di AIgentrica senza toccare i tuoi file, oppure chiedi a Claude «Crea il piano del progetto dal codice esistente».",
+      "Questo progetto non ha ancora un piano (plan/README.md). Per crearlo esegui `aigentrica-mcp init --existing`, che aggiunge le regole di AIgentrica senza toccare i tuoi file, oppure chiedi a Claude «Crea il piano del progetto dal codice esistente».",
     emptyPlan: "Il piano non ha ancora fasi. Chiedi a Claude «Crea le fasi del progetto dal codice esistente»: scrive solo plan/ e si ferma al backlog.",
     linkInvalid: 'aigentrica.json non è valido: deve contenere solo { "code": "<percorso>" }, al massimo 4 KB. Il pannello mostra solo questa cartella.',
     linkMissing: (code: string) => `aigentrica.json indica il codice in ${code}, ma la cartella non esiste: il pannello mostra solo questa cartella.`,
@@ -441,7 +445,7 @@ export const it = {
     usage: "Uso: aigentrica-mcp check [cartella del progetto] [--hook]",
     hookReason: (n: number) =>
       `check: ${n === 1 ? "1 contraddizione aperta" : `${n} contraddizioni aperte`} in plan/ o audit/. Risolvile prima di chiudere la risposta; se in questo turno non si può, di' all'utente quali restano e perché.`,
-    hookMore: (n: number) => `- e altre ${n}: npx @aigentrica/mcp check le elenca tutte.`,
+    hookMore: (n: number) => `- e altre ${n}: aigentrica-mcp check le elenca tutte.`,
     noDir: (dir: string) => `Non trovo la cartella ${dir}.`,
   },
   eval: {

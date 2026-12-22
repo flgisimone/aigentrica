@@ -1,37 +1,75 @@
-// «Update to vX.Y.Z» next to the version (F118-06, spec in plan/118 §3): only when the registry has a newer version
-// (state.update, F23). Installed with npx and the version pinned: a confirmation, then the server changes the version in
-// Claude Code's configuration (F118-04, POST /api/client/upgrade) and the page says to restart the client. Otherwise
-// the Dialog gives the command to run. Nothing is written without the confirmation.
-import { ArrowUpCircleIcon, CheckIcon, CopyIcon, LoaderIcon, RotateCwIcon } from "lucide-react";
+// The version in the sidebar and the automatic update (F150-09, in place of F118's «Update to vX.Y.Z», which wrote the
+// pinned version in Claude Code's configuration). With the launcher the sidebar shows «Restart with vX.Y.Z» or, when
+// something stopped the automatic update, a signal that leads to System, where AutoUpdateCard shows update.json and the
+// switch. Without the launcher «Update to vX.Y.Z» only gives the install command: the page writes no configuration.
+import { AlertTriangleIcon, ArrowUpCircleIcon, CheckIcon, CopyIcon, LoaderIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { usePanelContext } from "@/components/panel-context";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Switch } from "@/components/ui/switch";
 import { getJson, post } from "@/lib/api";
-import { t } from "@/lib/i18n";
+import { date, t, time } from "@/lib/i18n";
+import { href } from "@/lib/route";
 
 type Scope = "user" | "project" | "local";
-type Kind = "npx" | "global" | "source";
+/** /api/client (F118-04): Stitch only since F150-09. */
 export interface ClientState {
   stitch: Scope | null;
-  upgrade: { latest: string; kind: Kind; scope: Scope | null; writable: boolean } | null;
   /** The Stitch notice of F108-03, in the server's language (F118-07). */
   notice: string;
 }
-type Step = { kind: "ask" } | { kind: "writing" } | { kind: "error"; reason: string };
 
-/** The configuration state (F118-04): read again when the panel's state changes, so a newer version appears. */
-export function useClient(): ClientState | null {
-  const { state, project } = usePanelContext();
-  const [client, setClient] = useState<ClientState | null>(null);
-  const key = state?.update ?? "";
-  // F140-06: the configuration is per project folder, so a new project reads it again.
-  useEffect(() => {
-    if (key) void getJson<ClientState>("/api/client").then(setClient);
-  }, [key, project]);
-  return key ? client : null;
+/** /api/update (packages/mcp/src/auto-update.ts). */
+export interface AutoUpdate {
+  kind: "launcher" | "global" | "npx" | "source";
+  version: string;
+  latest: string | null;
+  install: string | null;
+  problem: boolean;
+  launcher: {
+    autoUpdate: boolean;
+    updateCheck: boolean;
+    configLocked: boolean;
+    waitHours: number;
+    current: string | null;
+    previous: string | null;
+    lastCheck: string | null;
+    lastCheckOk: string | null;
+    latestSeen: string | null;
+    lastUpdate: { version: string; at: string } | null;
+    lastError: { at: string; message: string } | null;
+    inactive: "off" | "root" | "npm" | "other" | null;
+    deprecated: boolean;
+    refused: { version: string; reason: string }[];
+  } | null;
 }
+
+/** Read again when the panel's notice changes or after the switch, so the sidebar and System agree. */
+let shared: AutoUpdate | null = null;
+const listeners = new Set<(value: AutoUpdate | null) => void>();
+async function loadUpdate(): Promise<void> {
+  shared = await getJson<AutoUpdate>("/api/update");
+  for (const listener of listeners) listener(shared);
+}
+export function useAutoUpdate(): AutoUpdate | null {
+  const { state } = usePanelContext();
+  const [value, setValue] = useState(shared);
+  useEffect(() => {
+    listeners.add(setValue);
+    return () => void listeners.delete(setValue);
+  }, []);
+  const key = state?.update ?? "";
+  useEffect(() => {
+    void loadUpdate();
+  }, [key]);
+  return value;
+}
+
+const when = (iso: string | null) => (iso ? `${date(iso)} ${time(iso)}` : t.auto.never);
 
 function Command({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
@@ -94,51 +132,66 @@ export function RestartButton({ version }: { version: string }) {
   );
 }
 
-export function UpgradeButton({ version }: { version: string }) {
-  const client = useClient();
-  const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<Step>({ kind: "ask" });
-  const [done, setDone] = useState<string | null>(null);
-  const upgrade = client?.upgrade;
-  if (!upgrade) return null;
-  const { latest } = upgrade;
+const sidebarButton =
+  "h-7 justify-start gap-1.5 border-warn/50 text-warn hover:text-warn group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0";
 
-  if (done === latest) {
-    return (
-      // Not a live region: the toast already announces it (F76-A11Y-01).
-      <p className="text-body-sm text-ok group-data-[collapsible=icon]:sr-only">
-        {t.upgrade.done(latest)}
+const NOTICE_KEY = "aigentrica.panel.autoUpdateNotice";
+
+/**
+ * PRIV-150-05 (F150-05): once per browser, the panel says that AIgentrica updates by itself and where to turn it off.
+ * Closed, it does not come back; the setting itself stays in System.
+ */
+function AutoNotice() {
+  const [seen, setSeen] = useState(() => {
+    try {
+      return localStorage.getItem(NOTICE_KEY) === "1";
+    } catch {
+      return true;
+    }
+  });
+  if (seen) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(NOTICE_KEY, "1");
+    } catch {
+      // without storage it comes back at the next load: harmless
+    }
+    setSeen(true);
+  };
+  return (
+    <div className="flex items-start gap-1 rounded-md border p-2 text-body-sm text-muted-foreground group-data-[collapsible=icon]:hidden">
+      <p className="min-w-0 flex-1">
+        {t.upgrade.notice}{" "}
+        <a href={href("system")} className="underline">
+          {t.upgrade.noticeLink}
+        </a>
       </p>
+      <Button variant="ghost" size="icon-sm" aria-label={t.upgrade.noticeClose} onClick={close}>
+        <XIcon aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
+/** The sidebar under the version: «Update to vX.Y.Z» without the launcher, the signal of a problem with it, otherwise nothing. */
+export function UpdateSignal() {
+  const update = useAutoUpdate();
+  const [open, setOpen] = useState(false);
+  if (!update) return null;
+  if (update.launcher) {
+    if (!update.problem) return update.launcher.autoUpdate ? <AutoNotice /> : null;
+    return (
+      <Button variant="outline" size="sm" className={sidebarButton} title={t.upgrade.problemHint} nativeButton={false} render={<a href={href("system")} />}>
+        <AlertTriangleIcon aria-hidden />
+        <span className="group-data-[collapsible=icon]:sr-only">{t.upgrade.problem}</span>
+      </Button>
     );
   }
-
-  const confirm = async () => {
-    setStep({ kind: "writing" });
-    const reply = await post("/api/client/upgrade", {});
-    const result = reply.json as { ok?: boolean; reason?: string } | null;
-    if (result?.ok) {
-      setOpen(false);
-      setDone(latest);
-      toast(t.upgrade.done(latest));
-    } else setStep({ kind: "error", reason: result?.reason ?? (reply.status === 0 ? "offline" : "failed") });
-  };
-  const manual =
-    upgrade.kind === "global" ? `npx -y @aigentrica/mcp@${latest} install` : upgrade.kind === "npx"
-        ? `npx -y @aigentrica/mcp@${latest} add${upgrade.scope === "project" ? " --project" : upgrade.scope === "local" ? " --local" : ""}`
-        : null;
-  const scope = upgrade.scope ? t.upgrade.scopes[upgrade.scope] : null;
-
+  const { latest } = update;
+  if (!latest) return null;
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        className="h-7 justify-start gap-1.5 border-warn/50 text-warn hover:text-warn group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
-        onClick={() => {
-          setStep({ kind: "ask" });
-          setOpen(true);
-        }}
-      >
+      <Button variant="outline" size="sm" className={sidebarButton} onClick={() => setOpen(true)}>
         <ArrowUpCircleIcon aria-hidden />
         <span className="group-data-[collapsible=icon]:sr-only">{t.upgrade.label(latest)}</span>
       </Button>
@@ -146,36 +199,107 @@ export function UpgradeButton({ version }: { version: string }) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t.upgrade.title(latest)}</DialogTitle>
-            <DialogDescription>
-              {upgrade.writable && scope
-                ? t.upgrade.what(scope, version, latest)
-                : upgrade.kind === "source"
-                  ? t.upgrade.source
-                  : upgrade.kind === "global"
-                    ? t.upgrade.global
-                    : t.upgrade.notPinned}
-            </DialogDescription>
+            <DialogDescription>{update.install ? t.upgrade.install : t.upgrade.source}</DialogDescription>
           </DialogHeader>
-          {upgrade.writable && upgrade.scope === "project" && <p className="text-body-md text-muted-foreground">{t.upgrade.projectNote}</p>}
-          {(!upgrade.writable || step.kind === "error") && manual && <Command text={manual} />}
-          {step.kind === "error" && (
-            <p role="alert" className="text-body-md text-destructive">
-              {t.upgrade.failed(step.reason)}
-            </p>
-          )}
+          {update.install && <Command text={update.install} />}
           <DialogFooter>
             <Button variant="outline" autoFocus onClick={() => setOpen(false)}>
-              {upgrade.writable ? t.cancel : t.close}
+              {t.close}
             </Button>
-            {upgrade.writable && (
-              <Button onClick={() => void confirm()} disabled={step.kind === "writing"}>
-                {step.kind === "writing" && <LoaderIcon aria-hidden className="animate-spin" />}
-                {step.kind === "writing" ? t.upgrade.writing : t.upgrade.confirm}
-              </Button>
-            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1 py-2 sm:grid-cols-[12rem_1fr]">
+      <dt className="text-body-md text-muted-foreground">{label}</dt>
+      <dd className="text-body-md">{children}</dd>
+    </div>
+  );
+}
+
+/** System › «Automatic update» (F150-09): update.json as it is, the switch (autoUpdate in config.json) and «Update now». */
+export function AutoUpdateCard() {
+  const update = useAutoUpdate();
+  const [saving, setSaving] = useState(false);
+  const a = t.auto;
+  if (!update) return null;
+  const l = update.launcher;
+
+  const turn = async (on: boolean) => {
+    setSaving(true);
+    const reply = await post("/api/update/auto", { on });
+    setSaving(false);
+    if (reply.status === 200) {
+      toast(a.saved(on));
+      await loadUpdate();
+    } else toast(a.failed(reply.text || t.noResponse));
+  };
+
+  return (
+    <Card className="lg:col-span-2">
+      <CardHeader>
+        <CardTitle>
+          <h2 className="text-headline-md font-semibold">{a.head}</h2>
+        </CardTitle>
+        <CardDescription>{l ? a.hint(l.waitHours) : a.noLauncher}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {!l && (update.install ? <Command text={update.install} /> : <p className="text-body-md">{t.upgrade.source}</p>)}
+        {l && (
+          <>
+            {l.updateCheck && !l.configLocked ? (
+              <Field orientation="horizontal" className="items-start justify-between gap-4">
+                <FieldContent>
+                  <FieldLabel id="auto-update-label" htmlFor="auto-update">
+                    {a.switchLabel}
+                  </FieldLabel>
+                  <FieldDescription id="auto-update-hint">{a.switchHint}</FieldDescription>
+                </FieldContent>
+                <Switch id="auto-update" aria-labelledby="auto-update-label" aria-describedby="auto-update-hint" checked={l.autoUpdate} disabled={saving} onCheckedChange={(on) => void turn(on)} />
+              </Field>
+            ) : (
+              <p className="text-body-md text-warn">{l.configLocked ? a.locked : a.checkOff}</p>
+            )}
+            {(l.refused.length > 0 || l.deprecated || (l.autoUpdate && l.inactive && l.inactive !== "off")) && (
+              <div role="status" className="flex flex-col gap-1 rounded-md border border-warn/50 p-3 text-body-md">
+                {l.refused.map((r) => (
+                  <p key={r.version}>
+                    {a.refused(r.version, l.current ?? update.version)} <span className="font-mono text-mono-sm text-muted-foreground">{r.reason}</span>
+                  </p>
+                ))}
+                {l.deprecated && <p>{a.deprecated(l.current ?? update.version)}</p>}
+                {l.autoUpdate && l.inactive && l.inactive !== "off" && <p>{a.inactive[l.inactive]}</p>}
+              </div>
+            )}
+            <dl className="divide-y">
+              <Line label={a.inUse}>
+                <span className="font-mono">v{l.current ?? update.version}</span>
+                {l.previous && <span className="text-muted-foreground"> · {a.previous(l.previous)}</span>}
+              </Line>
+              <Line label={a.lastCheck}>
+                {when(l.lastCheck)}
+                {l.lastCheck && l.lastCheck !== l.lastCheckOk && <span className="text-muted-foreground"> · {a.notReached}</span>}
+                {l.latestSeen && <span className="text-muted-foreground"> · {a.latestSeen(l.latestSeen)}</span>}
+              </Line>
+              <Line label={a.lastUpdate}>{l.lastUpdate ? a.updated(l.lastUpdate.version, when(l.lastUpdate.at)) : a.never}</Line>
+              {l.lastError && (
+                <Line label={a.lastError}>
+                  {when(l.lastError.at)} · <span className="font-mono text-mono-sm break-all">{l.lastError.message}</span>
+                </Line>
+              )}
+            </dl>
+            <div className="flex flex-col gap-2">
+              <p className="text-body-md">{a.now}</p>
+              <Command text="aigentrica-mcp update" />
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }

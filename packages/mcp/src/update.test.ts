@@ -44,6 +44,6 @@ test("installKind: npm global folder, npx cache or clone, on Mac, Linux and Wind
 
 test("updateMessage: versions and command for how the server is installed", () => {
   assert.match(updateMessage("0.6.0", "0.7.0", "global"), /versione 0\.7\.0 .*in uso la 0\.6\.0.*npx -y @aigentrica\/mcp@0\.7\.0 install/);
-  assert.match(updateMessage("0.6.0", "0.7.0", "npx"), /@aigentrica\/mcp@0\.7\.0 nel comando del server/);
+  assert.match(updateMessage("0.6.0", "0.7.0", "npx"), /npx -y @aigentrica\/mcp@0\.7\.0 install, poi aigentrica-mcp migrate/);
   assert.match(updateMessage("0.6.0", "0.7.0", "source"), /git pull/);
 });

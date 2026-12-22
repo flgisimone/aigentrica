@@ -55,6 +55,8 @@ const COMMANDS = new Map<string | undefined, (args: string[]) => number | Promis
   // F23: register the server in Claude Code.
   // F150-08: removes the per-project installations of versions before F150, after a preview and a confirmation.
   ["migrate", async (args) => (await import("./migrate.ts")).runMigrate(args)],
+  // F150-09: «Update now» is the launcher's (via-launcher.ts hands it over); here only when there is no launcher to do it.
+  ["update", async () => (process.stderr.write(`${(await import("./texts/index.ts")).T.update.noLauncher}\n`), 1)],
   ["add", async (args) => (await import("./setup.ts")).runSetup("add", args)],
   ["install", async (args) => (await import("./setup.ts")).runSetup("install", args)],
 ]);

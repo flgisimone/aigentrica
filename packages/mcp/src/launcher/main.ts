@@ -61,17 +61,21 @@ export function usableVersion(paths: LauncherPaths, state: UpdateState, below?: 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
   const home = homedir();
   const paths = launcherPaths(home);
-  const settings = readSettings(join(paths.root, "config.json"), argv);
+  // F150-09: read again at every cycle and tick, so the panel's switch counts from the next check without a new session.
+  const settingsNow = () => readSettings(join(paths.root, "config.json"), argv);
+  const settings = settingsNow();
   const cli = npmCli(process.execPath);
-  const cycle = (force: boolean) =>
-    updateCycle({
+  const cycle = (force: boolean) => {
+    const now = settingsNow();
+    return updateCycle({
       home,
-      autoUpdate: settings.autoUpdate,
-      waitHours: settings.waitHours,
+      autoUpdate: now.autoUpdate,
+      waitHours: now.waitHours,
       force,
       runNpm: cli ? npmRunner(process.execPath, cli, paths, home) : undefined,
       uid: process.getuid?.(),
     } satisfies CycleOptions);
+  };
   const command = argv[0] !== undefined && !argv[0].startsWith("-") ? argv[0] : undefined;
 
   if (command === "update") {
@@ -97,10 +101,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     const run = spawnSync(process.execPath, [script(version), ...serverArgs], { stdio: "inherit", env: { ...process.env, [LAUNCHER_ENV]: String(LAUNCHER_CONTRACT) } });
     process.exit(run.status ?? 1);
   }
-  serve(paths, version, serverArgs, settings, cycle);
+  serve(paths, version, serverArgs, settingsNow, cycle);
 }
 
-function serve(paths: LauncherPaths, version: string, serverArgs: readonly string[], settings: Settings, cycle: (force: boolean) => Promise<unknown>): void {
+function serve(paths: LauncherPaths, version: string, serverArgs: readonly string[], settingsNow: () => Settings, cycle: (force: boolean) => Promise<unknown>): void {
   const log = (event: string, data?: Record<string, string | number>) => logLine(paths, event, data);
   const now = () => new Date().toISOString();
   const bridge = new Bridge({
@@ -153,6 +157,7 @@ function serve(paths: LauncherPaths, version: string, serverArgs: readonly strin
 
   const reported = new Set<string>();
   const tick = async () => {
+    const settings = settingsNow();
     if (settings.updateCheck) {
       const last = readState(paths).lastCheck;
       if (!last || Date.now() - Date.parse(last) >= CHECK_EVERY_MS) await cycle(false).catch((error: unknown) => log("cycle error", { reason: (error as Error).message }));

@@ -12,6 +12,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "zod";
+import { autoUpdateView, setAutoUpdate } from "./auto-update.ts";
 import { loadCatalog } from "./catalog.ts";
 import { clientWriter, runAsync } from "./client-config.ts";
 import { configPath, DEFAULTS, readConfig } from "./config.ts";
@@ -20,13 +21,13 @@ import { canUseHistory } from "./history.ts";
 import { launcherPaths, serverScript, versionDir } from "./launcher/files.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
-import { clientWrite, directory, migrateProject, migrations, panelState, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { clientWrite, directory, migrateProject, migrations, panelState, projectLang, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
-import { fetchLatest, installKind, isNewer, launcherCurrent, launcherLatest, registryUrl, updateMessage } from "./update.ts";
+import { fetchLatest, installKind, isNewer, launcherCurrent, launcherLatest, registryUrl, updateMessage, type InstallKind } from "./update.ts";
 import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
 
 /**
@@ -236,6 +237,8 @@ interface ServeOptions {
   packageJson?: string | undefined;
   /** F147-05: how «Restart» starts the new panel; the tests give their own. */
   respawn?: (handover: Handover) => void;
+  /** F150-09: how the panel is installed; the tests and the screenshots give their own, by default from this file's path. */
+  kind?: InstallKind;
 }
 
 /** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
@@ -271,6 +274,8 @@ const READS = new Map<string, (routes: Routes, query: URLSearchParams) => Reply 
   ["/api/github/check", ({ writeCtx }, q) => githubCheck(writeCtx, q.get("project"))],
   // F150-08: the per-project installations of the registered projects, read only.
   ["/api/migrate", async ({ home }) => ok(await migrations(home))],
+  // F150-09: the automatic update from update.json and config.json, read only; nothing asks the registry here.
+  ["/api/update", ({ home, ctx }) => ok(autoUpdateView(home, ctx.kind, ctx.latest()))],
 ]);
 
 /** Answers a GET route; false if the path is not one. */
@@ -287,7 +292,7 @@ async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, re
   let sent: {
     project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
     tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
-    tracked?: unknown;
+    tracked?: unknown; on?: unknown; lang?: unknown;
   } | null;
   try {
     sent = JSON.parse(await readBody(req));
@@ -296,8 +301,13 @@ async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, re
   }
   const body = sent ?? {};
   const reply = ({ status, result, text }: { status: number; result?: unknown; text?: string }) => (result ? json(res, result, status) : send(res, status, text ?? T.panel.error));
-  // F118-04: the key is the only field read for Stitch and is never sent back (SEC-CFG-02, SEC-CFG-06).
-  if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") return reply(await clientWrite(ctx, url.pathname, body.project, body.key));
+  // F118-04: the key is the only field read for Stitch and is never sent back (SEC-CFG-02, SEC-CFG-06). F150-09: F118's
+  // «Update to» no longer writes the client's configuration; without the launcher the page gives the install command.
+  if (url.pathname === "/api/client/stitch") return reply(await clientWrite(ctx, body.project, body.key));
+  // F150-09: the switch of the automatic update (autoUpdate in config.json), only a boolean read.
+  if (url.pathname === "/api/update/auto") return reply(setAutoUpdate(home, body.on));
+  // F150-09: the language of a registered project (as `projects lang`), only an id and it, en or null read.
+  if (url.pathname === "/api/projects/lang") return reply(projectLang(home, body.project, body.lang));
   // F150-08: migrate of one project, after the confirmation in the page that showed the preview with this fingerprint.
   if (url.pathname === "/api/migrate") return reply(await migrateProject(ctx, body.project, body.fingerprint, body.tracked));
   // F147-05: no field read; the panel starts the installed version and closes.
@@ -327,6 +337,9 @@ async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, re
   return send(res, 404, T.panel.notFound);
 }
 
+/** F150-09: the tests' kind of installation, or this file's (outside servePanel, which is at its complexity limit). */
+const panelKind = (options: ServeOptions): InstallKind => options.kind ?? installKind(import.meta.filename);
+
 export async function servePanel(home = homedir(), options: ServeOptions = {}): Promise<ServedPanel | null> {
   const { idleMs = IDLE_MS, checkMs = CHECK_MS, eventsMs = EVENTS_MS, firstPort = PANEL_PORT } = options;
   const dir = dataDir(home);
@@ -352,7 +365,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   const pages = pageFiles(join(import.meta.dirname, "page"));
   let port = 0;
   const config = settings(home);
-  const kind = installKind(import.meta.filename);
+  const kind = panelKind(options);
   let latest: string | undefined;
   // F23: the panel's own check for a new version, only with updateCheck on: at its start and, since F147-05, every 6 hours.
   // F150-06: under the launcher it reads update.json instead, and asks the registry nothing.

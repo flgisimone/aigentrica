@@ -8,14 +8,14 @@ import { statSync, type Stats } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
-import { aigentricaEntry, stitchScope, type clientWriter, type ConfigResult, type Run } from "./client-config.ts";
+import { stitchScope, type clientWriter, type ConfigResult, type Run } from "./client-config.ts";
 import type { Department } from "./catalog.ts";
 import { listDesigns, readRevision } from "./design.ts";
 import { configured, localState, resolveState } from "./github.ts";
 import { historyDir, lastTaskId, projectKey, MAX_DAYS, MAX_SESSIONS, projectHistory, shownHistoryPath, type PastQuestion } from "./history.ts";
 import { changedAt, PREVIEW_HEADERS, send, type Activity, type CatalogEntry } from "./panel.ts";
 import { isClosedFinding, readAuditFinding, readDecisions, readFullPlan, readPlan, readProject, type State } from "./project.ts";
-import { addProject, readRegistry, rootProblem, type Project } from "./projects.ts";
+import { addProject, readRegistry, rootProblem, setProjectLang, type Project } from "./projects.ts";
 import { codeName, VERSION } from "./prompt.ts";
 import { pendingQuestions, type QuestionFile } from "./questions.ts";
 import { liveSessions, otherSessions, type SessionFile } from "./sessions.ts";
@@ -171,7 +171,7 @@ export async function panelState(ctx: ApiContext, id: string | null, refresh = f
     // F140-07: live sessions whose files this panel cannot read, by their package version.
     otherSessions: otherSessions(home, now),
     projects: projects
-      .map((p) => ({ id: p.id, name: p.name, missing: folderMissing(p.root), questions: count(questions, p.id), sessions: count(sessions, p.id) }))
+      .map((p) => ({ id: p.id, name: p.name, missing: folderMissing(p.root), questions: count(questions, p.id), sessions: count(sessions, p.id), lang: p.lang ?? null }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     unregistered,
     questions: questions.map(pageQuestion),
@@ -282,29 +282,31 @@ export async function projectRoute(ctx: ApiContext, path: string, q: URLSearchPa
     res.end(html);
     return true;
   }
-  // F118-04: Stitch and the version of Claude Code's configuration for this folder; scopes only (SEC-CFG-06).
+  // F118-04: Stitch in Claude Code's configuration for this folder; scopes only (SEC-CFG-06). F150-09: no more version.
   const servers = clientServers(ctx.home, p.root);
-  const latest = ctx.latest();
-  const found = aigentricaEntry(servers);
-  const upgrade = latest ? { latest, kind: ctx.kind, scope: found?.scope ?? null, writable: ctx.kind === "npx" && found?.pinned === true } : null;
-  return json(res, { stitch: stitchScope(servers), upgrade, notice: T.design.notice.question }), true;
+  return json(res, { stitch: stitchScope(servers), notice: T.design.notice.question }), true;
 }
 
-/** F118-04: the configuration writes after the confirmation in the page, for the folder of a registered project. */
-export async function clientWrite(ctx: ApiContext, path: string, id: unknown, key: unknown): Promise<{ status: number; result?: ConfigResult; text?: string }> {
+/** F118-04: Stitch in the configuration after the confirmation in the page, for the folder of a registered project. */
+export async function clientWrite(ctx: ApiContext, id: unknown, key: unknown): Promise<{ status: number; result?: ConfigResult; text?: string }> {
   const p = typeof id === "string" ? resolveProject(ctx.home, id) : null;
   if (!p) return { status: 404, text: T.panel.unknownProject };
   if (p.missing) return { status: 409, text: T.panel.folderMissing };
-  const writer = ctx.writer(p.root);
-  const servers = clientServers(ctx.home, p.root);
-  let result: ConfigResult;
-  if (path === "/api/client/stitch") result = await writer.stitch(servers, key);
-  else {
-    const latest = ctx.latest();
-    result = latest && ctx.kind === "npx" ? await writer.upgrade(servers, latest) : { ok: false, reason: "no-update" };
-  }
+  const result = await ctx.writer(p.root).stitch(clientServers(ctx.home, p.root), key);
   const status = result.ok ? 200 : result.reason === "bad-key" ? 400 : result.reason === "busy" || result.reason === "exists" ? 409 : 422;
   return { status, result };
+}
+
+/**
+ * F150-09: the language of a registered project from System (as `projects lang`): it, en or null to follow the server's.
+ * Only the id is read as a project; the server started in that folder takes it at the next session (project-lang.ts).
+ */
+export function projectLang(home: string, id: unknown, lang: unknown): { status: number; result?: { lang: Lang | null }; text?: string } {
+  if (typeof id !== "string" || !(lang === null || lang === "it" || lang === "en")) return { status: 400, text: T.panel.badRequest };
+  if (!resolveProject(home, id)) return { status: 404, text: T.panel.unknownProject };
+  const set = setProjectLang(home, id, lang ?? undefined);
+  if (set === undefined || set === "ambiguous") return { status: 404, text: T.panel.unknownProject };
+  return { status: 200, result: { lang } };
 }
 
 /** F150-08: one registered project with per-project installations, for System › Migrate. */

@@ -17,7 +17,10 @@ const tmp = mkdtempSync(join(tmpdir(), "aigentrica-init-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const server = join(import.meta.dirname, "server.ts");
-const identity = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
+// F150-09: init registers the project in ~/.aigentrica, so every run has a temporary home, never the real one.
+const testHome = join(tmp, "home");
+mkdirSync(testHome);
+const identity = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", HOME: testHome, USERPROFILE: testHome };
 const init = (...args: string[]) =>
   spawnSync(process.execPath, [server, "init", "--lang", "it", ...args], { cwd: tmp, encoding: "utf8", env: { ...process.env, ...identity } });
 
@@ -135,7 +138,7 @@ test("init without --lang (F87-03): no terminal, so an error that asks for it an
   assert.equal(result.status, 1);
   assert.match(result.stderr, /--lang it (o|or) --lang en/);
   assert.equal(existsSync(join(tmp, "nolang")), false);
-  assert.equal(spawnSync(process.execPath, [server, "init", "bad", "--lang", "fr"], { cwd: tmp, encoding: "utf8" }).status, 1);
+  assert.equal(spawnSync(process.execPath, [server, "init", "bad", "--lang", "fr"], { cwd: tmp, encoding: "utf8", env: { ...process.env, ...identity } }).status, 1);
 });
 
 test("init --existing (F35): writes only the missing files, skips the others and lists them, no commit", () => {
@@ -247,7 +250,7 @@ test("init --existing with .claude/settings.json already there: it does not add 
   writeFileSync(join(dir, ".claude", "settings.json"), "{}\n");
   const result = init("con-impostazioni", "--existing");
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Il promemoria non è stato aggiunto.+npx @aigentrica\/mcp reminder/);
+  assert.match(result.stdout, /Il promemoria non è stato aggiunto.+aigentrica-mcp reminder/);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8")), { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES }, hooks: { Stop: [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }] } }, "only the confirmation and deny rules (F69-01, F142-04) and the Stop hook (F73-03)");
   const fresh = init("con-hook", "--existing");
   assert.doesNotMatch(fresh.stdout, /promemoria non è stato aggiunto/);
@@ -410,4 +413,21 @@ test("F150-07: init tells to run install only when AIgentrica is not registered 
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /non è ancora registrata/);
   assert.match(result.stdout, /registrata per il tuo utente, in tutti i tuoi progetti/);
+});
+
+test("F150-09: init puts the project in the registry with its language, which the server takes instead of .mcp.json", () => {
+  const home = join(tmp, "casa-registro");
+  mkdirSync(home, { recursive: true });
+  const env = { ...process.env, ...identity, HOME: home, USERPROFILE: home };
+  const result = spawnSync(process.execPath, [server, "init", "--lang", "en", "registrato", "--name", "Registrato"], { cwd: tmp, encoding: "utf8", env });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /registry of projects: added, with the language en/);
+  const registry = JSON.parse(readFileSync(join(home, ".aigentrica", "projects.json"), "utf8")) as { version: number; projects: { name: string; root: string; lang?: string }[] };
+  assert.equal(registry.version, 3);
+  assert.deepEqual(registry.projects.map((p) => [p.name, p.root, p.lang]), [["Registrato", realpathSync(join(tmp, "registrato")), "en"]]);
+  assert.ok(!existsSync(join(tmp, "registrato", ".mcp.json")));
+  // The home itself is refused by the registry: init goes on and says so.
+  const inHome = spawnSync(process.execPath, [server, "init", "--lang", "it", "--existing", home], { cwd: tmp, encoding: "utf8", env });
+  assert.equal(inHome.status, 0, inHome.stderr);
+  assert.match(inHome.stdout, /registro dei progetti: non aggiunto/);
 });

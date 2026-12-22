@@ -4,7 +4,7 @@
 // once, or --tarball) with the version changed and, for some, a line added to server.js. Only one thing is not the
 // launcher's own: the cycles the script runs use verifyWithoutProvenance, because a registry on 127.0.0.1 cannot serve
 // attestations with GitHub's Fulcio certificate; the launcher's own `update` is run too, to show that with the real
-// verification a version of the test registry is never accepted. macOS and Linux only (paths with «/», POSIX modes).
+// verification a version of the test registry is never accepted. The fake home is set as HOME and, for Windows, USERPROFILE.
 //
 // Cases: an update while a call waits for a form (the call ends on the old version, then the switch and the two
 // list_changed, then the new tool); a downgrade and a version below the minimum; an invalid registry signature; a wrong
@@ -15,7 +15,7 @@
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { FakeRegistry, integrityOf, PACKAGE, signatureOf, testKey, type Published } from "./fake-registry.ts";
@@ -24,6 +24,7 @@ import { launcherPaths, readState, serverScript } from "../packages/mcp/src/laun
 import { npmCli, npmRunner } from "../packages/mcp/src/launcher/npm.ts";
 import { updateCycle } from "../packages/mcp/src/launcher/updater.ts";
 import { verifyWithoutProvenance } from "../packages/mcp/src/launcher/verify.ts";
+import { TAR } from "./release-lib.ts";
 
 const { values: opts } = parseArgs({
   options: {
@@ -40,6 +41,8 @@ const repo = join(import.meta.dirname, "..");
 const work = resolve(opts.work ?? mkdtempSync(join(tmpdir(), "aigentrica-prova-")));
 mkdirSync(work, { recursive: true, mode: 0o700 });
 const home = join(work, "home");
+/** os.homedir() reads HOME on macOS and Linux, USERPROFILE on Windows: without both the test would use the real ~/.aigentrica. */
+const homeEnv = { HOME: home, USERPROFILE: home };
 const paths = launcherPaths(home);
 const marks = join(work, "marks");
 const t0 = Date.now();
@@ -66,11 +69,12 @@ function releaseTarball(): string {
   const found = existsSync(out) ? readdirSync(out).find((name) => name.endsWith(".tgz")) : undefined;
   if (found) return join(out, found);
   say("release-pack (downloads the production dependencies once)…");
+  // On process.env and not in a copy: on Windows the variable is «Path», and a copy would hold both spellings.
+  process.env.PATH = `${dirname(process.execPath)}${delimiter}${process.env.PATH ?? ""}`;
   const run = spawnSync(process.execPath, [join(repo, "scripts", "release-pack.ts"), out], {
     cwd: repo,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
-    env: { ...process.env, PATH: `${dirname(process.execPath)}:${process.env.PATH ?? ""}` },
   });
   if (run.status !== 0) throw new Error(`release-pack exited with ${run.status}`);
   // The last line: the npm calls of release-pack print to the same stdout.
@@ -129,7 +133,7 @@ function makeVersion(base: string, version: string, o: VersionOptions = {}): Pub
   patchServer(pkg, version, o.patch);
   const tarball = join(work, "versions-src", `mcp-${version}.tgz`);
   // COPYFILE_DISABLE: macOS tar would add AppleDouble «._name» files, which the catalog refuses as agent file names.
-  const tar = spawnSync("tar", ["-czf", tarball, "-C", dir, "package"], { stdio: "inherit", env: { ...process.env, COPYFILE_DISABLE: "1" } });
+  const tar = spawnSync(TAR, ["-czf", tarball, "-C", dir, "package"], { stdio: "inherit", env: { ...process.env, COPYFILE_DISABLE: "1" } });
   if (tar.status !== 0) throw new Error(`tar exited with ${tar.status}`);
   const integrity = o.wrongIntegrity ? integrityOf(Buffer.from(`not the tarball of ${version}`)) : integrityOf(readFileSync(tarball));
   return { version, manifest, tarball, integrity, signature: signatureOf(o.badSignature ? impostor : key, version, integrity), publishedAt: published };
@@ -251,27 +255,35 @@ async function prepare(): Promise<Omit<Ctx, "client">> {
   const base = join(work, "base");
   rmSync(base, { recursive: true, force: true });
   mkdirSync(base, { recursive: true });
-  if (spawnSync("tar", ["-xzf", tarball, "-C", base], { stdio: "inherit" }).status !== 0) throw new Error("tar could not extract the release tarball");
+  if (spawnSync(TAR, ["-xzf", tarball, "-C", base], { stdio: "inherit" }).status !== 0) throw new Error("tar could not extract the release tarball");
   const pkg = join(base, "package");
-  const v: Versions = {
-    first: makeVersion(pkg, "2.13.0"),
-    next: makeVersion(pkg, "2.14.0", { patch: "tool" }),
-    badSignature: makeVersion(pkg, "2.15.0", { badSignature: true }),
-    wrongIntegrity: makeVersion(pkg, "2.15.1", { wrongIntegrity: true }),
-    noStart: makeVersion(pkg, "2.15.2", { patch: "no-start" }),
-    falls: makeVersion(pkg, "2.16.0", { patch: "falls" }),
-    real: makeVersion(pkg, "2.17.0", { patch: "tool" }),
-  };
-  say("versions 2.13.0-2.17.0 made");
+  const first = makeVersion(pkg, "2.13.0");
+  const next = makeVersion(pkg, "2.14.0", { patch: "tool" });
+  // By hand only these two are used, and each takes up to 45 s on Windows.
+  const v = (
+    opts["a-mano"]
+      ? { first, next }
+      : {
+          first,
+          next,
+          badSignature: makeVersion(pkg, "2.15.0", { badSignature: true }),
+          wrongIntegrity: makeVersion(pkg, "2.15.1", { wrongIntegrity: true }),
+          noStart: makeVersion(pkg, "2.15.2", { patch: "no-start" }),
+          falls: makeVersion(pkg, "2.16.0", { patch: "falls" }),
+          real: makeVersion(pkg, "2.17.0", { patch: "tool" }),
+        }
+  ) as Versions;
+  say(`${Object.keys(v).length} versions made`);
   for (const dir of [home, marks]) mkdirSync(dir, { recursive: true, mode: 0o700 });
   const url = await registry.start();
   say(`test registry ${url}`);
-  process.env.AIGENTRICA_PROVA_MARKS = marks;
+  // From here every child of this script, the start proof included, has the fake home.
+  Object.assign(process.env, homeEnv, { AIGENTRICA_PROVA_MARKS: marks });
   const env = { AIGENTRICA_REGISTRY_URL: url };
   const cli = npmCli(process.execPath);
   if (!cli) throw new Error("no npm next to this Node");
   const cycle = () =>
-    updateCycle({ home, autoUpdate: true, waitHours: 24, force: true, runNpm: npmRunner(process.execPath, cli, paths, home, spawn, env), env, uid: process.getuid?.(), verify: verifyWithoutProvenance });
+    updateCycle({ home, autoUpdate: true, waitHours: 24, force: true, runNpm: npmRunner(process.execPath, cli, paths, home, spawn, { ...process.env, ...env }), env, uid: process.getuid?.(), verify: verifyWithoutProvenance });
   placeLauncher(pkg, paths);
   const project = join(work, "progetto");
   mkdirSync(project, { recursive: true });
@@ -378,6 +390,15 @@ async function caseRealVerify({ v, start, project, env }: Ctx): Promise<void> {
   check("verifica vera sul registro di prova", real.status === 1 && absent("2.17.0"), `exit ${real.status}, «${real.stdout.trim()}»`);
 }
 
+/** The pids of the processes with `folder` in their command line; a failed search is an error, never «none». */
+function processesFrom(folder: string): string {
+  if (process.platform !== "win32") return spawnSync("pgrep", ["-f", folder], { encoding: "utf8" }).stdout.trim();
+  const script = "$ErrorActionPreference='Stop'; Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:PROVA_FOLDER) } | ForEach-Object { $_.ProcessId }";
+  const run = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", env: { ...process.env, PROVA_FOLDER: folder } });
+  if (run.status !== 0) throw new Error(`process list exited with ${run.status}`);
+  return run.stdout.trim();
+}
+
 /** The session ends as Claude Code ends it: stdin closed; no server must outlive it. */
 async function caseEnd(): Promise<void> {
   const proc = launcher!;
@@ -385,7 +406,7 @@ async function caseEnd(): Promise<void> {
   if (proc.exitCode === null) await new Promise((r) => proc.once("exit", r));
   launcher = undefined;
   await pause(6_000);
-  const orphans = spawnSync("pgrep", ["-f", paths.versions], { encoding: "utf8" }).stdout.trim();
+  const orphans = processesFrom(paths.versions);
   check("nessun server orfano a fine sessione", orphans === "", orphans === "" ? "nessun processo da ~/.aigentrica/versions" : `pid: ${orphans}`);
 }
 
@@ -412,7 +433,7 @@ function hookLatency(start: string, project: string, url: string): void {
   const global = join(work, "global");
   const npm = npmCli(process.execPath)!;
   const installed = spawnSync(process.execPath, [npm, "install", "-g", "--prefix", global, join(work, "versions-src", "mcp-2.14.0.tgz"), "--offline", "--ignore-scripts", "--no-audit", "--no-fund"], { encoding: "utf8", env: { HOME: home } });
-  const globalServer = join(global, "lib", "node_modules", PACKAGE, SERVER);
+  const globalServer = join(global, ...(process.platform === "win32" ? [] : ["lib"]), "node_modules", PACKAGE, SERVER);
   const input = JSON.stringify({ cwd: project, stop_hook_active: false, hook_event_name: "Stop" });
   const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, AIGENTRICA_REGISTRY_URL: url };
   delete env.AIGENTRICA_PROVA_MARKS;
@@ -438,7 +459,7 @@ function hookLatency(start: string, project: string, url: string): void {
 
 /** --a-mano: the session is Claude Code's; this script publishes 2.14.0 when told to and waits. */
 async function byHand(start: string, project: string, url: string, cycle: () => Promise<{ installed?: string; message: string }>, next: Published): Promise<void> {
-  const config = { mcpServers: { "aigentrica-prova": { type: "stdio", command: process.execPath, args: [start, "--no-panel"], env: { HOME: home, AIGENTRICA_REGISTRY_URL: url } } } };
+  const config = { mcpServers: { "aigentrica-prova": { type: "stdio", command: process.execPath, args: [start, "--no-panel"], env: { ...homeEnv, AIGENTRICA_REGISTRY_URL: url } } } };
   writeFileSync(join(project, ".mcp.json"), `${JSON.stringify(config, null, 2)}\n`);
   const ask = (q: string) => new Promise<void>((done) => createInterface({ input: process.stdin, output: process.stderr }).question(q, () => done()));
   process.stderr.write(

@@ -424,7 +424,7 @@ test("F150-09: init puts the project in the registry with its language, which th
   assert.match(result.stdout, /registry of projects: added, with the language en/);
   const registry = JSON.parse(readFileSync(join(home, ".aigentrica", "projects.json"), "utf8")) as { version: number; projects: { name: string; root: string; lang?: string }[] };
   assert.equal(registry.version, 3);
-  assert.deepEqual(registry.projects.map((p) => [p.name, p.root, p.lang]), [["Registrato", realpathSync(join(tmp, "registrato")), "en"]]);
+  assert.deepEqual(registry.projects.map((p) => [p.name, p.root, p.lang]), [["Registrato", realpathSync.native(join(tmp, "registrato")), "en"]]);
   assert.ok(!existsSync(join(tmp, "registrato", ".mcp.json")));
   // The home itself is refused by the registry: init goes on and says so.
   const inHome = spawnSync(process.execPath, [server, "init", "--lang", "it", "--existing", home], { cwd: tmp, encoding: "utf8", env });

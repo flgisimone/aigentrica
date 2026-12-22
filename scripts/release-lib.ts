@@ -5,11 +5,28 @@
 // version, sha512 integrity and the registry's tarball, as the workspace lock resolved and tested them. Development
 // dependencies and the other workspaces stay out. Any doubt stops the release: a link, a missing dependency, a package
 // outside the registry, a bundle that is not exactly the lock.
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 const REGISTRY = "https://registry.npmjs.org/";
 /** The fields of a lock entry npm ci needs; dev, funding and the rest stay out. */
 const KEPT = ["version", "resolved", "integrity", "license", "dependencies", "optionalDependencies", "peerDependencies", "peerDependenciesMeta", "bin", "engines", "os", "cpu", "hasInstallScript"] as const;
+
+/** On Windows the system's bsdtar by path: Git Bash's GNU tar, first in its PATH, reads «D:» as a remote host. */
+export const TAR = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+
+export interface PackInfo {
+  name?: string;
+  filename: string;
+  size: number;
+  files: { path: string }[];
+}
+
+/** The entry of `name` in `npm pack --json`: an array up to npm 11 (the one official Node 26 releases carry), an object by name from npm 12. */
+export function packInfo(stdout: string, name: string): PackInfo | undefined {
+  const report = JSON.parse(stdout) as PackInfo[] | Record<string, PackInfo>;
+  return Array.isArray(report) ? report.find((entry) => entry.name === name) : report[name];
+}
 
 type Entry = Record<string, unknown>;
 export interface Lock {

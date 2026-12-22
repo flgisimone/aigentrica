@@ -24,8 +24,11 @@ export type SpawnChild = (version: string, events: ChildEvents) => ChildHandle;
 export interface BridgeOptions {
   spawn: SpawnChild;
   toClient(message: Message): void;
-  /** A version that did not start, or fell soon after the switch: the caller marks it invalid. */
-  failed(version: string, reason: string): void;
+  /**
+   * A version that did not start, or fell soon after the switch: the caller marks it invalid. `slow`: it only went over
+   * the start time, which a slow computer can cause too, so it may be tried again (SEC-150-14).
+   */
+  failed(version: string, reason: string, slow: boolean): void;
   /** The version switched to, after the notifications. */
   switched(from: string, to: string): void;
   /** The version gone back to, because `from` did not start or fell soon after the switch (ADR D3). */
@@ -106,7 +109,7 @@ export class Bridge {
     const child = this.launch(version, false);
     this.prepared = child;
     this.replayInit(child);
-    child.timer = setTimeout(() => this.prepareFailed(child, "no answer within the start time"), this.o.prepareMs ?? PREPARE_TIMEOUT_MS);
+    child.timer = setTimeout(() => this.prepareFailed(child, "no answer within the start time", true), this.o.prepareMs ?? PREPARE_TIMEOUT_MS);
   }
 
   fromClient(message: Message): void {
@@ -167,7 +170,7 @@ export class Bridge {
   /** ADR D3 at startup: the version in use must answer the initialize within the start time. */
   private watchInit(child: Child): void {
     clearTimeout(this.initTimer);
-    this.initTimer = setTimeout(() => this.startFailed(child, "no answer to initialize"), this.o.prepareMs ?? PREPARE_TIMEOUT_MS);
+    this.initTimer = setTimeout(() => this.startFailed(child, "no answer to initialize", true), this.o.prepareMs ?? PREPARE_TIMEOUT_MS);
   }
 
   private fromChild(child: Child, message: Message): void {
@@ -244,13 +247,13 @@ export class Bridge {
     this.flush();
   }
 
-  private prepareFailed(child: Child, reason: string): void {
+  private prepareFailed(child: Child, reason: string, slow = false): void {
     if (this.prepared !== child) return;
     clearTimeout(child.timer);
     this.prepared = undefined;
     this.stop(child);
     this.o.log?.("prepare failed", { version: child.version, reason });
-    this.o.failed(child.version, reason);
+    this.o.failed(child.version, reason, slow);
   }
 
   private stop(child: Child, now = false): void {
@@ -282,7 +285,7 @@ export class Bridge {
     this.failOpen(child);
     if (initOpen || !this.initialized) return this.startFailed(child, "exited before initialize");
     if (this.switchedAt > 0 && this.now() - this.switchedAt < (this.o.rollbackMs ?? ROLLBACK_WINDOW_MS)) {
-      this.o.failed(child.version, "exited soon after the switch");
+      this.o.failed(child.version, "exited soon after the switch", false);
       const back = this.o.previous(child.version);
       if (back) {
         this.replace(back);
@@ -295,10 +298,10 @@ export class Bridge {
   }
 
   /** ADR D3 at startup: the version in use does not answer; the previous one, if verified, takes the same initialize. */
-  private startFailed(child: Child, reason: string): void {
+  private startFailed(child: Child, reason: string, slow = false): void {
     clearTimeout(this.initTimer);
     this.stop(child);
-    this.o.failed(child.version, reason);
+    this.o.failed(child.version, reason, slow);
     const back = this.o.previous(child.version);
     if (!back) return this.o.gone(`${child.version}: ${reason}`);
     const next = this.launch(back, true);
@@ -312,7 +315,7 @@ export class Bridge {
     }
     next.ready = false;
     this.replayInit(next);
-    next.timer = setTimeout(() => this.startFailed(next, "no answer to initialize"), this.o.prepareMs ?? PREPARE_TIMEOUT_MS);
+    next.timer = setTimeout(() => this.startFailed(next, "no answer to initialize", true), this.o.prepareMs ?? PREPARE_TIMEOUT_MS);
   }
 
   /** A fallen child replaced by `version`, initialized by the launcher; the client's messages wait meanwhile. */
@@ -321,7 +324,7 @@ export class Bridge {
     this.active = next;
     this.switchedAt = 0;
     this.replayInit(next);
-    next.timer = setTimeout(() => this.startFailed(next, "no answer to initialize"), this.o.prepareMs ?? PREPARE_TIMEOUT_MS);
+    next.timer = setTimeout(() => this.startFailed(next, "no answer to initialize", true), this.o.prepareMs ?? PREPARE_TIMEOUT_MS);
   }
 }
 

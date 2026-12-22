@@ -34,6 +34,7 @@ function setup(behaviours: Record<string, Behaviour> = {}, previous: Record<stri
   const children: Fake[] = [];
   const client: Message[] = [];
   const failed: string[] = [];
+  const slow: boolean[] = [];
   const switched: string[] = [];
   const restored: string[] = [];
   const gone: string[] = [];
@@ -52,7 +53,10 @@ function setup(behaviours: Record<string, Behaviour> = {}, previous: Record<stri
   const bridge = new Bridge({
     spawn,
     toClient: (m) => client.push(m),
-    failed: (v, r) => failed.push(`${v}: ${r}`),
+    failed: (v, r, s) => {
+      failed.push(`${v}: ${r}`);
+      slow.push(s);
+    },
     switched: (from, to) => switched.push(`${from}→${to}`),
     restored: (from, to) => restored.push(`${from}→${to}`),
     previous: (v) => previous[v],
@@ -69,7 +73,7 @@ function setup(behaviours: Record<string, Behaviour> = {}, previous: Record<stri
     bridge.fromClient({ jsonrpc: "2.0", method: "notifications/initialized" });
     await tick();
   };
-  return { bridge, children, client, failed, switched, restored, gone, child, tick, init, advance: (ms: number) => (clock += ms) };
+  return { bridge, children, client, failed, slow, switched, restored, gone, child, tick, init, advance: (ms: number) => (clock += ms) };
 }
 
 const methods = (messages: Message[]) => messages.map((m) => m.method ?? `#${String(m.id)}`);
@@ -139,6 +143,7 @@ test("D3: a version that does not answer or refuses initialize never goes in use
     assert.equal(t.bridge.version, "2.13.0");
     assert.equal(t.child("2.14.0").stopped, true);
     assert.match(t.failed[0] ?? "", /^2\.14\.0: /);
+    assert.deepEqual(t.slow, [behaviour === "silent"], "only the time limit is «slow», so tried again (SEC-150-14)");
     assert.ok(!t.client.some((m) => m.method === "notifications/tools/list_changed"), "the client sees nothing");
   }
 });
@@ -156,6 +161,7 @@ test("D3: a version that falls within a minute of the switch gives way to the pr
   t.child("2.14.0").events.exit();
   t.bridge.fromClient({ jsonrpc: "2.0", id: 10, method: "tools/list" });
   assert.deepEqual(t.failed, ["2.14.0: exited soon after the switch"]);
+  assert.deepEqual(t.slow, [false]);
   assert.equal((t.client.find((m) => m.id === 9)?.error as { code: number }).code, -32603, "not repeated, not left hanging");
   await t.tick();
   await t.tick();
@@ -174,6 +180,7 @@ test("D3 at startup: no answer to initialize → the previous version answers th
   assert.equal(t.bridge.version, "2.13.0");
   assert.deepEqual(t.client, [{ jsonrpc: "2.0", id: 0, result: { serverInfo: { version: "2.13.0" } } }]);
   assert.match(t.failed[0]!, /2\.14\.0: no answer to initialize/);
+  assert.deepEqual(t.slow, [true]);
   assert.deepEqual(t.restored, ["2.14.0→2.13.0"]);
 });
 

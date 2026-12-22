@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { autoUpdateView, inactiveCode, installCommand, setAutoUpdate } from "./auto-update.ts";
 import { configPath, readConfig } from "./config.ts";
+import { oldNpmReason } from "./launcher/contract.ts";
 import { launcherPaths, writeState, type UpdateState } from "./launcher/files.ts";
 import { projectLang } from "./panel-api.ts";
 import { VERSION } from "./prompt.ts";
@@ -24,7 +25,7 @@ const state = (dir: string, fields: Partial<UpdateState>) => writeState(launcher
 
 test("without the launcher: no state of update.json, only the install command (no write in the client's configuration)", () => {
   const h = home();
-  assert.deepEqual(autoUpdateView(h, "npx", "9.0.0"), { kind: "npx", version: VERSION, latest: "9.0.0", install: "npx -y @aigentrica/mcp@9.0.0 install", problem: false, launcher: null });
+  assert.deepEqual(autoUpdateView(h, "npx", "9.0.0", undefined), { kind: "npx", version: VERSION, latest: "9.0.0", install: "npx -y @aigentrica/mcp@9.0.0 install", oldNpm: null, problem: false, launcher: null });
   assert.equal(autoUpdateView(h, "global", undefined).install, installCommand());
   assert.equal(autoUpdateView(h, "source", "9.0.0").install, null);
 });
@@ -61,6 +62,17 @@ test("with the launcher: update.json and config.json; refused newer versions and
   assert.equal(off.launcher?.autoUpdate, false);
   assert.equal(off.launcher?.inactive, "off");
   assert.equal(off.problem, false);
+});
+
+test("SEC-150-13: with an npm too old to verify, the view says so and gives the command to update by hand", () => {
+  const h = home();
+  assert.equal(autoUpdateView(h, "global", "9.0.0", "10.9.9").oldNpm, "10.9.9");
+  assert.equal(autoUpdateView(h, "source", "9.0.0", "10.9.9").oldNpm, null);
+  state(h, { current: "2.13.0", latestSeen: "2.14.0", inactive: oldNpmReason("10.9.9") });
+  const view = autoUpdateView(h, "launcher", undefined);
+  assert.equal(view.launcher?.inactive, "old-npm");
+  assert.equal(view.install, "npx -y @aigentrica/mcp@2.14.0 install");
+  assert.equal(view.problem, true);
 });
 
 test("inactiveCode: the launcher's English reasons become codes, never shown as they are", () => {

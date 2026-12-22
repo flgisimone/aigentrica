@@ -263,7 +263,7 @@ test("without agents/ next to the package the server does not start: one line on
     mkdirSync(src, { recursive: true });
     for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-api.ts", "panel-process.ts", "project-lang.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "state.ts", "update.ts", "usage.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "launcher"));
-    for (const file of ["contract.ts", "files.ts"]) copyFileSync(join(import.meta.dirname, "launcher", file), join(src, "launcher", file));
+    for (const file of ["contract.ts", "files.ts", "npm.ts", "versions.ts"]) copyFileSync(join(import.meta.dirname, "launcher", file), join(src, "launcher", file));
     mkdirSync(join(src, "texts"));
     for (const file of ["index.ts", "it.ts", "en.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
     const catalogSrc = join(import.meta.dirname, "..", "..", "catalog", "src");

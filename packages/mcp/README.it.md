@@ -53,7 +53,7 @@ Fino alla 2.1.0 i tool `rate_agent`, `share_usage` e `submit_project` potevano i
 
 ## Installazione
 
-Serve Node 22 o successivo, con npm. I comandi sono gli stessi su Mac, Windows (PowerShell o cmd) e Linux.
+Serve Node 22 o successivo, con npm. L'[aggiornamento automatico](#aggiornamento-automatico) ha bisogno di Node 24.15 o successivo (npm 11.12, che sa verificare la provenance di una versione): con Node 22 aggiorni a mano. I comandi sono gli stessi su Mac, Windows (PowerShell o cmd) e Linux.
 
 **Una volta per computer (consigliato)**, per Claude Code:
 
@@ -654,10 +654,11 @@ Dalla 2.13.0, installata con [`install`](#installazione), AIgentrica si aggiorna
 
 - **Quando.** Il lanciatore controlla il registro npm quando parte una sessione e poi ogni 6 ore, un controllo per tutto il computer. Prende una versione nuova solo almeno 24 ore dopo la sua pubblicazione (`updateWaitHours`, da 24 a 720), così un rilascio sbagliato può essere ritirato prima; non torna mai a una versione più vecchia.
 - **Che cosa controlla.** Scarica con npm in una cartella sua, fuori dai tuoi progetti, e usa la versione solo se le firme del registro sono valide e la sua provenance dice che l'ha costruita il workflow di rilascio di AIgentrica dal tag di questo repository; tutte le sue dipendenze sono dentro il pacchetto verificato. Non scarica mai come root. Una versione che non passa un controllo non viene mai eseguita, e pannello e `doctor` dicono perché.
-- **Quando cambia.** Prepara la versione nuova accanto a quella in uso e passa alla nuova solo quando non c'è una chiamata in corso, così una chiamata finisce sempre sulla versione con cui è partita. Se la versione nuova non parte, o si ferma nel suo primo minuto, resta in uso la precedente e il pannello lo dice. Tiene in `~/.aigentrica/versions/` la versione in uso e la precedente.
+- **Quando cambia.** Prepara la versione nuova accanto a quella in uso e passa alla nuova solo quando non c'è una chiamata in corso, così una chiamata finisce sempre sulla versione con cui è partita. Se la versione nuova non parte, o si ferma nel suo primo minuto, resta in uso la precedente e il pannello lo dice; una versione solo lenta a partire viene riprovata, fino a tre volte. Tiene in `~/.aigentrica/versions/` la versione in uso e la precedente.
 - **Che cosa vedi.** Gli strumenti nuovi compaiono senza riavviare Claude Code né riconnettere AIgentrica. Prompt e istruzioni del server cambiano alla sessione successiva: Claude Code li legge solo quando si collega. Il pannello passa alla versione nuova con «Riavvia con la vX.Y.Z», tenendo il suo indirizzo.
 - **Aggiorna ora.** `aigentrica-mcp update` controlla subito e salta l'attesa dopo la pubblicazione, mai i controlli.
 - **Dove guardare.** Sistema › Aggiornamento automatico nel pannello, e `aigentrica-mcp doctor`, mostrano la versione in uso con il suo commit, l'ultimo controllo, l'ultimo aggiornamento e l'ultimo errore; gli eventi del lanciatore sono in `~/.aigentrica/launcher.log`.
+- **Con Node 22.** Il suo npm non sa verificare la provenance, quindi AIgentrica non si aggiorna da sola: `install` lo dice e registra il server della cartella globale di npm. Per aggiornare, lancia `npx -y @aigentrica/mcp@latest install` e riavvia il client. Con Node 24.15 o successivo lo stesso comando accende l'aggiornamento automatico.
 
 Con l'automatico spento, o con `add`, un clone o la registrazione con i [permessi minimi](#installazione), il server ti dice solo quando esce una versione nuova, una volta per sessione, nella risposta di un tool e nel pannello, con il comando giusto per come l'hai installato.
 

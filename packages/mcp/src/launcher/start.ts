@@ -22,6 +22,9 @@ function safe(path: string): boolean {
 /** The folder and every file in it are safe (the launcher's code is a flat folder of modules). */
 const safeFolder = (dir: string) => safe(dir) && readdirSync(dir).every((name) => safe(join(dir, name)));
 
+/** A complete copy of the launcher's code: anything less never replaces the one in use (SEC-150-15). */
+const complete = (dir: string) => safeFolder(dir) && ["main.js", "package.json"].every((name) => safe(join(dir, name)));
+
 function fail(reason: string): never {
   process.stderr.write(`aigentrica: ${reason}; run \`aigentrica-mcp doctor\` for the fix\n`);
   process.exit(1);
@@ -32,7 +35,7 @@ const launcher = join(root, "launcher");
 const app = join(launcher, "app");
 const next = join(launcher, "app.next");
 if (!safe(root) || !safe(launcher)) fail("~/.aigentrica or its launcher folder is not a private folder of this user");
-if (safeFolder(next)) {
+if (complete(next)) {
   const old = join(launcher, "app.old");
   rmSync(old, { recursive: true, force: true });
   if (safe(app)) renameSync(app, old);

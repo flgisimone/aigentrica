@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchLatest, installKind, isNewer, updateMessage } from "./update.ts";
+import { fetchLatest, installKind, isNewer, updateHow, updateMessage } from "./update.ts";
 
 const reply = (body: string, status = 200): typeof fetch => async () => new Response(body, { status });
 
@@ -40,6 +40,11 @@ test("installKind: npm global folder, npx cache or clone, on Mac, Linux and Wind
   assert.equal(installKind("/Users/ada/.aigentrica/versions/2.14.0/node_modules/@aigentrica/mcp/dist/mcp/src/server.js"), "launcher");
   assert.equal(installKind("C:\\Users\\ada\\.aigentrica\\versions\\2.14.0\\node_modules\\@aigentrica\\mcp\\dist\\mcp\\src\\server.js"), "launcher");
   assert.equal(installKind("/Users/ada/.aigentrica/versions/.staging-2.14.0-1/node_modules/@aigentrica/mcp/dist/mcp/src/server.js"), "global");
+});
+
+test("SEC-150-13: with an npm too old for the launcher, the notice gives the update by hand", () => {
+  for (const kind of ["launcher", "global", "npx"] as const) assert.match(updateHow("2.14.0", kind, "10.9.9"), /npm.*10\.9\.9.*npx -y @aigentrica\/mcp@2\.14\.0 install/);
+  assert.match(updateHow("2.14.0", "source", "10.9.9"), /git pull/);
 });
 
 test("updateMessage: versions and command for how the server is installed", () => {

@@ -139,13 +139,16 @@ export function section(markdown: string, heading: string | readonly string[]): 
 
 // The outcome of a command: passed or failed, a count «253/253» or «82 test», the Code Reviewer's outcome (F69-02).
 // ponytail: words in Italian and English only, like the headings; another language needs its own words here.
-export const CHECK_OUTCOME = /\b(?:verd[ei]|green|superat[oi]|passat[oi]|passed|pass|fallit[oi]|failed|fail|ok|APPROVE|REQUEST_CHANGES|COMMENT|\d+\s*\/\s*\d+|\d+ (?:test|tests|passed|passati))\b/i;
+const CHECK_OUTCOME = /\b(?:verd[ei]|green|superat[oiae]|passat[oiae]|passano|passa|passed|pass|fallit[oiae]|fallisc(?:e|ono)|failed|fail|ok|APPROVE|REQUEST_CHANGES|COMMENT|\d+\s*\/\s*\d+|\d+ (?:test|tests|passed|passati))\b/i;
 // F96-03 (GOV-06): the evidence of a task done, in its «Fatto» entry: a commit between backticks, a file of the audit
 // evidence, or a command between backticks with its outcome on the same line (as in the checks).
 const COMMIT = /`[0-9a-f]{7,40}`/;
+/** A command between backticks and, after an arrow, what it answered: «`gh repo view` → PRIVATE» (#63). */
+const COMMAND_RESULT = /`[^`]+`\s*(?:→|->)\s*[^\s→]/;
 const EVIDENCE_FILE = /\baudit\/[^/\s`]+\/(?:evidenze|evidence)\//;
-export const hasEvidence = (entry: string) =>
-  COMMIT.test(entry) || EVIDENCE_FILE.test(entry) || entry.split("\n").some((line) => /`[^`]+`/.test(line) && CHECK_OUTCOME.test(line));
+/** The line has a command between backticks with its outcome. */
+export const hasOutcome = (line: string) => COMMAND_RESULT.test(line) || (/`[^`]+`/.test(line) && CHECK_OUTCOME.test(line));
+export const hasEvidence = (entry: string) => COMMIT.test(entry) || EVIDENCE_FILE.test(entry) || entry.split("\n").some(hasOutcome);
 
 /**
  * The «Fatto» entry of a task (F96-03, GOV-07): the line that names it in bold, «**F1-01**», or starts with «- F1-01:»,

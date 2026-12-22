@@ -6,9 +6,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, posix, win32 } from "node:path";
-import { copyLauncherCode, launcherPaths, privateDir, readState, writePrivate, type LauncherPaths } from "./launcher/files.ts";
-import { readSettings, usableVersion } from "./launcher/main.ts";
-import { npmCli, npmRunner } from "./launcher/npm.ts";
+import { OLD_NPM, oldNpmReason } from "./launcher/contract.ts";
+import { clearStarts, copyLauncherCode, launcherPaths, privateDir, updateState, writePrivate, type LauncherPaths } from "./launcher/files.ts";
+import { readSettings, startVersion } from "./launcher/main.ts";
+import { cycleNpm, npmCli, oldNpm } from "./launcher/npm.ts";
 import { updateCycle } from "./launcher/updater.ts";
 
 export { startScript } from "./via-launcher.ts";
@@ -61,14 +62,14 @@ export interface StableNode {
 
 /**
  * The first candidate that exists, is Node 22 or newer and has npm next to its real binary (without npm the launcher
- * could not update); otherwise the Node running install.
+ * could not update), new enough to verify a download (SEC-150-13); otherwise the Node running install.
  */
 export function stableNode(options: { platform?: NodeJS.Platform; env?: NodeJS.ProcessEnv; home?: string; execPath?: string; exists?: (path: string) => boolean; probe?: (path: string) => NodeProbe | undefined } = {}): StableNode {
   const { platform = process.platform, env = process.env, home = homedir(), execPath = process.execPath, exists = existsSync, probe = probeNode } = options;
   for (const candidate of nodeCandidates(platform, env, home)) {
     if (!exists(candidate)) continue;
     const found = probe(candidate);
-    if (found && Number(found.version.split(".")[0]) >= 22 && npmCli(found.execPath, platform, (path) => exists(String(path)))) return { node: candidate, stable: true };
+    if (found && Number(found.version.split(".")[0]) >= 22 && npmCli(found.execPath, platform, (path) => exists(String(path))) && !oldNpm(found.execPath, platform)) return { node: candidate, stable: true };
   }
   return { node: execPath, stable: false };
 }
@@ -92,6 +93,8 @@ export function placeLauncher(packageRoot: string, paths: LauncherPaths): "app" 
 export interface FirstVersion {
   version?: string | undefined;
   message: string;
+  /** The npm of this Node, too old for the automatic update (SEC-150-13): install registers the global folder's server. */
+  oldNpm?: string;
 }
 
 /**
@@ -99,12 +102,22 @@ export interface FirstVersion {
  * cycle installs now. install is a gesture of the user, like «Update now»: it skips the wait after publication, never
  * the verification (SEC-150-05), and runs even with autoUpdate off, because without a version nothing starts.
  */
-export async function firstVersion(home = homedir()): Promise<FirstVersion> {
+export async function firstVersion(home = homedir(), old = oldNpm()): Promise<FirstVersion> {
   const paths = launcherPaths(home);
-  const found = usableVersion(paths, readState(paths));
-  if (found) return { version: found, message: "already installed" };
-  const cli = npmCli(process.execPath);
+  if (old) {
+    // Said in update.json too, so the global `aigentrica-mcp` runs itself and not a launcher that no longer updates.
+    updateState(paths, (state) => (state.inactive = oldNpmReason(old)));
+    return { message: oldNpmReason(old), oldNpm: old };
+  }
+  const found = startVersion(paths);
+  if (found) {
+    updateState(paths, (state) => {
+      clearStarts(state, found);
+      if (OLD_NPM.test(state.inactive ?? "")) delete state.inactive;
+    });
+    return { version: found, message: "already installed" };
+  }
   const settings = readSettings(join(paths.root, "config.json"), []);
-  const result = await updateCycle({ home, autoUpdate: true, waitHours: settings.waitHours, force: true, runNpm: cli ? npmRunner(process.execPath, cli, paths, home) : undefined, uid: process.getuid?.() });
-  return { version: usableVersion(paths, readState(paths)), message: result.message };
+  const result = await updateCycle({ home, autoUpdate: true, waitHours: settings.waitHours, force: true, ...cycleNpm(paths, home), uid: process.getuid?.() });
+  return { version: startVersion(paths), message: result.message };
 }

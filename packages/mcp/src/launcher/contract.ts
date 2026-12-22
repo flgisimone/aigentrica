@@ -16,6 +16,12 @@ export const SEMVER = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/;
  */
 export const MIN_VERSION = "2.13.0";
 
+/** The first npm whose `audit signatures` has --include-attestations: without it no version can be verified (SEC-150-13). Node 24.15 and 26 carry it, Node 22 does not. */
+export const MIN_NPM = "11.12.0";
+/** `inactive` of update.json for an older npm: readers recognise it with OLD_NPM. */
+export const oldNpmReason = (version: string) => `npm ${version} is older than ${MIN_NPM}, which the verification needs (Node 24.15 or newer carries it)`;
+export const OLD_NPM = /^npm \S+ is older than /;
+
 export const RELEASE = {
   repository: "https://github.com/flgisimone/aigentrica",
   workflowPath: ".github/workflows/release.yml",
@@ -34,6 +40,8 @@ export const MAX_WAIT_HOURS = 720;
 /** How often a launcher rereads update.json for a version another session installed (ADR D6). */
 export const REREAD_MS = 60_000;
 export const PREPARE_TIMEOUT_MS = 15_000;
+/** A start over the time limit may be a slow computer: only this many make a version invalid (SEC-150-14). */
+export const MAX_SLOW_STARTS = 3;
 export const ROLLBACK_WINDOW_MS = 60_000;
 /** A prepared child waiting longer than this for a quiet moment is closed and prepared again later (ADR D2). */
 export const READY_MAX_MS = 10 * 60_000;

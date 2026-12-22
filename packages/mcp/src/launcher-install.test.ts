@@ -3,8 +3,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, wr
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { after, test } from "node:test";
-import { launcherPaths, writeState } from "./launcher/files.ts";
-import { nodeCandidates, placeLauncher, stableNode, type NodeProbe } from "./launcher-install.ts";
+import { MIN_NPM, oldNpmReason } from "./launcher/contract.ts";
+import { launcherPaths, readState, writeState } from "./launcher/files.ts";
+import { oldNpm } from "./launcher/npm.ts";
+import { firstVersion, nodeCandidates, placeLauncher, stableNode, type NodeProbe } from "./launcher-install.ts";
 import { startScript, viaLauncher } from "./via-launcher.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "aigentrica-launcher-install-"));
@@ -49,6 +51,30 @@ test("ADR D8: the first candidate with Node 22 or newer and npm next to its real
   assert.deepEqual(windows, { node: "C:\\nvm4w\\nodejs\\node.exe", stable: true });
 });
 
+/** A Node folder of this platform with an npm of that version. */
+function nodeWith(npm: string): string {
+  const dir = join(tmp, `node-${npm}`);
+  const [exec, lib] = process.platform === "win32" ? [join(dir, "node.exe"), dir] : [join(dir, "bin", "node"), join(dir, "lib")];
+  mkdirSync(join(lib, "node_modules", "npm", "bin"), { recursive: true });
+  writeFileSync(join(lib, "node_modules", "npm", "bin", "npm-cli.js"), "");
+  writeFileSync(join(lib, "node_modules", "npm", "package.json"), JSON.stringify({ version: npm }));
+  return exec;
+}
+
+test("SEC-150-13: an npm older than the one with --include-attestations is recognised without starting it", async () => {
+  assert.equal(oldNpm(nodeWith("10.9.9")), "10.9.9");
+  assert.equal(oldNpm(nodeWith("11.11.0")), "11.11.0");
+  assert.equal(oldNpm(nodeWith(MIN_NPM)), undefined);
+  assert.equal(oldNpm(nodeWith("12.2.3")), undefined);
+  assert.equal(oldNpm(join(tmp, "nessun-node")), undefined);
+  // install then registers the global folder's server, and the state says why for the global command.
+  const home = join(tmp, "casa-npm-vecchio");
+  mkdirSync(launcherPaths(home).root, { recursive: true, mode: 0o700 });
+  const first = await firstVersion(home, "10.9.9");
+  assert.deepEqual([first.version, first.oldNpm], [undefined, "10.9.9"]);
+  assert.equal(readState(launcherPaths(home)).inactive, oldNpmReason("10.9.9"));
+});
+
 /** A built package with its launcher, as npm -g leaves it. */
 function builtPackage(): string {
   const root = join(tmp, "globale", "@aigentrica", "mcp");
@@ -87,6 +113,10 @@ test("F150-07 (ADR D9): the global aigentrica-mcp hands its commands to the laun
   writeState(paths, { current: "2.13.0", invalid: {}, installed: { "2.13.0": { integrity: "sha512-x", commit: "a".repeat(40), logIndex: "1", installedAt: "2026-12-22T10:00:00.000Z", requires: 1 } } });
   assert.equal(viaLauncher(global, ["check", "--hook"], home, env), 7);
   assert.deepEqual(JSON.parse(readFileSync(seen, "utf8")), ["check", "--hook"]);
+  const withLauncher = readState(paths);
+  writeState(paths, { ...withLauncher, inactive: oldNpmReason("10.9.9") });
+  assert.equal(viaLauncher(global, ["doctor"], home, env), undefined, "SEC-150-13: the version in use is the global one");
+  writeState(paths, withLauncher);
   assert.equal(viaLauncher(global, ["doctor"], home, { AIGENTRICA_LAUNCHER: "1" }), undefined, "inside the launcher's child");
   for (const other of ["/home/ada/.npm/_npx/1/node_modules/@aigentrica/mcp/dist/mcp/src/server.js", "/lavoro/aigentrica/packages/mcp/src/server.ts", join(home, ".aigentrica", "versions", "2.13.0", "node_modules", "@aigentrica", "mcp", "dist", "mcp", "src", "server.js")])
     assert.equal(viaLauncher(other, ["doctor"], home, env), undefined, other);

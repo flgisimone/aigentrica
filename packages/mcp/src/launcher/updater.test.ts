@@ -6,7 +6,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { launcherPaths, packageDir, readState, serverScript, takeLock, versionDir, writeState, type UpdateState } from "./files.ts";
+import { clearStarts, launcherPaths, packageDir, readState, serverScript, slowStart, takeLock, versionDir, writeState, type UpdateState } from "./files.ts";
+import { oldNpmReason } from "./contract.ts";
+import { startVersion } from "./main.ts";
 import type { RunNpm } from "./npm.ts";
 import { modulesOf, pickVersion, previousVersion, updateCycle, type CycleOptions } from "./updater.ts";
 import type { Verdict } from "./verify.ts";
@@ -136,11 +138,49 @@ test("SEC-150-09: npm install failing, an unsafe tree or a server that does not 
   }
 });
 
+test("SEC-150-14: a download that only goes over the start time is tried again, refused at the third time", async () => {
+  using t = setup({ probe: async () => "slow", force: true });
+  for (const count of [1, 2]) {
+    assert.match((await updateCycle(t.options)).message, /no answer within the start time/);
+    assert.deepEqual(readState(t.paths).invalid, {});
+    assert.deepEqual(readState(t.paths).slowStarts, { "2.14.0": count });
+  }
+  await updateCycle(t.options);
+  assert.deepEqual(readState(t.paths).invalid, { "2.14.0": "does not start" });
+  assert.equal(existsSync(versionDir(t.paths, "2.14.0")), false);
+  assert.match((await updateCycle(t.options)).message, /failed verification before/);
+});
+
+test("SEC-150-14: a slow download that then starts leaves no count behind", async () => {
+  using t = setup({ probe: async () => "slow", force: true });
+  await updateCycle(t.options);
+  t.options.probe = async () => true;
+  assert.equal((await updateCycle(t.options)).installed, "2.14.0");
+  assert.deepEqual(readState(t.paths).slowStarts ?? {}, {});
+});
+
+test("SEC-150-14: the only installed version starts again after a failed start; with another one, that one is chosen", async () => {
+  using t = setup();
+  await updateCycle(t.options);
+  const state = readState(t.paths);
+  state.invalid["2.14.0"] = "no answer to initialize";
+  assert.equal(pickVersion(state), undefined);
+  assert.equal(startVersion(t.paths, state), "2.14.0");
+  assert.equal(previousVersion(state, "2.15.0"), undefined, "never gone back to in the middle of a session");
+  slowStart(state, "2.14.0", "x");
+  clearStarts(state, "2.14.0");
+  assert.deepEqual([state.invalid, state.slowStarts], [{}, {}]);
+  state.installed["2.13.0"] = state.installed["2.14.0"]!;
+  state.invalid["2.14.0"] = "does not start";
+  assert.equal(pickVersion(state), "2.13.0");
+});
+
 test("SEC-150-08 and autoUpdate off: the registry is read for the notice, nothing is downloaded", async () => {
   for (const [over, reason] of [
     [{ uid: 0 }, /root/],
     [{ autoUpdate: false }, /turned off/],
     [{ runNpm: undefined }, /npm not found/],
+    [{ npmProblem: oldNpmReason("10.9.9") }, /npm 10\.9\.9 is older than 11\.12\.0/],
   ] as const) {
     using t = setup(over);
     await updateCycle(t.options);

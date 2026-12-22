@@ -13,7 +13,9 @@ Since 2.13.0 `install` registers a small launcher in `~/.aigentrica/launcher` th
 - the version is newer than the one in use (no downgrade, no prerelease, no deprecated version);
 - the dependencies are the ones bundled in the published tarball.
 
-A version that fails any check is never run and is recorded as refused. A version that does not start, or stops within 60 seconds, is replaced by the previous one. `aigentrica-mcp doctor` shows the version in use with the commit and the Rekor `logIndex` of its provenance, the last error and the refused versions; the same data is in `~/.aigentrica/update.json` and `~/.aigentrica/launcher.log`.
+The verification needs npm 11.12 or later (Node 24.15 or later). With an older npm, such as the one of Node 22, nothing is downloaded automatically: `install` registers the version it was run from and you update by hand.
+
+A version that fails any check is never run and is recorded as refused. A version that does not start, or stops within 60 seconds, is replaced by the previous one; one that only goes over the start time is tried again and refused at the third time. `aigentrica-mcp doctor` shows the version in use with the commit and the Rekor `logIndex` of its provenance, the last error and the refused versions; the same data is in `~/.aigentrica/update.json` and `~/.aigentrica/launcher.log`.
 
 To stop automatic updates: `"autoUpdate": false` in `~/.aigentrica/config.json`, or `aigentrica-mcp install --no-auto-update`. The notice of a new version stays.
 

@@ -3,10 +3,11 @@
 // built from scratch, so neither ~/.npmrc nor npm_config_*, NODE_OPTIONS or a proxy of the user's move registry, scripts
 // or certificates. A mirror or a corporate proxy is therefore not supported by the automatic update (F150-05).
 import { spawn } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
-import { posix, win32 } from "node:path";
-import { PACKAGE, REGISTRY, SEMVER } from "./contract.ts";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, posix, win32 } from "node:path";
+import { MIN_NPM, oldNpmReason, PACKAGE, REGISTRY, SEMVER } from "./contract.ts";
 import type { LauncherPaths } from "./files.ts";
+import { compareVersions, isVersion } from "./versions.ts";
 
 /** npm-cli.js next to the Node in use, or undefined: without it there is no automatic update, only the notice. */
 export function npmCli(execPath: string, platform: NodeJS.Platform = process.platform, exists = existsSync): string | undefined {
@@ -14,6 +15,21 @@ export function npmCli(execPath: string, platform: NodeJS.Platform = process.pla
   const bin = dirname(execPath);
   const path = platform === "win32" ? join(bin, "node_modules", "npm", "bin", "npm-cli.js") : join(bin, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js");
   return exists(path) ? path : undefined;
+}
+
+/**
+ * The version of the npm next to `execPath` if it is too old to verify a download (SEC-150-13), read from its package.json
+ * without starting it. An unreadable version is not «old»: the verification itself refuses a report it does not know.
+ */
+export function oldNpm(execPath: string = process.execPath, platform: NodeJS.Platform = process.platform): string | undefined {
+  const cli = npmCli(execPath, platform);
+  if (!cli) return undefined;
+  try {
+    const { version } = JSON.parse(readFileSync(join(dirname(dirname(cli)), "package.json"), "utf8")) as { version?: unknown };
+    return isVersion(version) && compareVersions(version, MIN_NPM) < 0 ? version : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const WINDOWS_ENV = ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "TEMP", "TMP"] as const;
@@ -97,4 +113,11 @@ export function npmRunner(execPath: string, cli: string, paths: LauncherPaths, h
       child.on("error", () => done(-1));
       child.on("close", (code) => done(code ?? -1));
     });
+}
+
+/** The npm of this Node for the update cycle, or why it cannot verify a download. */
+export function cycleNpm(paths: LauncherPaths, home: string, execPath: string = process.execPath): { runNpm: RunNpm | undefined; npmProblem: string | undefined } {
+  const cli = npmCli(execPath);
+  const old = oldNpm(execPath);
+  return { runNpm: cli ? npmRunner(execPath, cli, paths, home) : undefined, npmProblem: old ? oldNpmReason(old) : undefined };
 }

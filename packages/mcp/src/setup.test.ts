@@ -225,9 +225,10 @@ test("F150-07 install: --no-auto-update goes to the launcher, never to the serve
   assert.deepEqual(serverCommand("install", "linux", ["--panel", "--no-auto-update"], "/g"), ["node", join("/g", "@aigentrica", "mcp", "dist", "mcp", "src", "server.js"), "--panel"]);
 });
 
-test("F150-07 install: without a verified version or with a launcher that cannot be placed, the global folder's server as before", async () => {
+test("F150-07 install: with an npm too old, without a verified version or with a launcher that cannot be placed, the global folder's server as before", async () => {
   const server = join(ROOT, "@aigentrica", "mcp", "dist", "mcp", "src", "server.js");
   for (const [setup, said] of [
+    [{ first: { message: "npm 10.9.9 is older than 11.12.0", oldNpm: "10.9.9" } }, /Questo Node ha npm 10\.9\.9[\s\S]*Node 24\.15[\s\S]*senza aggiornamento automatico/],
     [{ first: { message: "nothing newer than 2.13.0 on the registry" } }, /Ancora nessuna versione verificata per il lanciatore \(nothing newer/],
     [new Error("~/.aigentrica is not a private folder of this user"), /Lanciatore non installato in ~\/\.aigentrica \(~\/\.aigentrica is not a private/],
   ] as const) {

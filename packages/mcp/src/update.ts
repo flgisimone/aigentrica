@@ -5,6 +5,7 @@
 
 import { SEMVER } from "./launcher/contract.ts";
 import { launcherPaths, readState } from "./launcher/files.ts";
+import { oldNpm } from "./launcher/npm.ts";
 import { T } from "./texts/index.ts";
 
 export const REGISTRY_URL = "https://registry.npmjs.org/-/package/@aigentrica/mcp/dist-tags";
@@ -76,9 +77,9 @@ export function updateMessage(current: string, latest: string, kind: InstallKind
   return T.update.message(latest, current, updateHow(latest, kind));
 }
 
-/** How to update, for how the server is installed (also `doctor`). */
-export const updateHow = (latest: string, kind: InstallKind) =>
-  kind === "launcher" ? T.update.launcher : kind === "global" ? T.update.global(latest) : kind === "npx" ? T.update.npx(latest) : T.update.source;
+/** How to update, for how the server is installed (also `doctor`); by hand when npm is too old for the launcher (SEC-150-13). */
+export const updateHow = (latest: string, kind: InstallKind, old = oldNpm()) =>
+  old && kind !== "source" ? T.update.byHand(latest, old) : kind === "launcher" ? T.update.launcher : kind === "global" ? T.update.global(latest) : kind === "npx" ? T.update.npx(latest) : T.update.source;
 
 /**
  * F150-06: under the launcher the registry is the launcher's alone. The version it saw is a notice only when it does not

@@ -55,7 +55,7 @@ Until 2.1.0 the `rate_agent`, `share_usage` and `submit_project` tools could sen
 
 ## Installation
 
-You need Node 22 or later, with npm. The commands are the same on Mac, Windows (PowerShell or cmd) and Linux.
+You need Node 22 or later, with npm. The [automatic update](#automatic-update) needs Node 24.15 or later (npm 11.12, which can verify the provenance of a version): with Node 22 you update by hand. The commands are the same on Mac, Windows (PowerShell or cmd) and Linux.
 
 **Once per computer (recommended)**, for Claude Code:
 
@@ -656,10 +656,11 @@ From 2.13.0, installed with [`install`](#installation), AIgentrica updates by it
 
 - **When.** The launcher checks the npm registry when a session starts and then every 6 hours, one check for the whole computer. It takes a new version only at least 24 hours after its publication (`updateWaitHours`, from 24 to 720), so that a bad release can be withdrawn first; it never goes back to an older version.
 - **What it checks.** It downloads with npm into a folder of its own, outside your projects, and runs the version only if the registry's signatures are valid and its provenance says it was built by AIgentrica's release workflow from this repository's tag; all its dependencies are inside the verified package. It never downloads as root. A version that fails a check is never run, and the panel and `doctor` say why.
-- **When it switches.** It prepares the new version next to the one in use and switches only when no call is running, so a call in progress always ends on the version it started with. If the new version does not start, or stops in its first minute, the previous one stays in use and the panel says so. It keeps the version in use and the previous one in `~/.aigentrica/versions/`.
+- **When it switches.** It prepares the new version next to the one in use and switches only when no call is running, so a call in progress always ends on the version it started with. If the new version does not start, or stops in its first minute, the previous one stays in use and the panel says so; a version that is only slow to start is tried again, up to three times. It keeps the version in use and the previous one in `~/.aigentrica/versions/`.
 - **What you see.** New tools appear without restarting Claude Code or reconnecting AIgentrica. Prompts and the server's instructions change at the next session: Claude Code reads them only when it connects. The panel restarts on the new version with «Restart with vX.Y.Z», keeping its address.
 - **Update now.** `aigentrica-mcp update` checks at once and skips the wait after publication, never the checks.
 - **Where to look.** System › Automatic update in the panel, and `aigentrica-mcp doctor`, show the version in use with its commit, the last check, the last update and the last error; the launcher's events are in `~/.aigentrica/launcher.log`.
+- **With Node 22.** Its npm cannot verify the provenance, so AIgentrica does not update by itself: `install` says so and registers the server of npm's global folder. To update, run `npx -y @aigentrica/mcp@latest install` and restart the client. With Node 24.15 or later the same command turns the automatic update on.
 
 With the automatic update off, or with `add`, a clone or the [least privilege](#installation) registration, the server only tells you when a new version is out, once per session, in a tool response and in the panel, with the right command for how you installed it.
 

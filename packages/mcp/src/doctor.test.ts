@@ -5,10 +5,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { installCommand } from "./auto-update.ts";
 import type { Account, Keychain } from "./credentials.ts";
-import { diagnose, doctorText, githubChecks, npxCommand, runDoctor, runPanel, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
+import { diagnose, doctorText, launcherChecks, githubChecks, npxCommand, runDoctor, runPanel, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
 import { historyDir, projectKey } from "./history.ts";
 import { projectFiles, STOP_COMMAND } from "./init.ts";
+import { oldNpmReason } from "./launcher/contract.ts";
 import type { PanelInfo } from "./panel-process.ts";
 import { readPlan } from "./project.ts";
 import { addProject, updateRegistry } from "./projects.ts";
@@ -124,6 +126,31 @@ test("doctor (F150-08): a pinned user-scope entry is fixed by install; the launc
   const launcherPath = join(home, ".aigentrica", "versions", "2.13.0", "node_modules", "@aigentrica", "mcp", "dist", "mcp", "src", "server.js");
   const update = lines({ probe: () => "22.12.0", latest: null, serverPath: launcherPath }).find((c) => /^Versione /.test(c.text));
   assert.equal(update?.text, T.doctor.updateLauncher(VERSION));
+});
+
+test("doctor (SEC-150-03, SEC-150-13): npm too old for the automatic update is said with the command by hand; two weeks without a check is a warning", () => {
+  const { home, root } = place();
+  const server = "/n/lib/node_modules/@aigentrica/mcp/dist/mcp/src/server.js";
+  write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "/n/node", args: [server] } } }));
+  const old = diagnose(deps(home, root, { old: "10.9.9", latest: "999.0.0", serverPath: server }));
+  assert.ok(old.some((c) => c.level === "ok" && c.text === T.doctor.userGlobalOldNpm("10.9.9", installCommand())), "supported: not a problem");
+  assert.ok(!old.some((c) => c.text === T.doctor.userGlobal), "install would not add the launcher");
+  assert.ok(old.some((c) => c.fix === T.update.byHand("999.0.0", "10.9.9")));
+
+  const entry = { command: "/n/node", args: [join(home, ".aigentrica", "launcher", "start.mjs")] };
+  const now = Date.parse("2026-12-22T10:00:00.000Z");
+  const checks = (state: object) => {
+    const installed = { "2.13.0": { integrity: "sha512-x", commit: "de571be1295c0123456789abcdef0123456789ab", logIndex: "1", installedAt: "2026-11-01T10:00:00.000Z", requires: 1 } };
+    write(join(home, ".aigentrica", "update.json"), JSON.stringify({ version: 1, current: "2.13.0", installed, invalid: {}, ...state }), 0o600);
+    return launcherChecks(entry, { home, probe: () => "24.15.0", now }, npxCommand);
+  };
+  const stale = (list: Check[]) => list.find((c) => /14/.test(c.text) && c.level === "warn");
+  assert.equal(stale(checks({ lastCheckOk: "2026-12-07T10:00:00.000Z" }))?.text, T.doctor.launcherStale("2026-12-07"));
+  assert.equal(stale(checks({ lastCheckOk: "2026-12-21T10:00:00.000Z" })), undefined);
+  assert.equal(stale(checks({}))?.text, T.doctor.launcherStale("2026-11-01"), "never reached: from the installation");
+  const inactive = checks({ inactive: oldNpmReason("10.9.9") });
+  assert.equal(stale(inactive), undefined, "off for a known reason: only that is said");
+  assert.ok(inactive.some((c) => c.text === T.doctor.launcherInactive(oldNpmReason("10.9.9")) && c.fix === installCommand()));
 });
 
 test("doctor: old Node, broken configuration, broken settings and check issues are problems", () => {

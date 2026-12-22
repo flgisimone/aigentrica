@@ -1,14 +1,14 @@
 // The launcher's folder stands alone; the npm process gets only what the launcher builds (SEC-150-02, SEC-150-10); the
 // folders and the version it runs are checked before use (SEC-150-04, SEC-150-12); the settings it reads from config.json.
 import assert from "node:assert/strict";
-import type { spawn } from "node:child_process";
+import { spawnSync, type spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { LAUNCHER_CONTRACT, REGISTRY } from "./contract.ts";
-import { launcherPaths, packageDir, parseState, privateDir, prune, serverScript, treeProblem, versionDir, versionProblem, writeState } from "./files.ts";
+import { copyLauncherCode, launcherPaths, packageDir, parseState, privateDir, prune, serverScript, treeProblem, versionDir, versionProblem, writeState } from "./files.ts";
 import { readSettings } from "./main.ts";
 import { auditArgs, installArgs, npmCli, npmEnv, npmRunner, registry } from "./npm.ts";
 
@@ -168,4 +168,31 @@ test("settings: autoUpdate and updateCheck from config.json and the flags; the w
   assert.deepEqual(readSettings(file, []), { autoUpdate: false, updateCheck: false, waitHours: 720 });
   writeFileSync(file, "not json");
   assert.deepEqual(readSettings(file, []), { autoUpdate: true, updateCheck: true, waitHours: 24 });
+});
+
+test("SEC-150-15: an incomplete app.next never replaces the launcher's code; a complete one does", () => {
+  using h = home();
+  const app = join(h.paths.launcher, "app");
+  const next = join(h.paths.launcher, "app.next");
+  const code = (dir: string, says: string) => {
+    privateDir(dir);
+    writeFileSync(join(dir, "main.js"), `export const main = async () => console.log("${says}");\n`, { mode: 0o600 });
+    writeFileSync(join(dir, "package.json"), '{ "type": "module" }\n', { mode: 0o600 });
+  };
+  privateDir(h.paths.launcher);
+  code(app, "old");
+  const start = () => spawnSync(process.execPath, [join(import.meta.dirname, "start.ts")], { encoding: "utf8", env: { ...process.env, HOME: h.dir, USERPROFILE: h.dir } }).stdout.trim();
+  privateDir(next);
+  assert.equal(start(), "old", "empty");
+  writeFileSync(join(next, "package.json"), '{ "type": "module" }\n', { mode: 0o600 });
+  assert.equal(start(), "old", "without main.js");
+  code(next, "new");
+  assert.equal(start(), "new");
+  // A copy that fails halfway leaves what was there and nothing beside it.
+  const from = join(h.dir, "from");
+  mkdirSync(join(from, "bad.js"), { recursive: true });
+  writeFileSync(join(from, "main.js"), "");
+  assert.throws(() => copyLauncherCode(from, app));
+  assert.equal(start(), "new");
+  assert.deepEqual(readdirSync(h.paths.launcher), ["app"]);
 });

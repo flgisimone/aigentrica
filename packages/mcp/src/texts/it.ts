@@ -221,6 +221,7 @@ export const it = {
   },
 
   update: {
+    byHand: (latest: string, npm: string) => `Con l'npm di questo Node (${npm}) AIgentrica non si aggiorna da sola: serve Node 24.15 o più recente. Per aggiornare a mano: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
     noLauncher: "aigentrica: update funziona con l'installazione che si aggiorna da sola; prima esegui npx -y @aigentrica/mcp install.",
     global: (latest: string) => `Per passare all'installazione che si aggiorna da sola: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
     npx: (latest: string) => `Per passare all'installazione globale che si aggiorna da sola: npx -y @aigentrica/mcp@${latest} install, poi aigentrica-mcp migrate nel progetto e riavvia il client.`,
@@ -274,6 +275,8 @@ export const it = {
     launcherFailed: (reason: string) => `Lanciatore non installato in ~/.aigentrica (${reason}): registro il server della cartella globale di npm, senza aggiornamento automatico.`,
     launcherNoVersion: (reason: string) =>
       `Ancora nessuna versione verificata per il lanciatore (${reason}): registro il server della cartella globale di npm, senza aggiornamento automatico. Rilancia install più tardi.`,
+    oldNpm: (npm: string) =>
+      `Questo Node ha npm ${npm}: l'aggiornamento automatico ha bisogno di npm 11.12 (Node 24.15 o più recente) per verificare le versioni nuove. Registro il server della cartella globale di npm, senza aggiornamento automatico. Per aggiornare a mano: npx -y @aigentrica/mcp@latest install.`,
     launcherReady: (version: string) => `Lanciatore installato in ~/.aigentrica, con la versione verificata ${version}.`,
     nodeUnstable: (node: string) =>
       `Node registrato: ${node}, la versione in uso (con nvm non c'è un percorso fisso). Se togli questa versione di Node, AIgentrica non parte finché non rilanci install; \`aigentrica-mcp doctor\` lo segnala.`,
@@ -861,6 +864,9 @@ export const it = {
     userLauncher: "Registrato col lanciatore (ambito user): si aggiorna da solo.",
     userPinned: (version: string) => `La registrazione del tuo utente usa npx con la versione fissata ${version}: non si aggiorna da sola.`,
     userGlobal: "La registrazione del tuo utente avvia il server della cartella globale di npm: non si aggiorna da sola e dipende dalla versione di Node attiva.",
+    userGlobalOldNpm: (npm: string, command: string) =>
+      `Registrata dalla cartella globale di npm, senza aggiornamento automatico: serve npm 11.12 (Node 24.15 o più recente), questo Node ha npm ${npm}. Per aggiornare a mano: ${command}`,
+    launcherStale: (date: string) => `Nessun controllo delle versioni nuove riuscito dal ${date}: il registro npm non si raggiunge da più di 14 giorni.`,
     userSource: "Registrato dai sorgenti (un clone): l'aggiornamento automatico non è attivo.",
     launcherNodeOk: (node: string, version: string) => `Node del lanciatore: ${node} (${version}).`,
     launcherNodeBad: (node: string) => `Il Node registrato per il lanciatore (${node || "nessuno"}) non risponde o è più vecchio della 22: AIgentrica non parte.`,
@@ -870,7 +876,7 @@ export const it = {
     launcherError: (at: string, message: string) => `Ultimo errore dell'aggiornamento automatico (${at} UTC): ${message}`,
     fixLauncherLog: "dettagli in ~/.aigentrica/launcher.log; resta in uso la versione di prima",
     launcherInactive: (reason: string) => `Aggiornamento automatico non attivo: ${reason}.`,
-    launcherInvalid: (versions: string) => `Versioni rifiutate dalla verifica e mai eseguite: ${versions}.`,
+    launcherInvalid: (versions: string) => `Versioni rifiutate dalla verifica o che non sono partite: ${versions}.`,
     badSettings: (file: string) => `${file} non è un JSON valido: Claude Code ne ignora hook e permessi.`,
     fixSettings: "correggi il file a mano (o rinominalo e rilancia init --existing)",
     reminderOk: "Promemoria a ogni richiesta (hook UserPromptSubmit).",

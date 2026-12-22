@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject, checkState, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
 import { authorise, beginReview, decideReview, recordNotice, saveBrief, savePlanned, storeRevision } from "./design.ts";
-import { readAllPhases, readState, type Task } from "./project.ts";
+import { hasEvidence, readAllPhases, readState, type Task } from "./project.ts";
 import { uncheckedRealpath } from "../test-support.ts";
 
 const dirs: string[] = [];
@@ -243,6 +243,17 @@ test("evidence (F96-03): «Fatto» entries in both forms; a task done in an open
     "plan/01-one.md": file(done.replace("**F1-01**", "F1-01:")),
   });
   assert.deepEqual(checkProject(closed), []);
+});
+
+test("evidence (#63): the Italian outcome words in every form and a command's answer after an arrow; a command alone is not enough", () => {
+  for (const outcome of ["passa", "passano", "superata", "superate", "passata", "fallita", "fallisce", "falliscono"]) {
+    assert.ok(hasEvidence(`- F1-01: \`npm test\` ${outcome}.`), outcome);
+  }
+  assert.ok(hasEvidence("- F1-01: `gh repo view` → PRIVATE."));
+  assert.ok(hasEvidence("- F1-01: `gh repo view` -> PRIVATE."));
+  for (const entry of ["- F1-01: `npm test`.", "- F1-01: `npm test` →", "- F1-01: scritto → pronto.", "- F1-01: il compasso di `src/x.ts`."]) {
+    assert.ok(!hasEvidence(entry), entry);
+  }
 });
 
 test("check output (F96-05): the tasks ready and waiting for dependencies, the same the panel shows", () => {

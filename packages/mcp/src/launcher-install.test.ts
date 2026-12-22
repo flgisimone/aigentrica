@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, posix, win32 } from "node:path";
+import { after, test } from "node:test";
+import { launcherPaths, writeState } from "./launcher/files.ts";
+import { nodeCandidates, placeLauncher, stableNode, type NodeProbe } from "./launcher-install.ts";
+import { startScript, viaLauncher } from "./via-launcher.ts";
+
+const tmp = mkdtempSync(join(tmpdir(), "aigentrica-launcher-install-"));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+
+test("ADR D8: the stable Node paths, in order, on macOS, Linux and Windows", () => {
+  assert.deepEqual(nodeCandidates("darwin", {}, "/casa"), [
+    "/casa/.volta/bin/node",
+    "/casa/Library/Application Support/fnm/aliases/default/bin/node",
+    "/casa/.fnm/aliases/default/bin/node",
+    "/opt/homebrew/bin/node",
+    "/usr/local/bin/node",
+    "/usr/bin/node",
+  ]);
+  assert.deepEqual(nodeCandidates("linux", { VOLTA_HOME: "/v", FNM_DIR: "/f", XDG_DATA_HOME: "/d" }, "/casa").slice(0, 3), ["/v/bin/node", "/f/aliases/default/bin/node", "/d/fnm/aliases/default/bin/node"]);
+  assert.deepEqual(nodeCandidates("win32", { NVM_SYMLINK: "C:\\nvm4w\\nodejs", ProgramFiles: "D:\\Programmi" }, "C:\\Users\\ada"), ["C:\\nvm4w\\nodejs\\node.exe", "D:\\Programmi\\nodejs\\node.exe"]);
+});
+
+test("ADR D8: the first candidate with Node 22 or newer and npm next to its real binary, otherwise the Node in use", () => {
+  const volta = "/casa/.volta/bin/node";
+  const brew = "/opt/homebrew/bin/node";
+  const real: Record<string, NodeProbe> = {
+    [volta]: { execPath: "/casa/.volta/tools/image/node/26.12.1/bin/node", version: "26.12.1" },
+    [brew]: { execPath: "/opt/homebrew/Cellar/node/26.12.1/bin/node", version: "26.12.1" },
+    "/usr/bin/node": { execPath: "/usr/bin/node", version: "20.11.1" },
+  };
+  const npm = (exec: string) => posix.join(posix.dirname(exec), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js");
+  const pick = (files: string[]) =>
+    stableNode({ platform: "darwin", env: {}, home: "/casa", execPath: "/casa/.nvm/versions/node/v26.12.1/bin/node", exists: (path) => files.includes(path), probe: (path) => real[path] });
+  assert.deepEqual(pick([volta, npm(real[volta]!.execPath), brew, npm(real[brew]!.execPath)]), { node: volta, stable: true });
+  assert.deepEqual(pick([volta, brew, npm(real[brew]!.execPath)]), { node: brew, stable: true }, "Volta without npm next to its Node: skipped");
+  assert.deepEqual(pick(["/usr/bin/node", npm("/usr/bin/node")]), { node: "/casa/.nvm/versions/node/v26.12.1/bin/node", stable: false }, "Node 20: skipped");
+  assert.deepEqual(pick([]), { node: "/casa/.nvm/versions/node/v26.12.1/bin/node", stable: false });
+  const windows = stableNode({
+    platform: "win32",
+    env: { NVM_SYMLINK: "C:\\nvm4w\\nodejs" },
+    home: "C:\\Users\\ada",
+    execPath: "C:\\x\\node.exe",
+    exists: (path) => path === "C:\\nvm4w\\nodejs\\node.exe" || path === win32.join("C:\\nvm4w\\nodejs", "node_modules", "npm", "bin", "npm-cli.js"),
+    probe: () => ({ execPath: "C:\\nvm4w\\nodejs\\node.exe", version: "24.1.0" }),
+  });
+  assert.deepEqual(windows, { node: "C:\\nvm4w\\nodejs\\node.exe", stable: true });
+});
+
+/** A built package with its launcher, as npm -g leaves it. */
+function builtPackage(): string {
+  const root = join(tmp, "globale", "@aigentrica", "mcp");
+  const launcher = join(root, "dist", "mcp", "src", "launcher");
+  mkdirSync(launcher, { recursive: true });
+  for (const name of ["main.js", "bridge.js", "contract.js", "start.js", "main.d.ts", "bridge.test.js"]) writeFileSync(join(launcher, name), `// ${name}\n`, { mode: 0o644 });
+  return root;
+}
+
+test("F150-07: install places start.mjs and the launcher's modules, private, then app.next while a launcher is there (ADR D4, D7)", () => {
+  const paths = launcherPaths(join(tmp, "casa-place"));
+  const root = builtPackage();
+  assert.equal(placeLauncher(root, paths), "app");
+  assert.deepEqual(readdirSync(join(paths.launcher, "app")).sort(), ["bridge.js", "contract.js", "main.js", "package.json"]);
+  assert.equal(readFileSync(join(paths.launcher, "app", "package.json"), "utf8"), '{ "type": "module" }\n');
+  assert.equal(readFileSync(startScript(paths), "utf8"), "// start.js\n");
+  if (process.platform !== "win32") {
+    for (const dir of [paths.root, paths.launcher, join(paths.launcher, "app")]) assert.equal(statSync(dir).mode & 0o777, 0o700, dir);
+    for (const file of [startScript(paths), join(paths.launcher, "app", "main.js")]) assert.equal(statSync(file).mode & 0o777, 0o600, file);
+  }
+  assert.equal(placeLauncher(root, paths), "app.next");
+  assert.deepEqual(readdirSync(paths.launcher).sort(), ["app", "app.next", "start.mjs"]);
+  rmSync(join(root, "dist", "mcp", "src", "launcher", "main.js"));
+  assert.throws(() => placeLauncher(root, launcherPaths(join(tmp, "casa-vuota"))), /no launcher/);
+});
+
+test("F150-07 (ADR D9): the global aigentrica-mcp hands its commands to the launcher only when it has a version", () => {
+  const home = join(tmp, "casa-via");
+  const paths = launcherPaths(home);
+  mkdirSync(paths.launcher, { recursive: true, mode: 0o700 });
+  const seen = join(tmp, "argomenti.json");
+  writeFileSync(startScript(paths), `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(seen)}, JSON.stringify(process.argv.slice(2)));\nprocess.exit(7);\n`);
+  const global = "/usr/lib/node_modules/@aigentrica/mcp/dist/mcp/src/server.js";
+  const env = {};
+  assert.equal(viaLauncher(global, ["check", "--hook"], home, env), undefined, "no version installed yet: the command runs here");
+  writeState(paths, { current: "2.13.0", invalid: {}, installed: { "2.13.0": { integrity: "sha512-x", commit: "a".repeat(40), logIndex: "1", installedAt: "2026-12-22T10:00:00.000Z", requires: 1 } } });
+  assert.equal(viaLauncher(global, ["check", "--hook"], home, env), 7);
+  assert.deepEqual(JSON.parse(readFileSync(seen, "utf8")), ["check", "--hook"]);
+  assert.equal(viaLauncher(global, ["doctor"], home, { AIGENTRICA_LAUNCHER: "1" }), undefined, "inside the launcher's child");
+  for (const other of ["/home/ada/.npm/_npx/1/node_modules/@aigentrica/mcp/dist/mcp/src/server.js", "/lavoro/aigentrica/packages/mcp/src/server.ts", join(home, ".aigentrica", "versions", "2.13.0", "node_modules", "@aigentrica", "mcp", "dist", "mcp", "src", "server.js")])
+    assert.equal(viaLauncher(other, ["doctor"], home, env), undefined, other);
+});

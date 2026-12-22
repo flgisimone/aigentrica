@@ -51,5 +51,11 @@ const COMMANDS = new Map<string | undefined, (args: string[]) => number | Promis
   ["install", async (args) => (await import("./setup.ts")).runSetup("install", args)],
 ]);
 const command = COMMANDS.get(process.argv[2]);
+// F150-07 (ADR D9): the global `aigentrica-mcp` hands its commands (the Stop hook's check too) to the launcher's version
+// in use; install and add stay here, because they are what places and registers the launcher.
+if (command && process.argv[2] !== "install" && process.argv[2] !== "add") {
+  const code = (await import("./via-launcher.ts")).viaLauncher(import.meta.filename, process.argv.slice(2));
+  if (code !== undefined) process.exit(code);
+}
 if (command) process.exit(await command(process.argv.slice(3)));
 await import("./mcp-server.ts");

@@ -14,13 +14,14 @@ const INTEGRITY = "sha512-/KKKWdsaL4GN8TvAV/zzH19whr4qfGeY0Hr8ifr8x/Mq15H2meAi19
 const PUBLISHED = Date.parse("2026-12-21T21:30:05.654Z");
 const DAY = 24 * 3_600_000;
 
-/** The shrinkwrap 2.12.5 would have carried: the installed tree with the package as root. */
-function shrinkwrapOf(lockText: string): string {
-  const lock = JSON.parse(lockText) as { packages: Record<string, unknown> };
-  const packages: Record<string, unknown> = { "": { name: "@aigentrica/mcp", version: "2.12.5" } };
-  for (const [path, entry] of Object.entries(lock.packages)) if (path !== "node_modules/@aigentrica/mcp") packages[path] = entry;
-  return JSON.stringify({ name: "@aigentrica/mcp", version: "2.12.5", lockfileVersion: 3, packages });
-}
+/**
+ * The hidden lockfile of 2.12.5 with its dependencies bundled (ADR D5, F150-07): written by npm 12.2.3 on 2026-12-22
+ * installing the tarball of scripts/release-pack.ts, with only resolved and integrity of the package set to the
+ * registry's 2.12.5, whose provenance the audit fixture carries. The package from the registry, 95 packages inBundle.
+ */
+const BUNDLED = readFileSync(join(fixtures, "lock-bundled-2.12.5.json"), "utf8");
+const OWN = "node_modules/@aigentrica/mcp";
+const MODULES = [".bin", ".package-lock.json", "@aigentrica/mcp"];
 
 const base = (over: Partial<VerifyInput> = {}): VerifyInput => ({
   version: "2.12.5",
@@ -28,8 +29,8 @@ const base = (over: Partial<VerifyInput> = {}): VerifyInput => ({
   publishedAt: PUBLISHED,
   auditExitCode: 0,
   auditStdout: AUDIT,
-  lockfile: LOCK,
-  shrinkwrap: shrinkwrapOf(LOCK),
+  lockfile: BUNDLED,
+  modules: MODULES,
   now: PUBLISHED + DAY + 60_000,
   waitHours: 24,
   force: false,
@@ -116,34 +117,35 @@ test("SEC-150-09: npm's own verdicts are followed, and an unreadable report is r
   refused(base({ integrity: INTEGRITY.replace("/KKK", "/KKL") }), false, /digest differs/);
 });
 
-test("SEC-150-09: the installed tree must be the shrinkwrap's, nothing more, nothing less", () => {
-  refused(base({ shrinkwrap: undefined }), false, /without npm-shrinkwrap/);
-  const lock = JSON.parse(LOCK) as { packages: Record<string, { version: string; integrity: string; resolved?: string }> };
-  const shrinkwrap = shrinkwrapOf(LOCK);
-  const changed = structuredClone(lock);
-  changed.packages["node_modules/zod"]!.version = "4.6.8";
-  refused(base({ lockfile: JSON.stringify(changed), shrinkwrap }), false, /differs from the shrinkwrap/);
-  const extra = structuredClone(lock);
-  extra.packages["node_modules/left-pad"] = { version: "1.3.0", integrity: INTEGRITY };
-  refused(base({ lockfile: JSON.stringify(extra), shrinkwrap }), false, /differs from the shrinkwrap/);
-  const elsewhere = structuredClone(lock);
-  elsewhere.packages["node_modules/zod"]!.resolved = "https://evil.test/zod.tgz";
-  refused(base({ lockfile: JSON.stringify(elsewhere), shrinkwrap: shrinkwrapOf(JSON.stringify(elsewhere)) }), false, /outside the registry/);
-  const other = structuredClone(lock);
-  other.packages["node_modules/@aigentrica/mcp"]!.integrity = INTEGRITY.replace("/KKK", "/KKL");
-  refused(base({ lockfile: JSON.stringify(other) }), false, /registry's integrity/);
-  // Development and other-platform optional packages of the shrinkwrap are not installed, rightly.
-  const withDev = JSON.parse(shrinkwrap) as { packages: Record<string, unknown> };
-  withDev.packages["node_modules/typescript"] = { version: "6.0.3", integrity: INTEGRITY, dev: true };
-  withDev.packages["node_modules/fsevents"] = { version: "2.3.3", integrity: INTEGRITY, optional: true };
-  assert.equal(verifyStaging(base({ shrinkwrap: JSON.stringify(withDev) })).ok, true);
+test("SEC-150-09: only the package comes from the registry, every other package bundled inside it", () => {
+  // 2.12.5 as published, with its dependencies taken from the registry next to it: outside the attested digest.
+  refused(base({ lockfile: LOCK }), false, /not bundled in @aigentrica\/mcp: node_modules\/@hono/);
+  const lock = JSON.parse(BUNDLED) as { packages: Record<string, Record<string, unknown>> };
+  const zod = `${OWN}/node_modules/zod`;
+  const change = (edit: (packages: Record<string, Record<string, unknown>>) => void) => {
+    const copy = structuredClone(lock);
+    edit(copy.packages);
+    return JSON.stringify(copy);
+  };
+  refused(base({ lockfile: change((p) => void delete p[zod]!.inBundle) }), false, /not bundled/);
+  refused(base({ lockfile: change((p) => (p[zod]!.link = true)) }), false, /not bundled/);
+  refused(base({ lockfile: change((p) => (p["node_modules/left-pad"] = { version: "1.3.0", inBundle: true })) }), false, /node_modules\/left-pad/);
+  refused(base({ lockfile: change((p) => (p[OWN]!.integrity = INTEGRITY.replace("/KKK", "/KKL"))) }), false, /registry's integrity/);
+  refused(base({ lockfile: change((p) => (p[OWN]!.resolved = "https://evil.test/mcp.tgz")) }), false, /not from the registry/);
+  refused(base({ lockfile: change((p) => (p[OWN]!.link = true)) }), false, /not from the registry/);
+  refused(base({ lockfile: "" }), false, /lockfile/);
+  // What npm left in staging/node_modules: the package, its lockfile and the bin link, nothing else.
+  refused(base({ modules: undefined }), false, /not readable/);
+  refused(base({ modules: [...MODULES, "zod"] }), false, /unexpected in staging node_modules: zod/);
+  refused(base({ modules: [...MODULES, "@aigentrica/other"] }), false, /@aigentrica\/other/);
+  assert.equal(verifyStaging(base({ modules: ["@aigentrica/mcp", ".package-lock.json"] })).ok, true);
 });
 
 test("SEC-150-05: within the wait it is retried later; «Update now» skips the wait and nothing else", () => {
   refused(base({ now: PUBLISHED + DAY - 60_000 }), true, /less than 24 h/);
   refused(base({ now: PUBLISHED + 30 * DAY, waitHours: 24 * 31 }), true, /less than 744 h/);
   assert.equal(verifyStaging(base({ now: PUBLISHED + 60_000, force: true })).ok, true);
-  refused(base({ now: PUBLISHED + 60_000, force: true, shrinkwrap: undefined }), false, /shrinkwrap/);
+  refused(base({ now: PUBLISHED + 60_000, force: true, lockfile: LOCK }), false, /not bundled/);
 });
 
 test("der: the Fulcio extensions of the real certificate, and malformed DER refused", () => {

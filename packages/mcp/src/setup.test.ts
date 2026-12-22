@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { VERSION } from "./prompt.ts";
-import { clientServers, cmdLine, registeredScopes, runSetup, serverCommand, type RunResult, type SetupDeps } from "./setup.ts";
+import { clientServers, cmdLine, fromSource, registeredScopes, runSetup, serverCommand, type LauncherSetup, type RunResult, type SetupDeps } from "./setup.ts";
 import { T } from "./texts/index.ts";
 
 const PKG = `@aigentrica/mcp@${VERSION}`;
@@ -25,10 +25,10 @@ function fake(platform: NodeJS.Platform, answers: Record<string, Partial<RunResu
   return { deps, calls, output: () => output };
 }
 
-test("add: npx su Mac e Linux, cmd /c npx su Windows, ambito user, registrazione precedente sostituita", () => {
+test("add: npx su Mac e Linux, cmd /c npx su Windows, ambito user, registrazione precedente sostituita", async () => {
   for (const platform of ["darwin", "linux", "win32"] as const) {
     const { deps, calls, output } = fake(platform);
-    assert.equal(runSetup("add", [], deps), 0, platform);
+    assert.equal(await runSetup("add", [], deps), 0, platform);
     const server = platform === "win32" ? ["cmd", "/c", "npx", "-y", PKG] : ["npx", "-y", PKG];
     assert.deepEqual(calls, [
       ["claude", "mcp", "remove", "aigentrica", "--scope", "user"],
@@ -38,95 +38,96 @@ test("add: npx su Mac e Linux, cmd /c npx su Windows, ambito user, registrazione
   }
 });
 
-test("add: --project and --local, server flags forwarded; first registration without «al posto»", () => {
+test("add: server flags forwarded; first registration without «al posto»; --project and --local gone since F150", async () => {
   const { deps, calls, output } = fake("darwin", { "claude mcp remove": { status: 1 } });
-  assert.equal(runSetup("add", ["--project", "--agents", "aisa,aiwda-08", "--panel", "--no-ratings", "--no-update-check"], deps), 0);
-  assert.deepEqual(calls[1], ["claude", "mcp", "add", "--scope", "project", "aigentrica", "--", "npx", "-y", PKG, "--agents", "aisa,aiwda-08", "--panel", "--no-update-check"]);
+  assert.equal(await runSetup("add", ["--agents", "aisa,aiwda-08", "--panel", "--no-ratings", "--no-update-check"], deps), 0);
+  assert.deepEqual(calls[1], ["claude", "mcp", "add", "--scope", "user", "aigentrica", "--", "npx", "-y", PKG, "--agents", "aisa,aiwda-08", "--panel", "--no-update-check"]);
   assert.ok(!output().includes("al posto"));
-  const local = fake("linux");
-  assert.equal(runSetup("add", ["--local"], local.deps), 0);
-  assert.equal(local.calls[1]![4], "local");
+  for (const mode of ["add", "install"] as const)
+    for (const flag of ["--project", "--local"]) {
+      const run = fake("linux");
+      assert.equal(await runSetup(mode, [flag], run.deps), 1, `${mode} ${flag}`);
+      assert.deepEqual(run.calls, []);
+      assert.match(run.output(), /solo per il tuo utente[\s\S]*aigentrica-mcp doctor/);
+    }
 });
 
-test("install: npm install -g of the same version, then node <global folder>/…/server.js with user scope", () => {
+test("install: npm install -g of the same version, then node <global folder>/…/server.js with user scope", async () => {
   for (const [platform, root] of [
     ["darwin", "/opt/homebrew/lib/node_modules"],
     ["win32", "C:\\Users\\Ada Rossi\\AppData\\Roaming\\npm\\node_modules"],
   ] as const) {
     const { deps, calls } = fake(platform, { "npm root -g": { stdout: `${root}\n` } });
-    assert.equal(runSetup("install", ["--panel"], deps), 0, platform);
+    assert.equal(await runSetup("install", ["--panel"], deps), 0, platform);
     assert.deepEqual(calls.slice(0, 2), [["npm", "install", "-g", PKG], ["npm", "root", "-g"]]);
     assert.deepEqual(calls[3], ["claude", "mcp", "add", "--scope", "user", "aigentrica", "--", "node", join(root, "@aigentrica", "mcp", "dist", "mcp", "src", "server.js"), "--panel"]);
   }
 });
 
-test("install: --from installs a .tgz; project scopes not allowed", () => {
+test("install: --from installs a .tgz; --from and --no-auto-update only for install", async () => {
   const { deps, calls } = fake("linux", { "npm root -g": { stdout: "/usr/lib/node_modules" } });
-  assert.equal(runSetup("install", ["--from", "./aigentrica-mcp-0.6.0.tgz"], deps), 0);
+  assert.equal(await runSetup("install", ["--from", "./aigentrica-mcp-0.6.0.tgz"], deps), 0);
   assert.deepEqual(calls[0], ["npm", "install", "-g", "./aigentrica-mcp-0.6.0.tgz"]);
-  for (const args of [["--project"], ["--local"]]) {
-    const run = fake("linux");
-    assert.equal(runSetup("install", args, run.deps), 1);
-    assert.deepEqual(run.calls, []);
-    assert.match(run.output(), /ambito user/);
+  for (const args of [["--from", "x.tgz"], ["--no-auto-update"]]) {
+    const from = fake("linux");
+    assert.equal(await runSetup("add", args, from.deps), 1);
+    assert.deepEqual(from.calls, []);
   }
-  const from = fake("linux");
-  assert.equal(runSetup("add", ["--from", "x.tgz"], from.deps), 1);
 });
 
-test("without claude: code 1 and the command to run by hand for that system", () => {
+test("without claude: code 1 and the command to run by hand for that system", async () => {
   const { deps, calls, output } = fake("win32", { claude: { missing: true, status: null } });
-  assert.equal(runSetup("add", [], deps), 1);
+  assert.equal(await runSetup("add", [], deps), 1);
   assert.equal(calls.length, 1);
   assert.match(output(), new RegExp(`claude mcp add --scope user aigentrica -- cmd /c npx -y ${PKG.replace(/[.@/]/g, "\\$&")}`));
 });
 
-test("without npm, npm failing or old Node: no registration, a clear message", () => {
+test("without npm, npm failing or old Node: no registration, a clear message", async () => {
   const noNpm = fake("darwin", { npm: { missing: true, status: null } });
-  assert.equal(runSetup("install", [], noNpm.deps), 1);
+  assert.equal(await runSetup("install", [], noNpm.deps), 1);
   assert.match(noNpm.output(), /npm non trovato/);
   const failing = fake("linux", { "npm install -g": { status: 243, stderr: "EACCES" } });
-  assert.equal(runSetup("install", [], failing.deps), 1);
+  assert.equal(await runSetup("install", [], failing.deps), 1);
   assert.match(failing.output(), /npm config set prefix[\s\S]*EACCES/);
   assert.ok(!failing.calls.some((c) => c[0] === "claude"));
   const old = fake("linux", {}, "20.11.1");
-  assert.equal(runSetup("add", [], old.deps), 1);
+  assert.equal(await runSetup("add", [], old.deps), 1);
   assert.deepEqual(old.calls, []);
   assert.match(old.output(), /Node\.js 22 o più recente \(in uso 20\.11\.1\)/);
 });
 
-test("install: a global folder without the server, or unknown, stops before the registration (F145-06)", () => {
+test("install: a global folder without the server, or unknown, stops before the registration (F145-06)", async () => {
   for (const [stdout, shown] of [["/usr/lib/node_modules\n", "/usr/lib/node_modules"], ["", T.setup.unknownRoot]] as const) {
     const { deps, calls, output } = fake("linux", { "npm root -g": { stdout } });
     deps.exists = () => false;
-    assert.equal(runSetup("install", [], deps), 1);
+    assert.equal(await runSetup("install", [], deps), 1);
     assert.equal(output(), `${T.setup.serverMissing(shown)}\n`);
     assert.ok(!calls.some((c) => c[0] === "claude"));
   }
 });
 
-test("claude mcp add failing: code 1, claude's error and manual command", () => {
+test("claude mcp add failing: code 1, claude's error and manual command", async () => {
   const { deps, output } = fake("linux", { "claude mcp add": { status: 1, stderr: "MCP server aigentrica already exists" } });
-  assert.equal(runSetup("add", [], deps), 1);
+  assert.equal(await runSetup("add", [], deps), 1);
   assert.match(output(), /already exists[\s\S]*claude mcp add/);
 });
 
-test("opzioni sbagliate: codice 1 senza comandi", () => {
+test("opzioni sbagliate: codice 1 senza comandi", async () => {
   for (const args of [["--project", "--local"], ["--agents", "aisa;rm -rf /"], ["--agents", "a b"], ["--sconosciuta"]]) {
     const { deps, calls } = fake("linux");
-    assert.equal(runSetup("add", args, deps), 1, args.join(" "));
+    assert.equal(await runSetup("add", args, deps), 1, args.join(" "));
     assert.deepEqual(calls, []);
   }
 });
 
-test("serverCommand and cmdLine: arguments in quotes for cmd, refused if they contain \" or %", () => {
+test("serverCommand and cmdLine: arguments in quotes for cmd, refused if they contain \" or %", async () => {
   assert.deepEqual(serverCommand("add", "win32", []), ["cmd", "/c", "npx", "-y", PKG]);
   assert.equal(cmdLine("claude", ["mcp", "add", "C:\\Users\\Ada Rossi\\x.js"]), '"claude "mcp" "add" "C:\\Users\\Ada Rossi\\x.js""');
   assert.equal(cmdLine("claude", ["%PATH%"]), undefined);
   assert.equal(cmdLine("claude", ['a"b']), undefined);
 });
 
-test("registeredScopes: user and local from ~/.claude.json, project from .mcp.json; unreadable files do not count (F30-08)", () => {
+test("registeredScopes: user and local from ~/.claude.json, project from .mcp.json; unreadable files do not count (F30-08)", async () => {
   const files: Record<string, string> = {
     [join("/casa", ".claude.json")]: JSON.stringify({ mcpServers: { aigentrica: {} }, projects: { "/prog": { mcpServers: { aigentrica: {} } }, "/altro": { mcpServers: {} } } }),
     [join("/prog", ".mcp.json")]: JSON.stringify({ mcpServers: { aigentrica: {} } }),
@@ -141,7 +142,7 @@ test("registeredScopes: user and local from ~/.claude.json, project from .mcp.js
   assert.deepEqual(registeredScopes("/vuota", "/rotto", read), []);
 });
 
-test("clientServers (F146): on Windows the local scope is found under the folder written with /, as Claude Code writes it", () => {
+test("clientServers (F146): on Windows the local scope is found under the folder written with /, as Claude Code writes it", async () => {
   const folder = join("/lavoro", "prog"); // with \ on Windows
   const read = (path: string) => {
     if (path !== join("/casa", ".claude.json")) throw new Error("ENOENT");
@@ -150,7 +151,7 @@ test("clientServers (F146): on Windows the local scope is found under the folder
   assert.deepEqual(clientServers("/casa", folder, read).local, { aigentrica: {} });
 });
 
-test("clientServers (#59): on Windows the local scope is found whatever the case of the drive letter, with / or \\", () => {
+test("clientServers (#59): on Windows the local scope is found whatever the case of the drive letter, with / or \\", async () => {
   const read = (path: string) => {
     if (path !== join("/casa", ".claude.json")) throw new Error("ENOENT");
     return JSON.stringify({ projects: { "C:/lavoro/prog": { mcpServers: { aigentrica: {} } }, "c:/lavoro/altro": { mcpServers: { vecchio: {} } } } });
@@ -161,32 +162,109 @@ test("clientServers (#59): on Windows the local scope is found whatever the case
   assert.deepEqual(clientServers("/casa", "/lavoro/prog", read).local, {});
 });
 
-test("add --local with AIgentrica already in user scope: it registers and warns with the command to remove the other (F30-08)", () => {
+test("add with AIgentrica also registered in a project: it registers and warns with the command to remove the other (F30-08)", async () => {
   const { deps, output } = fake("darwin");
   deps.registered = () => ["user", "local"];
-  assert.equal(runSetup("add", ["--local"], deps), 0);
-  assert.match(output(), /registrato anche con ambito user: tutti i tuoi progetti/);
-  assert.match(output(), /claude mcp remove aigentrica --scope user/);
-  assert.ok(!output().includes("--scope local\n"));
+  assert.equal(await runSetup("add", [], deps), 0);
+  assert.match(output(), /registrato anche con ambito local: solo questo progetto/);
+  assert.match(output(), /claude mcp remove aigentrica --scope local/);
+  assert.ok(!output().includes("--scope user\n"));
 
   const install = fake("darwin", { "npm root -g": { stdout: "/globale\n" } });
   install.deps.registered = () => ["user", "project"];
-  assert.equal(runSetup("install", [], install.deps), 0);
+  assert.equal(await runSetup("install", [], install.deps), 0);
   assert.match(install.output(), /anche con ambito project/);
   assert.ok(!install.output().includes("anche con ambito user"));
 
   const single = fake("darwin");
   single.deps.registered = () => ["user"];
-  runSetup("add", [], single.deps);
+  await runSetup("add", [], single.deps);
   assert.ok(!single.output().includes("Attenzione"));
 });
 
-test("rename (F54): the «agentrica» entry in the same scope is removed, in another it is reported", () => {
+test("rename (F54): the «agentrica» entry in the same scope is removed, in another it is reported", async () => {
   const { deps, calls, output } = fake("darwin");
   deps.registered = (name) => (name === "agentrica" ? ["user", "project"] : ["user"]);
-  assert.equal(runSetup("add", [], deps), 0);
+  assert.equal(await runSetup("add", [], deps), 0);
   assert.deepEqual(calls.at(-1), ["claude", "mcp", "remove", "agentrica", "--scope", "user"]);
   assert.match(output(), /Tolta la vecchia registrazione «agentrica» \(ambito user/);
   assert.match(output(), /claude mcp remove agentrica --scope project/);
   assert.ok(!calls.some((c) => c.includes("agentrica") && c.includes("project")), "the project's .mcp.json is not touched");
+});
+
+const ROOT = "/opt/homebrew/lib/node_modules";
+const START = "/casa/.aigentrica/launcher/start.mjs";
+/** install with a fake launcher: what it was given and what it answers. */
+function withLauncher(setup: Partial<LauncherSetup> | Error, answers: Record<string, Partial<RunResult>> = {}) {
+  const run = fake("darwin", { "npm root -g": { stdout: `${ROOT}\n` }, ...answers });
+  const given: string[] = [];
+  run.deps.launcher = async (packageRoot) => {
+    given.push(packageRoot);
+    if (setup instanceof Error) throw setup;
+    return { node: { node: "/opt/homebrew/bin/node", stable: true }, start: START, first: { version: "2.13.0", message: "2.13.0 installed" }, ...setup };
+  };
+  return { ...run, given };
+}
+
+test("F150-07 install: launcher placed from the global package, first version verified, stable Node and start.mjs registered", async () => {
+  const { deps, calls, output, given } = withLauncher({});
+  assert.equal(await runSetup("install", ["--panel"], deps), 0);
+  assert.deepEqual(given, [join(ROOT, "@aigentrica", "mcp")]);
+  assert.deepEqual(calls.at(-1), ["claude", "mcp", "add", "--scope", "user", "aigentrica", "--", "/opt/homebrew/bin/node", START, "--panel"]);
+  assert.match(output(), /Lanciatore installato in ~\/\.aigentrica, con la versione verificata 2\.13\.0/);
+  assert.match(output(), /Aggiornamento automatico acceso[\s\S]*registry\.npmjs\.org[\s\S]*Sigstore[\s\S]*"autoUpdate": false/);
+  assert.match(output(), /AIgentrica 2\.13\.0 registrato in Claude Code/);
+  assert.doesNotMatch(output(), /Node registrato/);
+});
+
+test("F150-07 install: --no-auto-update goes to the launcher, never to the server of the global folder", async () => {
+  const off = withLauncher({});
+  assert.equal(await runSetup("install", ["--no-auto-update"], off.deps), 0);
+  assert.deepEqual(off.calls.at(-1)!.slice(-3), ["/opt/homebrew/bin/node", START, "--no-auto-update"]);
+  assert.match(off.output(), /Aggiornamento automatico spento/);
+  assert.deepEqual(serverCommand("install", "linux", ["--panel", "--no-auto-update"], "/g"), ["node", join("/g", "@aigentrica", "mcp", "dist", "mcp", "src", "server.js"), "--panel"]);
+});
+
+test("F150-07 install: without a verified version or with a launcher that cannot be placed, the global folder's server as before", async () => {
+  const server = join(ROOT, "@aigentrica", "mcp", "dist", "mcp", "src", "server.js");
+  for (const [setup, said] of [
+    [{ first: { message: "nothing newer than 2.13.0 on the registry" } }, /Ancora nessuna versione verificata per il lanciatore \(nothing newer/],
+    [new Error("~/.aigentrica is not a private folder of this user"), /Lanciatore non installato in ~\/\.aigentrica \(~\/\.aigentrica is not a private/],
+  ] as const) {
+    const { deps, calls, output } = withLauncher(setup);
+    assert.equal(await runSetup("install", [], deps), 0);
+    assert.deepEqual(calls.at(-1), ["claude", "mcp", "add", "--scope", "user", "aigentrica", "--", "node", server]);
+    assert.match(output(), said);
+    assert.doesNotMatch(output(), /Aggiornamento automatico acceso/);
+  }
+});
+
+test("F150-07 install: with nvm the Node in use is registered and the user is told it goes away with that version (ADR D8)", async () => {
+  const node = "/Users/ada/.nvm/versions/node/v26.12.1/bin/node";
+  const { deps, calls, output } = withLauncher({ node: { node, stable: false } });
+  assert.equal(await runSetup("install", [], deps), 0);
+  assert.equal(calls.at(-1)![7], node);
+  assert.match(output(), /Node registrato: \/Users\/ada\/\.nvm[\s\S]*non parte finché non rilanci install/);
+});
+
+test("F150-07 (ADR D10): a registration from a clone is kept without --force", async () => {
+  const clone = { command: "node", args: ["/lavoro/aigentrica/packages/mcp/src/server.ts", "--panel"] };
+  const kept = withLauncher({});
+  kept.deps.userEntry = () => clone;
+  assert.equal(await runSetup("install", [], kept.deps), 1);
+  assert.deepEqual(kept.calls, []);
+  assert.match(kept.output(), /da un clone del suo codice[\s\S]*--force/);
+  const forced = withLauncher({});
+  forced.deps.userEntry = () => clone;
+  assert.equal(await runSetup("install", ["--force"], forced.deps), 0);
+  assert.equal(forced.calls.at(-1)![8], START);
+  assert.equal(fromSource(clone), true);
+  for (const entry of [
+    { command: "node", args: [START] },
+    { command: "node", args: [join(ROOT, "@aigentrica", "mcp", "dist", "mcp", "src", "server.js")] },
+    { command: "npx", args: ["-y", PKG] },
+    undefined,
+    "not an object",
+  ])
+    assert.equal(fromSource(entry), false, JSON.stringify(entry));
 });

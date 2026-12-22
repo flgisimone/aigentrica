@@ -20,13 +20,17 @@ const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-doctor-"
 after(() => rmSync(temp, { recursive: true, force: true }));
 let n = 0;
 
-/** A new home with AIgentrica registered and a valid configuration, and a project with init's plan and settings. */
+/**
+ * A new home with AIgentrica registered and a valid configuration, and a project with init's plan and settings, plus the
+ * .mcp.json init wrote before F150-07: doctor still reads it in the projects created then (F150-08 moves them).
+ */
 function place() {
   const home = join(temp, `home${++n}`);
   const root = join(temp, `project${n}`);
-  for (const [file, text] of projectFiles({ name: "Prova", path: root, date: "2026-12-06", platform: "darwin", lang: "it" })) {
-    if (/^(plan\/|\.mcp\.json$|\.claude\/settings\.json$)/.test(file)) write(join(root, file), text);
+  for (const [file, text] of projectFiles({ name: "Prova", path: root, date: "2026-12-06", lang: "it" })) {
+    if (/^(plan\/|\.claude\/settings\.json$)/.test(file)) write(join(root, file), text);
   }
+  write(join(root, ".mcp.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx", args: ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", "it"] } } }));
   write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx" } } }));
   write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, lang: "it" }), 0o600);
   return { home, root };

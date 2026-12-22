@@ -1,8 +1,8 @@
 // The single verification of a downloaded version (SEC-150-09), over what npm left in the staging folder: the output of
-// `npm audit signatures --json --include-attestations`, the hidden lockfile and the package's npm-shrinkwrap.json. npm
+// `npm audit signatures --json --include-attestations`, the hidden lockfile and the list of staging/node_modules. npm
 // has already checked the registry signatures, the Fulcio chain and the transparency log of each bundle; this adds what
 // npm does not check (SEC-150-01): that both attestations are there, the certificate's identity, the provenance predicate
-// and the dependency tree. Every doubt stops: `retry` for what may come right by itself at the next cycle (network, an
+// and the dependency tree, which since F150-07 travels bundled inside the attested tarball (ADR D5). Every doubt stops: `retry` for what may come right by itself at the next cycle (network, an
 // attestation not served yet, the wait), `invalid` for wrong content, which is never tried again.
 import { createHash, X509Certificate } from "node:crypto";
 import { PACKAGE, PUBLISH_PREDICATE, REGISTRY, RELEASE, SLSA_PREDICATE } from "./contract.ts";
@@ -18,8 +18,8 @@ export interface VerifyInput {
   auditStdout: string;
   /** staging/node_modules/.package-lock.json */
   lockfile: string;
-  /** staging/node_modules/@aigentrica/mcp/npm-shrinkwrap.json, undefined if missing. */
-  shrinkwrap: string | undefined;
+  /** The names in staging/node_modules, scoped ones as scope/name; undefined if it cannot be read. */
+  modules: string[] | undefined;
   now: number;
   waitHours: number;
   force: boolean;
@@ -144,44 +144,32 @@ function checkAudit(input: VerifyInput, digest: string): Provenance {
   return { commit, logIndex, integratedTime: integrated * 1000 };
 }
 
-/**
- * name@version#integrity of every package of a lockfile's `packages`, without the root, what `skip` leaves out and the
- * development dependencies, which npm never installs for a dependency. `optional` collects the optional ones apart.
- */
-function packageSet(lock: unknown, what: string, skip: (path: string) => boolean, optional = new Set<string>()): Set<string> {
-  const packages = record(at(lock, "packages"));
-  if (!packages) throw invalid(`${what} has no packages`);
-  const out = new Set<string>();
-  for (const [path, entry] of Object.entries(packages)) {
-    if (path === "" || skip(path) || at(entry, "dev") === true) continue;
-    const name = path.slice(path.lastIndexOf("node_modules/") + "node_modules/".length);
-    const version = at(entry, "version");
-    const integrity = at(entry, "integrity");
-    if (at(entry, "link") === true) throw invalid(`${what}: ${name} is a link`);
-    if (typeof version !== "string" || typeof integrity !== "string" || !integrity.startsWith("sha512-")) throw invalid(`${what}: ${name} without version or sha512 integrity`);
-    const resolved = at(entry, "resolved");
-    if (resolved !== undefined && (typeof resolved !== "string" || !resolved.startsWith(REGISTRY))) throw invalid(`${what}: ${name} resolved outside the registry`);
-    const key = `${name}@${version}#${integrity}`;
-    out.add(key);
-    if (at(entry, "optional") === true) optional.add(key);
-  }
-  return out;
-}
+const OWN = `node_modules/${PACKAGE}`;
+const INSIDE = `${OWN}/node_modules/`;
+/** What npm leaves in staging/node_modules when it installs only the package. */
+const MODULES = new Set([".bin", ".package-lock.json", PACKAGE]);
 
-/** Step 6: the installed tree is exactly the one tried at release time, written in the package's shrinkwrap. */
+/**
+ * Step 6 (ADR D5, F150-07): npm took from the registry only the package, whose integrity the provenance attests; every
+ * other package came bundled inside that tarball. Anything else is a package outside the attested digest.
+ */
 function checkTree(input: VerifyInput): void {
-  const own = `node_modules/${PACKAGE}`;
   const lock = json(input.lockfile, "lockfile", false);
-  const ownEntry = at(lock, "packages", own);
+  const packages = record(at(lock, "packages"));
+  if (!packages) throw invalid("lockfile has no packages");
+  const ownEntry = packages[OWN];
   if (at(ownEntry, "version") !== input.version || at(ownEntry, "integrity") !== input.integrity) throw invalid("installed package differs from the registry's integrity");
-  if (input.shrinkwrap === undefined) throw invalid("package without npm-shrinkwrap.json");
-  const optional = new Set<string>();
-  const wanted = packageSet(json(input.shrinkwrap, "npm-shrinkwrap.json", false), "npm-shrinkwrap.json", () => false, optional);
-  const installed = packageSet(lock, "lockfile", (path) => path === own);
-  const extra = [...installed].filter((p) => !wanted.has(p));
-  // An optional package of another platform is in the shrinkwrap and rightly not installed.
-  const absent = [...wanted].filter((p) => !installed.has(p) && !optional.has(p));
-  if (extra.length > 0 || absent.length > 0) throw invalid(`dependency tree differs from the shrinkwrap: ${[...extra, ...absent].slice(0, 3).join(", ")}`);
+  const resolved = at(ownEntry, "resolved");
+  if (at(ownEntry, "link") === true || typeof resolved !== "string" || !resolved.startsWith(REGISTRY)) throw invalid(`${PACKAGE} not from the registry`);
+  const outside: string[] = [];
+  for (const [path, entry] of Object.entries(packages)) {
+    if (path === "" || path === OWN) continue;
+    if (!path.startsWith(INSIDE) || at(entry, "inBundle") !== true || at(entry, "link") === true) outside.push(path);
+  }
+  if (outside.length > 0) throw invalid(`packages not bundled in ${PACKAGE}: ${outside.slice(0, 3).join(", ")}`);
+  if (input.modules === undefined) throw invalid("staging node_modules not readable");
+  const extra = input.modules.filter((name) => !MODULES.has(name));
+  if (extra.length > 0) throw invalid(`unexpected in staging node_modules: ${extra.slice(0, 3).join(", ")}`);
 }
 
 export function verifyStaging(input: VerifyInput): Verdict {

@@ -10,8 +10,9 @@ export const REGISTRY = "https://registry.npmjs.org/";
 /** Only x.y.z, no prerelease nor build (SEC-150-03), as update.ts has always accepted. */
 export const SEMVER = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/;
 /**
- * The first release published with the launcher and npm-shrinkwrap.json: nothing older is ever installed by the launcher
- * (SEC-150-03). ponytail: set to the planned F150-12 minor; to move if that release gets another number.
+ * The first release published with the launcher and its dependencies bundled (ADR D5, F150-07): nothing older is ever
+ * installed by the launcher (SEC-150-03). ponytail: set to the planned F150-12 minor; to move if that release gets
+ * another number.
  */
 export const MIN_VERSION = "2.13.0";
 

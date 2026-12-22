@@ -266,9 +266,19 @@ export const it = {
       project: "ambito project: .mcp.json in questa cartella, per il team",
       local: "ambito local: solo questo progetto, solo per te",
     },
-    projectAndLocal: "scegli --project o --local, non entrambi",
-    installScope: "install registra sempre con ambito user; per un progetto usa add --project o add --local",
-    fromOnlyInstall: "--from vale solo per install",
+    noProjectScope: "da 2.13.0 AIgentrica si registra solo per il tuo utente, in tutti i tuoi progetti: --project e --local non ci sono più. `aigentrica-mcp doctor` mostra le registrazioni rimaste in un progetto",
+    onlyInstall: "--from e --no-auto-update valgono solo per install",
+    sourceKept: (mode: string) =>
+      `aigentrica ${mode}: AIgentrica è registrata da un clone del suo codice (ambito user), che non si aggiorna da sola. L'ho lasciata com'è; per sostituirla rilancia il comando con --force.`,
+    launcherFailed: (reason: string) => `Lanciatore non installato in ~/.aigentrica (${reason}): registro il server della cartella globale di npm, senza aggiornamento automatico.`,
+    launcherNoVersion: (reason: string) =>
+      `Ancora nessuna versione verificata per il lanciatore (${reason}): registro il server della cartella globale di npm, senza aggiornamento automatico. Rilancia install più tardi.`,
+    launcherReady: (version: string) => `Lanciatore installato in ~/.aigentrica, con la versione verificata ${version}.`,
+    nodeUnstable: (node: string) =>
+      `Node registrato: ${node}, la versione in uso (con nvm non c'è un percorso fisso). Se togli questa versione di Node, AIgentrica non parte finché non rilanci install; \`aigentrica-mcp doctor\` lo segnala.`,
+    autoUpdateOn:
+      "Aggiornamento automatico acceso: ogni 6 ore il lanciatore chiede a registry.npmjs.org se ci sono versioni nuove e ne installa una 24 ore dopo la pubblicazione, solo dopo averne verificato firme e provenienza (con Sigstore). Nulla dei tuoi progetti viene inviato. Si spegne con \"autoUpdate\": false in ~/.aigentrica/config.json o con install --no-auto-update.",
+    autoUpdateOff: "Aggiornamento automatico spento (--no-auto-update): ricevi l'avviso di una versione nuova, come prima.",
     badAgents: "--agents: id di agenti e sigle di reparti separati da virgole, es. --agents aisa,aiwda-08",
     manual: "Comandi da lanciare a mano:",
     oldNode: (mode: string, version: string) => `aigentrica ${mode}: serve Node.js 22 o più recente (in uso ${version}). Installalo da https://nodejs.org e rilancia:`,
@@ -316,8 +326,8 @@ export const it = {
     taken: (files: string, more: number) => `nessun file scritto, esistono già: ${files}${more > 0 ? ` e altri ${more}` : ""}`,
     created: (name: string, dir: string, count: number) => `Progetto «${name}» creato in ${dir}: ${count} file.`,
     next: "Prossimi passi:",
-    step1: (dir: string) => `  1. cd "${dir}" e apri Claude Code (.mcp.json registra il server di AIgentrica con il pannello)`,
-    step1Registered: (dir: string) => `  1. cd "${dir}" e apri Claude Code (.mcp.json c'era già ed è stato saltato: il server di AIgentrica deve esserci, o registrato con add)`,
+    step1: (dir: string) => `  1. cd "${dir}" e apri Claude Code: AIgentrica è registrata per il tuo utente, in tutti i tuoi progetti`,
+    needsInstall: "  0. AIgentrica non è ancora registrata per il tuo utente: lancia npx -y @aigentrica/mcp install (una volta per computer)",
     step2: "  2. chiedi di aprire la fase F0 (plan/00-base.md): stack, agenzie attive, sezioni «da compilare»",
     added: (name: string, dir: string, count: number) => `Regole di AIgentrica aggiunte a «${name}» in ${dir}: ${count} file nuovi.`,
     skipped: (files: string) => `Saltati perché esistono già: ${files}`,

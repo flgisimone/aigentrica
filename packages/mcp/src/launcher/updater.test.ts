@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { launcherPaths, packageDir, readState, serverScript, takeLock, versionDir, writeState, type UpdateState } from "./files.ts";
 import type { RunNpm } from "./npm.ts";
-import { pickVersion, previousVersion, updateCycle, type CycleOptions } from "./updater.ts";
+import { modulesOf, pickVersion, previousVersion, updateCycle, type CycleOptions } from "./updater.ts";
 import type { Verdict } from "./verify.ts";
 
 const INTEGRITY = `sha512-${"D".repeat(86)}==`;
@@ -201,4 +201,18 @@ test("pickVersion and previousVersion: newest runnable, never invalid, only vers
   assert.equal(pickVersion(state, 2), "2.16.0");
   assert.equal(previousVersion(state, "2.14.0"), "2.13.0");
   assert.equal(previousVersion(state, "2.13.0"), undefined);
+});
+
+test("SEC-150-09: modulesOf lists staging/node_modules with scoped packages as scope/name, undefined if unreadable", () => {
+  const dir = mkdtempSync(join(tmpdir(), "aig-modules-"));
+  try {
+    mkdirSync(join(dir, "@aigentrica", "mcp"), { recursive: true });
+    mkdirSync(join(dir, "@aigentrica", "other"));
+    mkdirSync(join(dir, ".bin"));
+    writeFileSync(join(dir, ".package-lock.json"), "{}");
+    assert.deepEqual(modulesOf(dir)!.sort(), [".bin", ".package-lock.json", "@aigentrica/mcp", "@aigentrica/other"]);
+    assert.equal(modulesOf(join(dir, "missing")), undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

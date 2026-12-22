@@ -3,15 +3,24 @@
 // into versions/<x.y.z>. Every other launcher finds it in update.json. Nothing here switches the running server: the
 // bridge does, at a quiet moment.
 import { spawn } from "node:child_process";
-import { cpSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { CHECK_EVERY_MS, LAUNCHER_CONTRACT, LAUNCHER_ENV, PACKAGE, PREPARE_TIMEOUT_MS } from "./contract.ts";
-import { launcherPaths, logLine, packageDir, privateDir, prune, readState, serverScript, takeLock, treeProblem, updateState, versionDir, type LauncherPaths, type UpdateState } from "./files.ts";
+import { copyLauncherCode, launcherPaths, logLine, packageDir, privateDir, prune, readState, serverScript, takeLock, treeProblem, updateState, versionDir, type LauncherPaths, type UpdateState } from "./files.ts";
 import { auditArgs, installArgs, prepareNpm, registry, type RunNpm } from "./npm.ts";
 import { chooseCandidate, compareVersions, deprecated, type Candidate } from "./versions.ts";
 import { verifyStaging } from "./verify.ts";
+
+/** The names in a node_modules folder, scoped ones as scope/name (SEC-150-09: only the package may be there). */
+export function modulesOf(dir: string): string[] | undefined {
+  try {
+    return readdirSync(dir).flatMap((name) => (name.startsWith("@") ? readdirSync(join(dir, name)).map((inner) => `${name}/${inner}`) : [name]));
+  } catch {
+    return undefined;
+  }
+}
 
 export interface CycleOptions {
   home: string;
@@ -187,7 +196,7 @@ async function install(paths: LauncherPaths, state: UpdateState, candidate: Cand
     auditExitCode: audit.code,
     auditStdout: audit.stdout,
     lockfile: read(join(staging, "node_modules", ".package-lock.json")) ?? "",
-    shrinkwrap: read(join(packageDir(staging), "npm-shrinkwrap.json")),
+    modules: modulesOf(join(staging, "node_modules")),
     now: now(),
     waitHours: options.waitHours,
     force: options.force ?? false,
@@ -205,12 +214,7 @@ async function install(paths: LauncherPaths, state: UpdateState, candidate: Cand
   state.lastUpdate = { version, at };
   delete state.lastError;
   // ADR D7: a newer launcher waits for the next session in launcher/app.next; the running one is never changed.
-  if (contract > LAUNCHER_CONTRACT && privateDir(paths.launcher)) {
-    const next = join(paths.launcher, "app.next");
-    rmSync(next, { recursive: true, force: true });
-    cpSync(join(packageDir(dir), "dist", "mcp", "src", "launcher"), next, { recursive: true });
-    writeFileSync(join(next, "package.json"), '{ "type": "module" }\n', { mode: 0o600 });
-  }
+  if (contract > LAUNCHER_CONTRACT && privateDir(paths.launcher)) copyLauncherCode(join(packageDir(dir), "dist", "mcp", "src", "launcher"), join(paths.launcher, "app.next"));
   // PRIV-150-06: the tarballs go, the TUF metadata stays so Sigstore is asked rarely.
   rmSync(join(paths.cache, "_cacache"), { recursive: true, force: true });
   const removed = prune(paths, state, [version]);

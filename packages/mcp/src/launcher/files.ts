@@ -281,6 +281,23 @@ export function logLine(paths: LauncherPaths, event: string, data: Record<string
   }
 }
 
+/** The modules of the launcher's code in a built package: the .js files of dist/…/launcher, without start.js and the tests. */
+export const launcherModules = (from: string) => readdirSync(from).filter((name) => name.endsWith(".js") && name !== "start.js" && !name.endsWith(".test.js"));
+
+/**
+ * Copies the launcher's code of a built package (`from`, its dist/mcp/src/launcher) into `to`, a flat private folder
+ * with a package.json of type module, as start.mjs requires it (ADR D4, D7): `launcher/app` at the first install,
+ * `launcher/app.next` when a launcher is already there. Whatever `to` held goes first.
+ */
+export function copyLauncherCode(from: string, to: string): void {
+  const modules = launcherModules(from);
+  if (!modules.includes("main.js")) throw new Error(`no launcher in ${from}`);
+  rmSync(to, { recursive: true, force: true });
+  if (!privateDir(to)) throw new Error(`${to} is not private`);
+  for (const name of modules) writeFileSync(join(to, name), readFileSync(join(from, name)), { mode: 0o600 });
+  writeFileSync(join(to, "package.json"), '{ "type": "module" }\n', { mode: 0o600 });
+}
+
 /** This launcher's version, for the cleanup of the others (ADR D6). */
 export function markInUse(paths: LauncherPaths, version: string): void {
   if (privateDir(paths.inUse)) writePrivate(paths.inUse, String(process.pid), version);

@@ -11,7 +11,7 @@ import { agentIds } from "./catalog.ts";
 import { cellsOf } from "./cases.ts";
 import { localState, resolveState } from "./github.ts";
 import { approvedRevisions, listDesigns } from "./design.ts";
-import { ASSIGNEE, assignees, blockingDependencies, CHECK_OUTCOME, COLUMNS, doneEntry, hasEvidence, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readiness, readInside, readState, section, supersededBy, tableAt, taskState, type Issue, type PlanPhase, type State, type TaskState } from "./project.ts";
+import { ASSIGNEE, assignees, blockingDependencies, COLUMNS, doneEntry, hasEvidence, hasOutcome, HEADINGS, isClosedFinding, isInProgress, ISSUE_LINE, ISSUE_VALUE, linkTarget, phaseState, PRIORITY, readiness, readInside, readState, section, supersededBy, tableAt, taskState, type Issue, type PlanPhase, type State, type TaskState } from "./project.ts";
 import { T } from "./texts/index.ts";
 
 export type { Issue };
@@ -200,7 +200,7 @@ function checkChecks(lines: readonly string[], path: string, phase: { id: string
     const end = lines.findIndex((line, i) => i > start && line.startsWith("## "));
     return lines.slice(start + 1, end === -1 ? undefined : end);
   });
-  if (body.some((line) => /`[^`]+`/.test(line) && CHECK_OUTCOME.test(line))) return;
+  if (body.some(hasOutcome)) return;
   const message = starts.length === 0 ? T.check.noChecks(phase.id, phase.line) : T.check.checksNoOutcome(phase.id, phase.line);
   issues.push({ file: path, line: starts[0] === undefined ? undefined : starts[0] + 1, message, kind: "contradiction" });
 }

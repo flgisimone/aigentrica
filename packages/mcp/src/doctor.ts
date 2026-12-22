@@ -24,9 +24,17 @@ import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts"
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { readRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
-import { registeredScopes } from "./setup.ts";
+import { installCommand } from "./auto-update.ts";
+import { OLD_NPM } from "./launcher/contract.ts";
+import { launcherPaths, readState } from "./launcher/files.ts";
+import { oldNpm } from "./launcher/npm.ts";
+import { probeNode } from "./launcher-install.ts";
+import { findItems, itemsLang, pinnedVersion, type Item } from "./migrate.ts";
+import { registeredLang } from "./project-lang.ts";
+import { clientServers, registeredScopes } from "./setup.ts";
+import { startScript } from "./via-launcher.ts";
 import { lang, T } from "./texts/index.ts";
-import { fetchLatest, installKind, isNewer, updateHow } from "./update.ts";
+import { fetchLatest, installKind, isNewer, launcherLatest, updateHow } from "./update.ts";
 
 /** A command of this package at this exact version, as the messages show it. */
 export const npxCommand = (args: string) => `npx -y @aigentrica/mcp@${VERSION} ${args}`;
@@ -54,6 +62,11 @@ export interface DoctorDeps {
   panel?: number | null | undefined;
   /** F140-07: the version of a running panel this package cannot use (otherPanel). */
   otherPanel?: string | null | undefined;
+  /** F150-08, for the tests: the launcher's Node version and whether git tracks a file. */
+  probe?: (node: string) => string | undefined;
+  tracked?: (root: string, file: string) => boolean;
+  /** This Node's npm if too old for the automatic update (SEC-150-13), for the tests. */
+  old?: string | undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -72,45 +85,33 @@ function hooksOf(settings: Record<string, unknown>, event: string): Record<strin
   return groups.flatMap((group) => (isObject(group) && Array.isArray(group.hooks) ? group.hooks.filter(isObject) : []));
 }
 
-/** AIgentrica's entry in the project's .mcp.json, if any. */
-function projectServer(root: string): unknown {
-  try {
-    const data: unknown = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"));
-    return isObject(data) && isObject(data.mcpServers) ? data.mcpServers.aigentrica : undefined;
-  } catch {
-    return undefined;
+/**
+ * F150-08: the per-project installations left by versions before F150 (migrate.ts), one warning each, all fixed by
+ * `migrate`; doctor itself changes nothing.
+ */
+function installChecks(items: readonly Item[], at: string, command: Command, out: Check[]): void {
+  const d = T.doctor;
+  const fix = command(`migrate${at}`) + (items.some((i) => i.kind !== "local" && i.tracked) ? d.fixMigrateTracked : "");
+  for (const item of items) {
+    const text = item.kind === "project" ? d.itemProject(item.version) : item.kind === "local" ? d.itemLocal(item.version) : d.itemHook(item.file);
+    out.push({ level: "warn", text, fix });
   }
 }
 
-/** The version pinned in the project's .mcp.json, if it registers AIgentrica with an exact version. */
-const pinnedVersion = (server: unknown) => /@aigentrica\/mcp@(\d+\.\d+\.\d+)\b/.exec(JSON.stringify(server ?? null))?.[1];
-
-/** The language given to the project's server with --lang (F87-03), if any. */
-function serverLang(server: unknown): string | undefined {
-  const args = isObject(server) && Array.isArray(server.args) ? server.args.map(String) : [];
-  const at = args.findIndex((arg) => arg === "--lang" || arg.startsWith("--lang="));
-  return at === -1 ? undefined : args[at]!.includes("=") ? args[at]!.slice("--lang=".length) : args[at + 1];
-}
-
 /** The project checks: only in a folder with plan/README.md or aigentrica.json. */
-function projectChecks(root: string, folder: string, out: Check[], savedLang: string): void {
+function projectChecks(root: string, folder: string, out: Check[], savedLang: string, home: string, command: Command, items: readonly Item[]): void {
   const d = T.doctor;
   const at = folder ? ` "${folder}"` : "";
   const link = readCodeLink(root);
   if (link && "error" in link) out.push({ level: "fail", text: link.error, fix: d.fixLink(LINK_FILE) });
 
-  const server = projectServer(root);
-  // F87-03: the language comes from --lang in .mcp.json, else from the configuration; «system» only in old configurations.
-  const projectLang = serverLang(server);
-  if (projectLang !== undefined) out.push({ level: "ok", text: d.langProject(projectLang) });
+  // F87-03, F150-08: the project's language is in the registry of projects; before F150 it was --lang in its entry.
+  const registered = registeredLang(home, root);
+  const entryLanguage = itemsLang(items);
+  if (registered) out.push({ level: "ok", text: d.langProject(registered) });
+  else if (entryLanguage) out.push({ level: "ok", text: d.langEntry(entryLanguage) });
   else if (savedLang) out.push({ level: "ok", text: d.langSaved(savedLang) });
   else out.push({ level: "warn", text: d.langSystem, fix: d.fixLang });
-  const pinned = pinnedVersion(server);
-  if (pinned && pinned !== VERSION) {
-    out.push(isNewer(VERSION, pinned)
-      ? { level: "warn", text: d.pinnedOlder(pinned, VERSION), fix: npxCommand("add --project") }
-      : { level: "warn", text: d.pinnedNewer(pinned, VERSION), fix: `npx -y @aigentrica/mcp@${pinned} doctor` });
-  }
 
   const file = join(root, ".claude", "settings.json");
   let settings: Record<string, unknown> | undefined;
@@ -130,14 +131,14 @@ function projectChecks(root: string, folder: string, out: Check[], savedLang: st
       return;
     }
   }
-  const existing = npxCommand(`init${at} --existing`);
+  const existing = command(`init${at} --existing`);
   const reminder = settings ? hooksOf(settings, "UserPromptSubmit").some((h) => isReminder(h.command)) : false;
-  out.push(reminder ? { level: "ok", text: d.reminderOk } : { level: "warn", text: d.reminderMissing, fix: npxCommand(`reminder${at}`) });
+  out.push(reminder ? { level: "ok", text: d.reminderOk } : { level: "warn", text: d.reminderMissing, fix: command(`reminder${at}`) });
 
+  // An old Stop hook is one of the items above, fixed by migrate.
   const stop = settings ? hooksOf(settings, "Stop").find(isStopCheck) : undefined;
   if (!stop) out.push({ level: "warn", text: d.stopMissing, fix: existing });
-  else if (stop.command !== STOP_COMMAND) out.push({ level: "warn", text: d.stopOld, fix: d.fixStop(STOP_COMMAND) });
-  else out.push({ level: "ok", text: d.stopOk });
+  else if (stop.command === STOP_COMMAND) out.push({ level: "ok", text: d.stopOk });
 
   const permissions = settings && isObject(settings.permissions) ? settings.permissions : undefined;
   const ask = Array.isArray(permissions?.ask) ? permissions.ask : [];
@@ -147,7 +148,74 @@ function projectChecks(root: string, folder: string, out: Check[], savedLang: st
   const { errors, contradictions } = counts(checkProject(root));
   out.push(errors + contradictions === 0
     ? { level: "ok", text: d.checkOk }
-    : { level: "fail", text: d.checkIssues(errors, contradictions), fix: npxCommand(`check${at}`) });
+    : { level: "fail", text: d.checkIssues(errors, contradictions), fix: command(`check${at}`) });
+}
+
+type Command = (args: string) => string;
+
+/**
+ * F150-08: the commands doctor suggests. With the launcher or npm's global folder the `aigentrica-mcp` of the terminal
+ * runs the version in use; otherwise this version through npx.
+ */
+export const commandFor = (serverPath: string): Command => {
+  const kind = installKind(serverPath);
+  return kind === "launcher" || kind === "global" ? (args) => `aigentrica-mcp ${args}` : npxCommand;
+};
+
+/** How the user-scope entry starts AIgentrica (F150-07 ADR D8, D10). */
+export type EntryKind = "launcher" | "npx" | "global" | "source" | "other";
+
+export function entryKind(entry: unknown, home: string): EntryKind {
+  const args = isObject(entry) && Array.isArray(entry.args) ? entry.args.filter((a): a is string => typeof a === "string") : [];
+  if (args.includes(startScript(launcherPaths(home)))) return "launcher";
+  if (pinnedVersion(entry)) return "npx";
+  const script = args.find((arg) => /server\.[jt]s$/.test(arg));
+  if (!script) return "other";
+  const kind = installKind(script);
+  return kind === "global" ? "global" : kind === "source" ? "source" : "other";
+}
+
+export interface LauncherDeps {
+  home: string;
+  /** The Node the launcher entry starts with: its version, undefined if it does not answer. */
+  probe?: (node: string) => string | undefined;
+  /** This Node's npm if too old for the automatic update (SEC-150-13), and the time; for the tests. */
+  old?: string | undefined;
+  now?: number;
+}
+
+/** SEC-150-03: without a check that reached the registry for this long, new versions may be hidden. */
+const STALE_CHECK_MS = 14 * 24 * 3_600_000;
+
+/**
+ * F150-08 (ADR D4, D8, SEC-150-07): the user-scope entry and, with the launcher, its Node, the version in use with the
+ * commit and Rekor logIndex of its provenance, the last error, why the automatic update is off and the refused versions.
+ */
+export function launcherChecks(entry: unknown, { home, probe = (node) => probeNode(node)?.version, old = oldNpm(), now = Date.now() }: LauncherDeps, command: Command): Check[] {
+  const d = T.doctor;
+  const install = command("install");
+  const kind = entryKind(entry, home);
+  if (kind === "npx") return [{ level: "warn", text: d.userPinned(pinnedVersion(entry)!), fix: install }];
+  // Node 22 is supported without the automatic update (the user's choice, F150-11): said, not a problem to fix.
+  if (kind === "global" && old) return [{ level: "ok", text: d.userGlobalOldNpm(old, installCommand()) }];
+  if (kind === "global") return [{ level: "warn", text: d.userGlobal, fix: install }];
+  if (kind === "source") return [{ level: "ok", text: d.userSource }];
+  if (kind !== "launcher") return [];
+  const out: Check[] = [{ level: "ok", text: d.userLauncher }];
+  const node = isObject(entry) && typeof entry.command === "string" ? entry.command : "";
+  const version = node ? probe(node) : undefined;
+  out.push(version && Number(version.split(".")[0]) >= 22 ? { level: "ok", text: d.launcherNodeOk(node, version) } : { level: "fail", text: d.launcherNodeBad(node), fix: install });
+  const state = readState(launcherPaths(home));
+  const info = state.current ? state.installed[state.current] : undefined;
+  if (!state.current || !info) out.push({ level: "fail", text: d.launcherNone, fix: install });
+  else out.push({ level: "ok", text: d.launcherVersion(state.current, info.commit, info.logIndex, info.installedAt.slice(0, 10)) });
+  if (state.lastError) out.push({ level: "warn", text: d.launcherError(state.lastError.at.slice(0, 16).replace("T", " "), state.lastError.message), fix: d.fixLauncherLog });
+  if (state.inactive) out.push({ level: "warn", text: d.launcherInactive(state.inactive), ...(OLD_NPM.test(state.inactive) ? { fix: installCommand() } : {}) });
+  const reached = state.lastCheckOk ?? info?.installedAt;
+  if (!state.inactive && reached && now - Date.parse(reached) > STALE_CHECK_MS) out.push({ level: "warn", text: d.launcherStale(reached.slice(0, 10)), fix: command("update") });
+  const invalid = Object.keys(state.invalid);
+  if (invalid.length > 0) out.push({ level: "warn", text: d.launcherInvalid(invalid.join(", ")), fix: d.fixLauncherLog });
+  return out;
 }
 
 /** Every check, in order; nothing is written. */
@@ -157,15 +225,22 @@ export function diagnose(deps: DoctorDeps): Check[] {
   const major = Number(deps.nodeVersion.split(".")[0]);
   out.push(major >= 22 ? { level: "ok", text: d.nodeOk(deps.nodeVersion) } : { level: "fail", text: d.nodeOld(deps.nodeVersion), fix: d.fixNode });
 
-  if (deps.latest === null) out.push({ level: "ok", text: d.updateOff(VERSION) });
+  // F150-08: under the launcher the registry is the launcher's alone (ADR D4): null unless it saw a version it does not install.
+  if (deps.latest === null && installKind(deps.serverPath) === "launcher") out.push({ level: "ok", text: d.updateLauncher(VERSION) });
+  else if (deps.latest === null) out.push({ level: "ok", text: d.updateOff(VERSION) });
   else if (deps.latest === undefined) out.push({ level: "ok", text: d.updateUnknown(VERSION) });
-  else if (isNewer(deps.latest, VERSION)) out.push({ level: "warn", text: d.updateNew(deps.latest, VERSION), fix: updateHow(deps.latest, installKind(deps.serverPath)) });
+  else if (isNewer(deps.latest, VERSION)) out.push({ level: "warn", text: d.updateNew(deps.latest, VERSION), fix: updateHow(deps.latest, installKind(deps.serverPath), deps.old) });
   else out.push({ level: "ok", text: d.updateOk(VERSION) });
 
+  const command = commandFor(deps.serverPath);
   const scopes = registeredScopes(deps.home, deps.root);
   const legacy = registeredScopes(deps.home, deps.root, undefined, "agentrica");
-  if (scopes.length === 0) out.push({ level: "fail", text: d.notRegistered, fix: npxCommand("add") });
+  if (scopes.length === 0) out.push({ level: "fail", text: d.notRegistered, fix: command("install") });
   else out.push({ level: "ok", text: d.registered(scopes.map((s) => T.setup.scope[s]).join("; ")) });
+  out.push(...launcherChecks(clientServers(deps.home, deps.root).user.aigentrica, { home: deps.home, old: deps.old, ...(deps.probe ? { probe: deps.probe } : {}) }, command));
+  // F150-08: the per-project installations, in any folder (a project or not).
+  const items = findItems(deps.root, { home: deps.home, ...(deps.tracked ? { tracked: deps.tracked } : {}) });
+  installChecks(items, deps.folder ? ` "${deps.folder}"` : "", command, out);
   for (const scope of legacy) out.push({ level: "warn", text: d.legacy(T.setup.scope[scope]), fix: `claude mcp remove agentrica --scope ${scope}` });
 
   const path = configPath(deps.home);
@@ -185,8 +260,8 @@ export function diagnose(deps: DoctorDeps): Check[] {
   const isProject = existsSync(join(deps.root, "plan", "README.md")) || existsSync(join(deps.root, LINK_FILE));
   if (deps.otherPanel) out.push({ level: "warn", text: T.cli.panelOther(deps.otherPanel, VERSION) });
   else if (deps.panel !== undefined) out.push({ level: "ok", text: deps.panel === null ? d.panelOff : d.panelOn(deps.panel) });
-  if (isProject) projectChecks(deps.root, deps.folder ?? "", out, "config" in read ? read.config.lang : "");
-  else out.push({ level: "warn", text: d.noProject, fix: npxCommand(`init${deps.folder ? ` "${deps.folder}"` : ""} --existing`) });
+  if (isProject) projectChecks(deps.root, deps.folder ?? "", out, "config" in read ? read.config.lang : "", deps.home, command, items);
+  else out.push({ level: "warn", text: d.noProject, fix: command(`init${deps.folder ? ` "${deps.folder}"` : ""} --existing`) });
   return out;
 }
 
@@ -289,13 +364,14 @@ export async function runDoctor(args: string[], home = homedir(), latest: (on: b
     process.stderr.write(`${T.doctor.usage}\n`);
     return 2;
   }
+  const serverPath = process.argv[1] ?? "";
   const checks = diagnose({
     home,
     root,
     nodeVersion: process.versions.node,
     platform: process.platform,
-    latest: await latest(!noUpdate && savedConfig(home).updateCheck),
-    serverPath: process.argv[1] ?? "",
+    latest: installKind(serverPath) === "launcher" ? (launcherLatest(home) ?? null) : await latest(!noUpdate && savedConfig(home).updateCheck),
+    serverPath,
     folder,
     panel: (await readLivePanel(home))?.port ?? null,
     otherPanel: otherPanel(home),

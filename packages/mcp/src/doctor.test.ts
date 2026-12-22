@@ -5,10 +5,12 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { installCommand } from "./auto-update.ts";
 import type { Account, Keychain } from "./credentials.ts";
-import { diagnose, doctorText, githubChecks, npxCommand, runDoctor, runPanel, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
+import { diagnose, doctorText, launcherChecks, githubChecks, npxCommand, runDoctor, runPanel, runStatus, type Check, type DoctorDeps } from "./doctor.ts";
 import { historyDir, projectKey } from "./history.ts";
 import { projectFiles, STOP_COMMAND } from "./init.ts";
+import { oldNpmReason } from "./launcher/contract.ts";
 import type { PanelInfo } from "./panel-process.ts";
 import { readPlan } from "./project.ts";
 import { addProject, updateRegistry } from "./projects.ts";
@@ -20,12 +22,12 @@ const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-doctor-"
 after(() => rmSync(temp, { recursive: true, force: true }));
 let n = 0;
 
-/** A new home with AIgentrica registered and a valid configuration, and a project with init's plan and settings. */
+/** A new home with AIgentrica registered for the user and a valid configuration, and a project with init's plan and settings. */
 function place() {
   const home = join(temp, `home${++n}`);
   const root = join(temp, `project${n}`);
-  for (const [file, text] of projectFiles({ name: "Prova", path: root, date: "2026-12-06", platform: "darwin", lang: "it" })) {
-    if (/^(plan\/|\.mcp\.json$|\.claude\/settings\.json$)/.test(file)) write(join(root, file), text);
+  for (const [file, text] of projectFiles({ name: "Prova", path: root, date: "2026-12-06", lang: "it" })) {
+    if (/^(plan\/|\.claude\/settings\.json$)/.test(file)) write(join(root, file), text);
   }
   write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx" } } }));
   write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, lang: "it" }), 0o600);
@@ -36,7 +38,7 @@ function write(path: string, text: string, mode = 0o644) {
   writeFileSync(path, text, { mode });
 }
 const deps = (home: string, root: string, extra: Partial<DoctorDeps> = {}): DoctorDeps => ({
-  home, root, nodeVersion: "22.12.0", platform: process.platform, latest: VERSION, serverPath: "/x/_npx/1/node_modules/@aigentrica/mcp/dist/mcp/src/server.js", ...extra,
+  home, root, nodeVersion: "22.12.0", platform: process.platform, latest: VERSION, serverPath: "/x/_npx/1/node_modules/@aigentrica/mcp/dist/mcp/src/server.js", tracked: () => false, ...extra,
 });
 const bad = (checks: Check[]) => checks.filter((c) => c.level !== "ok");
 
@@ -63,10 +65,9 @@ test("doctor: each missing piece is reported with the command that fixes it", ()
   const { home, root } = place();
   write(join(root, ".claude", "settings.json"), JSON.stringify({ hooks: {}, permissions: { ask: ["Bash(git push:*)"] } }));
   rmSync(join(home, ".claude.json"));
-  rmSync(join(root, ".mcp.json"));
   const found = bad(diagnose(deps(home, root)));
   const fixOf = (pattern: RegExp) => found.find((c) => pattern.test(c.text));
-  assert.deepEqual(fixOf(/non è registrato/), { level: "fail", text: fixOf(/non è registrato/)!.text, fix: npxCommand("add") });
+  assert.deepEqual(fixOf(/non è registrato/), { level: "fail", text: fixOf(/non è registrato/)!.text, fix: npxCommand("install") });
   assert.equal(fixOf(/promemoria/)?.fix, npxCommand("reminder"));
   assert.equal(fixOf(/hook Stop/)?.fix, npxCommand("init --existing"));
   assert.equal(fixOf(/regole di conferma/)?.level, "warn");
@@ -74,15 +75,82 @@ test("doctor: each missing piece is reported with the command that fixes it", ()
   assert.doesNotMatch(fixOf(/regole di conferma/)!.text, /git push/, "only the missing rules");
 });
 
-test("doctor: an old Stop hook, an older pinned version and a newer release are warnings", () => {
+test("doctor (F150-08): .mcp.json, the local scope and an old Stop hook are warnings fixed by migrate; a newer release too", () => {
   const { home, root } = place();
   write(join(root, ".claude", "settings.json"), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "npx -y --prefer-offline @aigentrica/mcp@1.0.0 check --hook" }] }] } }));
   write(join(root, ".mcp.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx", args: ["-y", "@aigentrica/mcp@0.1.0"] } } }));
+  write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx" } }, projects: { [root]: { mcpServers: { aigentrica: { command: "npx", args: ["-y", "@aigentrica/mcp@1.2.0"] } } } } }));
   const found = bad(diagnose(deps(home, root, { latest: "999.0.0" })));
   assert.ok(found.every((c) => c.level === "warn"));
-  assert.ok(found.some((c) => c.fix?.includes(STOP_COMMAND)));
-  assert.ok(found.some((c) => /0\.1\.0/.test(c.text) && c.fix === npxCommand("add --project")));
+  assert.ok(found.some((c) => /\.mcp\.json.*0\.1\.0/.test(c.text) && c.fix === npxCommand("migrate")));
+  assert.ok(found.some((c) => /ambito local.*1\.2\.0/.test(c.text) && c.fix === npxCommand("migrate")));
+  assert.ok(found.some((c) => /settings\.json: l'hook Stop/.test(c.text) && c.fix === npxCommand("migrate")));
   assert.ok(found.some((c) => /999\.0\.0/.test(c.text) && c.fix?.includes("@aigentrica/mcp@999.0.0")));
+  assert.ok(!found.some((c) => c.fix?.includes(STOP_COMMAND)), "no hand edit of the hook any more");
+
+  // Tracked by git: the fix says that a separate ok is asked; with the global aigentrica-mcp the command is that one.
+  const tracked = bad(diagnose(deps(home, root, { tracked: () => true, serverPath: "/x/lib/node_modules/@aigentrica/mcp/dist/mcp/src/server.js" })));
+  assert.ok(tracked.some((c) => c.fix === `aigentrica-mcp migrate${T.doctor.fixMigrateTracked}`));
+});
+
+test("doctor (F150-08): a pinned user-scope entry is fixed by install; the launcher shows its Node, version, commit and errors", () => {
+  const { home, root } = place();
+  const entry = (value: object) => write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: value } }));
+  const lines = (extra: Partial<DoctorDeps> = {}) => diagnose(deps(home, root, extra));
+
+  entry({ command: "npx", args: ["-y", "@aigentrica/mcp@2.10.0"] });
+  assert.ok(lines().some((c) => c.level === "warn" && /2\.10\.0/.test(c.text) && c.fix === npxCommand("install")));
+  entry({ command: "/n/node", args: ["/n/lib/node_modules/@aigentrica/mcp/dist/mcp/src/server.js"] });
+  assert.ok(lines().some((c) => c.level === "warn" && c.text === T.doctor.userGlobal && c.fix === npxCommand("install")));
+  entry({ command: "node", args: ["/code/aigentrica/packages/mcp/src/server.ts"] });
+  assert.ok(lines().some((c) => c.level === "ok" && c.text === T.doctor.userSource));
+
+  entry({ command: "/opt/homebrew/bin/node", args: [join(home, ".aigentrica", "launcher", "start.mjs")] });
+  const none = lines({ probe: () => undefined });
+  assert.ok(none.some((c) => c.level === "ok" && c.text === T.doctor.userLauncher));
+  assert.ok(none.some((c) => c.level === "fail" && /\/opt\/homebrew\/bin\/node/.test(c.text) && c.fix === npxCommand("install")));
+  assert.ok(none.some((c) => c.level === "fail" && c.text === T.doctor.launcherNone));
+
+  const commit = "de571be1295c0123456789abcdef0123456789ab";
+  write(join(home, ".aigentrica", "update.json"), JSON.stringify({
+    version: 1, current: "2.13.0", installed: { "2.13.0": { integrity: "sha512-x", commit, logIndex: "123456", installedAt: "2026-12-22T10:00:00.000Z", requires: 1 } },
+    lastError: { at: "2026-12-22T11:00:00.000Z", message: "firma non valida" }, inactive: "autoUpdate spento", invalid: { "2.14.0": "provenance" },
+  }), 0o600);
+  const used = lines({ probe: () => "22.12.0" });
+  assert.ok(used.some((c) => c.level === "ok" && /\/opt\/homebrew\/bin\/node \(22\.12\.0\)/.test(c.text)));
+  assert.ok(used.some((c) => c.level === "ok" && c.text.includes("2.13.0") && c.text.includes("de571be1295c") && !c.text.includes(commit) && c.text.includes("123456")));
+  assert.ok(used.some((c) => c.level === "warn" && /2026-12-22 11:00.*firma non valida/.test(c.text) && c.fix === T.doctor.fixLauncherLog));
+  assert.ok(used.some((c) => c.level === "warn" && /autoUpdate spento/.test(c.text)));
+  assert.ok(used.some((c) => c.level === "warn" && /2\.14\.0/.test(c.text)));
+  // Under the launcher no registry answer is expected: null is the launcher's line, not «check off».
+  const launcherPath = join(home, ".aigentrica", "versions", "2.13.0", "node_modules", "@aigentrica", "mcp", "dist", "mcp", "src", "server.js");
+  const update = lines({ probe: () => "22.12.0", latest: null, serverPath: launcherPath }).find((c) => /^Versione /.test(c.text));
+  assert.equal(update?.text, T.doctor.updateLauncher(VERSION));
+});
+
+test("doctor (SEC-150-03, SEC-150-13): npm too old for the automatic update is said with the command by hand; two weeks without a check is a warning", () => {
+  const { home, root } = place();
+  const server = "/n/lib/node_modules/@aigentrica/mcp/dist/mcp/src/server.js";
+  write(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "/n/node", args: [server] } } }));
+  const old = diagnose(deps(home, root, { old: "10.9.9", latest: "999.0.0", serverPath: server }));
+  assert.ok(old.some((c) => c.level === "ok" && c.text === T.doctor.userGlobalOldNpm("10.9.9", installCommand())), "supported: not a problem");
+  assert.ok(!old.some((c) => c.text === T.doctor.userGlobal), "install would not add the launcher");
+  assert.ok(old.some((c) => c.fix === T.update.byHand("999.0.0", "10.9.9")));
+
+  const entry = { command: "/n/node", args: [join(home, ".aigentrica", "launcher", "start.mjs")] };
+  const now = Date.parse("2026-12-22T10:00:00.000Z");
+  const checks = (state: object) => {
+    const installed = { "2.13.0": { integrity: "sha512-x", commit: "de571be1295c0123456789abcdef0123456789ab", logIndex: "1", installedAt: "2026-11-01T10:00:00.000Z", requires: 1 } };
+    write(join(home, ".aigentrica", "update.json"), JSON.stringify({ version: 1, current: "2.13.0", installed, invalid: {}, ...state }), 0o600);
+    return launcherChecks(entry, { home, probe: () => "24.15.0", now }, npxCommand);
+  };
+  const stale = (list: Check[]) => list.find((c) => /14/.test(c.text) && c.level === "warn");
+  assert.equal(stale(checks({ lastCheckOk: "2026-12-07T10:00:00.000Z" }))?.text, T.doctor.launcherStale("2026-12-07"));
+  assert.equal(stale(checks({ lastCheckOk: "2026-12-21T10:00:00.000Z" })), undefined);
+  assert.equal(stale(checks({}))?.text, T.doctor.launcherStale("2026-11-01"), "never reached: from the installation");
+  const inactive = checks({ inactive: oldNpmReason("10.9.9") });
+  assert.equal(stale(inactive), undefined, "off for a known reason: only that is said");
+  assert.ok(inactive.some((c) => c.text === T.doctor.launcherInactive(oldNpmReason("10.9.9")) && c.fix === installCommand()));
 });
 
 test("doctor: old Node, broken configuration, broken settings and check issues are problems", () => {
@@ -123,7 +191,6 @@ test("doctor: outside a project the project checks are skipped; the update check
 test("runDoctor: exit 1 with a problem, the folder given in the commands, 2 for wrong usage, no request with --no-update-check", async () => {
   const { home, root } = place();
   rmSync(join(home, ".claude.json"));
-  rmSync(join(root, ".mcp.json"));
   rmSync(join(root, ".claude", "settings.json"));
   let asked: boolean | undefined;
   const run = await output(() => runDoctor([root, "--no-update-check"], home, async (on) => ((asked = on), null)));
@@ -155,15 +222,21 @@ test("status: version, open phase with its tasks, check and the last session, wi
   assert.equal(runStatus(["a", "b"], home), 2);
 });
 
-test("doctor (F87-03): the language from --lang in .mcp.json, else the saved one, else a warning for the system's", () => {
+test("doctor (F87-03, F150-08): the language from the registry, else an old --lang, else the saved one, else a warning", () => {
   const { home, root } = place();
   const langCheck = () => diagnose(deps(home, root)).find((c) => /[Ll]ingua/.test(c.text))!;
-  assert.deepEqual(langCheck(), { level: "ok", text: "Lingua del progetto: it (--lang in .mcp.json)." });
-  write(join(root, ".mcp.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx", args: ["-y", `@aigentrica/mcp@${VERSION}`] } } }));
-  assert.equal(langCheck().level, "ok", "lang «it» in the saved configuration");
+  chmodSync(join(home, ".aigentrica"), 0o700);
+  addProject(root, "Prova", home);
+  updateRegistry((projects) => projects.map((p) => ({ ...p, lang: "en" as const })), home);
+  assert.deepEqual(langCheck(), { level: "ok", text: T.doctor.langProject("en") });
+  updateRegistry((projects) => projects.map(({ lang: _, ...p }) => p), home);
+  write(join(root, ".mcp.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "npx", args: ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", "en"] } } }));
+  assert.deepEqual(langCheck(), { level: "ok", text: T.doctor.langEntry("en") });
+  rmSync(join(root, ".mcp.json"));
+  assert.deepEqual(langCheck(), { level: "ok", text: T.doctor.langSaved("it") });
   write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, lang: "" }), 0o600);
   assert.equal(langCheck().level, "warn");
-  assert.match(langCheck().fix!, /"--lang", "it"/);
+  assert.match(langCheck().fix!, /projects lang/);
 });
 
 test("status (F87-01): with two phases in progress, the one of the last task_id in the history, the other named", async () => {

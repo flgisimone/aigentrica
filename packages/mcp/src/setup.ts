@@ -1,8 +1,13 @@
 // `aigentrica-mcp add` and `aigentrica-mcp install` (F23): they register the server in Claude Code with a single command,
 // the same on Mac, Windows and Linux. They call `claude mcp add` (and for install `npm install -g`) without a shell, with
 // the arguments in an array: no PowerShell, cmd, zsh or bash quoting. The version is always this package's, pinned.
-// - add: the server starts with npx (on Windows `cmd /c npx`, because npx is npx.cmd); user scope, --project or --local.
-// - install: installs this version with npm -g and registers `node <global folder>/…/server.js` with user scope.
+// - add: the server starts with npx (on Windows `cmd /c npx`, because npx is npx.cmd), with user scope.
+// - install: installs this version with npm -g (the `aigentrica-mcp` command of the terminal and of the Stop hook), then,
+//   since F150-07, places the launcher in ~/.aigentrica, installs its first verified version and registers
+//   `<stable node> ~/.aigentrica/launcher/start.mjs` with user scope (ADR D8). Without a verified version it registers
+//   `node <global folder>/…/server.js` as before and says why.
+// Since F150 AIgentrica is registered only for the user: --project and --local are gone (`doctor` finds the old ones).
+// A registration from a clone is not replaced without --force (ADR D10).
 // A registration with the same name in the same scope is replaced: running again with a new version updates it.
 // If Node ≥ 22, npm or claude are missing, it says so and prints the commands to run by hand.
 // If AIgentrica is also registered in another scope, it says so after the registration (F30-08): Claude Code uses the
@@ -11,9 +16,11 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, sep } from "node:path";
+import type { FirstVersion, StableNode } from "./launcher-install.ts";
 import { parseArgs } from "node:util";
 import { VERSION } from "./prompt.ts";
 import { isLang, T } from "./texts/index.ts";
+import { installKind } from "./update.ts";
 
 const NAME = "aigentrica";
 // The name before F54: its entry in the same scope is removed, in another scope it is reported.
@@ -37,6 +44,16 @@ export interface SetupDeps {
   out(text: string): void;
   /** The scopes in which a server with that name is already registered in Claude Code; absent in the tests that do not use it. */
   registered?(name: string): Scope[];
+  /** The user-scope entry of AIgentrica in Claude Code, to keep one from a clone (ADR D10). */
+  userEntry?(): unknown;
+  /** F150-07: places the launcher from the package installed in `packageRoot` and gives what to register; absent: no launcher. */
+  launcher?(packageRoot: string): Promise<LauncherSetup>;
+}
+
+export interface LauncherSetup {
+  node: StableNode;
+  start: string;
+  first: FirstVersion;
 }
 
 /**
@@ -115,11 +132,26 @@ const REAL: SetupDeps = {
   exists: existsSync,
   out: (text) => process.stdout.write(text),
   registered: (name) => registeredScopes(homedir(), process.cwd(), undefined, name),
+  userEntry: () => clientServers(homedir(), process.cwd()).user[NAME],
+  launcher: async (packageRoot) => {
+    const { firstVersion, placeLauncher, stableNode, startScript } = await import("./launcher-install.ts");
+    const { launcherPaths } = await import("./launcher/files.ts");
+    const paths = launcherPaths(homedir());
+    placeLauncher(packageRoot, paths);
+    return { node: stableNode(), start: startScript(paths), first: await firstVersion() };
+  },
 };
+
+/** An entry that starts AIgentrica from a clone (ADR D10): its server path is neither npm's, npx's nor the launcher's. */
+export function fromSource(entry: unknown): boolean {
+  const args = (entry as { args?: unknown } | undefined)?.args;
+  const script = Array.isArray(args) ? args.find((arg): arg is string => typeof arg === "string" && /server\.[jt]s$/.test(arg)) : undefined;
+  return script !== undefined && installKind(script) === "source";
+}
 
 /** The command the client starts the server with. */
 export function serverCommand(mode: "add" | "install", platform: NodeJS.Platform, flags: string[], globalRoot = ""): string[] {
-  if (mode === "install") return ["node", join(globalRoot, ...SERVER_IN_PACKAGE), ...flags];
+  if (mode === "install") return ["node", join(globalRoot, ...SERVER_IN_PACKAGE), ...flags.filter((flag) => flag !== "--no-auto-update")];
   const npx = ["npx", "-y", PACKAGE, ...flags];
   return platform === "win32" ? ["cmd", "/c", ...npx] : npx;
 }
@@ -128,10 +160,10 @@ export function serverCommand(mode: "add" | "install", platform: NodeJS.Platform
 const shown = (args: string[]) => args.map((arg) => (/[\s"]/.test(arg) ? `"${arg}"` : arg)).join(" ");
 
 interface SetupArgs {
-  scope: Scope;
   /** The server's own flags, forwarded to the registered command. */
   flags: string[];
   from: string | undefined;
+  force: boolean;
 }
 
 /** The checked options of the command; a wrong one throws with the message for the user. */
@@ -150,11 +182,14 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
       "no-update-check": { type: "boolean" },
       // ponytail: --from installs from an npm pack .tgz, to try install before the release (F23-10).
       from: { type: "string" },
+      // F150-07: the launcher's flag (ADR D10), and the replacement of a registration from a clone.
+      "no-auto-update": { type: "boolean" },
+      force: { type: "boolean" },
     },
   });
-  if (values.project && values.local) throw new Error(T.setup.projectAndLocal);
-  if (mode === "install" && (values.project || values.local)) throw new Error(T.setup.installScope);
-  if (mode === "add" && values.from) throw new Error(T.setup.fromOnlyInstall);
+  // F150: only the user scope; the old per-project registrations are found by doctor.
+  if (values.project || values.local) throw new Error(T.setup.noProjectScope);
+  if (mode === "add" && (values.from || values["no-auto-update"])) throw new Error(T.setup.onlyInstall);
   const flags: string[] = [];
   if (values.lang !== undefined) {
     if (!isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
@@ -168,7 +203,8 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
   if (values.panel) flags.push("--panel");
   if (values["no-panel"]) flags.push("--no-panel");
   if (values["no-update-check"]) flags.push("--no-update-check");
-  return { scope: values.project ? "project" : values.local ? "local" : "user", flags, from: values.from };
+  if (values["no-auto-update"]) flags.push("--no-auto-update");
+  return { flags, from: values.from, force: values.force ?? false };
 }
 
 type Say = (line?: string) => void;
@@ -189,7 +225,7 @@ function installGlobally(deps: SetupDeps, from: string | undefined, say: Say): s
 }
 
 /** Registers `command` in Claude Code in place of an entry of the same scope; false if it failed (already said why). */
-function register(deps: SetupDeps, scope: Scope, command: string[], say: Say): boolean {
+function register(deps: SetupDeps, scope: Scope, command: string[], version: string, say: Say): boolean {
   const addArgs = ["mcp", "add", "--scope", scope, NAME, "--", ...command];
   const manual = () => {
     say(T.setup.manual);
@@ -209,7 +245,7 @@ function register(deps: SetupDeps, scope: Scope, command: string[], say: Say): b
     manual();
     return false;
   }
-  say(T.setup.registered(VERSION, T.setup.scope[scope], removed.status === 0));
+  say(T.setup.registered(version, T.setup.scope[scope], removed.status === 0));
   say(T.setup.command(shown(command)));
   return true;
 }
@@ -223,8 +259,35 @@ function otherEntries(deps: SetupDeps, scope: Scope, say: Say): void {
   }
 }
 
+/**
+ * install with the launcher (F150-07): the command to register and the version it runs, or undefined to register the
+ * global folder's server as before (already said why). A launcher that cannot be placed is not a reason to stop.
+ */
+async function launcherCommand(deps: SetupDeps, root: string, flags: string[], say: Say): Promise<{ command: string[]; version: string } | undefined> {
+  if (!deps.launcher) return undefined;
+  let setup: LauncherSetup;
+  try {
+    setup = await deps.launcher(join(root, "@aigentrica", "mcp"));
+  } catch (error) {
+    say(T.setup.launcherFailed(String((error as Error).message ?? error).replace(/\p{Cc}/gu, " ")));
+    return undefined;
+  }
+  if (setup.first.oldNpm) {
+    say(T.setup.oldNpm(setup.first.oldNpm));
+    return undefined;
+  }
+  if (!setup.first.version) {
+    say(T.setup.launcherNoVersion(setup.first.message.replace(/\p{Cc}/gu, " ")));
+    return undefined;
+  }
+  say(T.setup.launcherReady(setup.first.version));
+  if (!setup.node.stable) say(T.setup.nodeUnstable(setup.node.node));
+  say(flags.includes("--no-auto-update") ? T.setup.autoUpdateOff : T.setup.autoUpdateOn);
+  return { command: [setup.node.node, setup.start, ...flags], version: setup.first.version };
+}
+
 /** Runs the command; returns the exit code. */
-export function runSetup(mode: "add" | "install", args: string[], deps: SetupDeps = REAL): number {
+export async function runSetup(mode: "add" | "install", args: string[], deps: SetupDeps = REAL): Promise<number> {
   const say: Say = (line = "") => deps.out(`${line}\n`);
   let options: SetupArgs;
   try {
@@ -238,10 +301,16 @@ export function runSetup(mode: "add" | "install", args: string[], deps: SetupDep
     say(`  npx -y ${PACKAGE} ${mode}`);
     return 1;
   }
+  if (!options.force && fromSource(deps.userEntry?.())) {
+    say(T.setup.sourceKept(mode));
+    return 1;
+  }
   const root = mode === "install" ? installGlobally(deps, options.from, say) : "";
   if (root === undefined) return 1;
-  if (!register(deps, options.scope, serverCommand(mode, deps.platform, options.flags, root), say)) return 1;
-  otherEntries(deps, options.scope, say);
+  const viaLauncher = mode === "install" ? await launcherCommand(deps, root, options.flags, say) : undefined;
+  const command = viaLauncher?.command ?? serverCommand(mode, deps.platform, options.flags, root);
+  if (!register(deps, "user", command, viaLauncher?.version ?? VERSION, say)) return 1;
+  otherEntries(deps, "user", say);
   say(T.setup.restart);
   return 0;
 }

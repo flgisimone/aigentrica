@@ -26,6 +26,8 @@ AIgentrica is a local MCP server, stdio only, written with the official SDK, in 
 - `eval` measures an agent on a test case and keeps the result on your computer; since phase F120 no tool sends anything to AIgentrica's site;
 - with the local panel (phase F14), `ask_user` shows a choice on the page, `open_panel` gives its address, `report` saves an agent's report.
 
+A server can also change while a session is open and tell the client that its list of tools is new. Since phase F150 AIgentrica uses this to update itself: the client reads the tools again without reconnecting, while prompts and server instructions move to the new version from the next session.
+
 The package README, [packages/mcp/README.md](../../packages/mcp/README.md), has the table of what stays on the computer and what leaves, tool by tool.
 
 The software department's library keeps the notion on the specification up to date: [agents/ai_software_agency/it/library/01-mcp-2026-07-28.md](../../agents/ai_software_agency/it/library/01-mcp-2026-07-28.md), with verification date and expiry. In phase F23 the server used for the first time a request for user data during a call, to suggest rating an agent: exactly the mechanism the 2026-07-28 revision replaces.
@@ -35,13 +37,13 @@ An external proposal asked for a tool that would run chains of calls in a single
 ## Try it
 Look at which MCP servers your assistant has: in Claude Code the `/mcp` command lists them with their tools. For each one ask yourself: is it local or remote? What does it send out?
 
-Then connect a server in a test project. With AIgentrica, in the project folder:
+Then connect a server. With AIgentrica once per computer is enough, and it covers all your projects:
 
 ```sh
-claude mcp add aigentrica -- npx -y @aigentrica/mcp
+npx -y @aigentrica/mcp@latest install
 ```
 
-Open a session and ask «list AIgentrica's agents». Watch which tool the model picks and what comes back to it.
+Open a session in a test project and ask «list AIgentrica's agents». Watch which tool the model picks and what comes back to it.
 
 ## Terms
 - [Tool](glossary.md#tool)

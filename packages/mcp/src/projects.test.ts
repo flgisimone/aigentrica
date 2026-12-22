@@ -112,13 +112,13 @@ test("refused: disk root, home, an ancestor of home, ~/.aigentrica and inside it
 test("an unknown version is refused and the file is not changed (F138-S8)", async () => {
   const { home, root } = place();
   mkdirSync(dataDir(home), { mode: 0o700 });
-  const text = `${JSON.stringify({ version: 3, packageVersion: "9.0.0", projects: [], future: true })}\n`;
+  const text = `${JSON.stringify({ version: 4, packageVersion: "9.0.0", projects: [], future: true })}\n`;
   writeFileSync(registryPath(home), text, { mode: 0o600 });
-  assert.deepEqual(readRegistry(home), { error: "version", version: "3" });
+  assert.deepEqual(readRegistry(home), { error: "version", version: "4" });
   for (const args of [["add", root], ["list"], ["remove", "x"]]) {
     const result = await run(args, home, temp);
     assert.equal(result.code, 1);
-    assert.match(result.err, /formato 3, che questa versione .* non legge/);
+    assert.match(result.err, /formato 4, che questa versione .* non legge/);
   }
   assert.equal(readFileSync(registryPath(home), "utf8"), text);
 });

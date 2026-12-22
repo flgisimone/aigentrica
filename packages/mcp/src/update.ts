@@ -3,6 +3,9 @@
 // only that enters the text for the model. Network missing or denied, timeout, odd answer: no notice.
 // The version stays pinned: the notice only says how to update. --no-update-check turns it off.
 
+import { SEMVER } from "./launcher/contract.ts";
+import { launcherPaths, readState } from "./launcher/files.ts";
+import { oldNpm } from "./launcher/npm.ts";
 import { T } from "./texts/index.ts";
 
 export const REGISTRY_URL = "https://registry.npmjs.org/-/package/@aigentrica/mcp/dist-tags";
@@ -17,12 +20,15 @@ export function registryUrl(env: NodeJS.ProcessEnv = process.env): string {
   return url && /^http:\/\/127\.0\.0\.1:\d+\//.test(url) ? url : REGISTRY_URL;
 }
 const MAX_BYTES = 4_096;
-const SEMVER = /^(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/;
 
-/** How the server is installed: from npm's global folder (`install`), from the npx cache (`add`, `init`) or from a clone. */
-export type InstallKind = "global" | "npx" | "source";
+/**
+ * How the server is installed: by the launcher in ~/.aigentrica/versions (F150), from npm's global folder (`install`), from
+ * the npx cache (`add`, `init`) or from a clone.
+ */
+export type InstallKind = "launcher" | "global" | "npx" | "source";
 
 export function installKind(serverPath: string): InstallKind {
+  if (/[\\/]\.aigentrica[\\/]versions[\\/]\d{1,6}\.\d{1,6}\.\d{1,6}[\\/]node_modules[\\/]@aigentrica[\\/]mcp[\\/]/.test(serverPath)) return "launcher";
   if (/[\\/]_npx[\\/]/.test(serverPath)) return "npx";
   if (/[\\/]node_modules[\\/]@aigentrica[\\/]mcp[\\/]/.test(serverPath)) return "global";
   return "source";
@@ -71,5 +77,21 @@ export function updateMessage(current: string, latest: string, kind: InstallKind
   return T.update.message(latest, current, updateHow(latest, kind));
 }
 
-/** How to update, for how the server is installed (also `doctor`). */
-export const updateHow = (latest: string, kind: InstallKind) => (kind === "global" ? T.update.global(latest) : kind === "npx" ? T.update.npx(latest) : T.update.source);
+/** How to update, for how the server is installed (also `doctor`); by hand when npm is too old for the launcher (SEC-150-13). */
+export const updateHow = (latest: string, kind: InstallKind, old = oldNpm()) =>
+  old && kind !== "source" ? T.update.byHand(latest, old) : kind === "launcher" ? T.update.launcher : kind === "global" ? T.update.global(latest) : kind === "npx" ? T.update.npx(latest) : T.update.source;
+
+/**
+ * F150-06: under the launcher the registry is the launcher's alone. The version it saw is a notice only when it does not
+ * install by itself (autoUpdate off, root, npm missing); otherwise the new version simply arrives.
+ */
+export function launcherLatest(home: string): string | undefined {
+  const state = readState(launcherPaths(home));
+  return state.inactive ? state.latestSeen : undefined;
+}
+
+/** F150-06: the version the launcher switched to, if newer than this one: «Restart» of the panel goes there. */
+export function launcherCurrent(home: string, current: string): string | undefined {
+  const version = readState(launcherPaths(home)).current;
+  return version && isNewer(version, current) ? version : undefined;
+}

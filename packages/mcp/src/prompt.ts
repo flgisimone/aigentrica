@@ -4,7 +4,7 @@ import { isExpired, type Agent, type Card, type Department, type Section } from 
 import { T } from "./texts/index.ts";
 
 /** Server version, equal to the one in package.json (prompt.test.ts checks it). */
-export const VERSION = "2.12.5";
+export const VERSION = "2.13.0";
 
 /**
  * A department of the --agents team. It has no `director`: with a filtered department the director may be outside the

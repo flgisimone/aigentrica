@@ -92,8 +92,8 @@ test("writeConfig: folder and file for the user only, no temporary file left beh
 });
 
 test("configForm toglie i campi fissati dai flag; parseConfigForm rifiuta i tipi sbagliati", () => {
-  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set()).properties), ["lang", "agents", "panel", "updateCheck", "history"]);
-  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set(["lang", "agents", "panel"])).properties), ["updateCheck", "history"]);
+  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set()).properties), ["lang", "agents", "panel", "updateCheck", "autoUpdate", "updateWaitHours", "history"]);
+  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set(["lang", "agents", "panel"])).properties), ["updateCheck", "autoUpdate", "updateWaitHours", "history"]);
   assert.deepEqual(parseConfigForm(DEFAULTS, { agents: " aisa ", history: false }), { ...DEFAULTS, agents: "aisa", history: false });
   assert.equal(parseConfigForm(DEFAULTS, { panel: "true" }), undefined);
 });
@@ -112,7 +112,7 @@ test("first form: it appears once, saves the choices, the next session uses them
   await first.client.callTool({ name: "agent", arguments: { id: "AISA-02" } });
   assert.equal(shown.length, 1, "una volta per sessione");
   assert.equal(await agentPrompts(first.client), 56, "nothing changes in the same session");
-  assert.deepEqual(JSON.parse(readFileSync(configPath(home), "utf8")), { version: 1, lang: "", agents: "aisa", panel: false, updateCheck: false, history: true });
+  assert.deepEqual(JSON.parse(readFileSync(configPath(home), "utf8")), { version: 1, lang: "", agents: "aisa", panel: false, updateCheck: false, autoUpdate: true, updateWaitHours: 24, history: true });
 
   const second = await start(home, [], (form) => {
     shown.push(form);
@@ -170,7 +170,7 @@ test("invalid team in the form: no file; invalid file: ignored with one line on 
   await again.client.callTool({ name: "list_agents", arguments: {} });
   assert.match(again.stderr(), /^aigentrica: ~\/\.aigentrica\/config\.json ignorato \(squadra non valida\)\n/);
   assert.ok(!again.stderr().includes("xyz"), "without the file content");
-  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "history"], "--panel and --no-update-check do not appear in the form");
+  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "autoUpdate", "updateWaitHours", "history"], "--panel and --no-update-check do not appear in the form");
   assert.deepEqual(readConfig(configPath(home)), { config: DEFAULTS });
 });
 
@@ -196,7 +196,7 @@ test("configure: the form with the saved values; closed it changes nothing; with
   assert.equal(shown.length, 2, "after configure the first form does not appear");
 
   const plain = await start(newHome());
-  assert.match(promptText(await plain.client.getPrompt({ name: "configure" })), /non mostra i moduli\. Configurazione attuale: \{"version":1,"lang":"","agents":"","panel":true,"updateCheck":true,"history":true\}/);
+  assert.match(promptText(await plain.client.getPrompt({ name: "configure" })), /non mostra i moduli\. Configurazione attuale: \{"version":1,"lang":"","agents":"","panel":true,"updateCheck":true,"autoUpdate":true,"updateWaitHours":24,"history":true\}/);
 });
 
 test("rename (F54): ~/.agentrica/config.json copied to ~/.aigentrica, only once, and read by the server", async () => {
@@ -218,4 +218,12 @@ test("rename (F54): ~/.agentrica/config.json copied to ~/.aigentrica, only once,
   writeFileSync(join(fresh, ".agentrica", "config.json"), JSON.stringify({ version: 1, agents: "aisa" }));
   const { client } = await start(fresh);
   assert.equal(await agentPrompts(client), 12, "the old file's team already applies at the first start");
+});
+
+test("F150-05: autoUpdate on by default; the wait after publication only from 24 to 720 whole hours", () => {
+  assert.equal(DEFAULTS.autoUpdate, true);
+  assert.deepEqual(parseConfig('{"version":1,"autoUpdate":false,"updateWaitHours":48}'), { ...DEFAULTS, autoUpdate: false, updateWaitHours: 48 });
+  for (const wait of ["12", "23", "721", "24.5", '"48"']) assert.equal(parseConfig(`{"version":1,"updateWaitHours":${wait}}`), undefined, wait);
+  assert.equal(parseConfigForm(DEFAULTS, { updateWaitHours: 1 }), undefined);
+  assert.deepEqual(parseConfigForm(DEFAULTS, { updateWaitHours: 72 }), { ...DEFAULTS, updateWaitHours: 72 });
 });

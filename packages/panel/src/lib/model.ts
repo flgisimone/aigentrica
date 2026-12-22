@@ -61,6 +61,8 @@ export interface ProjectEntry {
   missing: boolean;
   questions: number;
   sessions: number;
+  /** F150-09: the project's language in the registry (F150-08), null to follow the server's. */
+  lang: "it" | "en" | null;
 }
 
 /** A question of any project, with its project and session (questions/ files, F140-05). */

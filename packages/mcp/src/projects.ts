@@ -10,13 +10,13 @@ import { z } from "zod";
 import { clearPreview, KEY, projectKey, realRoot } from "./history.ts";
 import { safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { VERSION } from "./prompt.ts";
-import { T } from "./texts/index.ts";
+import { isLang, T, type Lang } from "./texts/index.ts";
 
 const MAX_PROJECTS = 100;
 export const MAX_NAME = 80;
 export const MAX_REGISTRY_BYTES = 200_000;
-/** The versions of projects.json this package reads (F138-S8): any other is refused, never overwritten. 2 since F141-04. */
-const REGISTRY_VERSIONS = [1, 2] as const;
+/** The versions of projects.json this package reads (F138-S8): any other is refused, never overwritten. 2 since F141-04, 3 since F150-08. */
+const REGISTRY_VERSIONS = [1, 2, 3] as const;
 
 // «owner/repo» on GitHub (F141-04); a name of dots only would move the URL to another path of the API.
 const REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/;
@@ -71,9 +71,12 @@ const ProjectSchema = z.strictObject({
   addedAt: z.iso.datetime(),
   // F141-04 (F138-S4): the state and code repositories, set only by `projects github`, never read from the project.
   github: z.strictObject({ state: z.string().regex(REPO), code: z.string().regex(REPO) }).optional(),
+  // F150-08: the project's language (F87-03), which before F150 was --lang in its .mcp.json; set by `projects lang` and
+  // `migrate`. The server started in this folder takes it before its own --lang and the configuration.
+  lang: z.enum(["it", "en"]).optional(),
 });
 const RegistrySchema = z.strictObject({
-  version: z.union([z.literal(1), z.literal(2)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   packageVersion: z.string().max(50),
   projects: z.array(ProjectSchema).max(MAX_PROJECTS),
 });
@@ -169,8 +172,9 @@ export function updateRegistry(change: (projects: Project[]) => Project[], home 
     const projects = change(read.projects);
     if (projects.length > MAX_PROJECTS) throw new RegistryError("full");
     // F140-S-02: what is written must read back, or one bad entry would make the registry invalid for every project.
-    // Version 2 only when a project has GitHub repositories (F141-04), so older packages keep reading the others.
-    const content = { version: projects.some((p) => p.github) ? 2 : 1, packageVersion: VERSION, projects };
+    // Version 2 only when a project has GitHub repositories (F141-04), 3 only when one has a language (F150-08), so older
+    // packages keep reading the others.
+    const content = { version: projects.some((p) => p.lang) ? 3 : projects.some((p) => p.github) ? 2 : 1, packageVersion: VERSION, projects };
     if (!RegistrySchema.safeParse(content).success) throw new RegistryError("invalid");
     writePrivate(dir, "projects.json", `${JSON.stringify(content, null, 2)}\n`);
     return projects;
@@ -219,6 +223,21 @@ export function linkGitHub(home: string, target: string, github: { state: string
   return found;
 }
 
+/**
+ * F150-08: sets (or with undefined removes) the language of the project registered with this id, name or real folder.
+ * The project as it was found, "ambiguous", or undefined if none.
+ */
+export function setProjectLang(home: string, target: string, lang: Lang | undefined): Project | "ambiguous" | undefined {
+  let found: Project | "ambiguous" | undefined;
+  updateRegistry((projects) => {
+    found = projects.find((p) => p.root === target) ?? findProject(projects, target);
+    if (!found || found === "ambiguous") return projects;
+    const id = found.id;
+    return projects.map((x) => (x.id !== id ? x : lang ? { ...x, lang } : (({ lang: _, ...rest }) => rest)(x)));
+  }, home);
+  return found;
+}
+
 /** The entry with this id, or the only one with this name; "ambiguous" if the name is shared. */
 function findProject(projects: Project[], target: string): Project | "ambiguous" | undefined {
   const byId = projects.find((p) => p.id === target);
@@ -242,6 +261,8 @@ interface Options {
 /** What a subcommand works on: the folder, name or id, its options, and where. */
 interface Call {
   target: string | undefined;
+  /** The second positional, for `lang` only. */
+  value?: string | undefined;
   values: Options;
   home: string;
   cwd: string;
@@ -283,6 +304,17 @@ function github({ target, values, home }: Call): number {
   return 0;
 }
 
+/** `projects lang <name|id> <it|en|none>` (F150-08). */
+function projectLang({ target, value, home }: Call): number {
+  const p = T.projects;
+  if (value !== "none" && !isLang(value)) return (err(p.usage), 2);
+  const found = setProjectLang(home, target!, value === "none" ? undefined : value);
+  if (found === "ambiguous") return (err(p.ambiguous(target!)), 1);
+  if (!found) return (err(p.notFound(target!)), 1);
+  out(value === "none" ? p.langRemoved(found.name) : p.langSet(found.name, value!));
+  return 0;
+}
+
 /** By id or name; with --history also the history and the question files of that id, even if the entry is gone. */
 async function remove({ target, values, home }: Call): Promise<number> {
   const p = T.projects;
@@ -310,10 +342,11 @@ async function remove({ target, values, home }: Call): Promise<number> {
 
 const forGitHub = (v: Options) => v.state !== undefined || v.code !== undefined || v.remove === true;
 /** The subcommands: whether the target and the options are the ones it takes, and what it does. */
-const COMMANDS = new Map<string | undefined, { fits: (target: string | undefined, v: Options) => boolean; run: (call: Call) => number | Promise<number> }>([
+const COMMANDS = new Map<string | undefined, { fits: (target: string | undefined, v: Options) => boolean; run: (call: Call) => number | Promise<number>; values?: 1 }>([
   ["list", { fits: (target, v) => target === undefined && v.name === undefined && !v.history && !forGitHub(v), run: listProjects }],
   ["add", { fits: (_, v) => !v.history && !forGitHub(v), run: add }],
   ["remove", { fits: (target, v) => target !== undefined && v.name === undefined && !forGitHub(v), run: remove }],
+  ["lang", { fits: (target, v) => target !== undefined && v.name === undefined && !v.history && !forGitHub(v), run: projectLang, values: 1 }],
   [
     "github",
     {
@@ -323,7 +356,7 @@ const COMMANDS = new Map<string | undefined, { fits: (target: string | undefined
   ],
 ]);
 
-/** `projects list | add [folder] [--name <name>] | remove <name|id> [--history] | github <name|id> (--state o/r --code o/r | --remove)`. */
+/** `projects list | add [folder] [--name <name>] | remove <name|id> [--history] | lang <name|id> <it|en|none> | github <name|id> (--state o/r --code o/r | --remove)`. */
 export async function runProjects(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
   const p = T.projects;
   let values: Options;
@@ -336,10 +369,10 @@ export async function runProjects(args: string[], home = homedir(), cwd = proces
   }
   const [name, target, ...rest] = positionals;
   const command = COMMANDS.get(name);
-  if (!command || rest.length > 0 || !command.fits(target, values)) return (err(p.usage), 2);
+  if (!command || rest.length !== (command.values ?? 0) || !command.fits(target, values)) return (err(p.usage), 2);
   if (values.name !== undefined && !validName(values.name)) return (err(p.badName(MAX_NAME)), 2);
   try {
-    return await command.run({ target, values, home, cwd });
+    return await command.run({ target, value: rest[0], values, home, cwd });
   } catch (error) {
     if (!(error instanceof RegistryError)) throw error;
     if (error.reason === "version") err(p.unknownVersion(shownRegistryPath, error.version, VERSION));

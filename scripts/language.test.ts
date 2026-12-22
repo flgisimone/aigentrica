@@ -21,8 +21,8 @@ const LOCALIZED = [
   /^\.github\/ISSUE_TEMPLATE\/progetto\.yml$/,
 ];
 
-/** Files written by tools, not by people: an integrity hash can look like two Italian words (F66). */
-const GENERATED = /(^|\/)package-lock\.json$/;
+/** Files written by tools, not by people: an integrity hash or a base64 body can look like two Italian words (F66, F150-07). */
+const GENERATED = /(^|\/)package-lock\.json$|^packages\/mcp\/src\/launcher\/fixtures\//;
 
 /** Lines that are localized inside an English file: the Italian name of a source next to «nameEn». */
 const LOCALIZED_LINES: [RegExp, RegExp][] = [[/^agents\/[^/]+\/sources\.json$/, /^\s*"name": /]];

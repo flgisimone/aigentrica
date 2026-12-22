@@ -38,6 +38,7 @@ const context = (home: string, historyOn = true): ApiContext => ({
   update: () => undefined,
   kind: "source",
   writer: () => clientWriter(async () => ({ status: 0, stdout: "", stderr: "" })),
+  claude: () => async () => ({ status: 0, stdout: "", stderr: "" }),
 });
 const agent = { id: "AISA-04", codeName: "ANTARES", role: "Backend", department: "AISA · Software", director: false };
 

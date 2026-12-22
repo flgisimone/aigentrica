@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { checkProject, checkState, checkText, formatIssue, missingHandoff, stopDecision, type Issue } from "./check.ts";
 import { authorise, beginReview, decideReview, recordNotice, saveBrief, savePlanned, storeRevision } from "./design.ts";
-import { readAllPhases, readState, type Task } from "./project.ts";
+import { hasEvidence, readAllPhases, readState, type Task } from "./project.ts";
 import { uncheckedRealpath } from "../test-support.ts";
 
 const dirs: string[] = [];
@@ -245,6 +245,17 @@ test("evidence (F96-03): «Fatto» entries in both forms; a task done in an open
   assert.deepEqual(checkProject(closed), []);
 });
 
+test("evidence (#63): the Italian outcome words in every form and a command's answer after an arrow; a command alone is not enough", () => {
+  for (const outcome of ["passa", "passano", "superata", "superate", "passata", "fallita", "fallisce", "falliscono"]) {
+    assert.ok(hasEvidence(`- F1-01: \`npm test\` ${outcome}.`), outcome);
+  }
+  assert.ok(hasEvidence("- F1-01: `gh repo view` → PRIVATE."));
+  assert.ok(hasEvidence("- F1-01: `gh repo view` -> PRIVATE."));
+  for (const entry of ["- F1-01: `npm test`.", "- F1-01: `npm test` →", "- F1-01: scritto → pronto.", "- F1-01: il compasso di `src/x.ts`."]) {
+    assert.ok(!hasEvidence(entry), entry);
+  }
+});
+
 test("check output (F96-05): the tasks ready and waiting for dependencies, the same the panel shows", () => {
   const root = project({
     "plan/README.md": README("| F1 | [01-uno.md](01-uno.md) | Uno | in corso |"),
@@ -463,7 +474,7 @@ test("the Stop hook (F73-02): blocks once on contradictions, never on format err
   const many: Issue[] = Array.from({ length: 12 }, (_, i) => ({ file: "plan/01-uno.md", line: i + 1, message: "x", kind: "contradiction" }));
   const reason: string = JSON.parse(stopDecision(many, false)!).reason;
   assert.equal(reason.split("\n").length, 12);
-  assert.match(reason, /e altre 2: npx @aigentrica\/mcp check/);
+  assert.match(reason, /e altre 2: aigentrica-mcp check/);
   assert.equal(stopDecision([{ file: "plan/README.md", message: "x", kind: "error" }], false), null);
 });
 

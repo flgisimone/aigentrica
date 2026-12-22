@@ -36,7 +36,7 @@ export const it = {
     otherPanel: (panel: string, session: string) =>
       `Avviso per l'utente: il pannello acceso su questo computer è AIgentrica ${panel} e non funziona con questa sessione (${session}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione. Fino ad allora le scelte si chiedono nel terminale.`,
     panelClosed:
-      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!npx @aigentrica/mcp panel` in Claude Code, o `npx @aigentrica/mcp panel` dal terminale del progetto.",
+      "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!aigentrica-mcp panel` in Claude Code, o `aigentrica-mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
     configInvalid: "Configurazione non salvata: il modulo aveva dati non validi.",
     configBadSquad: (reason: string) => `Configurazione non salvata: ${reason}. Dillo all'utente: può riprovare con il comando configure di AIgentrica.`,
@@ -62,7 +62,7 @@ export const it = {
       "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
-      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, il controllo delle versioni nuove sul registro npm e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello. " + TOKEN_RULE +
+      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, l'aggiornamento automatico (controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello. " + TOKEN_RULE +
       (o.panel
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte. Quando un agente finisce il suo compito, manda il suo resoconto con report."
         : "") +
@@ -83,7 +83,7 @@ export const it = {
       allFixed: (path: string) => `Tutte le scelte sono fissate dalle opzioni del comando del server: il file ${path} non conta. Dillo all'utente.`,
       noForms: (config: string, path: string, flagsNote: string) =>
         `L'utente vuole configurare AIgentrica, ma questo client non mostra i moduli. Configurazione attuale: ${config}. ` +
-        `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, updateCheck, history: true o false) e scrivi il JSON in ${path}, ` +
+        `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, updateCheck, autoUpdate, history: true o false; updateWaitHours: ore intere da 24 a 720) e scrivi il JSON in ${path}, ` +
         `con le stesse chiavi e version 1. Vale dalla prossima sessione. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `Il modulo non è comparso. L'utente può scrivere a mano ${path} o usare le opzioni del comando del server. ${flagsNote}`,
     },
@@ -141,7 +141,7 @@ export const it = {
     openPanel: {
       title: "Apri il pannello di AIgentrica",
       description: "Apre nel browser il pannello locale su questo progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
-      failed: "Il pannello non si è avviato. `npx @aigentrica/mcp doctor`, dal terminale del progetto, controlla l'installazione.",
+      failed: "Il pannello non si è avviato. `aigentrica-mcp doctor`, dal terminale del progetto, controlla l'installazione.",
       opened: (url: string) => `Pannello aperto nel browser. Se non si è aperto, l'utente può aprire questo URL, valido solo su questo computer: ${url}`,
     },
 
@@ -221,9 +221,12 @@ export const it = {
   },
 
   update: {
-    global: (latest: string) => `Per aggiornare: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
-    npx: (latest: string) => `Per aggiornare cambia la versione in @aigentrica/mcp@${latest} nel comando del server (claude mcp add o .mcp.json), poi riavvia il client.`,
+    byHand: (latest: string, npm: string) => `Con l'npm di questo Node (${npm}) AIgentrica non si aggiorna da sola: serve Node 24.15 o più recente. Per aggiornare a mano: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
+    noLauncher: "aigentrica: update funziona con l'installazione che si aggiorna da sola; prima esegui npx -y @aigentrica/mcp install.",
+    global: (latest: string) => `Per passare all'installazione che si aggiorna da sola: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
+    npx: (latest: string) => `Per passare all'installazione globale che si aggiorna da sola: npx -y @aigentrica/mcp@${latest} install, poi aigentrica-mcp migrate nel progetto e riavvia il client.`,
     source: "Per aggiornare il clone: git pull, poi riavvia il client.",
+    launcher: "L'aggiornamento automatico non è attivo: riaccendilo nel pannello (Sistema › Aggiornamento automatico) o con autoUpdate in ~/.aigentrica/config.json, oppure esegui aigentrica-mcp update in un terminale; gli strumenti nuovi compaiono senza riavviare il client.",
     message: (latest: string, current: string, how: string) => `È uscita la versione ${latest} di AIgentrica (in uso la ${current}). ${how}`,
   },
 
@@ -241,6 +244,10 @@ export const it = {
       panelHelp: "Una pagina su questo computer con fasi, rilievi, agenti in uso e le scelte da prendere.",
       updateCheck: "Avviso di versione nuova",
       updateCheckHelp: "All'avvio il server controlla sul registro npm se c'è una versione più recente.",
+      autoUpdate: "Aggiornamento automatico",
+      autoUpdateHelp: "Ogni 6 ore il lanciatore controlla il registro npm e installa una versione più recente solo dopo averne verificato firme e provenienza; gli strumenti nuovi compaiono senza riconnettere. Spento: solo l'avviso.",
+      updateWaitHours: "Attesa dopo la pubblicazione (ore)",
+      updateWaitHoursHelp: "Una versione nuova si installa da sola solo dopo queste ore dalla pubblicazione: almeno 24.",
       history: "Storico delle sessioni",
       historyHelp: "Chiamate agli agenti, resoconti, domande e risposte restano su questo computer in ~/.aigentrica/history/ per 90 giorni e 50 sessioni per progetto, letti solo dal pannello. Nulla viene inviato.",
     },
@@ -261,9 +268,21 @@ export const it = {
       project: "ambito project: .mcp.json in questa cartella, per il team",
       local: "ambito local: solo questo progetto, solo per te",
     },
-    projectAndLocal: "scegli --project o --local, non entrambi",
-    installScope: "install registra sempre con ambito user; per un progetto usa add --project o add --local",
-    fromOnlyInstall: "--from vale solo per install",
+    noProjectScope: "da 2.13.0 AIgentrica si registra solo per il tuo utente, in tutti i tuoi progetti: --project e --local non ci sono più. `aigentrica-mcp doctor` mostra le registrazioni rimaste in un progetto e `aigentrica-mcp migrate` le toglie",
+    onlyInstall: "--from e --no-auto-update valgono solo per install",
+    sourceKept: (mode: string) =>
+      `aigentrica ${mode}: AIgentrica è registrata da un clone del suo codice (ambito user), che non si aggiorna da sola. L'ho lasciata com'è; per sostituirla rilancia il comando con --force.`,
+    launcherFailed: (reason: string) => `Lanciatore non installato in ~/.aigentrica (${reason}): registro il server della cartella globale di npm, senza aggiornamento automatico.`,
+    launcherNoVersion: (reason: string) =>
+      `Ancora nessuna versione verificata per il lanciatore (${reason}): registro il server della cartella globale di npm, senza aggiornamento automatico. Rilancia install più tardi.`,
+    oldNpm: (npm: string) =>
+      `Questo Node ha npm ${npm}: l'aggiornamento automatico ha bisogno di npm 11.12 (Node 24.15 o più recente) per verificare le versioni nuove. Registro il server della cartella globale di npm, senza aggiornamento automatico. Per aggiornare a mano: npx -y @aigentrica/mcp@latest install.`,
+    launcherReady: (version: string) => `Lanciatore installato in ~/.aigentrica, con la versione verificata ${version}.`,
+    nodeUnstable: (node: string) =>
+      `Node registrato: ${node}, la versione in uso (con nvm non c'è un percorso fisso). Se togli questa versione di Node, AIgentrica non parte finché non rilanci install; \`aigentrica-mcp doctor\` lo segnala.`,
+    autoUpdateOn:
+      "Aggiornamento automatico acceso: ogni 6 ore il lanciatore chiede a registry.npmjs.org se ci sono versioni nuove e ne installa una 24 ore dopo la pubblicazione, solo dopo averne verificato firme e provenienza (con Sigstore). Nulla dei tuoi progetti viene inviato. Si spegne con \"autoUpdate\": false in ~/.aigentrica/config.json o con install --no-auto-update.",
+    autoUpdateOff: "Aggiornamento automatico spento (--no-auto-update): ricevi l'avviso di una versione nuova, come prima.",
     badAgents: "--agents: id di agenti e sigle di reparti separati da virgole, es. --agents aisa,aiwda-08",
     manual: "Comandi da lanciare a mano:",
     oldNode: (mode: string, version: string) => `aigentrica ${mode}: serve Node.js 22 o più recente (in uso ${version}). Installalo da https://nodejs.org e rilancia:`,
@@ -311,14 +330,14 @@ export const it = {
     taken: (files: string, more: number) => `nessun file scritto, esistono già: ${files}${more > 0 ? ` e altri ${more}` : ""}`,
     created: (name: string, dir: string, count: number) => `Progetto «${name}» creato in ${dir}: ${count} file.`,
     next: "Prossimi passi:",
-    step1: (dir: string) => `  1. cd "${dir}" e apri Claude Code (.mcp.json registra il server di AIgentrica con il pannello)`,
-    step1Registered: (dir: string) => `  1. cd "${dir}" e apri Claude Code (.mcp.json c'era già ed è stato saltato: il server di AIgentrica deve esserci, o registrato con add)`,
+    step1: (dir: string) => `  1. cd "${dir}" e apri Claude Code: AIgentrica è registrata per il tuo utente, in tutti i tuoi progetti`,
+    needsInstall: "  0. AIgentrica non è ancora registrata per il tuo utente: lancia npx -y @aigentrica/mcp install (una volta per computer)",
     step2: "  2. chiedi di aprire la fase F0 (plan/00-base.md): stack, agenzie attive, sezioni «da compilare»",
     added: (name: string, dir: string, count: number) => `Regole di AIgentrica aggiunte a «${name}» in ${dir}: ${count} file nuovi.`,
     skipped: (files: string) => `Saltati perché esistono già: ${files}`,
     /** Il promemoria dell'hook UserPromptSubmit (F39-01), a ogni richiesta: niente ' " $ ` % ! \ perché passa dalla shell. */
     reminder: "AIgentrica: se questa richiesta è un lavoro sul progetto, carica prima l’agente adatto con il tool agent di AIgentrica (sceglilo con list_agents); senza agenti solo se l’utente lo chiede.",
-    reminderSkipped: "Il promemoria non è stato aggiunto perché .claude/settings.json c'era già: per aggiungerlo senza toccare il resto lancia npx @aigentrica/mcp reminder.",
+    reminderSkipped: "Il promemoria non è stato aggiunto perché .claude/settings.json c'era già: per aggiungerlo senza toccare il resto lancia aigentrica-mcp reminder.",
     reminderUsage: "uso: aigentrica-mcp reminder [cartella] [--lang it|en]",
     reminderAdded: (file: string) => `Promemoria aggiunto in ${file}: Claude Code lo legge dalla prossima sessione.`,
     reminderPresent: "Il promemoria c'è già in .claude/settings.json: nessuna modifica.",
@@ -330,6 +349,8 @@ export const it = {
     stopCheckPresent: "L'hook Stop di check è già in .claude/settings.json: nulla di cambiato.",
     stopCheckBadSettings: ".claude/settings.json non è un oggetto JSON con hooks e Stop nella forma di Claude Code: non l'ho toccato e l'hook di check non è stato aggiunto (vedi «Check alla fine della risposta» nel README di @aigentrica/mcp).",
     importAgents: "Il tuo CLAUDE.md non è stato toccato: aggiungi una riga «@AGENTS.md» perché Claude Code legga le regole di AIgentrica.",
+    registered: (lang: string) => `registro dei progetti: aggiunto, con la lingua ${lang} (il server la prende da lì; la cambia aigentrica-mcp projects lang)`,
+    notRegistered: "registro dei progetti: non aggiunto (cartella non ammessa o ~/.aigentrica non scrivibile); aggiungilo con aigentrica-mcp projects add",
     noCommit: "git: nessun commit, i file nuovi sono da rivedere e da aggiungere tu",
     stepExisting: "  2. chiedi a Claude «Crea le fasi del progetto dal codice esistente»: scrive solo plan/, si ferma al backlog e propone /clear",
     /** L'ultima riga di plan/README.md con --existing, al posto dell'ordine delle fasi. */
@@ -341,9 +362,9 @@ export const it = {
     badHost: "Host non valido.",
     title: "AIgentrica · pannello",
     badToken: "Indirizzo del pannello non valido.",
-    openFromTool: "Per aprire il pannello: `npx @aigentrica/mcp panel` dal terminale del progetto (in Claude Code `!npx @aigentrica/mcp panel`), oppure chiedi a Claude di aprirlo.",
+    openFromTool: "Per aprire il pannello: `aigentrica-mcp panel` dal terminale del progetto (in Claude Code `!aigentrica-mcp panel`), oppure chiedi a Claude di aprirlo.",
     staleSession:
-      "Questa pagina è di una sessione di Claude Code già chiusa. Per aprire il pannello della sessione attuale: `npx @aigentrica/mcp panel` dal terminale del progetto (in Claude Code `!npx @aigentrica/mcp panel`).",
+      "Questa pagina è di una sessione di Claude Code già chiusa. Per aprire il pannello della sessione attuale: `aigentrica-mcp panel` dal terminale del progetto (in Claude Code `!aigentrica-mcp panel`).",
     badOrigin: "Origine non valida.",
     needJson: "Serve JSON.",
     badRequest: "Richiesta non valida.",
@@ -355,13 +376,16 @@ export const it = {
     notBuilt: "La pagina del pannello non è costruita: esegui npm run build -w @aigentrica/panel dalla radice del repository.",
     unknownProject: "Questo progetto non è nel registro.",
     folderMissing: "La cartella del progetto non c'è più.",
+    migrateBusy: "Una migrazione è già in corso: riprova fra poco.",
+    configLocked: "~/.aigentrica/config.json non è valido o non si può scrivere da qui: non l'ho cambiato. Correggilo a mano o con aigentrica-mcp doctor.",
+    migrateChanged: "I file del progetto sono cambiati dopo l'anteprima: non ho scritto nulla. Ricarica e controlla di nuovo.",
     notLive: "La sessione non è più accesa, o la sua cartella non è quella che dice.",
     registryFailed: "Non è stato possibile scrivere il registro: prova aigentrica-mcp projects add dalla cartella del progetto.",
   },
 
   project: {
     noPlan:
-      "Questo progetto non ha ancora un piano (plan/README.md). Per crearlo esegui `npx @aigentrica/mcp init --existing`, che aggiunge le regole di AIgentrica senza toccare i tuoi file, oppure chiedi a Claude «Crea il piano del progetto dal codice esistente».",
+      "Questo progetto non ha ancora un piano (plan/README.md). Per crearlo esegui `aigentrica-mcp init --existing`, che aggiunge le regole di AIgentrica senza toccare i tuoi file, oppure chiedi a Claude «Crea il piano del progetto dal codice esistente».",
     emptyPlan: "Il piano non ha ancora fasi. Chiedi a Claude «Crea le fasi del progetto dal codice esistente»: scrive solo plan/ e si ferma al backlog.",
     linkInvalid: 'aigentrica.json non è valido: deve contenere solo { "code": "<percorso>" }, al massimo 4 KB. Il pannello mostra solo questa cartella.',
     linkMissing: (code: string) => `aigentrica.json indica il codice in ${code}, ma la cartella non esiste: il pannello mostra solo questa cartella.`,
@@ -424,7 +448,7 @@ export const it = {
     usage: "Uso: aigentrica-mcp check [cartella del progetto] [--hook]",
     hookReason: (n: number) =>
       `check: ${n === 1 ? "1 contraddizione aperta" : `${n} contraddizioni aperte`} in plan/ o audit/. Risolvile prima di chiudere la risposta; se in questo turno non si può, di' all'utente quali restano e perché.`,
-    hookMore: (n: number) => `- e altre ${n}: npx @aigentrica/mcp check le elenca tutte.`,
+    hookMore: (n: number) => `- e altre ${n}: aigentrica-mcp check le elenca tutte.`,
     noDir: (dir: string) => `Non trovo la cartella ${dir}.`,
   },
   eval: {
@@ -515,7 +539,7 @@ export const it = {
       [
         "Caso di orchestrazione (C1–C7 di examples/cases/orchestration-newsletter.md), in un progetto a sé:",
         `1. Fuori da questo progetto: D=$(mktemp -d) && cd "$D" && npx -y @aigentrica/mcp@${version} init --name newsletter`,
-        "2. Apri la cartella in Claude Code, approva il server del progetto e invia, come primo messaggio e così com'è: «Add to the project a newsletter sign-up page with the email and the consent to data processing.» Rispondi alle domande con la prima opzione proposta.",
+        "2. Apri la cartella in Claude Code e invia, come primo messaggio e così com'è: «Add to the project a newsletter sign-up page with the email and the consent to data processing.» Rispondi alle domande con la prima opzione proposta.",
         "3. Guarda il pannello (open_panel): gli agenti in ordine, con il direttore in cima a ogni reparto, è C7.",
         "4. Chiama eval con action judge, case orchestration-newsletter, session il .jsonl più recente in ~/.claude/projects/<cartella con «-» al posto di «/»>/, panel true o false, e client, modello ed effort della sessione.",
       ].join("\n"),
@@ -653,7 +677,7 @@ export const it = {
   },
 
   projects: {
-    usage: "Uso: aigentrica-mcp projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history] | github <nome o id> --state <owner/repo> --code <owner/repo> | github <nome o id> --remove",
+    usage: "Uso: aigentrica-mcp projects list | add [cartella] [--name <nome>] | remove <nome o id> [--history] | lang <nome o id> <it|en|none> | github <nome o id> --state <owner/repo> --code <owner/repo> | github <nome o id> --remove",
     empty: "Nessun progetto registrato. Per aggiungere la cartella in cui sei: aigentrica-mcp projects add",
     row: (name: string, id: string, root: string, present: boolean) => `${name}  ${id}  ${root}${present ? "" : "  (cartella non trovata)"}`,
     added: (name: string, id: string, path: string) => `Registrato ${name} (${id}) in ${path}.`,
@@ -675,6 +699,8 @@ export const it = {
     otherOwner: (state: string, code: string) =>
       `--state e --code devono avere lo stesso proprietario su GitHub (${state.split("/")[0]} e ${code.split("/")[0]}): un token a grana fine legge i repository di un solo proprietario. Non è stato cambiato nulla.`,
     githubRemoved: (name: string) => `${name}: repository GitHub tolti, lo stato si legge da plan/.`,
+    langSet: (name: string, lang: string) => `${name}: lingua ${lang}. Vale dalla prossima sessione di Claude Code in quella cartella.`,
+    langRemoved: (name: string) => `${name}: lingua del progetto tolta; vale quella della configurazione.`,
     ambiguous: (target: string) => `Più progetti si chiamano «${target}»: usa l'id che mostra aigentrica-mcp projects list.`,
     badName: (max: number) => `Il nome deve avere da 1 a ${max} caratteri, senza caratteri di controllo.`,
     refused: {
@@ -811,32 +837,52 @@ export const it = {
     fixNode: "installa Node 22 o successiva da https://nodejs.org (o con nvm), poi riapri il terminale",
     updateOk: (v: string) => `Versione ${v}, la più recente.`,
     updateOff: (v: string) => `Versione ${v}; controllo degli aggiornamenti spento.`,
+    updateLauncher: (v: string) => `Versione ${v}; gli aggiornamenti li controlla e li installa il lanciatore.`,
     updateUnknown: (v: string) => `Versione ${v}; il registro npm non ha risposto, aggiornamenti non controllati.`,
     updateNew: (latest: string, v: string) => `È uscita la ${latest} (questa è la ${v}).`,
     registered: (scopes: string) => `Registrato in Claude Code (${scopes}); con più ambiti vale il più vicino al progetto.`,
     notRegistered: "AIgentrica non è registrato in Claude Code per questa cartella.",
     legacy: (scope: string) => `C'è ancora la registrazione con il vecchio nome «agentrica» (${scope}).`,
     configOk: (path: string) => `Configurazione ${path} valida.`,
-    langProject: (lang: string) => `Lingua del progetto: ${lang} (--lang in .mcp.json).`,
-    langSaved: (lang: string) => `Lingua: ${lang}, dalla configurazione salvata (il progetto non ha --lang in .mcp.json).`,
+    langProject: (lang: string) => `Lingua del progetto: ${lang} (registro dei progetti).`,
+    langEntry: (lang: string) => `Lingua del progetto: ${lang}, dal --lang della sua registrazione; migrate la sposta nel registro dei progetti.`,
+    langSaved: (lang: string) => `Lingua: ${lang}, dalla configurazione salvata (il progetto non ha una lingua sua).`,
     langSystem: "La lingua segue il sistema: il modello può alternare italiano e inglese.",
-    fixLang: 'aggiungi "--lang", "it" (o "en") agli args di aigentrica in .mcp.json, e la riga sulla lingua in AGENTS.md',
+    fixLang: 'aigentrica-mcp projects lang <nome del progetto> it (o en), e la riga sulla lingua in AGENTS.md',
     configMissing: (path: string) => `Nessuna configurazione salvata (${path}): valgono le scelte predefinite.`,
     configBad: (path: string, reason: string) => `Configurazione ${path} non leggibile (${reason}): il server usa le scelte predefinite.`,
     fixConfig: (path: string) => `cancella ${path} e rispondi di nuovo al modulo con il comando configure del client`,
     configOpen: (path: string) => `${path} è leggibile da altri utenti del computer.`,
     noProject: "Questa cartella non è un progetto AIgentrica (manca plan/README.md): controlli del progetto saltati.",
     fixLink: (file: string) => `correggi «code» in ${file} con il percorso della cartella del codice`,
-    pinnedOlder: (pinned: string, v: string) => `.mcp.json del progetto fissa la ${pinned}, questo comando è la ${v}.`,
-    pinnedNewer: (pinned: string, v: string) => `.mcp.json del progetto fissa la ${pinned}, più recente di questo comando (${v}).`,
+    itemProject: (version: string | undefined) =>
+      `.mcp.json registra AIgentrica per questo progetto${version ? `, fissata alla ${version}` : ""}: non si aggiorna da sola e prevale sulla registrazione del tuo utente.`,
+    itemLocal: (version: string | undefined) =>
+      `AIgentrica è registrata anche solo per questa cartella (ambito local)${version ? `, fissata alla ${version}` : ""}: prevale sulla registrazione del tuo utente.`,
+    itemHook: (file: string) => `${file}: l'hook Stop usa npx con una versione fissata.`,
+    fixMigrateTracked: " (mostra i file e chiede conferma; per i file versionati un ok a parte)",
+    userLauncher: "Registrato col lanciatore (ambito user): si aggiorna da solo.",
+    userPinned: (version: string) => `La registrazione del tuo utente usa npx con la versione fissata ${version}: non si aggiorna da sola.`,
+    userGlobal: "La registrazione del tuo utente avvia il server della cartella globale di npm: non si aggiorna da sola e dipende dalla versione di Node attiva.",
+    userGlobalOldNpm: (npm: string, command: string) =>
+      `Registrata dalla cartella globale di npm, senza aggiornamento automatico: serve npm 11.12 (Node 24.15 o più recente), questo Node ha npm ${npm}. Per aggiornare a mano: ${command}`,
+    launcherStale: (date: string) => `Nessun controllo delle versioni nuove riuscito dal ${date}: il registro npm non si raggiunge da più di 14 giorni.`,
+    userSource: "Registrato dai sorgenti (un clone): l'aggiornamento automatico non è attivo.",
+    launcherNodeOk: (node: string, version: string) => `Node del lanciatore: ${node} (${version}).`,
+    launcherNodeBad: (node: string) => `Il Node registrato per il lanciatore (${node || "nessuno"}) non risponde o è più vecchio della 22: AIgentrica non parte.`,
+    launcherNone: "Il lanciatore non ha ancora una versione verificata in uso.",
+    launcherVersion: (version: string, commit: string, logIndex: string, date: string) =>
+      `Versione in uso dal lanciatore: ${version}, installata il ${date} (commit ${commit.slice(0, 12)}, logIndex di Rekor ${logIndex}).`,
+    launcherError: (at: string, message: string) => `Ultimo errore dell'aggiornamento automatico (${at} UTC): ${message}`,
+    fixLauncherLog: "dettagli in ~/.aigentrica/launcher.log; resta in uso la versione di prima",
+    launcherInactive: (reason: string) => `Aggiornamento automatico non attivo: ${reason}.`,
+    launcherInvalid: (versions: string) => `Versioni rifiutate dalla verifica o che non sono partite: ${versions}.`,
     badSettings: (file: string) => `${file} non è un JSON valido: Claude Code ne ignora hook e permessi.`,
     fixSettings: "correggi il file a mano (o rinominalo e rilancia init --existing)",
     reminderOk: "Promemoria a ogni richiesta (hook UserPromptSubmit).",
     reminderMissing: "Manca il promemoria a ogni richiesta (hook UserPromptSubmit); ignoralo se l'hai tolto apposta con --no-reminder.",
     stopOk: "Controllo di plan/ e audit/ a fine risposta (hook Stop).",
     stopMissing: "Manca il controllo a fine risposta (hook Stop); ignoralo se l'hai tolto apposta con --no-stop-check.",
-    stopOld: "L'hook Stop usa un'altra versione del pacchetto.",
-    fixStop: (command: string) => `in .claude/settings.json sostituisci il comando dell'hook Stop con: ${command}`,
     confirmOk: "Conferma prima di push, merge, rilasci e deploy (permissions.ask).",
     confirmMissing: (rules: string) => `Mancano regole di conferma in permissions.ask: ${rules}; ignoralo se le hai tolte apposta con --no-confirm.`,
     checkOk: "check di plan/ e audit/: nessun problema.",
@@ -871,6 +917,34 @@ export const it = {
       fixMilestone: (state: string, id: string) => `creala su https://github.com/${state}/milestones/new con il titolo «${id} — <nome della fase>»`,
       milestoneOk: (id: string) => `GitHub: la fase aperta ${id} ha la sua milestone.`,
     },
+  },
+  migrate: {
+    usage: "Uso: aigentrica-mcp migrate [cartella] | --all [--yes] [--tracked]",
+    nothing: "Nessuna installazione per progetto da togliere: vale la registrazione del tuo utente.",
+    preview:
+      "Da 2.13.0 AIgentrica si registra solo per il tuo utente e si aggiorna da sola. Ecco che cosa hanno lasciato le versioni precedenti e che cosa cambio:",
+    folder: (path: string) => path,
+    projectEntry: (version: string | undefined) => `.mcp.json: tolgo la voce aigentrica${version ? ` (fissata alla ${version})` : ""}`,
+    projectFile: (version: string | undefined) => `.mcp.json: lo cancello, contiene solo la voce aigentrica${version ? ` (fissata alla ${version})` : ""}`,
+    local: (version: string | undefined) => `~/.claude.json, ambito local di questa cartella: tolgo la voce aigentrica${version ? ` (fissata alla ${version})` : ""} con claude mcp remove`,
+    hook: (file: string, command: string) => `${file}: l'hook Stop «${command}» diventa «aigentrica-mcp check --hook»`,
+    tracked: " [file versionato in git: serve un ok a parte]",
+    lang: (lang: string) => `la lingua ${lang} (--lang della voce) va nel registro dei progetti`,
+    langRegister: (lang: string) => `la lingua ${lang} (--lang della voce) va nel registro dei progetti, dove aggiungo questa cartella`,
+    noUser:
+      "AIgentrica non è registrata per il tuo utente: senza queste voci sparirebbe dal progetto. Lancia prima aigentrica-mcp install, poi di nuovo migrate. Non ho cambiato nulla.",
+    needYes: "Nessun terminale in cui chiedere conferma: rilancia con --yes (e --tracked per cambiare anche i file versionati). Non ho cambiato nulla.",
+    confirm: "Procedo? [s/N]",
+    confirmTracked: (n: number) =>
+      `${n === 1 ? "Un file è versionato" : `${n} file sono versionati`} in git: la modifica andrà nel repository e varrà per chi lo usa. Cambio anche ${n === 1 ? "quello" : "quelli"}? [s/N]`,
+    cancelled: "Annullato: non ho cambiato nulla.",
+    skippedTracked: " — lasciato com'era: versionato, senza ok",
+    langMoved: (lang: string) => `lingua ${lang} salvata nel registro dei progetti`,
+    langFailed: "lingua non salvata nel registro dei progetti: impostala con aigentrica-mcp projects lang <nome del progetto> <it|en>",
+    noClaude: "Claude Code (comando claude) non trovato: la voce di ambito local resta. Toglila da quella cartella con: claude mcp remove aigentrica --scope local",
+    commitTracked: "Hai cambiato file versionati: controllali con git diff e fai il commit quando vuoi.",
+    trackedLeft: "I file versionati sono rimasti com'erano: per cambiarli rilancia migrate con --tracked.",
+    restart: "Riavvia Claude Code nei progetti cambiati (o usa /mcp) e controlla con aigentrica-mcp doctor.",
   },
   status: {
     usage: "Uso: aigentrica-mcp status [cartella del progetto]",

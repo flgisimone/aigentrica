@@ -50,7 +50,9 @@ jobs:
       - run: npm run verify
 
   # Publishing: the only job with the OIDC token. It installs without install scripts, so no dependency runs code
-  # while the token is available; prepack (tsc and the copy of agents/) is a script of the package.
+  # while the token is available; prepack (tsc and the copy of agents/) is a script of the package. The tarball carries
+  # its production dependencies bundled (F150-07, ADR D5): release-pack builds and checks it, and only that file is
+  # published.
   publish:
     needs: verify
     runs-on: ubuntu-latest
@@ -72,5 +74,11 @@ jobs:
 
       - run: npm ci --ignore-scripts
 
+      - name: Tarball with the dependencies bundled and checked
+        id: pack
+        run: node scripts/release-pack.ts
+
       - name: Publish with provenance
-        run: npm publish -w @aigentrica/mcp --provenance --access public
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: npm publish "$TARBALL" --provenance --access public --ignore-scripts

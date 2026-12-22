@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import type { Run } from "./client-config.ts";
 import { STOP_COMMAND } from "./init.ts";
-import { allRoots, applyPlan, findItems, planFor, runMigrate, type MigrateIo } from "./migrate.ts";
+import { allRoots, applyPlan, findItems, gitTracked, planFor, runMigrate, type MigrateIo } from "./migrate.ts";
 import { migrateProject, migrations } from "./panel-api.ts";
 import { registeredLang } from "./project-lang.ts";
 import { addProject, readRegistry, registryPath, runProjects } from "./projects.ts";
@@ -78,6 +78,17 @@ test("findItems: a .claude folder that is a link out of the project is neither r
   rmSync(join(root, ".claude"), { recursive: true });
   symlinkSync(outside, join(root, ".claude"), "junction");
   assert.deepEqual(findItems(root, { home, tracked: none }).map((i) => i.kind), ["project"]);
+});
+
+test("CR-150-05: a repository git refuses to read counts as tracked; a folder without a repository does not", () => {
+  const repo = join(temp, "refused", "inner");
+  // git answers 128 to a broken .git, as to a folder of another owner.
+  write(join(temp, "refused", ".git"), "not a repository");
+  mkdirSync(repo, { recursive: true });
+  assert.equal(gitTracked(repo, ".mcp.json"), true);
+  const outside = join(temp, "no-repository");
+  mkdirSync(outside);
+  assert.equal(gitTracked(outside, ".mcp.json"), false);
 });
 
 test("applyPlan: tracked files only with the second ok; the language goes to the registry before anything else", async () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { after, test } from "node:test";
@@ -97,6 +97,10 @@ test("F150-07: install places start.mjs and the launcher's modules, private, the
   }
   assert.equal(placeLauncher(root, paths), "app.next");
   assert.deepEqual(readdirSync(paths.launcher).sort(), ["app", "app.next", "start.mjs"]);
+  // Once start.mjs has gone past «app» (CR-150-01), a new install still waits in app.next.
+  renameSync(join(paths.launcher, "app"), join(paths.launcher, "app-2"));
+  rmSync(join(paths.launcher, "app.next"), { recursive: true });
+  assert.equal(placeLauncher(root, paths), "app.next");
   rmSync(join(root, "dist", "mcp", "src", "launcher", "main.js"));
   assert.throws(() => placeLauncher(root, launcherPaths(join(tmp, "casa-vuota"))), /no launcher/);
 });

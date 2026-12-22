@@ -124,6 +124,6 @@ test("projectLang: only a registered id and it, en or null", () => {
 
 test("the launcher reads config.json again at every cycle and tick (the switch counts from the next check)", () => {
   const source = readFileSync(join(import.meta.dirname, "launcher", "main.ts"), "utf8");
-  assert.match(source, /const cycle = \(force: boolean\) => \{\n {4}const now = settingsNow\(\);/);
+  assert.match(source, /const cycle = \(force: boolean, byHand = false\) => \{\n {4}const now = settingsNow\(\);/);
   assert.match(source, /const tick = async \(\) => \{\n {4}const settings = settingsNow\(\);/);
 });

@@ -71,13 +71,14 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   const settingsNow = () => readSettings(join(paths.root, "config.json"), argv);
   const settings = settingsNow();
   const npm = cycleNpm(paths, home);
-  const cycle = (force: boolean) => {
+  const cycle = (force: boolean, byHand = false) => {
     const now = settingsNow();
     return updateCycle({
       home,
       autoUpdate: now.autoUpdate,
       waitHours: now.waitHours,
       force,
+      byHand,
       ...npm,
       uid: process.getuid?.(),
     } satisfies CycleOptions);
@@ -85,8 +86,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   const command = argv[0] !== undefined && !argv[0].startsWith("-") ? argv[0] : undefined;
 
   if (command === "update") {
-    // «Update now»: skips the 6 hours and the wait, never the verification (SEC-150-05).
-    const result = settings.updateCheck ? await cycle(true) : { message: "update check off (--no-update-check or updateCheck false)" };
+    // «Update now»: skips the 6 hours and the wait, never the verification (SEC-150-05); also with the automatic update off.
+    const result = settings.updateCheck ? await cycle(true, true) : { message: "update check off (--no-update-check or updateCheck false)" };
     process.stdout.write(`${result.message}\n`);
     process.exit(result.installed || /up to date/.test(result.message) ? 0 : 1);
   }
@@ -113,13 +114,13 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
 function serve(paths: LauncherPaths, version: string, serverArgs: readonly string[], settingsNow: () => Settings, cycle: (force: boolean) => Promise<unknown>): void {
   const log = (event: string, data?: Record<string, string | number>) => logLine(paths, event, data);
   const now = () => new Date().toISOString();
-  /** Over the start time in this session: offered again only in the next one, not every minute. */
-  const slowHere = new Set<string>();
+  /** Failed in this session: offered again only in the next one, even if another session cleared its mark (CR-150-04). */
+  const failedHere = new Set<string>();
   const bridge = new Bridge({
     spawn: processSpawner((v) => serverScript(versionDir(paths, v)), serverArgs),
     toClient: (message) => process.stdout.write(`${JSON.stringify(message)}\n`),
     failed: (v, reason, slow) => {
-      if (slow) slowHere.add(v);
+      failedHere.add(v);
       updateState(paths, (state) => {
         if (slow) slowStart(state, v, reason);
         else state.invalid[v] = reason;
@@ -183,8 +184,9 @@ function serve(paths: LauncherPaths, version: string, serverArgs: readonly strin
       if (!last || Date.now() - Date.parse(last) >= CHECK_EVERY_MS) await cycle(false).catch((error: unknown) => log("cycle error", { reason: (error as Error).message }));
     }
     const current = bridge.version;
-    const best = settings.autoUpdate ? usableVersion(paths, readState(paths), undefined, reported) : undefined;
-    if (best && current && !slowHere.has(best) && compareVersions(best, current) > 0) bridge.offer(best);
+    // Also with the automatic update off: then an installed version comes from «update», by hand (CR-150-02).
+    const best = usableVersion(paths, readState(paths), undefined, reported);
+    if (best && current && !failedHere.has(best) && compareVersions(best, current) > 0) bridge.offer(best);
   };
   void tick();
   // After a minute the version in use has answered and still runs: what slow or failed starts left is cleared.

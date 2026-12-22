@@ -29,6 +29,8 @@ export interface CycleOptions {
   waitHours: number;
   /** «Update now»: checks even within the 6 hours and skips the wait, never the verification. */
   force?: boolean;
+  /** `aigentrica-mcp update`: the user asked, so it installs with the automatic update off too (CR-150-02). */
+  byHand?: boolean;
   /** Undefined when there is no npm next to Node. */
   runNpm: RunNpm | undefined;
   /** Why the npm next to Node cannot verify a download (cycleNpm, SEC-150-13): nothing is downloaded, only the notice. */
@@ -116,13 +118,14 @@ export function launcherContract(packageJson: string): { contract: number; requi
   return { contract: int(launcher?.contract), requires: int(launcher?.requires) };
 }
 
+const TURNED_OFF = "turned off (autoUpdate false or --no-auto-update)";
+
 /** Why the launcher must not download, or undefined (SEC-150-08 and the user's choices). */
 function inactiveReason(options: CycleOptions): string | undefined {
-  if (!options.autoUpdate) return "turned off (autoUpdate false or --no-auto-update)";
   if (options.uid === 0) return "running as root: the automatic update never downloads as root";
   if (!options.runNpm) return "npm not found next to Node";
   if (options.npmProblem) return options.npmProblem;
-  return undefined;
+  return options.autoUpdate ? undefined : TURNED_OFF;
 }
 
 export async function updateCycle(options: CycleOptions): Promise<CycleResult> {
@@ -145,8 +148,14 @@ export async function updateCycle(options: CycleOptions): Promise<CycleResult> {
     const inactive = inactiveReason(options);
     if (inactive) state.inactive = inactive;
     else delete state.inactive;
-    if (inactive || "none" in choice) return finish(paths, state, inactive ?? ("none" in choice ? choice.none : ""), false);
-    return await install(paths, state, choice.candidate, options, now);
+    if (inactive && !(options.byHand && inactive === TURNED_OFF)) return finish(paths, state, inactive, false);
+    if ("none" in choice) return finish(paths, state, choice.none, false);
+    return await install(paths, state, choice.candidate, options, now).catch((error: unknown) => {
+      // CR-150-03: a folder the system refuses to move or remove (an antivirus on Windows). Saved as any other failure, so
+      // it is tried again after 6 hours, not at the next minute; the code only, the message holds paths.
+      drop(stagingDir(paths, choice.candidate.version));
+      return finish(paths, state, `${choice.candidate.version}: not installed, ${(error as NodeJS.ErrnoException).code ?? "unexpected error"}`);
+    });
   } finally {
     release();
   }
@@ -172,11 +181,22 @@ function save(paths: LauncherPaths, cycle: UpdateState, removed: readonly string
   });
 }
 
+const stagingDir = (paths: LauncherPaths, version: string) => join(paths.versions, `.staging-${version}-${process.pid}`);
+
+/** Removes the staging folder; one still held open is left to `prune`. */
+function drop(staging: string): void {
+  try {
+    rmSync(staging, { recursive: true, force: true });
+  } catch {
+    // see above
+  }
+}
+
 async function install(paths: LauncherPaths, state: UpdateState, candidate: Candidate, options: CycleOptions, now: () => number): Promise<CycleResult> {
   const { version } = candidate;
-  const staging = join(paths.versions, `.staging-${version}-${process.pid}`);
+  const staging = stagingDir(paths, version);
   const fail = (reason: string, retry: boolean) => {
-    rmSync(staging, { recursive: true, force: true });
+    drop(staging);
     if (!retry) state.invalid[version] = reason;
     logLine(paths, retry ? "retry later" : "refused", { version, reason });
     return finish(paths, state, `${version}: ${reason}`);

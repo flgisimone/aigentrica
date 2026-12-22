@@ -3,7 +3,7 @@
 // with the same verified cycle the launcher runs every 6 hours, and lets the `aigentrica-mcp` of npm's global folder hand
 // its commands to the launcher (via-launcher.ts).
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { OLD_NPM, oldNpmReason } from "./launcher/contract.ts";
@@ -83,7 +83,8 @@ export function placeLauncher(packageRoot: string, paths: LauncherPaths): "app" 
   const from = join(packageRoot, "dist", "mcp", "src", "launcher");
   if (!privateDir(paths.root) || !privateDir(paths.launcher)) throw new Error("~/.aigentrica is not a private folder of this user");
   const app = join(paths.launcher, "app");
-  const present = lstatSync(app, { throwIfNoEntry: false }) !== undefined;
+  // app-1, app-2… after start.mjs took an app.next (CR-150-01).
+  const present = readdirSync(paths.launcher).some((name) => /^app(?:-\d+)?$/.test(name));
   const target = present ? "app.next" : "app";
   copyLauncherCode(from, `${app}${present ? ".next" : ""}`);
   writePrivate(paths.launcher, "start.mjs", readFileSync(join(from, "start.js"), "utf8"));

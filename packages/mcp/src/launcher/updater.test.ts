@@ -192,6 +192,34 @@ test("SEC-150-08 and autoUpdate off: the registry is read for the notice, nothin
   }
 });
 
+test("CR-150-02: «update» installs also with the automatic update off, never as root or with an npm too old", async () => {
+  using t = setup({ autoUpdate: false, force: true, byHand: true });
+  assert.equal((await updateCycle(t.options)).installed, "2.14.0");
+  assert.match(readState(t.paths).inactive ?? "", /turned off/, "the panel still says it is off");
+  assert.equal((await updateCycle(t.options)).installed, undefined, "nothing newer the second time");
+  for (const over of [{ uid: 0 }, { npmProblem: oldNpmReason("10.9.9") }]) {
+    using u = setup({ autoUpdate: false, force: true, byHand: true, ...over });
+    assert.equal((await updateCycle(u.options)).installed, undefined);
+    assert.deepEqual(u.calls, []);
+  }
+});
+
+test("CR-150-03: an error of the file system during the install counts as a check: said, and tried again after 6 hours", async () => {
+  using t = setup({
+    probe: async () => {
+      throw Object.assign(new Error("EPERM: operation not permitted, rename 'C:\\Users\\someone'"), { code: "EPERM" });
+    },
+  });
+  assert.equal((await updateCycle(t.options)).message, "2.14.0: not installed, EPERM");
+  const state = readState(t.paths);
+  assert.equal(state.lastError?.message, "2.14.0: not installed, EPERM", "no path");
+  assert.equal(state.invalid["2.14.0"], undefined);
+  assert.deepEqual(readdirSync(t.paths.versions).filter((name) => name.startsWith(".staging")), []);
+  const calls = t.calls.length;
+  assert.match((await updateCycle(t.options)).message, /less than 6 hours/);
+  assert.equal(t.calls.length, calls, "not downloaded again at the next minute");
+});
+
 test("PRIV-150-04: within 6 hours of the last check no request leaves; «Update now» checks anyway", async () => {
   using t = setup();
   seed(t.paths, { lastCheck: new Date(NOW - 3_600_000).toISOString() });

@@ -312,7 +312,7 @@ export const launcherModules = (from: string) => readdirSync(from).filter((name)
 /**
  * Copies the launcher's code of a built package (`from`, its dist/mcp/src/launcher) into `to`, a flat private folder
  * with a package.json of type module, as start.mjs requires it (ADR D4, D7): `launcher/app` at the first install,
- * `launcher/app.next` when a launcher is already there. Whatever `to` held goes. The copy is made beside it and renamed
+ * `launcher/app.next` when a launcher is already there, which start.mjs then gives the next number. Whatever `to` held goes. The copy is made beside it and renamed
  * when complete, so an interrupted copy never takes the place of a working launcher (SEC-150-15).
  */
 export function copyLauncherCode(from: string, to: string): void {

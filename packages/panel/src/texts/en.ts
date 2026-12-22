@@ -65,6 +65,8 @@ export const en = {
     hint: (hours: number) =>
       `Every 6 hours AIgentrica checks the npm registry. It installs a new version at least ${hours} hours after its publication, only after checking the registry's signatures and that it was built from AIgentrica's repository; then it switches when no call is running. New tools appear without restarting Claude Code; prompts and the server's instructions at the next session.`,
     noLauncher: "This installation does not update by itself: run this command in a terminal to move to the one that does.",
+    oldNpm: (npm: string) => `This Node has npm ${npm}: to update by itself AIgentrica needs npm 11.12, that is Node 24.15 or newer. To update by hand run this command in a terminal, then restart Claude Code:`,
+    byHand: "To update by hand run in a terminal, then restart Claude Code:",
     switchLabel: "Update by itself",
     switchHint: "Off: only a notice when a new version is out. The change counts from the next check.",
     checkOff: "The version check is off (updateCheck false or --no-update-check): no notice and no automatic update.",
@@ -77,6 +79,7 @@ export const en = {
       off: "The automatic update is off.",
       root: "Claude Code runs as root: the automatic update never downloads as root.",
       npm: "npm was not found next to Node: the automatic update cannot download.",
+      "old-npm": "The npm next to Node is too old to verify new versions: Node 24.15 or newer is needed.",
       other: "The automatic update is not active: see aigentrica-mcp doctor.",
     },
     inUse: "Version in use",

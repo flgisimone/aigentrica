@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Bridge, processSpawner, type Message } from "./bridge.ts";
 import { CHECK_EVERY_MS, LAUNCHER_CONTRACT, LAUNCHER_ENV, MAX_WAIT_HOURS, NO_AUTO_UPDATE, NO_UPDATE_CHECK, REREAD_MS, WAIT_HOURS } from "./contract.ts";
-import { launcherPaths, logLine, markInUse, readState, serverScript, unmarkInUse, updateState, versionDir, versionProblem, type LauncherPaths, type UpdateState } from "./files.ts";
-import { npmCli, npmRunner } from "./npm.ts";
+import { clearStarts, launcherPaths, logLine, markInUse, readState, serverScript, slowStart, unmarkInUse, updateState, versionDir, versionProblem, type LauncherPaths, type UpdateState } from "./files.ts";
+import { cycleNpm } from "./npm.ts";
 import { pickVersion, previousVersion, updateCycle, type CycleOptions } from "./updater.ts";
 import { compareVersions } from "./versions.ts";
 
@@ -41,10 +41,10 @@ export function readSettings(file: string, args: readonly string[]): Settings {
 }
 
 /** The newest verified version whose folder still passes the checks (SEC-150-04, SEC-150-12). */
-export function usableVersion(paths: LauncherPaths, state: UpdateState, below?: string, reported = new Set<string>()): string | undefined {
+export function usableVersion(paths: LauncherPaths, state: UpdateState, below?: string, reported = new Set<string>(), lastResort = false): string | undefined {
   const usable = { ...state, installed: { ...state.installed } };
   for (;;) {
-    const version = below ? previousVersion(usable, below) : pickVersion(usable);
+    const version = below ? previousVersion(usable, below) : pickVersion(usable, LAUNCHER_CONTRACT, lastResort);
     if (!version) return undefined;
     const problem = versionProblem(paths, version, usable.installed[version]?.integrity);
     if (!problem) return version;
@@ -58,37 +58,44 @@ export function usableVersion(paths: LauncherPaths, state: UpdateState, below?: 
   }
 }
 
+/**
+ * The version a session starts with: a usable one or, when every installed version is marked as not starting, the newest
+ * of them again. Better a new try than no server until the next release (SEC-150-14).
+ */
+export const startVersion = (paths: LauncherPaths, state = readState(paths)) => usableVersion(paths, state) ?? usableVersion(paths, state, undefined, undefined, true);
+
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<void> {
   const home = homedir();
   const paths = launcherPaths(home);
   // F150-09: read again at every cycle and tick, so the panel's switch counts from the next check without a new session.
   const settingsNow = () => readSettings(join(paths.root, "config.json"), argv);
   const settings = settingsNow();
-  const cli = npmCli(process.execPath);
-  const cycle = (force: boolean) => {
+  const npm = cycleNpm(paths, home);
+  const cycle = (force: boolean, byHand = false) => {
     const now = settingsNow();
     return updateCycle({
       home,
       autoUpdate: now.autoUpdate,
       waitHours: now.waitHours,
       force,
-      runNpm: cli ? npmRunner(process.execPath, cli, paths, home) : undefined,
+      byHand,
+      ...npm,
       uid: process.getuid?.(),
     } satisfies CycleOptions);
   };
   const command = argv[0] !== undefined && !argv[0].startsWith("-") ? argv[0] : undefined;
 
   if (command === "update") {
-    // «Update now»: skips the 6 hours and the wait, never the verification (SEC-150-05).
-    const result = settings.updateCheck ? await cycle(true) : { message: "update check off (--no-update-check or updateCheck false)" };
+    // «Update now»: skips the 6 hours and the wait, never the verification (SEC-150-05); also with the automatic update off.
+    const result = settings.updateCheck ? await cycle(true, true) : { message: "update check off (--no-update-check or updateCheck false)" };
     process.stdout.write(`${result.message}\n`);
     process.exit(result.installed || /up to date/.test(result.message) ? 0 : 1);
   }
 
-  let version = usableVersion(paths, readState(paths));
+  let version = startVersion(paths);
   if (!version && settings.updateCheck) {
     await cycle(true);
-    version = usableVersion(paths, readState(paths));
+    version = startVersion(paths);
   }
   if (!version) {
     process.stderr.write(`aigentrica: no verified version installed in ~/.aigentrica/versions (${readState(paths).lastError?.message ?? "update check off"})\n`);
@@ -107,14 +114,19 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
 function serve(paths: LauncherPaths, version: string, serverArgs: readonly string[], settingsNow: () => Settings, cycle: (force: boolean) => Promise<unknown>): void {
   const log = (event: string, data?: Record<string, string | number>) => logLine(paths, event, data);
   const now = () => new Date().toISOString();
+  /** Failed in this session: offered again only in the next one, even if another session cleared its mark (CR-150-04). */
+  const failedHere = new Set<string>();
   const bridge = new Bridge({
     spawn: processSpawner((v) => serverScript(versionDir(paths, v)), serverArgs),
     toClient: (message) => process.stdout.write(`${JSON.stringify(message)}\n`),
-    failed: (v, reason) =>
+    failed: (v, reason, slow) => {
+      failedHere.add(v);
       updateState(paths, (state) => {
-        state.invalid[v] = reason;
+        if (slow) slowStart(state, v, reason);
+        else state.invalid[v] = reason;
         state.lastError = { at: now(), message: `${v}: ${reason}` };
-      }),
+      });
+    },
     switched: (from, to) => {
       markInUse(paths, to);
       updateState(paths, (state) => {
@@ -172,9 +184,20 @@ function serve(paths: LauncherPaths, version: string, serverArgs: readonly strin
       if (!last || Date.now() - Date.parse(last) >= CHECK_EVERY_MS) await cycle(false).catch((error: unknown) => log("cycle error", { reason: (error as Error).message }));
     }
     const current = bridge.version;
-    const best = settings.autoUpdate ? usableVersion(paths, readState(paths), undefined, reported) : undefined;
-    if (best && current && compareVersions(best, current) > 0) bridge.offer(best);
+    // Also with the automatic update off: then an installed version comes from «update», by hand (CR-150-02).
+    const best = usableVersion(paths, readState(paths), undefined, reported);
+    if (best && current && !failedHere.has(best) && compareVersions(best, current) > 0) bridge.offer(best);
   };
   void tick();
-  setInterval(() => void tick(), REREAD_MS).unref();
+  // After a minute the version in use has answered and still runs: what slow or failed starts left is cleared.
+  const settle = () => {
+    const v = bridge.version;
+    if (!v) return;
+    const state = readState(paths);
+    if (state.invalid[v] || state.slowStarts?.[v]) updateState(paths, (s) => clearStarts(s, v));
+  };
+  setInterval(() => {
+    settle();
+    void tick();
+  }, REREAD_MS).unref();
 }

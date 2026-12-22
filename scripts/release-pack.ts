@@ -7,7 +7,8 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { bundleProblems, lockOf, lockProblem, releaseManifest, type Lock } from "./release-lib.ts";
+import { npmCli } from "../packages/mcp/src/launcher/npm.ts";
+import { bundleProblems, lockOf, lockProblem, packInfo, releaseManifest, TAR, type Lock } from "./release-lib.ts";
 
 const repo = join(import.meta.dirname, "..");
 const workspace = "packages/mcp";
@@ -20,8 +21,11 @@ function stop(message: string): never {
   process.exit(1);
 }
 
+// The npm next to this Node, run with it: on Windows «npm» is a .cmd file, which spawn does not start without a shell.
+const cli = npmCli(process.execPath);
+
 function npm(args: string[], cwd: string, capture = false): string {
-  const result = spawnSync("npm", args, { cwd, encoding: "utf8", stdio: ["ignore", capture ? "pipe" : "inherit", "inherit"], shell: false });
+  const result = spawnSync(cli ? process.execPath : "npm", cli ? [cli, ...args] : args, { cwd, encoding: "utf8", stdio: ["ignore", capture ? "pipe" : "inherit", "inherit"], shell: false });
   if (result.status !== 0) stop(`npm ${args.join(" ")} exited with ${result.status ?? result.signal}`);
   return result.stdout ?? "";
 }
@@ -45,7 +49,7 @@ mkdirSync(source, { recursive: true });
 npm(["pack", "-w", "@aigentrica/mcp", "--pack-destination", source], repo);
 const packed = readdirSync(source).filter((name) => name.endsWith(".tgz"));
 if (packed.length !== 1) stop(`expected one tarball in ${source}, found ${packed.length}`);
-const tar = spawnSync("tar", ["-xzf", join(source, packed[0]!), "-C", out], { stdio: "inherit" });
+const tar = spawnSync(TAR, ["-xzf", join(source, packed[0]!), "-C", out], { stdio: "inherit" });
 if (tar.status !== 0) stop("tar could not extract the package");
 
 // 2-3. The release copy and its lock, from the repository's lock that npm run verify tested.
@@ -61,8 +65,7 @@ npm(["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], folder)
 npm(["audit", "signatures"], folder);
 
 // 5. The tarball, and the check that its bundle is exactly the lock.
-const report = JSON.parse(npm(["pack", "--json", "--ignore-scripts", "--pack-destination", out], folder, true)) as Record<string, { filename: string; size: number; files: { path: string }[] }>;
-const info = report["@aigentrica/mcp"];
+const info = packInfo(npm(["pack", "--json", "--ignore-scripts", "--pack-destination", out], folder, true), "@aigentrica/mcp");
 if (!info) stop("npm pack --json did not report @aigentrica/mcp");
 const problems = bundleProblems({
   lock,

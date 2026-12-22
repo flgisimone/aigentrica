@@ -17,7 +17,7 @@ This plan collects the decisions taken and the work phases, one per file.
 
 | Topic | Decision | Reason | Status |
 |---|---|---|---|
-| Structure | Repository created with `npx @aigentrica/mcp init`: AGENTS, CONVENTIONS, plan, agencies, audit and docs versioned; `.mcp.json` with the AIgentrica server and the panel | User's choice ({{DATE}}) | accepted |
+| Structure | Repository created with `aigentrica-mcp init`: AGENTS, CONVENTIONS, plan, agencies, audit and docs versioned; the AIgentrica server and the panel are not in the repository, each person installs them once on their computer with `npx -y @aigentrica/mcp@latest install` | User's choice ({{DATE}}) | accepted |
 | Agencies | <!-- which are active, which removed --> ; brought in only when a task needs them; every final decision goes through the user's confirmation | <!-- F0 --> | |
 | Stack | <!-- to decide in F0 --> | | |
 | Tests | <!-- e.g. unit tests with `node --test` on `src/lib`, e2e with Playwright on fake data --> | | |

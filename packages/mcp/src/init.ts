@@ -168,7 +168,7 @@ const NEW_ONLY = [/^\.github\//, /^\.nvmrc$/, /^\.env\.example$/, /^plan\/00-bas
 export function existingFiles(files: Map<string, string>, lang: Lang): Map<string, string> {
   const out = new Map([...files].filter(([file]) => !NEW_ONLY.some((pattern) => pattern.test(file))));
   const plan = out.get("plan/README.md")!
-    .split("`npx @aigentrica/mcp init`").join("`npx @aigentrica/mcp init --existing`")
+    .split("`aigentrica-mcp init`").join("`aigentrica-mcp init --existing`")
     .replace(/^\| F0 \|.*\n/m, "")
     .replace(/^(Ordine|Order): F0 .*$/m, TEXTS[lang].init.noPhases);
   out.set("plan/README.md", plan);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { bundleProblems, lockOf, lockProblem, MAX_TARBALL, releaseManifest, resolveIn, type Lock } from "./release-lib.ts";
+import { bundleProblems, lockOf, lockProblem, MAX_TARBALL, packInfo, releaseManifest, resolveIn, type Lock } from "./release-lib.ts";
 
 const repo = join(import.meta.dirname, "..");
 const R = "https://registry.npmjs.org/";
@@ -23,6 +23,13 @@ const LOCK: Lock = {
     "node_modules/typescript": pkg("typescript", "6.0.3", { dev: true }),
   },
 };
+
+test("packInfo (F150-10): npm pack --json as an array (npm 11) and as an object by name (npm 12)", () => {
+  const info = { name: "@x/app", filename: "x-app-1.0.0.tgz", size: 1, files: [{ path: "package.json" }] };
+  assert.deepEqual(packInfo(JSON.stringify([info]), "@x/app"), info);
+  assert.deepEqual(packInfo(JSON.stringify({ "@x/app": info }), "@x/app"), info);
+  assert.equal(packInfo(JSON.stringify([info]), "other"), undefined);
+});
 
 test("resolveIn: the package's own node_modules first, then each one above it", () => {
   assert.equal(resolveIn(LOCK.packages!, "node_modules/a", "c"), "node_modules/a/node_modules/c");

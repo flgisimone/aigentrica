@@ -119,3 +119,4 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F147 | no new concept |
 | F148 | no new concept |
 | F149 | no new concept |
+| F150 | mcp, safety |

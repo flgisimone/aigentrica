@@ -1,6 +1,29 @@
 # Novità di @aigentrica/mcp
 
-Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. La versione si fissa nel comando del server (`@aigentrica/mcp@<versione>`): un aggiornamento arriva solo quando la cambi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
+Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
+
+## 2.13.0 — 2026-12-22
+
+### Nuovo
+- **AIgentrica si aggiorna da sola, e l'aggiornamento automatico è acceso di predefinito.** Si installa una volta per computer, per tutti i progetti: ogni 6 ore chiede al registro npm se ci sono versioni nuove e ne prende una 24 ore dopo la pubblicazione, solo se le firme del registro e la provenance del rilascio sono valide. Cambia versione quando non c'è una chiamata in corso, senza riconnettere il server né ricaricare VS Code; se una versione non parte resta in uso la precedente. Gli strumenti nuovi compaiono subito, prompt e istruzioni del server dalla sessione successiva. Escono solo richieste a registry.npmjs.org e, per la verifica, a tuf-repo-cdn.sigstore.dev (Sigstore), senza niente dei tuoi progetti. Per spegnerlo: Sistema › Aggiornamento automatico nel pannello, `"autoUpdate": false` nella configurazione o `install --no-auto-update`. F150.
+- **Questa è l'ultima versione da installare a mano**: `npx -y @aigentrica/mcp@2.13.0 install`, poi riavvia Claude Code. L'aggiornamento automatico vuole Node 24.15 o successivo; con Node 22 AIgentrica funziona come prima, con l'avviso e il comando da lanciare. F150.
+- `aigentrica-mcp migrate [cartella] | --all`: toglie dai tuoi progetti ciò che vi hanno lasciato le versioni precedenti (la voce in `.mcp.json`, quella di ambito local, lo Stop hook con una versione), dopo un'anteprima e la tua conferma; per i file tracciati da git ne serve una seconda. Anche dal pannello, Sistema › Migrazione. F150.
+- `aigentrica-mcp update`: controlla e installa subito una versione nuova, con gli stessi controlli e senza l'attesa di 24 ore, anche con l'automatico spento. `updateWaitHours` nella configurazione allunga l'attesa (da 24 a 720 ore). F150.
+- Pannello, Sistema: la card «Aggiornamento automatico», con versione in uso, ultimo controllo, ultimo aggiornamento, ultimo errore e interruttore, e la scelta della lingua del progetto. F150.
+- `aigentrica-mcp projects lang <nome> <it|en|none>`: la lingua del progetto sta ora nel registro dei progetti. F150.
+
+### Cambiato
+- `init` non scrive più `.mcp.json` né una versione di AIgentrica nel progetto, e aggiunge la cartella al registro dei progetti con la sua lingua; lo Stop hook chiama `aigentrica-mcp check --hook`. Lo dicono anche i testi di un progetto nuovo. F150.
+- `doctor` trova le installazioni rimaste in un progetto e le versioni fissate, con il comando che le sistema, e mostra la versione in uso con il commit da cui è stata costruita, l'ultimo errore e le versioni rifiutate. F150.
+- Pannello: con l'aggiornamento automatico il tasto della versione propone solo il riavvio; senza, dà il comando `install` e non scrive più la configurazione del client. F150.
+- Il pacchetto npm porta dentro le sue dipendenze, così tutto il codice che gira è coperto dalla provenance del rilascio; lo scaricamento sale a circa 5 MB. F150.
+- «Impara»: le lezioni su MCP e sulla sicurezza descrivono l'installazione unica e l'aggiornamento verificato. F150.
+
+### Corretto
+- `check` riconosce più parole italiane come esito di una verifica (passa, superata, fallisce), e la risposta di un comando dopo una freccia. #63.
+
+### Incompatibile
+- `add --project` e `add --local` non ci sono più: AIgentrica si registra solo per il tuo utente. Un progetto che ha ancora una registrazione sua resta alla versione vecchia finché non lanci `aigentrica-mcp migrate`. F150.
 
 ## 2.12.5 — 2026-12-21
 

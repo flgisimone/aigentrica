@@ -12,7 +12,7 @@
 // The user-scope entry is not touched: `doctor` reports a pinned one and `install` replaces it with the launcher.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -101,13 +101,19 @@ function parseObject(text: string | undefined): Record<string, unknown> | undefi
   }
 }
 
+/** A .git in the folder or in one above it. */
+function inRepository(dir: string): boolean {
+  return existsSync(join(dir, ".git")) || (dirname(dir) !== dir && inRepository(dirname(dir)));
+}
+
 /** Whether git tracks the file; anything unclear (no git, not a repository, error) counts as tracked, so it asks. */
 export function gitTracked(root: string, file: string): boolean {
   const run = spawnSync("git", ["-C", root, "ls-files", "--error-unmatch", "--", file], { encoding: "utf8", timeout: 10_000, windowsHide: true });
   if (run.error) return true;
   if (run.status === 0) return true;
-  // 1 with «did not match»: a repository without that file; 128: not a repository.
-  return run.status !== 1 && run.status !== 128;
+  // 1 with «did not match»: a repository without that file. 128: not a repository, but also one git refuses to read (a
+  // folder of another owner), where the file may be tracked (CR-150-05).
+  return run.status === 128 ? inRepository(root) : run.status !== 1;
 }
 
 /** The Stop hooks with an old command in a settings object, as [group index, hook index]. */

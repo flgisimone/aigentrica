@@ -3,13 +3,15 @@
 // the one write is autoUpdate in config.json, which the launcher reads again at every cycle. Nothing here asks the
 // registry: under the launcher the registry is the launcher's alone (F150-06).
 import { canUseConfig, configPath, DEFAULTS, readConfig, writeConfig, type Config } from "./config.ts";
+import { OLD_NPM } from "./launcher/contract.ts";
 import { launcherPaths, readState } from "./launcher/files.ts";
+import { oldNpm } from "./launcher/npm.ts";
 import { VERSION } from "./prompt.ts";
 import { T } from "./texts/index.ts";
 import { isNewer, type InstallKind } from "./update.ts";
 
 /** Why the launcher does not download, from update.json's `inactive` (written in English by the launcher, never shown as it is). */
-export type Inactive = "off" | "root" | "npm" | "other";
+export type Inactive = "off" | "root" | "npm" | "old-npm" | "other";
 
 export interface AutoUpdateView {
   kind: InstallKind;
@@ -17,8 +19,13 @@ export interface AutoUpdateView {
   version: string;
   /** A newer version known to this panel, for an installation without the launcher (F23's check). */
   latest: string | null;
-  /** Without the launcher: the command that installs it (the user's choice for F150-09: no write in the client's configuration). */
+  /**
+   * Without the launcher: the command that installs it (the user's choice for F150-09: no write in the client's
+   * configuration). With an npm too old for the automatic update, the command that updates by hand (SEC-150-13).
+   */
   install: string | null;
+  /** Without the launcher: this Node's npm, too old for the automatic update. */
+  oldNpm: string | null;
   /** Something the user should look at: a newer version refused, the version in use deprecated, an update that cannot run. */
   problem: boolean;
   launcher: LauncherView | null;
@@ -50,6 +57,7 @@ export function inactiveCode(text: string | undefined): Inactive | null {
   if (text.startsWith("turned off")) return "off";
   if (text.startsWith("running as root")) return "root";
   if (text.startsWith("npm not found")) return "npm";
+  if (OLD_NPM.test(text)) return "old-npm";
   return "other";
 }
 
@@ -64,9 +72,9 @@ function config(home: string): { config: Config; locked: boolean } {
 /** The command that moves an installation without the launcher to the one that updates itself (also `doctor`). */
 export const installCommand = (latest?: string) => `npx -y @aigentrica/mcp@${latest ?? "latest"} install`;
 
-export function autoUpdateView(home: string, kind: InstallKind, latest: string | undefined): AutoUpdateView {
+export function autoUpdateView(home: string, kind: InstallKind, latest: string | undefined, old = oldNpm()): AutoUpdateView {
   const base = { kind, version: VERSION, latest: latest ?? null };
-  if (kind !== "launcher") return { ...base, install: kind === "source" ? null : installCommand(latest), problem: false, launcher: null };
+  if (kind !== "launcher") return { ...base, install: kind === "source" ? null : installCommand(latest), oldNpm: kind === "source" ? null : (old ?? null), problem: false, launcher: null };
   const state = readState(launcherPaths(home));
   const { config: saved, locked } = config(home);
   const current = state.current ?? VERSION;
@@ -95,8 +103,8 @@ export function autoUpdateView(home: string, kind: InstallKind, latest: string |
     refused,
   };
   // An unreachable registry is not a problem to signal: a computer offline would show it all the time.
-  const problem = refused.length > 0 || deprecated || (autoUpdate && (inactive === "root" || inactive === "npm"));
-  return { ...base, install: null, problem, launcher };
+  const problem = refused.length > 0 || deprecated || (autoUpdate && (inactive === "root" || inactive === "npm" || inactive === "old-npm"));
+  return { ...base, install: inactive === "old-npm" ? installCommand(state.latestSeen) : null, oldNpm: null, problem, launcher };
 }
 
 /** POST /api/update/auto: autoUpdate in config.json, the other keys as they are. Never over an invalid file (SEC-CFG-02). */

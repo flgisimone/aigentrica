@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { CHECK_EVERY_MS, LAUNCHER_CONTRACT, LAUNCHER_ENV, PACKAGE, PREPARE_TIMEOUT_MS } from "./contract.ts";
-import { copyLauncherCode, launcherPaths, logLine, packageDir, privateDir, prune, readState, serverScript, takeLock, treeProblem, updateState, versionDir, type LauncherPaths, type UpdateState } from "./files.ts";
+import { clearStarts, copyLauncherCode, launcherPaths, logLine, packageDir, privateDir, prune, readState, serverScript, slowStart, takeLock, treeProblem, updateState, versionDir, type LauncherPaths, type UpdateState } from "./files.ts";
 import { auditArgs, installArgs, prepareNpm, registry, type RunNpm } from "./npm.ts";
 import { chooseCandidate, compareVersions, deprecated, type Candidate } from "./versions.ts";
 import { verifyStaging } from "./verify.ts";
@@ -29,10 +29,14 @@ export interface CycleOptions {
   waitHours: number;
   /** «Update now»: checks even within the 6 hours and skips the wait, never the verification. */
   force?: boolean;
+  /** `aigentrica-mcp update`: the user asked, so it installs with the automatic update off too (CR-150-02). */
+  byHand?: boolean;
   /** Undefined when there is no npm next to Node. */
   runNpm: RunNpm | undefined;
+  /** Why the npm next to Node cannot verify a download (cycleNpm, SEC-150-13): nothing is downloaded, only the notice. */
+  npmProblem?: string | undefined;
   fetchPackument?: (url: string) => Promise<unknown>;
-  probe?: (script: string) => Promise<boolean>;
+  probe?: (script: string) => Promise<StartProof>;
   now?: () => number;
   uid?: number | undefined;
   env?: NodeJS.ProcessEnv;
@@ -66,11 +70,14 @@ export async function fetchPackument(url: string): Promise<unknown> {
   }
 }
 
+/** true: it starts; false: it exits or answers wrong; «slow»: no answer within the start time. */
+export type StartProof = boolean | "slow";
+
 /**
  * ADR D2.1 for a downloaded version: the server starts with neither panel nor registry check, answers initialize and
  * tools/list within the start time, then is closed.
  */
-export function probeServer(script: string, timeoutMs = PREPARE_TIMEOUT_MS): Promise<boolean> {
+export function probeServer(script: string, timeoutMs = PREPARE_TIMEOUT_MS): Promise<StartProof> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [script, "--no-panel", "--no-update-check", "--no-history"], {
       cwd: tmpdir(),
@@ -78,12 +85,12 @@ export function probeServer(script: string, timeoutMs = PREPARE_TIMEOUT_MS): Pro
       env: { ...process.env, [LAUNCHER_ENV]: String(LAUNCHER_CONTRACT) },
       windowsHide: true,
     });
-    const done = (ok: boolean) => {
+    const done = (ok: StartProof) => {
       clearTimeout(timer);
       child.kill();
       resolve(ok);
     };
-    const timer = setTimeout(() => done(false), timeoutMs);
+    const timer = setTimeout(() => done("slow"), timeoutMs);
     const send = (message: object) => child.stdin.write(`${JSON.stringify(message)}\n`);
     child.stdin.on("error", () => {});
     child.on("error", () => done(false));
@@ -111,12 +118,14 @@ export function launcherContract(packageJson: string): { contract: number; requi
   return { contract: int(launcher?.contract), requires: int(launcher?.requires) };
 }
 
+const TURNED_OFF = "turned off (autoUpdate false or --no-auto-update)";
+
 /** Why the launcher must not download, or undefined (SEC-150-08 and the user's choices). */
 function inactiveReason(options: CycleOptions): string | undefined {
-  if (!options.autoUpdate) return "turned off (autoUpdate false or --no-auto-update)";
   if (options.uid === 0) return "running as root: the automatic update never downloads as root";
   if (!options.runNpm) return "npm not found next to Node";
-  return undefined;
+  if (options.npmProblem) return options.npmProblem;
+  return options.autoUpdate ? undefined : TURNED_OFF;
 }
 
 export async function updateCycle(options: CycleOptions): Promise<CycleResult> {
@@ -139,8 +148,14 @@ export async function updateCycle(options: CycleOptions): Promise<CycleResult> {
     const inactive = inactiveReason(options);
     if (inactive) state.inactive = inactive;
     else delete state.inactive;
-    if (inactive || "none" in choice) return finish(paths, state, inactive ?? ("none" in choice ? choice.none : ""), false);
-    return await install(paths, state, choice.candidate, options, now);
+    if (inactive && !(options.byHand && inactive === TURNED_OFF)) return finish(paths, state, inactive, false);
+    if ("none" in choice) return finish(paths, state, choice.none, false);
+    return await install(paths, state, choice.candidate, options, now).catch((error: unknown) => {
+      // CR-150-03: a folder the system refuses to move or remove (an antivirus on Windows). Saved as any other failure, so
+      // it is tried again after 6 hours, not at the next minute; the code only, the message holds paths.
+      drop(stagingDir(paths, choice.candidate.version));
+      return finish(paths, state, `${choice.candidate.version}: not installed, ${(error as NodeJS.ErrnoException).code ?? "unexpected error"}`);
+    });
   } finally {
     release();
   }
@@ -166,11 +181,22 @@ function save(paths: LauncherPaths, cycle: UpdateState, removed: readonly string
   });
 }
 
+const stagingDir = (paths: LauncherPaths, version: string) => join(paths.versions, `.staging-${version}-${process.pid}`);
+
+/** Removes the staging folder; one still held open is left to `prune`. */
+function drop(staging: string): void {
+  try {
+    rmSync(staging, { recursive: true, force: true });
+  } catch {
+    // see above
+  }
+}
+
 async function install(paths: LauncherPaths, state: UpdateState, candidate: Candidate, options: CycleOptions, now: () => number): Promise<CycleResult> {
   const { version } = candidate;
-  const staging = join(paths.versions, `.staging-${version}-${process.pid}`);
+  const staging = stagingDir(paths, version);
   const fail = (reason: string, retry: boolean) => {
-    rmSync(staging, { recursive: true, force: true });
+    drop(staging);
     if (!retry) state.invalid[version] = reason;
     logLine(paths, retry ? "retry later" : "refused", { version, reason });
     return finish(paths, state, `${version}: ${reason}`);
@@ -204,7 +230,13 @@ async function install(paths: LauncherPaths, state: UpdateState, candidate: Cand
   if (!verdict.ok) return fail(verdict.reason, verdict.retry);
   const tree = treeProblem(staging);
   if (tree) return fail(`unsafe tree: ${tree}`, false);
-  if (!(await (options.probe ?? probeServer)(serverScript(staging)))) return fail("does not start", false);
+  const proof = await (options.probe ?? probeServer)(serverScript(staging));
+  if (proof === "slow") {
+    // SEC-150-14: tried again at the next cycles, invalid only after MAX_SLOW_STARTS.
+    const refused = updateState(paths, (s) => slowStart(s, version, "does not start")).invalid[version] !== undefined;
+    return fail(refused ? "does not start" : "no answer within the start time", !refused);
+  }
+  if (!proof) return fail("does not start", false);
   const { contract, requires } = launcherContract(join(packageDir(staging), "package.json"));
   const dir = versionDir(paths, version);
   rmSync(dir, { recursive: true, force: true });
@@ -220,13 +252,17 @@ async function install(paths: LauncherPaths, state: UpdateState, candidate: Cand
   const removed = prune(paths, state, [version]);
   logLine(paths, "installed", { version, commit: verdict.commit, logIndex: verdict.logIndex });
   save(paths, state, removed);
+  updateState(paths, (s) => clearStarts(s, version));
   return { installed: version, message: `${version} installed` };
 }
 
-/** The version to run: the newest installed one this launcher can run, never marked invalid. */
-export function pickVersion(state: UpdateState, contract = LAUNCHER_CONTRACT): string | undefined {
+/**
+ * The version to run: the newest installed one this launcher can run, never marked invalid. `lastResort`: marked ones
+ * too. Every installed version passed the verification, so its mark only says that it did not start (SEC-150-14).
+ */
+export function pickVersion(state: UpdateState, contract = LAUNCHER_CONTRACT, lastResort = false): string | undefined {
   return Object.entries(state.installed)
-    .filter(([version, info]) => info.requires <= contract && !state.invalid[version])
+    .filter(([version, info]) => info.requires <= contract && (lastResort || !state.invalid[version]))
     .map(([version]) => version)
     .sort(compareVersions)
     .at(-1);

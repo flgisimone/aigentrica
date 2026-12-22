@@ -272,6 +272,10 @@ async function launcherCommand(deps: SetupDeps, root: string, flags: string[], s
     say(T.setup.launcherFailed(String((error as Error).message ?? error).replace(/\p{Cc}/gu, " ")));
     return undefined;
   }
+  if (setup.first.oldNpm) {
+    say(T.setup.oldNpm(setup.first.oldNpm));
+    return undefined;
+  }
   if (!setup.first.version) {
     say(T.setup.launcherNoVersion(setup.first.message.replace(/\p{Cc}/gu, " ")));
     return undefined;

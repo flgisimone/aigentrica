@@ -6,7 +6,9 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { launcherPaths, packageDir, readState, serverScript, takeLock, versionDir, writeState, type UpdateState } from "./files.ts";
+import { clearStarts, launcherPaths, packageDir, readState, serverScript, slowStart, takeLock, versionDir, writeState, type UpdateState } from "./files.ts";
+import { oldNpmReason } from "./contract.ts";
+import { startVersion } from "./main.ts";
 import type { RunNpm } from "./npm.ts";
 import { modulesOf, pickVersion, previousVersion, updateCycle, type CycleOptions } from "./updater.ts";
 import type { Verdict } from "./verify.ts";
@@ -136,11 +138,49 @@ test("SEC-150-09: npm install failing, an unsafe tree or a server that does not 
   }
 });
 
+test("SEC-150-14: a download that only goes over the start time is tried again, refused at the third time", async () => {
+  using t = setup({ probe: async () => "slow", force: true });
+  for (const count of [1, 2]) {
+    assert.match((await updateCycle(t.options)).message, /no answer within the start time/);
+    assert.deepEqual(readState(t.paths).invalid, {});
+    assert.deepEqual(readState(t.paths).slowStarts, { "2.14.0": count });
+  }
+  await updateCycle(t.options);
+  assert.deepEqual(readState(t.paths).invalid, { "2.14.0": "does not start" });
+  assert.equal(existsSync(versionDir(t.paths, "2.14.0")), false);
+  assert.match((await updateCycle(t.options)).message, /failed verification before/);
+});
+
+test("SEC-150-14: a slow download that then starts leaves no count behind", async () => {
+  using t = setup({ probe: async () => "slow", force: true });
+  await updateCycle(t.options);
+  t.options.probe = async () => true;
+  assert.equal((await updateCycle(t.options)).installed, "2.14.0");
+  assert.deepEqual(readState(t.paths).slowStarts ?? {}, {});
+});
+
+test("SEC-150-14: the only installed version starts again after a failed start; with another one, that one is chosen", async () => {
+  using t = setup();
+  await updateCycle(t.options);
+  const state = readState(t.paths);
+  state.invalid["2.14.0"] = "no answer to initialize";
+  assert.equal(pickVersion(state), undefined);
+  assert.equal(startVersion(t.paths, state), "2.14.0");
+  assert.equal(previousVersion(state, "2.15.0"), undefined, "never gone back to in the middle of a session");
+  slowStart(state, "2.14.0", "x");
+  clearStarts(state, "2.14.0");
+  assert.deepEqual([state.invalid, state.slowStarts], [{}, {}]);
+  state.installed["2.13.0"] = state.installed["2.14.0"]!;
+  state.invalid["2.14.0"] = "does not start";
+  assert.equal(pickVersion(state), "2.13.0");
+});
+
 test("SEC-150-08 and autoUpdate off: the registry is read for the notice, nothing is downloaded", async () => {
   for (const [over, reason] of [
     [{ uid: 0 }, /root/],
     [{ autoUpdate: false }, /turned off/],
     [{ runNpm: undefined }, /npm not found/],
+    [{ npmProblem: oldNpmReason("10.9.9") }, /npm 10\.9\.9 is older than 11\.12\.0/],
   ] as const) {
     using t = setup(over);
     await updateCycle(t.options);
@@ -150,6 +190,34 @@ test("SEC-150-08 and autoUpdate off: the registry is read for the notice, nothin
     assert.match(state.inactive!, reason);
     assert.equal(state.latestSeen, "2.14.0");
   }
+});
+
+test("CR-150-02: «update» installs also with the automatic update off, never as root or with an npm too old", async () => {
+  using t = setup({ autoUpdate: false, force: true, byHand: true });
+  assert.equal((await updateCycle(t.options)).installed, "2.14.0");
+  assert.match(readState(t.paths).inactive ?? "", /turned off/, "the panel still says it is off");
+  assert.equal((await updateCycle(t.options)).installed, undefined, "nothing newer the second time");
+  for (const over of [{ uid: 0 }, { npmProblem: oldNpmReason("10.9.9") }]) {
+    using u = setup({ autoUpdate: false, force: true, byHand: true, ...over });
+    assert.equal((await updateCycle(u.options)).installed, undefined);
+    assert.deepEqual(u.calls, []);
+  }
+});
+
+test("CR-150-03: an error of the file system during the install counts as a check: said, and tried again after 6 hours", async () => {
+  using t = setup({
+    probe: async () => {
+      throw Object.assign(new Error("EPERM: operation not permitted, rename 'C:\\Users\\someone'"), { code: "EPERM" });
+    },
+  });
+  assert.equal((await updateCycle(t.options)).message, "2.14.0: not installed, EPERM");
+  const state = readState(t.paths);
+  assert.equal(state.lastError?.message, "2.14.0: not installed, EPERM", "no path");
+  assert.equal(state.invalid["2.14.0"], undefined);
+  assert.deepEqual(readdirSync(t.paths.versions).filter((name) => name.startsWith(".staging")), []);
+  const calls = t.calls.length;
+  assert.match((await updateCycle(t.options)).message, /less than 6 hours/);
+  assert.equal(t.calls.length, calls, "not downloaded again at the next minute");
 });
 
 test("PRIV-150-04: within 6 hours of the last check no request leaves; «Update now» checks anyway", async () => {

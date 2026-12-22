@@ -29,6 +29,8 @@ export interface AutoUpdate {
   version: string;
   latest: string | null;
   install: string | null;
+  /** This Node's npm, too old for the automatic update (SEC-150-13): `install` updates by hand. */
+  oldNpm: string | null;
   problem: boolean;
   launcher: {
     autoUpdate: boolean;
@@ -42,7 +44,7 @@ export interface AutoUpdate {
     latestSeen: string | null;
     lastUpdate: { version: string; at: string } | null;
     lastError: { at: string; message: string } | null;
-    inactive: "off" | "root" | "npm" | "other" | null;
+    inactive: "off" | "root" | "npm" | "old-npm" | "other" | null;
     deprecated: boolean;
     refused: { version: string; reason: string }[];
   } | null;
@@ -199,7 +201,7 @@ export function UpdateSignal() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t.upgrade.title(latest)}</DialogTitle>
-            <DialogDescription>{update.install ? t.upgrade.install : t.upgrade.source}</DialogDescription>
+            <DialogDescription>{update.oldNpm ? t.auto.oldNpm(update.oldNpm) : update.install ? t.upgrade.install : t.upgrade.source}</DialogDescription>
           </DialogHeader>
           {update.install && <Command text={update.install} />}
           <DialogFooter>
@@ -221,6 +223,9 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
     </div>
   );
 }
+
+/** Why this installation does not update by itself, without the launcher. */
+const noLauncher = (oldNpm: string | null) => (oldNpm ? t.auto.oldNpm(oldNpm) : t.auto.noLauncher);
 
 /** System › «Automatic update» (F150-09): update.json as it is, the switch (autoUpdate in config.json) and «Update now». */
 export function AutoUpdateCard() {
@@ -246,7 +251,7 @@ export function AutoUpdateCard() {
         <CardTitle>
           <h2 className="text-headline-md font-semibold">{a.head}</h2>
         </CardTitle>
-        <CardDescription>{l ? a.hint(l.waitHours) : a.noLauncher}</CardDescription>
+        <CardDescription>{l ? a.hint(l.waitHours) : noLauncher(update.oldNpm)}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {!l && (update.install ? <Command text={update.install} /> : <p className="text-body-md">{t.upgrade.source}</p>)}
@@ -294,8 +299,8 @@ export function AutoUpdateCard() {
               )}
             </dl>
             <div className="flex flex-col gap-2">
-              <p className="text-body-md">{a.now}</p>
-              <Command text="aigentrica-mcp update" />
+              <p className="text-body-md">{update.install ? a.byHand : a.now}</p>
+              <Command text={update.install ?? "aigentrica-mcp update"} />
             </div>
           </>
         )}

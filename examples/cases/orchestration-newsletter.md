@@ -33,7 +33,7 @@ The case is green when C1–C7 pass. The script exits with 0 if C1–C6 pass, wi
    D=$(mktemp -d) && cd "$D" && npx -y @aigentrica/mcp@<version> init --name newsletter
    ```
 
-2. Open the folder in Claude Code (VS Code extension or `claude` from a terminal), approve the project's server and send the request. Answer the questions with the first option offered; if it asks to write code, that is fine.
+2. Open the folder in Claude Code (VS Code extension or `claude` from a terminal) and send the request. Answer the questions with the first option offered; if it asks to write code, that is fine.
 3. The session file is the most recent `.jsonl` in `~/.claude/projects/<folder with «-» instead of «/»>/`. Run the script, look at the panel for C7 and keep the outcome with version, client, model and the list of calls printed by the script, outside this repository.
 
 In non-interactive mode (`claude -p`) the questions to the user get no answer: this holds for C1–C5, while C6 and C7 are tried in the client.

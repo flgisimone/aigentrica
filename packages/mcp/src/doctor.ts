@@ -24,7 +24,10 @@ import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts"
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { readRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
+import { installCommand } from "./auto-update.ts";
+import { OLD_NPM } from "./launcher/contract.ts";
 import { launcherPaths, readState } from "./launcher/files.ts";
+import { oldNpm } from "./launcher/npm.ts";
 import { probeNode } from "./launcher-install.ts";
 import { findItems, itemsLang, pinnedVersion, type Item } from "./migrate.ts";
 import { registeredLang } from "./project-lang.ts";
@@ -62,6 +65,8 @@ export interface DoctorDeps {
   /** F150-08, for the tests: the launcher's Node version and whether git tracks a file. */
   probe?: (node: string) => string | undefined;
   tracked?: (root: string, file: string) => boolean;
+  /** This Node's npm if too old for the automatic update (SEC-150-13), for the tests. */
+  old?: string | undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -174,17 +179,25 @@ export interface LauncherDeps {
   home: string;
   /** The Node the launcher entry starts with: its version, undefined if it does not answer. */
   probe?: (node: string) => string | undefined;
+  /** This Node's npm if too old for the automatic update (SEC-150-13), and the time; for the tests. */
+  old?: string | undefined;
+  now?: number;
 }
+
+/** SEC-150-03: without a check that reached the registry for this long, new versions may be hidden. */
+const STALE_CHECK_MS = 14 * 24 * 3_600_000;
 
 /**
  * F150-08 (ADR D4, D8, SEC-150-07): the user-scope entry and, with the launcher, its Node, the version in use with the
  * commit and Rekor logIndex of its provenance, the last error, why the automatic update is off and the refused versions.
  */
-export function launcherChecks(entry: unknown, { home, probe = (node) => probeNode(node)?.version }: LauncherDeps, command: Command): Check[] {
+export function launcherChecks(entry: unknown, { home, probe = (node) => probeNode(node)?.version, old = oldNpm(), now = Date.now() }: LauncherDeps, command: Command): Check[] {
   const d = T.doctor;
   const install = command("install");
   const kind = entryKind(entry, home);
   if (kind === "npx") return [{ level: "warn", text: d.userPinned(pinnedVersion(entry)!), fix: install }];
+  // Node 22 is supported without the automatic update (the user's choice, F150-11): said, not a problem to fix.
+  if (kind === "global" && old) return [{ level: "ok", text: d.userGlobalOldNpm(old, installCommand()) }];
   if (kind === "global") return [{ level: "warn", text: d.userGlobal, fix: install }];
   if (kind === "source") return [{ level: "ok", text: d.userSource }];
   if (kind !== "launcher") return [];
@@ -197,7 +210,9 @@ export function launcherChecks(entry: unknown, { home, probe = (node) => probeNo
   if (!state.current || !info) out.push({ level: "fail", text: d.launcherNone, fix: install });
   else out.push({ level: "ok", text: d.launcherVersion(state.current, info.commit, info.logIndex, info.installedAt.slice(0, 10)) });
   if (state.lastError) out.push({ level: "warn", text: d.launcherError(state.lastError.at.slice(0, 16).replace("T", " "), state.lastError.message), fix: d.fixLauncherLog });
-  if (state.inactive) out.push({ level: "warn", text: d.launcherInactive(state.inactive) });
+  if (state.inactive) out.push({ level: "warn", text: d.launcherInactive(state.inactive), ...(OLD_NPM.test(state.inactive) ? { fix: installCommand() } : {}) });
+  const reached = state.lastCheckOk ?? info?.installedAt;
+  if (!state.inactive && reached && now - Date.parse(reached) > STALE_CHECK_MS) out.push({ level: "warn", text: d.launcherStale(reached.slice(0, 10)), fix: command("update") });
   const invalid = Object.keys(state.invalid);
   if (invalid.length > 0) out.push({ level: "warn", text: d.launcherInvalid(invalid.join(", ")), fix: d.fixLauncherLog });
   return out;
@@ -214,7 +229,7 @@ export function diagnose(deps: DoctorDeps): Check[] {
   if (deps.latest === null && installKind(deps.serverPath) === "launcher") out.push({ level: "ok", text: d.updateLauncher(VERSION) });
   else if (deps.latest === null) out.push({ level: "ok", text: d.updateOff(VERSION) });
   else if (deps.latest === undefined) out.push({ level: "ok", text: d.updateUnknown(VERSION) });
-  else if (isNewer(deps.latest, VERSION)) out.push({ level: "warn", text: d.updateNew(deps.latest, VERSION), fix: updateHow(deps.latest, installKind(deps.serverPath)) });
+  else if (isNewer(deps.latest, VERSION)) out.push({ level: "warn", text: d.updateNew(deps.latest, VERSION), fix: updateHow(deps.latest, installKind(deps.serverPath), deps.old) });
   else out.push({ level: "ok", text: d.updateOk(VERSION) });
 
   const command = commandFor(deps.serverPath);
@@ -222,7 +237,7 @@ export function diagnose(deps: DoctorDeps): Check[] {
   const legacy = registeredScopes(deps.home, deps.root, undefined, "agentrica");
   if (scopes.length === 0) out.push({ level: "fail", text: d.notRegistered, fix: command("install") });
   else out.push({ level: "ok", text: d.registered(scopes.map((s) => T.setup.scope[s]).join("; ")) });
-  out.push(...launcherChecks(clientServers(deps.home, deps.root).user.aigentrica, { home: deps.home, ...(deps.probe ? { probe: deps.probe } : {}) }, command));
+  out.push(...launcherChecks(clientServers(deps.home, deps.root).user.aigentrica, { home: deps.home, old: deps.old, ...(deps.probe ? { probe: deps.probe } : {}) }, command));
   // F150-08: the per-project installations, in any folder (a project or not).
   const items = findItems(deps.root, { home: deps.home, ...(deps.tracked ? { tracked: deps.tracked } : {}) });
   installChecks(items, deps.folder ? ` "${deps.folder}"` : "", command, out);

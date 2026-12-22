@@ -63,6 +63,8 @@ export const it: Texts = {
     hint: (hours) =>
       `Ogni 6 ore AIgentrica controlla il registro npm. Installa una versione nuova almeno ${hours} ore dopo la pubblicazione, solo dopo aver controllato le firme del registro e che sia stata costruita dal repository di AIgentrica; poi passa alla nuova quando non c'è una chiamata in corso. Gli strumenti nuovi compaiono senza riavviare Claude Code; prompt e istruzioni del server alla sessione successiva.`,
     noLauncher: "Questa installazione non si aggiorna da sola: esegui questo comando in un terminale per passare a quella che si aggiorna.",
+    oldNpm: (npm) => `Questo Node ha npm ${npm}: per aggiornarsi da sola AIgentrica ha bisogno di npm 11.12, cioè di Node 24.15 o più recente. Per aggiornare a mano esegui questo comando in un terminale, poi riavvia Claude Code:`,
+    byHand: "Per aggiornare a mano esegui in un terminale, poi riavvia Claude Code:",
     switchLabel: "Aggiorna da solo",
     switchHint: "Spento: solo un avviso quando esce una versione nuova. Il cambio vale dal controllo successivo.",
     checkOff: "Il controllo della versione è spento (updateCheck false o --no-update-check): né avviso né aggiornamento automatico.",
@@ -75,6 +77,7 @@ export const it: Texts = {
       off: "L'aggiornamento automatico è spento.",
       root: "Claude Code gira come root: l'aggiornamento automatico non scarica mai come root.",
       npm: "npm non è stato trovato accanto a Node: l'aggiornamento automatico non può scaricare.",
+      "old-npm": "L'npm accanto a Node è troppo vecchio per verificare le versioni nuove: serve Node 24.15 o più recente.",
       other: "L'aggiornamento automatico non è attivo: vedi aigentrica-mcp doctor.",
     },
     inUse: "Versione in uso",

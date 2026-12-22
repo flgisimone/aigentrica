@@ -26,6 +26,8 @@ AIgentrica è un server MCP locale, solo stdio, scritto con l'SDK ufficiale, in 
 - `eval` misura un agente su un caso di prova e tiene il risultato sul tuo computer; dalla fase F120 nessun tool manda niente al sito di AIgentrica;
 - con il pannello locale (fase F14), `ask_user` mostra una scelta nella pagina, `open_panel` ne dà l'indirizzo, `report` salva il resoconto di un agente.
 
+Un server può anche cambiare a sessione aperta e avvisare il client che la lista dei tool è nuova. Dalla fase F150 AIgentrica lo usa per aggiornarsi: il client rilegge i tool senza riconnettersi, mentre prompt e istruzioni del server passano alla versione nuova dalla sessione successiva.
+
 Il README del pacchetto, [packages/mcp/README.md](../../packages/mcp/README.md), ha la tabella di cosa resta sul computer e cosa esce, tool per tool.
 
 La biblioteca del reparto software tiene aggiornata la nozione sulla specifica: [agents/ai_software_agency/it/library/01-mcp-2026-07-28.md](../../agents/ai_software_agency/it/library/01-mcp-2026-07-28.md), con data di verifica e scadenza. Nella fase F23 il server ha usato per la prima volta una richiesta di dati all'utente durante una chiamata, per proporre la valutazione di un agente: è proprio il meccanismo che la revisione 2026-07-28 sostituisce.
@@ -35,13 +37,13 @@ Una proposta esterna chiedeva un tool che eseguisse catene di chiamate in un sol
 ## Prova
 Guarda quali server MCP ha il tuo assistente: in Claude Code il comando `/mcp` li elenca con i loro tool. Per ognuno chiediti: è locale o in rete? Cosa manda fuori?
 
-Poi collega un server in un progetto di prova. Con AIgentrica, nella cartella del progetto:
+Poi collega un server. Con AIgentrica basta una volta per computer, e vale per tutti i progetti:
 
 ```sh
-claude mcp add aigentrica -- npx -y @aigentrica/mcp
+npx -y @aigentrica/mcp@latest install
 ```
 
-Apri una sessione e chiedi «elenca gli agenti di AIgentrica». Guarda quale tool sceglie il modello e cosa gli torna indietro.
+Apri una sessione in un progetto di prova e chiedi «elenca gli agenti di AIgentrica». Guarda quale tool sceglie il modello e cosa gli torna indietro.
 
 ## Termini
 - [Tool](glossario.md#tool)

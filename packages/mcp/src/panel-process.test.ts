@@ -228,7 +228,8 @@ test("takeLock: a live lock is refused and a release frees only its own lock", (
 /** A request with free headers and body, giving status and text. */
 function call(port: number, method: string, path: string, headers: Record<string, string>, body?: string) {
   return new Promise<{ status: number; body: string }>((resolve, reject) => {
-    const req = request({ host: "127.0.0.1", port, path, method, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+    // agent: false, a new connection each time: a kept-alive one to a panel that has just closed gives ECONNRESET.
+    const req = request({ agent: false, host: "127.0.0.1", port, path, method, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
       let text = "";
       res.on("data", (chunk: Buffer) => (text += chunk.toString()));
       res.on("end", () => resolve({ status: res.statusCode!, body: text }));

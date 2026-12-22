@@ -4,7 +4,7 @@
 // re-exports them. Contract of the files: aigentrica-state docs/f140-pannello-per-progetto.md §2.2 and docs/f150-*.
 import { appendFileSync, chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { PACKAGE, SEMVER } from "./contract.ts";
+import { MAX_SLOW_STARTS, PACKAGE, SEMVER } from "./contract.ts";
 
 /** The folder is a real directory of this user, closed to others (SEC-122-01); on Windows the profile's ACL applies (README). */
 export function safeDir(dir: string): boolean {
@@ -188,6 +188,8 @@ export interface UpdateState {
   inactive?: string;
   invalid: Record<string, string>;
   installed: Record<string, Installed>;
+  /** Starts over the time limit, by version, not yet enough to make it invalid (SEC-150-14). */
+  slowStarts?: Record<string, number>;
 }
 
 const MAX_STATE_BYTES = 64 * 1024;
@@ -205,6 +207,12 @@ function parseInstalled(value: unknown): Installed | undefined {
   if (!isText(integrity) || !/^sha512-/.test(integrity) || !isText(commit, 40) || !isText(logIndex, 20) || !isTime(installedAt)) return undefined;
   if (!Number.isInteger(requires) || (requires as number) < 1) return undefined;
   return { integrity, commit, logIndex, installedAt, requires: requires as number };
+}
+
+/** Starts by version: only positive integers; undefined with none. */
+function parseCounts(value: unknown): Record<string, number> | undefined {
+  const counts = Object.entries(record(value) ?? {}).filter((e): e is [string, number] => isVersion(e[0]) && Number.isInteger(e[1]) && (e[1] as number) > 0);
+  return counts.length > 0 ? Object.fromEntries(counts) : undefined;
 }
 
 /** Field by field: a wrong field is dropped, never trusted; a file that is not a JSON object is an empty state. */
@@ -233,7 +241,24 @@ export function parseState(raw: string): UpdateState {
     const parsed = parseInstalled(info);
     if (isVersion(version) && parsed) state.installed[version] = parsed;
   }
+  const slow = parseCounts(data.slowStarts);
+  if (slow) state.slowStarts = slow;
   return state;
+}
+
+/** A start over the time limit: tried again, and invalid only at the MAX_SLOW_STARTS-th (SEC-150-14). */
+export function slowStart(state: UpdateState, version: string, reason: string): void {
+  const count = (state.slowStarts?.[version] ?? 0) + 1;
+  if (count >= MAX_SLOW_STARTS) {
+    state.invalid[version] = reason;
+    delete state.slowStarts?.[version];
+  } else (state.slowStarts ??= {})[version] = count;
+}
+
+/** The version starts and runs: what its earlier starts left goes. */
+export function clearStarts(state: UpdateState, version: string): void {
+  delete state.invalid[version];
+  delete state.slowStarts?.[version];
 }
 
 export function readState(paths: LauncherPaths): UpdateState {
@@ -287,15 +312,23 @@ export const launcherModules = (from: string) => readdirSync(from).filter((name)
 /**
  * Copies the launcher's code of a built package (`from`, its dist/mcp/src/launcher) into `to`, a flat private folder
  * with a package.json of type module, as start.mjs requires it (ADR D4, D7): `launcher/app` at the first install,
- * `launcher/app.next` when a launcher is already there. Whatever `to` held goes first.
+ * `launcher/app.next` when a launcher is already there, which start.mjs then gives the next number. Whatever `to` held goes. The copy is made beside it and renamed
+ * when complete, so an interrupted copy never takes the place of a working launcher (SEC-150-15).
  */
 export function copyLauncherCode(from: string, to: string): void {
   const modules = launcherModules(from);
   if (!modules.includes("main.js")) throw new Error(`no launcher in ${from}`);
-  rmSync(to, { recursive: true, force: true });
-  if (!privateDir(to)) throw new Error(`${to} is not private`);
-  for (const name of modules) writeFileSync(join(to, name), readFileSync(join(from, name)), { mode: 0o600 });
-  writeFileSync(join(to, "package.json"), '{ "type": "module" }\n', { mode: 0o600 });
+  const temp = `${to}.${process.pid}.tmp`;
+  try {
+    rmSync(temp, { recursive: true, force: true });
+    if (!privateDir(temp)) throw new Error(`${temp} is not private`);
+    for (const name of modules) writeFileSync(join(temp, name), readFileSync(join(from, name)), { mode: 0o600 });
+    writeFileSync(join(temp, "package.json"), '{ "type": "module" }\n', { mode: 0o600 });
+    rmSync(to, { recursive: true, force: true });
+    renameSync(temp, to);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 }
 
 /** This launcher's version, for the cleanup of the others (ADR D6). */

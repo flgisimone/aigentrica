@@ -4,7 +4,7 @@ Prima di implementare leggi le sezioni pertinenti di [CONVENTIONS.md](CONVENTION
 
 **Regola principale: ogni lavoro sul progetto passa dagli agenti di AIgentrica, anche se l'utente non li nomina.** Una funzione nuova, una modifica, una scelta di stack, la fase F0, un audit o un rilievo da correggere si cominciano dal server MCP di AIgentrica: carica i suoi tool con ToolSearch (`mcp__aigentrica__`), poi `list_agents` e il direttore del reparto con `agent`, come dice «Come si consulta un agente». Le domande all'utente si fanno con `ask_user`, che le mostra nel pannello. Senza agenti si lavora solo se l'utente lo chiede, o per le risposte brevi che non toccano il progetto.
 
-**Lingua: rispondi all'utente in italiano**, anche nelle domande di `ask_user` e nei resoconti degli agenti. Il server di AIgentrica parte in italiano (`--lang it` in `.mcp.json`): per cambiare lingua si cambiano tutte e due.
+**Lingua: rispondi all'utente in italiano**, anche nelle domande di `ask_user` e nei resoconti degli agenti. La lingua del server di AIgentrica per questo progetto sta nel registro dei progetti del computer (`aigentrica-mcp projects lang <nome> <it|en>`, o Sistema nel pannello): per cambiare lingua si cambiano quella e questa riga.
 
 <!-- Se il framework scrive da solo un blocco di regole qui in testa (per esempio Next.js con `next dev`), lascialo e committalo. -->
 
@@ -55,7 +55,7 @@ Il costo di una sessione cresce con le chiamate e con la dimensione del contesto
 
 ## Agenzie
 
-Cinque team di ruoli. I file dei ruoli sono in `agents/` (in ogni cartella `README.md`, `00-common-rules.md` con le regole comuni e un file numerato per ruolo); gli agenti si consultano dal server MCP di AIgentrica (`.mcp.json`), come dice «Come si consulta un agente». Il quadro completo è in `docs/AI Multi-Agency System.md`.
+Cinque team di ruoli. I file dei ruoli sono in `agents/` (in ogni cartella `README.md`, `00-common-rules.md` con le regole comuni e un file numerato per ruolo); gli agenti si consultano dal server MCP di AIgentrica, installato una volta sul computer e non nel progetto, come dice «Come si consulta un agente». Il quadro completo è in `docs/AI Multi-Agency System.md`.
 
 | Agenzia | Prefisso | Cosa fa | Attiva |
 |---|---|---|---|

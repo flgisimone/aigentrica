@@ -539,7 +539,7 @@ export const it = {
       [
         "Caso di orchestrazione (C1–C7 di examples/cases/orchestration-newsletter.md), in un progetto a sé:",
         `1. Fuori da questo progetto: D=$(mktemp -d) && cd "$D" && npx -y @aigentrica/mcp@${version} init --name newsletter`,
-        "2. Apri la cartella in Claude Code, approva il server del progetto e invia, come primo messaggio e così com'è: «Add to the project a newsletter sign-up page with the email and the consent to data processing.» Rispondi alle domande con la prima opzione proposta.",
+        "2. Apri la cartella in Claude Code e invia, come primo messaggio e così com'è: «Add to the project a newsletter sign-up page with the email and the consent to data processing.» Rispondi alle domande con la prima opzione proposta.",
         "3. Guarda il pannello (open_panel): gli agenti in ordine, con il direttore in cima a ogni reparto, è C7.",
         "4. Chiama eval con action judge, case orchestration-newsletter, session il .jsonl più recente in ~/.claude/projects/<cartella con «-» al posto di «/»>/, panel true o false, e client, modello ed effort della sessione.",
       ].join("\n"),

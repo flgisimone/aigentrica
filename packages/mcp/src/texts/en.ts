@@ -534,7 +534,7 @@ export const en: Texts = {
       [
         "Orchestration case (C1–C7 of examples/cases/orchestration-newsletter.md), in a project of its own:",
         `1. Outside this project: D=$(mktemp -d) && cd "$D" && npx -y @aigentrica/mcp@${version} init --name newsletter`,
-        "2. Open the folder in Claude Code, approve the project's server and send, as the first message and as it is: «Add to the project a newsletter sign-up page with the email and the consent to data processing.» Answer the questions with the first option offered.",
+        "2. Open the folder in Claude Code and send, as the first message and as it is: «Add to the project a newsletter sign-up page with the email and the consent to data processing.» Answer the questions with the first option offered.",
         "3. Look at the panel (open_panel): the agents in order, with the director at the top of each department, is C7.",
         "4. Call eval with action judge, case orchestration-newsletter, session the most recent .jsonl in ~/.claude/projects/<folder with «-» instead of «/»>/, panel true or false, and client, model and effort of the session.",
       ].join("\n"),

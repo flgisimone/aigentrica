@@ -1,7 +1,9 @@
 // System (F76-09, F76-IA-06) on the settings_preferences mockup adapted: the preferences of this browser (language, theme,
 // collapsed sidebar, reduced motion) and the read-only status of the panel. No switch that changes nothing, and no
-// execution controls: the panel observes, the client's model runs the agents. Since F142-08 the GitHub card: «Save token».
+// execution controls: the panel observes, the client's model runs the agents. Since F142-08 the GitHub card: «Save token»;
+// since F150-08 «Migration», with a preview and a confirmation.
 import { GitHubTokens } from "@/components/github-token";
+import { MigrationCard } from "@/components/migrate";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,6 +117,8 @@ export function System() {
           </CardContent>
         </Card>
         <GitHubTokens />
+        {/* F150-08: only while a registered project has per-project installations of versions before F150. */}
+        <MigrationCard />
         {/* F96-06 (GOV-09): what blocks and what only advises, as in the package README. */}
         <Card className="lg:col-span-2">
           <CardHeader>

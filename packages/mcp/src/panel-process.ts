@@ -20,7 +20,7 @@ import { canUseHistory } from "./history.ts";
 import { launcherPaths, serverScript, versionDir } from "./launcher/files.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
-import { clientWrite, directory, panelState, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { clientWrite, directory, migrateProject, migrations, panelState, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
@@ -269,6 +269,8 @@ const READS = new Map<string, (routes: Routes, query: URLSearchParams) => Reply 
   ["/api/github/token", async ({ writeCtx }, q) => ok(await tokenStatus(writeCtx, q.get("project")))],
   // F142-09 L5: doctor's GitHub checks, read only.
   ["/api/github/check", ({ writeCtx }, q) => githubCheck(writeCtx, q.get("project"))],
+  // F150-08: the per-project installations of the registered projects, read only.
+  ["/api/migrate", async ({ home }) => ok(await migrations(home))],
 ]);
 
 /** Answers a GET route; false if the path is not one. */
@@ -285,6 +287,7 @@ async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, re
   let sent: {
     project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
     tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
+    tracked?: unknown;
   } | null;
   try {
     sent = JSON.parse(await readBody(req));
@@ -295,6 +298,8 @@ async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, re
   const reply = ({ status, result, text }: { status: number; result?: unknown; text?: string }) => (result ? json(res, result, status) : send(res, status, text ?? T.panel.error));
   // F118-04: the key is the only field read for Stitch and is never sent back (SEC-CFG-02, SEC-CFG-06).
   if (url.pathname === "/api/client/upgrade" || url.pathname === "/api/client/stitch") return reply(await clientWrite(ctx, url.pathname, body.project, body.key));
+  // F150-08: migrate of one project, after the confirmation in the page that showed the preview with this fingerprint.
+  if (url.pathname === "/api/migrate") return reply(await migrateProject(ctx, body.project, body.fingerprint, body.tracked));
   // F147-05: no field read; the panel starts the installed version and closes.
   if (url.pathname === "/api/panel/restart") return reply(restart());
   // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
@@ -374,6 +379,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       if (!writer) writers.set(root, (writer = clientWriter(runAsync(process.platform, root))));
       return writer;
     },
+    claude: (root) => runAsync(process.platform, root),
   };
   const writeCtx: WriteContext = { home, resolve: (id) => resolveProject(home, id), ...options.writes };
   let restarting = false;

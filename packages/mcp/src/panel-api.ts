@@ -8,7 +8,7 @@ import { statSync, type Stats } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
-import { aigentricaEntry, stitchScope, type clientWriter, type ConfigResult } from "./client-config.ts";
+import { aigentricaEntry, stitchScope, type clientWriter, type ConfigResult, type Run } from "./client-config.ts";
 import type { Department } from "./catalog.ts";
 import { listDesigns, readRevision } from "./design.ts";
 import { configured, localState, resolveState } from "./github.ts";
@@ -20,7 +20,8 @@ import { codeName, VERSION } from "./prompt.ts";
 import { pendingQuestions, type QuestionFile } from "./questions.ts";
 import { liveSessions, otherSessions, type SessionFile } from "./sessions.ts";
 import { clientServers } from "./setup.ts";
-import { T } from "./texts/index.ts";
+import type { ApplyResult, Item } from "./migrate.ts";
+import { T, type Lang } from "./texts/index.ts";
 import type { InstallKind } from "./update.ts";
 import { claudeProjectDir, subagentRuns, usageReport } from "./usage.ts";
 
@@ -37,6 +38,8 @@ export interface ApiContext {
   kind: InstallKind;
   /** The writer of Claude Code's configuration for a project folder, one per folder (SEC-CFG-08). */
   writer: (root: string) => ReturnType<typeof clientWriter>;
+  /** F150-08: Claude Code's command started in a project folder, for migrate's local entry. */
+  claude: (root: string) => Run;
 }
 
 /** The catalogue for the directory (F77-01). `team`: the agents of --agents; the single panel shows them all (ponytail). */
@@ -302,6 +305,65 @@ export async function clientWrite(ctx: ApiContext, path: string, id: unknown, ke
   }
   const status = result.ok ? 200 : result.reason === "bad-key" ? 400 : result.reason === "busy" || result.reason === "exists" ? 409 : 422;
   return { status, result };
+}
+
+/** F150-08: one registered project with per-project installations, for System › Migrate. */
+export interface MigrationView {
+  id: string;
+  name: string;
+  items: Item[];
+  lang?: Lang;
+  register: boolean;
+  fingerprint: string;
+}
+
+/**
+ * F150-08: the registered projects that still have installations of versions before F150 (migrate.ts), read only. Only
+ * the registry's folders: a folder with a local entry alone is for `migrate --all` in the terminal (F138-S3). `user`:
+ * AIgentrica has a user-scope entry, without which the page does not offer to migrate.
+ */
+export async function migrations(home: string, tracked?: (root: string, file: string) => boolean): Promise<{ user: boolean; projects: MigrationView[] }> {
+  // Loaded on request: migrate.ts brings init.ts, which the server does not need otherwise.
+  const { planFor, userEntry } = await import("./migrate.ts");
+  const read = readRegistry(home);
+  const projects: MigrationView[] = [];
+  let user = false;
+  for (const p of "projects" in read ? read.projects : []) {
+    if (folderMissing(p.root)) continue;
+    user ||= userEntry(home, p.root) !== undefined;
+    const plan = planFor(p.root, { home, ...(tracked ? { tracked } : {}) });
+    if (plan.items.length > 0) projects.push({ id: p.id, name: p.name, items: plan.items, ...(plan.lang ? { lang: plan.lang } : {}), register: plan.register, fingerprint: plan.fingerprint });
+  }
+  return { user, projects };
+}
+
+let migrating = false;
+
+/**
+ * F150-08: migrate of one registered project after the confirmation in the page. The fingerprint is the preview's: if the
+ * files changed since, nothing is written (409). `tracked` true is the second ok for the files tracked by git.
+ */
+export async function migrateProject(
+  ctx: Pick<ApiContext, "home" | "claude">,
+  id: unknown,
+  fingerprint: unknown,
+  tracked: unknown,
+  isTracked?: (root: string, file: string) => boolean,
+): Promise<{ status: number; result?: ApplyResult; text?: string }> {
+  const p = typeof id === "string" ? resolveProject(ctx.home, id) : null;
+  if (!p) return { status: 404, text: T.panel.unknownProject };
+  if (p.missing) return { status: 409, text: T.panel.folderMissing };
+  if (migrating) return { status: 409, text: T.panel.migrateBusy };
+  const { applyPlan, planFor, userEntry } = await import("./migrate.ts");
+  const plan = planFor(p.root, { home: ctx.home, ...(isTracked ? { tracked: isTracked } : {}) });
+  if (plan.items.length === 0 || plan.fingerprint !== fingerprint) return { status: 409, text: T.panel.migrateChanged };
+  if (userEntry(ctx.home, p.root) === undefined) return { status: 409, text: T.migrate.noUser };
+  migrating = true;
+  try {
+    return { status: 200, result: await applyPlan(plan, { home: ctx.home, run: ctx.claude(p.root), tracked: tracked === true }) };
+  } finally {
+    migrating = false;
+  }
 }
 
 /**

@@ -1,8 +1,9 @@
 // `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm] [--no-stop-check]` (F18, in place of agentic-starter):
 // creates a project with AIgentrica's governance. It copies starter/ (AGENTS, CONVENTIONS, plan/, audit/, docs/, CI), the
 // package's agents/ and, only with --subagents (F34-05), the subagents of .claude/agents/ with the project name and the
-// server's agent tool as first step; it writes .mcp.json with this package at an exact version and, outside a git
-// repository, makes the first commit on main and leaves develop checked out. It is the only command that writes: the
+// server's agent tool as first step and, outside a git repository, makes the first commit on main and leaves develop
+// checked out. Since F150-07 it writes no .mcp.json and no version of AIgentrica in the project: the server is registered
+// once for the user (`install`), and the Stop hook calls the global `aigentrica-mcp`. It is the only command that writes: the
 // server stays read-only. Without --existing, if even one file already exists it writes nothing.
 // Since F32 in the chosen language (--lang, configuration or system): starter and subagents come from starter/<lang>/
 // (the subagents from starter/<lang>/.claude/agents/, F59); agents/ is copied whole, with both language folders.
@@ -21,11 +22,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
 import { LINK_FILE } from "./project.ts";
-import { VERSION } from "./prompt.ts";
+import { addProject, setProjectLang } from "./projects.ts";
+import { registeredScopes } from "./setup.ts";
 import { isLang, lang as serverLang, setLang, T, TEXTS, type Lang } from "./texts/index.ts";
 
 // starter/ and agents/ live at the repository root and, copied by prepack, at the package root.
@@ -43,7 +46,7 @@ function filesIn(dir: string): string[] {
     .sort();
 }
 
-// The server tools a subagent copied with --subagents may call: the name «aigentrica» is the one in .mcp.json.
+// The server tools a subagent copied with --subagents may call: the name «aigentrica» is the one install registers.
 const SERVER_TOOLS = ["mcp__aigentrica__agent", "mcp__aigentrica__library"];
 
 /**
@@ -94,14 +97,15 @@ export const DENY_RULES = [
 ];
 
 /**
- * The command of the Stop hook (F73-03): `check --hook` of this package at the exact version, from the npx cache when it
- * is there (about 0.6 s; 3.5 s the first time, when npx downloads it). The same text in sh, PowerShell and cmd.
+ * The command of the Stop hook (F73-03): `check --hook` of the global `aigentrica-mcp` (F150-07), which hands it to the
+ * launcher's version in use. No version and no path: the project's settings are the same on every computer, and the same
+ * text in sh, PowerShell and cmd. Before F150 it was `npx -y --prefer-offline @aigentrica/mcp@<version> check --hook`.
  */
-export const STOP_COMMAND = `npx -y --prefer-offline @aigentrica/mcp@${VERSION} check --hook`;
-// ponytail: 30 s, then Claude Code drops the hook and the answer closes; a first download on a slow network may need more.
+export const STOP_COMMAND = "aigentrica-mcp check --hook";
+// ponytail: 30 s, then Claude Code drops the hook and the answer closes.
 const STOP_HOOK = { type: "command", command: STOP_COMMAND, timeout: 30 };
-// Ours at any version: a project created with an older one already has it.
-export const isStopCheck = (hook: unknown) => isObject(hook) && /@aigentrica\/mcp@\S+ check --hook\b/.test(String(hook.command));
+// Ours in either form: a project created before F150 has the one with npx and a version (doctor suggests the new one).
+export const isStopCheck = (hook: unknown) => isObject(hook) && /(?:@aigentrica\/mcp@\S+|^aigentrica-mcp) check --hook\b/.test(String(hook.command));
 
 /** Our reminder hook command, in either language (`reminder`, `doctor`). */
 export const isReminder = (command: unknown) => Object.values(TEXTS).some((texts) => reminderCommand(texts.init.reminder) === command);
@@ -111,7 +115,6 @@ interface ProjectOptions {
   /** The folder of the code, for tokensave's graph_root. */
   path: string;
   date: string;
-  platform?: NodeJS.Platform;
   lang?: Lang;
   /** Off unless asked for (F34-05). */
   subagents?: boolean | undefined;
@@ -137,7 +140,7 @@ function claudeSettings(lang: Lang, { reminder = true, confirm = true, stopCheck
 
 /** The files of the new project, by relative path, with the placeholders already replaced. */
 export function projectFiles(options: ProjectOptions): Map<string, string> {
-  const { name, path, date, platform = process.platform, lang = "it", subagents = false } = options;
+  const { name, path, date, lang = "it", subagents = false } = options;
   const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
   const files = new Map<string, string>();
@@ -153,12 +156,6 @@ export function projectFiles(options: ProjectOptions): Map<string, string> {
     if (!id) throw new Error(`subagent without an agent: ${file}`);
     files.set(`.claude/agents/${file}`, serverSubagent(text, id, lang));
   }
-  // On Windows npx is npx.cmd, which Claude Code does not start without cmd /c (F23).
-  // Since F29 the panel starts by default: no --panel, so the user's saved configuration applies here too.
-  // F87-03: the project's language in its own server, so it does not change with the system or the saved configuration.
-  const npx = ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", lang];
-  const server = platform === "win32" ? { command: "cmd", args: ["/c", "npx", ...npx] } : { command: "npx", args: npx };
-  files.set(".mcp.json", `${JSON.stringify({ mcpServers: { aigentrica: server } }, null, 2)}\n`);
   const settings = claudeSettings(lang, options);
   if (settings) files.set(".claude/settings.json", settings);
   return files;
@@ -448,9 +445,31 @@ function initExisting({ dir, name, parts }: InitArgs, files: Map<string, string>
     T.init.noCommit,
     "",
     T.init.next,
-    taken.includes(".mcp.json") ? T.init.step1Registered(dir) : T.init.step1(dir),
+    ...registration(),
+    T.init.step1(dir),
     T.init.stepExisting,
   ];
+}
+
+/**
+ * F150-09: the project goes into the registry of projects with its name and language, which until F150-07 was --lang in
+ * its .mcp.json: the server started in that folder takes it from there (project-lang.ts) and the panel shows the project.
+ * A folder the registry refuses (the home, a system folder) or a registry that cannot be written: one line, not an error.
+ */
+function registerProject(dir: string, name: string, lang: Lang, home = homedir()): string {
+  try {
+    const added = addProject(dir, name, home);
+    if ("problem" in added) return T.init.notRegistered;
+    setProjectLang(home, "added" in added ? added.added.id : added.exists.id, lang);
+    return T.init.registered(lang);
+  } catch {
+    return T.init.notRegistered;
+  }
+}
+
+/** F150-07: the step to register AIgentrica for the user, if Claude Code does not have it yet. */
+function registration(home = homedir()): string[] {
+  return registeredScopes(home, home).includes("user") ? [] : [T.init.needsInstall];
 }
 
 /** Runs the command; returns the exit code. */
@@ -472,9 +491,11 @@ export async function runInit(args: string[]): Promise<number> {
     else {
       writeFiles(dir, [...files]);
       lines = support && link
-        ? [T.init.forCreated(name, dir, files.size, link.real), support.imported ? T.init.forImport(support.imported) : T.init.forNoImport, initGit(dir), "", T.init.next, T.init.forStep1(dir), T.init.stepExisting]
-        : [T.init.created(name, dir, files.size), initGit(dir), "", T.init.next, T.init.step1(dir), T.init.step2];
+        ? [T.init.forCreated(name, dir, files.size, link.real), support.imported ? T.init.forImport(support.imported) : T.init.forNoImport, initGit(dir), "", T.init.next, ...registration(), T.init.forStep1(dir), T.init.stepExisting]
+        : [T.init.created(name, dir, files.size), initGit(dir), "", T.init.next, ...registration(), T.init.step1(dir), T.init.step2];
     }
+    // The support folder is the project (its plan/); the code folder is not registered.
+    lines.splice(1, 0, registerProject(dir, name, serverLang));
     process.stdout.write([...lines, ""].join("\n"));
     return 0;
   } catch (error) {

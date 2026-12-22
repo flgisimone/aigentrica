@@ -50,7 +50,7 @@ function Summary({ results }: { results: EvalResult[] | null }) {
 }
 
 // The two arms of a first comparison, from the terminal (F133-UX-01): the empty state shows them instead of «no data».
-const FIRST_TRIAL = ["npx @aigentrica/mcp eval start aisa-warehouse-manager AISA-04", "npx @aigentrica/mcp eval start aisa-warehouse-manager AISA-04 --arm without"];
+const FIRST_TRIAL = ["aigentrica-mcp eval start aisa-warehouse-manager AISA-04", "aigentrica-mcp eval start aisa-warehouse-manager AISA-04 --arm without"];
 
 const range = ([min, max]: [number, number], format: (n: number) => string = String) => (min === max ? format(min) : `${format(min)}–${format(max)}`);
 const armCell = (a: ArmRange | null) => (a ? t.compare.arm(range(a.found), range(a.false)) : t.compare.missing);

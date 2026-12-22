@@ -42,6 +42,12 @@
     "CHANGELOG.md",
     "CHANGELOG.it.md"
   ],
+  "aigentrica": {
+    "launcher": {
+      "contract": 1,
+      "requires": 1
+    }
+  },
   "engines": {
     "node": ">=22"
   },

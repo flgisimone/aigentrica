@@ -1,14 +1,20 @@
 // System (F76-09, F76-IA-06) on the settings_preferences mockup adapted: the preferences of this browser (language, theme,
 // collapsed sidebar, reduced motion) and the read-only status of the panel. No switch that changes nothing, and no
-// execution controls: the panel observes, the client's model runs the agents. Since F142-08 the GitHub card: «Save token».
+// execution controls: the panel observes, the client's model runs the agents. Since F142-08 the GitHub card: «Save token»;
+// since F150-08 «Migration», with a preview and a confirmation; since F150-09 «Automatic update» (state and switch) and
+// the language of the open project (the registry, as `projects lang`), the only settings that change the server.
 import { GitHubTokens } from "@/components/github-token";
+import { MigrationCard } from "@/components/migrate";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
+import { toast } from "@/components/toaster";
+import { AutoUpdateCard } from "@/components/upgrade";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { post } from "@/lib/api";
 import { LANGS, serverLang, t, type Lang } from "@/lib/i18n";
 import { setPrefs, THEMES, usePrefs, type Theme } from "@/lib/prefs";
 
@@ -51,6 +57,25 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <dd className="text-body-md break-all">{children}</dd>
     </div>
   );
+}
+
+type ProjectLangValue = Lang | "server";
+const PROJECT_LANGS: readonly ProjectLangValue[] = ["server", ...LANGS];
+
+/** F150-09: the language of the open project in the registry, for the next session of Claude Code in that folder. */
+function ProjectLang() {
+  const { panel, project, refresh } = usePanelContext();
+  const entry = panel?.projects.find((p) => p.id === project);
+  if (!entry) return null;
+  const value: ProjectLangValue = entry.lang ?? "server";
+  const names = { server: t.projectLang.server(t.langNames[serverLang]), ...t.langNames } as Record<ProjectLangValue, string>;
+  const change = async (next: ProjectLangValue) => {
+    const reply = await post("/api/projects/lang", { project: entry.id, lang: next === "server" ? null : next });
+    if (reply.status !== 200) return toast(t.projectLang.failed(reply.text || t.noResponse));
+    toast(t.projectLang.saved(entry.name, names[next]));
+    await refresh();
+  };
+  return <Choice<ProjectLangValue> id="project-lang" label={t.projectLang.label} note={t.projectLang.hint} value={value} options={PROJECT_LANGS} names={names} onChange={(next) => void change(next)} />;
 }
 
 export function System() {
@@ -112,9 +137,16 @@ export function System() {
                 </Row>
               )}
             </dl>
+            <div className="mt-4">
+              <ProjectLang />
+            </div>
           </CardContent>
         </Card>
+        {/* F150-09: in place of F118's «Update to»: the launcher's state, the switch and «Update now». */}
+        <AutoUpdateCard />
         <GitHubTokens />
+        {/* F150-08: only while a registered project has per-project installations of versions before F150. */}
+        <MigrationCard />
         {/* F96-06 (GOV-09): what blocks and what only advises, as in the package README. */}
         <Card className="lg:col-span-2">
           <CardHeader>

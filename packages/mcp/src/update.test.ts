@@ -37,10 +37,13 @@ test("installKind: npm global folder, npx cache or clone, on Mac, Linux and Wind
   assert.equal(installKind("/home/ada/.npm/_npx/1a2b/node_modules/@aigentrica/mcp/dist/mcp/src/server.js"), "npx");
   assert.equal(installKind("C:\\Users\\ada\\AppData\\Local\\npm-cache\\_npx\\1a2b\\node_modules\\@aigentrica\\mcp\\dist\\mcp\\src\\server.js"), "npx");
   assert.equal(installKind("/Users/ada/aigentrica/packages/mcp/src/server.ts"), "source");
+  assert.equal(installKind("/Users/ada/.aigentrica/versions/2.14.0/node_modules/@aigentrica/mcp/dist/mcp/src/server.js"), "launcher");
+  assert.equal(installKind("C:\\Users\\ada\\.aigentrica\\versions\\2.14.0\\node_modules\\@aigentrica\\mcp\\dist\\mcp\\src\\server.js"), "launcher");
+  assert.equal(installKind("/Users/ada/.aigentrica/versions/.staging-2.14.0-1/node_modules/@aigentrica/mcp/dist/mcp/src/server.js"), "global");
 });
 
 test("updateMessage: versions and command for how the server is installed", () => {
   assert.match(updateMessage("0.6.0", "0.7.0", "global"), /versione 0\.7\.0 .*in uso la 0\.6\.0.*npx -y @aigentrica\/mcp@0\.7\.0 install/);
-  assert.match(updateMessage("0.6.0", "0.7.0", "npx"), /@aigentrica\/mcp@0\.7\.0 nel comando del server/);
+  assert.match(updateMessage("0.6.0", "0.7.0", "npx"), /npx -y @aigentrica\/mcp@0\.7\.0 install, poi aigentrica-mcp migrate/);
   assert.match(updateMessage("0.6.0", "0.7.0", "source"), /git pull/);
 });

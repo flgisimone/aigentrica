@@ -463,7 +463,7 @@ test("the Stop hook (F73-02): blocks once on contradictions, never on format err
   const many: Issue[] = Array.from({ length: 12 }, (_, i) => ({ file: "plan/01-uno.md", line: i + 1, message: "x", kind: "contradiction" }));
   const reason: string = JSON.parse(stopDecision(many, false)!).reason;
   assert.equal(reason.split("\n").length, 12);
-  assert.match(reason, /e altre 2: npx @aigentrica\/mcp check/);
+  assert.match(reason, /e altre 2: aigentrica-mcp check/);
   assert.equal(stopDecision([{ file: "plan/README.md", message: "x", kind: "error" }], false), null);
 });
 

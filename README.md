@@ -8,7 +8,7 @@
 
 This repository contains:
 
-1. **The MCP server** `@aigentrica/mcp`: the agents, usable as tools in any project (Claude Code or another MCP client), without copying their prompts by hand. It is installed with `npx -y @aigentrica/mcp@2.12.5 install` (see [packages/mcp/README.md](packages/mcp/README.md)).
+1. **The MCP server** `@aigentrica/mcp`: the agents, usable as tools in any project (Claude Code or another MCP client), without copying their prompts by hand. It is installed once per computer with `npx -y @aigentrica/mcp@2.12.5 install` and from 2.13.0 updates by itself (see [packages/mcp/README.md](packages/mcp/README.md)).
 2. **The catalogue**: the role files in [`agents/`](agents/) and the `packages/catalog` package that reads them. The website https://aigentrica.it presents the agents from this catalogue.
 
 The website and the MCP server read the **same source**: the Markdown files in [`agents/`](agents/). A role is edited in one place and changes in both. Since F17 the website code lives in a private repository that reads the catalogue from `@aigentrica/mcp/catalog`: an edited role reaches the website with the next package version.
@@ -63,7 +63,7 @@ npm run stats     # npm downloads of @aigentrica/mcp and GitHub stars
 
 ## How we work
 
-The working method is the same one `npx @aigentrica/mcp init` brings to new projects (see [packages/mcp/README.md](packages/mcp/README.md)):
+The working method is the same one `aigentrica-mcp init` brings to new projects (see [packages/mcp/README.md](packages/mcp/README.md)):
 
 - **one phase at a time**: a file in `plan/` with a backlog (tasks `FN-NN` with priority `P0`–`P3`) and acceptance criteria confirmed by the user, a `fase/fN-name` branch from `develop`, closed with the procedure in [CONVENTIONS §13.7](CONVENTIONS.md); the method is in [CONVENTIONS §2.6](CONVENTIONS.md);
 - **departments on demand**: roles are a way of working, subagents start only for audits;

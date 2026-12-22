@@ -17,18 +17,21 @@ const tmp = mkdtempSync(join(tmpdir(), "aigentrica-init-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const server = join(import.meta.dirname, "server.ts");
-const identity = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
+// F150-09: init registers the project in ~/.aigentrica, so every run has a temporary home, never the real one.
+const testHome = join(tmp, "home");
+mkdirSync(testHome);
+const identity = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", HOME: testHome, USERPROFILE: testHome };
 const init = (...args: string[]) =>
   spawnSync(process.execPath, [server, "init", "--lang", "it", ...args], { cwd: tmp, encoding: "utf8", env: { ...process.env, ...identity } });
 
 test("AIgentrica's subagents name the project only once, in the sentence that init replaces", () => {
-  const files = [...projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang: "it", subagents: true }).keys()].filter((file) => file.startsWith(".claude/agents/"));
+  const files = [...projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang: "it", subagents: true }).keys()].filter((file) => file.startsWith(".claude/agents/"));
   assert.equal(files.length, 56);
   for (const file of files) assert.equal(readFileSync(join(subagentsDir("it"), file.slice(".claude/agents/".length)), "utf8").split(subagentProject("it")).length, 2, file);
 });
 
-test("project files: starter, the package's agents/, subagents and .mcp.json, without placeholders", () => {
-  const files = projectFiles({ name: "Prova App", path: "/tmp/prova", date: "2026-01-01", platform: "linux", lang: "it", subagents: true });
+test("project files: starter, the package's agents/ and subagents, without placeholders nor .mcp.json (F150-07)", () => {
+  const files = projectFiles({ name: "Prova App", path: "/tmp/prova", date: "2026-01-01", lang: "it", subagents: true });
   // Role files, library cards and the departments' sources.json (F25).
   const agents = readdirSync(AGENTS_DIR, { recursive: true }).filter((f) => /\.md$|(^|[\\/])sources\.json$/.test(String(f))).length;
   assert.equal([...files.keys()].filter((file) => file.startsWith("agents/")).length, agents);
@@ -37,10 +40,9 @@ test("project files: starter, the package's agents/, subagents and .mcp.json, wi
   assert.match(files.get("plan/README.md")!, /^# Piano di Prova App/);
   assert.match(files.get("CONVENTIONS.md")!, /### 2\.6 Fasi e backlog/);
   assert.match(files.get(".claude/agents/software/sw-cto.md")!, /del progetto Prova App\./);
-  assert.deepEqual(JSON.parse(files.get(".mcp.json")!).mcpServers.aigentrica.args, ["-y", `@aigentrica/mcp@${VERSION}`, "--lang", "it"]);
+  assert.ok(!files.has(".mcp.json"), "F150-07: the server is registered for the user, not in the project");
+  assert.ok(![...files.values()].some((text) => text.includes(`@aigentrica/mcp@${VERSION}`)), "no version of AIgentrica in the project");
   assert.match(files.get("AGENTS.md")!, /rispondi all'utente in italiano/i, "F87-03");
-  const windows = JSON.parse(projectFiles({ name: "X", path: "C:\\x", date: "2026-01-01", platform: "win32" }).get(".mcp.json")!).mcpServers.aigentrica;
-  assert.deepEqual([windows.command, ...windows.args], ["cmd", "/c", "npx", "-y", `@aigentrica/mcp@${VERSION}`, "--lang", "it"]);
   for (const [file, text] of files) {
     assert.doesNotMatch(text, /\{\{(PROJECT_|DATE)/, file);
     if (file.startsWith(".claude/")) assert.doesNotMatch(text, /progetto AIgentrica/, file);
@@ -48,9 +50,9 @@ test("project files: starter, the package's agents/, subagents and .mcp.json, wi
 });
 
 test("subagents only with --subagents (F34-05): with the flag they load their agent from the server first", () => {
-  assert.ok(![...projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang: "it" }).keys()].some((file) => file.startsWith(".claude/agents/")));
+  assert.ok(![...projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang: "it" }).keys()].some((file) => file.startsWith(".claude/agents/")));
   for (const lang of ["it", "en"] as const) {
-    const files = [...projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang, subagents: true })].filter(([file]) => file.startsWith(".claude/agents/"));
+    const files = [...projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang, subagents: true })].filter(([file]) => file.startsWith(".claude/agents/"));
     assert.equal(files.length, 56, lang);
     for (const [file, text] of files) {
       assert.match(text, /^tools: .+, mcp__aigentrica__agent, mcp__aigentrica__library$/m, file);
@@ -98,8 +100,8 @@ test("invalid arguments: two folders, empty name", () => {
 });
 
 test("init in English (F32): starter and subagents from starter/en/, agents/ whole, the same files as Italian", () => {
-  const it = projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang: "it", subagents: true });
-  const en = projectFiles({ name: "Test App", path: "/tmp/test", date: "2026-01-01", platform: "linux", lang: "en", subagents: true });
+  const it = projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang: "it", subagents: true });
+  const en = projectFiles({ name: "Test App", path: "/tmp/test", date: "2026-01-01", lang: "en", subagents: true });
   assert.deepEqual([...en.keys()].sort(), [...it.keys()].sort(), "stessi percorsi nelle due lingue");
   assert.ok(![...it.keys()].some((file) => file.startsWith("en/")), "l'italiano non copia starter/en/");
   assert.match(en.get("AGENTS.md")!, /^# Rules for agents/);
@@ -127,7 +129,7 @@ test("init --lang en: the panel reads the English plan without problems", () => 
   assert.equal(plan.openPhase?.tasks.length, 7);
   assert.equal(plan.openPhase?.goal.startsWith("a project that starts"), true);
   const english = join(tmp, "english");
-  assert.deepEqual(JSON.parse(readFileSync(join(english, ".mcp.json"), "utf8")).mcpServers.aigentrica.args.slice(-2), ["--lang", "en"]);
+  assert.ok(!existsSync(join(english, ".mcp.json")));
   assert.match(readFileSync(join(english, "AGENTS.md"), "utf8"), /answer the user in English/i);
 });
 
@@ -136,7 +138,7 @@ test("init without --lang (F87-03): no terminal, so an error that asks for it an
   assert.equal(result.status, 1);
   assert.match(result.stderr, /--lang it (o|or) --lang en/);
   assert.equal(existsSync(join(tmp, "nolang")), false);
-  assert.equal(spawnSync(process.execPath, [server, "init", "bad", "--lang", "fr"], { cwd: tmp, encoding: "utf8" }).status, 1);
+  assert.equal(spawnSync(process.execPath, [server, "init", "bad", "--lang", "fr"], { cwd: tmp, encoding: "utf8", env: { ...process.env, ...identity } }).status, 1);
 });
 
 test("init --existing (F35): writes only the missing files, skips the others and lists them, no commit", () => {
@@ -168,25 +170,22 @@ test("init --existing (F35): writes only the missing files, skips the others and
   assert.equal(again.status, 0, again.stderr);
   assert.match(again.stdout, /0 file nuovi/);
   assert.match(again.stdout, /agents\/ \(\d+\)/, "the agents/ files counted per folder");
-  // F35-R2: a .mcp.json already there is not reported as written.
-  assert.match(again.stdout, /\.mcp\.json c'era già ed è stato saltato/);
-  assert.doesNotMatch(result.stdout, /c'era già/);
 });
 
 test("init --existing in English: plan without phases with the same hint", () => {
   for (const lang of ["it", "en"] as const) {
-    const files = existingFiles(projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang }), lang);
+    const files = existingFiles(projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang }), lang);
     const plan = files.get("plan/README.md")!;
     assert.doesNotMatch(plan, /^\| F0 \|/m, lang);
     assert.doesNotMatch(plan, /^(Ordine|Order): F0/m, lang);
     assert.match(plan, /init --existing/, lang);
-    assert.ok(!files.has("plan/00-base.md") && !files.has(".nvmrc") && files.has(".mcp.json"), lang);
+    assert.ok(!files.has("plan/00-base.md") && !files.has(".nvmrc") && !files.has(".mcp.json"), lang);
   }
 });
 
 test("reminder (F39-01): UserPromptSubmit hook in .claude/settings.json, which prints the language line; --no-reminder removes it", () => {
   for (const lang of ["it", "en"] as const) {
-    const settings = JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang }).get(".claude/settings.json")!);
+    const settings = JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang }).get(".claude/settings.json")!);
     const command: string = settings.hooks.UserPromptSubmit[0].hooks[0].command;
     assert.equal(settings.hooks.UserPromptSubmit[0].hooks[0].type, "command", lang);
     assert.match(command, /^node -e "console\.log\('[\x20-\x7e]+'\)"$/, `${lang}: solo ASCII, uguale in sh, PowerShell e cmd`);
@@ -194,7 +193,7 @@ test("reminder (F39-01): UserPromptSubmit hook in .claude/settings.json, which p
     const out = spawnSync(command, { shell: true, encoding: "utf8" });
     assert.equal(out.stdout.trim(), TEXTS[lang].init.reminder, lang);
   }
-  assert.equal(JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang: "it", subagents: false, reminder: false }).get(".claude/settings.json")!).hooks.UserPromptSubmit, undefined);
+  assert.equal(JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang: "it", subagents: false, reminder: false }).get(".claude/settings.json")!).hooks.UserPromptSubmit, undefined);
   assert.throws(() => reminderCommand("l'agente"), /shell characters/);
   const result = init("senza-promemoria", "--no-reminder");
   assert.equal(result.status, 0, result.stderr);
@@ -251,7 +250,7 @@ test("init --existing with .claude/settings.json already there: it does not add 
   writeFileSync(join(dir, ".claude", "settings.json"), "{}\n");
   const result = init("con-impostazioni", "--existing");
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Il promemoria non è stato aggiunto.+npx @aigentrica\/mcp reminder/);
+  assert.match(result.stdout, /Il promemoria non è stato aggiunto.+aigentrica-mcp reminder/);
   assert.deepEqual(JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8")), { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES }, hooks: { Stop: [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }] } }, "only the confirmation and deny rules (F69-01, F142-04) and the Stop hook (F73-03)");
   const fresh = init("con-hook", "--existing");
   assert.doesNotMatch(fresh.stdout, /promemoria non è stato aggiunto/);
@@ -260,7 +259,7 @@ test("init --existing with .claude/settings.json already there: it does not add 
 
 test("confirmations (F69-01): permissions.ask with the irreversible actions in a new project; --no-confirm leaves them out", () => {
   for (const lang of ["it", "en"] as const) {
-    const settings = JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang }).get(".claude/settings.json")!);
+    const settings = JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang }).get(".claude/settings.json")!);
     assert.deepEqual(settings.permissions, { ask: CONFIRM_RULES, deny: DENY_RULES }, lang);
   }
   for (const rule of ["git push", "git merge", "gh pr merge", "npm publish", "vercel"]) assert.ok(CONFIRM_RULES.includes(`Bash(${rule}:*)`), rule);
@@ -268,10 +267,10 @@ test("confirmations (F69-01): permissions.ask with the irreversible actions in a
   const home = "~/.aigentrica/" + "*".repeat(2); // written apart: scripts/language.test.ts reads a slash and a star as a comment
   for (const rule of [`Read(${home})`, `Edit(${home})`, ...["find-generic-password", "dump-keychain", "delete-generic-password", "add-generic-password", "-i"].map((c) => `Bash(security ${c}:*)`), ...["lookup", "clear", "store"].map((c) => `Bash(secret-tool ${c}:*)`)])
     assert.ok(DENY_RULES.includes(rule), rule);
-  const onlyReminder = JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang: "it", subagents: false, reminder: true, confirm: false }).get(".claude/settings.json")!);
+  const onlyReminder = JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang: "it", subagents: false, reminder: true, confirm: false }).get(".claude/settings.json")!);
   assert.equal(onlyReminder.permissions, undefined);
-  assert.deepEqual(JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang: "it", subagents: false, reminder: false, confirm: true, stopCheck: false }).get(".claude/settings.json")!), { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES } });
-  assert.ok(!projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang: "it", subagents: false, reminder: false, confirm: false, stopCheck: false }).has(".claude/settings.json"));
+  assert.deepEqual(JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang: "it", subagents: false, reminder: false, confirm: true, stopCheck: false }).get(".claude/settings.json")!), { permissions: { ask: CONFIRM_RULES, deny: DENY_RULES } });
+  assert.ok(!projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang: "it", subagents: false, reminder: false, confirm: false, stopCheck: false }).has(".claude/settings.json"));
   assert.equal(init("senza-conferme", "--no-confirm").status, 0);
   assert.equal(JSON.parse(readFileSync(join(tmp, "senza-conferme", ".claude", "settings.json"), "utf8")).permissions, undefined);
 });
@@ -306,13 +305,13 @@ test("confirmations (F69-01): init --existing merges the missing rules into sett
   assert.equal(readFileSync(file("conf-no"), "utf8"), "{}\n");
 });
 
-test("Stop hook (F73-03): check --hook in a new project at the exact version; merged into settings.json once; --no-stop-check leaves it out", () => {
-  assert.equal(STOP_COMMAND, `npx -y --prefer-offline @aigentrica/mcp@${VERSION} check --hook`);
+test("Stop hook (F73-03): check --hook of the global command, without version nor npx (F150-07); merged into settings.json once; --no-stop-check leaves it out", () => {
+  assert.equal(STOP_COMMAND, "aigentrica-mcp check --hook");
   for (const lang of ["it", "en"] as const) {
-    const settings = JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang }).get(".claude/settings.json")!);
+    const settings = JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang }).get(".claude/settings.json")!);
     assert.deepEqual(settings.hooks.Stop, [{ hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }], lang);
   }
-  assert.equal(JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", platform: "linux", lang: "it", subagents: false, reminder: true, confirm: true, stopCheck: false }).get(".claude/settings.json")!).hooks.Stop, undefined);
+  assert.equal(JSON.parse(projectFiles({ name: "X", path: "/x", date: "2026-01-01", lang: "it", subagents: false, reminder: true, confirm: true, stopCheck: false }).get(".claude/settings.json")!).hooks.Stop, undefined);
   assert.equal(init("senza-stop", "--no-stop-check").status, 0);
   assert.equal(JSON.parse(readFileSync(join(tmp, "senza-stop", ".claude", "settings.json"), "utf8")).hooks.Stop, undefined);
   // An existing Stop hook of the user stays; ours, even at an older version, is not repeated.
@@ -324,9 +323,11 @@ test("Stop hook (F73-03): check --hook in a new project at the exact version; me
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /aggiunto l'hook Stop/);
   assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).hooks.Stop, [user, { hooks: [{ type: "command", command: STOP_COMMAND, timeout: 30 }] }]);
-  writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: "npx -y @aigentrica/mcp@1.0.0 check --hook" }] }] } }));
-  result = init("stop-esistente", "--existing", "--no-confirm");
-  assert.match(result.stdout, /L'hook Stop di check è già/);
+  for (const command of ["npx -y @aigentrica/mcp@1.0.0 check --hook", STOP_COMMAND]) {
+    writeFileSync(file, JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command }] }] } }));
+    result = init("stop-esistente", "--existing", "--no-confirm");
+    assert.match(result.stdout, /L'hook Stop di check è già/, command);
+  }
   writeFileSync(file, '{"hooks": {"Stop": {}}}');
   result = init("stop-esistente", "--existing", "--no-confirm");
   assert.equal(result.status, 0, result.stderr);
@@ -398,4 +399,35 @@ test("init --for (F65-01/02): support folder with git, link, import and access; 
   assert.match(errors[3]!.stderr, /una fuori dall'altra/);
   assert.ok(!existsSync(join(tmp, "piano-x")) && !existsSync(join(nested, "piano")));
   assert.deepEqual(JSON.parse(readFileSync(join(tmp, "piano-assoluto", "aigentrica.json"), "utf8")), { code: "../codice-nudo" }, "an absolute path is stored relative");
+});
+
+test("F150-07: init tells to run install only when AIgentrica is not registered for the user", () => {
+  const home = join(tmp, "casa");
+  mkdirSync(home, { recursive: true });
+  const run = (dir: string) => spawnSync(process.execPath, [server, "init", "--lang", "it", dir], { cwd: tmp, encoding: "utf8", env: { ...process.env, ...identity, HOME: home, USERPROFILE: home } });
+  let result = run("senza-registrazione");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /non è ancora registrata per il tuo utente: lancia npx -y @aigentrica\/mcp install/);
+  writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: { aigentrica: { command: "node", args: ["start.mjs"] } } }));
+  result = run("con-registrazione");
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stdout, /non è ancora registrata/);
+  assert.match(result.stdout, /registrata per il tuo utente, in tutti i tuoi progetti/);
+});
+
+test("F150-09: init puts the project in the registry with its language, which the server takes instead of .mcp.json", () => {
+  const home = join(tmp, "casa-registro");
+  mkdirSync(home, { recursive: true });
+  const env = { ...process.env, ...identity, HOME: home, USERPROFILE: home };
+  const result = spawnSync(process.execPath, [server, "init", "--lang", "en", "registrato", "--name", "Registrato"], { cwd: tmp, encoding: "utf8", env });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /registry of projects: added, with the language en/);
+  const registry = JSON.parse(readFileSync(join(home, ".aigentrica", "projects.json"), "utf8")) as { version: number; projects: { name: string; root: string; lang?: string }[] };
+  assert.equal(registry.version, 3);
+  assert.deepEqual(registry.projects.map((p) => [p.name, p.root, p.lang]), [["Registrato", realpathSync(join(tmp, "registrato")), "en"]]);
+  assert.ok(!existsSync(join(tmp, "registrato", ".mcp.json")));
+  // The home itself is refused by the registry: init goes on and says so.
+  const inHome = spawnSync(process.execPath, [server, "init", "--lang", "it", "--existing", home], { cwd: tmp, encoding: "utf8", env });
+  assert.equal(inHome.status, 0, inHome.stderr);
+  assert.match(inHome.stdout, /registro dei progetti: non aggiunto/);
 });

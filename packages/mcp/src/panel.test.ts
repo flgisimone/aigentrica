@@ -237,7 +237,7 @@ test("with --panel: open_panel on the single panel, ask_user answered through th
       closed = texts(await client.callTool({ name: "check" }));
     }
     assert.equal(closed[1], T.server.panelClosed);
-    assert.match(closed[1]!, /`!npx @aigentrica\/mcp panel`/);
+    assert.match(closed[1]!, /`!aigentrica-mcp panel`/);
     assert.equal(texts(await client.callTool({ name: "check" })).length, 1, "once per session");
 
     const result = client.callTool({ name: "ask_user", arguments: question });

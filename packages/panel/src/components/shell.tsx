@@ -11,7 +11,7 @@ import { PaletteButton } from "@/components/palette-button";
 import { ProjectSelector } from "@/components/project-selector";
 import { lastProject, usePanelContext } from "@/components/panel-context";
 import { AttentionButton } from "@/components/sheets";
-import { RestartButton, UpgradeButton } from "@/components/upgrade";
+import { RestartButton, UpdateSignal } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge, badgeVariants } from "@/components/ui/badge";
@@ -343,8 +343,8 @@ export function AppSidebar() {
           </span>
         </a>
         {panel && <span className="font-mono text-mono-sm text-muted-foreground group-data-[collapsible=icon]:hidden">v{panel.version}</span>}
-        {/* F147-05: restarting comes first; «Update to» comes back after it if the registry is still ahead. */}
-        {panel?.restart ? <RestartButton version={panel.restart} /> : state && <UpgradeButton version={state.version} />}
+        {/* F147-05: restarting comes first. F150-09: then, with the launcher, only a problem of the automatic update. */}
+        {panel?.restart ? <RestartButton version={panel.restart} /> : state && <UpdateSignal />}
         <div className="mt-2 group-data-[collapsible=icon]:mt-1">
           <ProjectSelector />
         </div>

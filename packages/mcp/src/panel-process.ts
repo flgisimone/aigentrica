@@ -17,6 +17,7 @@ import { clientWriter, runAsync } from "./client-config.ts";
 import { configPath, DEFAULTS, readConfig } from "./config.ts";
 import { readResults } from "./eval.ts";
 import { canUseHistory } from "./history.ts";
+import { launcherPaths, serverScript, versionDir } from "./launcher/files.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
 import { clientWrite, directory, panelState, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
@@ -25,7 +26,7 @@ import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { lang, T } from "./texts/index.ts";
-import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
+import { fetchLatest, installKind, isNewer, launcherCurrent, launcherLatest, registryUrl, updateMessage } from "./update.ts";
 import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
 
 /**
@@ -161,8 +162,8 @@ export function installedVersion(packageJson: string): string | undefined {
  * F147-05: starts the same script as `panel --serve --handover`, detached, with port and token on its stdin, never as an
  * argument visible in the process list.
  */
-function respawnPanel(handover: Handover): void {
-  const child = spawn(process.execPath, [...process.execArgv, process.argv[1]!, "panel", "--serve", "--handover"], { cwd: tmpdir(), detached: true, stdio: ["pipe", "ignore", "ignore"] });
+function respawnPanel(handover: Handover, script = process.argv[1]!): void {
+  const child = spawn(process.execPath, [...process.execArgv, script, "panel", "--serve", "--handover"], { cwd: tmpdir(), detached: true, stdio: ["pipe", "ignore", "ignore"] });
   child.on("error", () => {});
   child.stdin?.on("error", () => {});
   child.stdin?.end(JSON.stringify(handover));
@@ -349,14 +350,16 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   const kind = installKind(import.meta.filename);
   let latest: string | undefined;
   // F23: the panel's own check for a new version, only with updateCheck on: at its start and, since F147-05, every 6 hours.
+  // F150-06: under the launcher it reads update.json instead, and asks the registry nothing.
   const check = () =>
-    void fetchLatest(registryUrl()).then((version) => {
+    void (kind === "launcher" ? Promise.resolve(launcherLatest(home)) : fetchLatest(registryUrl())).then((version) => {
       if (version && isNewer(version, VERSION)) latest = version;
     });
   const updates = (options.updateCheck ?? config.updateCheck) ? setInterval(check, UPDATE_MS) : undefined;
   if (updates) check();
   const packageJson = "packageJson" in options ? options.packageJson : kind === "global" ? join(import.meta.dirname, "..", "..", "..", "package.json") : undefined;
-  const installed = () => (packageJson ? installedVersion(packageJson) : undefined);
+  // F150-06 (ADR D9): under the launcher «Restart» goes to the version the launcher switched to, not to this script.
+  const installed = () => (kind === "launcher" ? launcherCurrent(home, VERSION) : packageJson ? installedVersion(packageJson) : undefined);
   const writers = new Map<string, ReturnType<typeof clientWriter>>();
   const ctx: ApiContext = {
     home,
@@ -383,7 +386,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     const to = installed();
     if (!to || restarting) return { status: 409, text: restarting ? T.panel.restarting : T.panel.noRestart };
     restarting = true;
-    (options.respawn ?? respawnPanel)({ port, token });
+    (options.respawn ?? respawnPanel)({ port, token }, kind === "launcher" ? serverScript(versionDir(launcherPaths(home), to)) : undefined);
     // ponytail: 200 ms let the answer leave before close() cuts every connection.
     setTimeout(() => void close(), 200).unref();
     return { status: 202, result: { version: to } };

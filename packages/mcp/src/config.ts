@@ -15,16 +15,23 @@ export interface Config {
   agents: string;
   panel: boolean;
   updateCheck: boolean;
+  /** F150: the launcher installs a verified newer version by itself; off, only the notice of updateCheck. */
+  autoUpdate: boolean;
+  /** F150-05: hours after publication before the automatic update installs a version; only upwards from 24. */
+  updateWaitHours: number;
   /** The local session history (F82), on by default: the panel says where it is and how to turn it off. */
   history: boolean;
 }
 export type ConfigKey = keyof Config;
 
 // Since F29 everything on at the first installation (the user's choice, 2026-11-21): panel, notice, history.
-export const DEFAULTS: Config = { lang: "", agents: "", panel: true, updateCheck: true, history: true };
+// F150-05: the automatic update on by default too, announced by install and migrate (PRIV-150-05).
+export const DEFAULTS: Config = { lang: "", agents: "", panel: true, updateCheck: true, autoUpdate: true, updateWaitHours: 24, history: true };
 export const MAX_CONFIG_BYTES = 4096;
 export const MAX_AGENTS = 500;
-export const KEYS = ["lang", "agents", "panel", "updateCheck", "history"] as const satisfies readonly ConfigKey[];
+export const KEYS = ["lang", "agents", "panel", "updateCheck", "autoUpdate", "updateWaitHours", "history"] as const satisfies readonly ConfigKey[];
+export const MIN_WAIT_HOURS = 24;
+export const MAX_WAIT_HOURS = 720;
 
 export const configPath = (home = homedir()) => join(home, ".aigentrica", "config.json");
 /** The path to show the user, with ~ in place of the home folder. */
@@ -82,7 +89,12 @@ export function parseConfig(raw: string): Config | undefined {
   return valid(config) ? config : undefined;
 }
 
-const valid = (config: Config) => config.agents.length <= MAX_AGENTS && (config.lang === "" || isLang(config.lang));
+const valid = (config: Config) =>
+  config.agents.length <= MAX_AGENTS &&
+  (config.lang === "" || isLang(config.lang)) &&
+  Number.isInteger(config.updateWaitHours) &&
+  config.updateWaitHours >= MIN_WAIT_HOURS &&
+  config.updateWaitHours <= MAX_WAIT_HOURS;
 
 export type ReadResult = { config: Config } | { missing: true } | { invalid: string };
 
@@ -117,6 +129,8 @@ export function configForm(base: Config, fixed: ReadonlySet<ConfigKey>) {
     agents: { type: "string" as const, title: f.agents, description: f.agentsHelp, maxLength: MAX_AGENTS, default: base.agents },
     panel: { type: "boolean" as const, title: f.panel, description: f.panelHelp, default: base.panel },
     updateCheck: { type: "boolean" as const, title: f.updateCheck, description: f.updateCheckHelp, default: base.updateCheck },
+    autoUpdate: { type: "boolean" as const, title: f.autoUpdate, description: f.autoUpdateHelp, default: base.autoUpdate },
+    updateWaitHours: { type: "integer" as const, title: f.updateWaitHours, description: f.updateWaitHoursHelp, minimum: MIN_WAIT_HOURS, maximum: MAX_WAIT_HOURS, default: base.updateWaitHours },
     history: { type: "boolean" as const, title: f.history, description: f.historyHelp, default: base.history },
   };
   return { type: "object" as const, properties: Object.fromEntries(KEYS.filter((key) => !fixed.has(key)).map((key) => [key, fields[key]])) };

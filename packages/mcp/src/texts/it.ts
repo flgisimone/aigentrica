@@ -83,7 +83,7 @@ export const it = {
       allFixed: (path: string) => `Tutte le scelte sono fissate dalle opzioni del comando del server: il file ${path} non conta. Dillo all'utente.`,
       noForms: (config: string, path: string, flagsNote: string) =>
         `L'utente vuole configurare AIgentrica, ma questo client non mostra i moduli. Configurazione attuale: ${config}. ` +
-        `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, updateCheck, history: true o false) e scrivi il JSON in ${path}, ` +
+        `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, updateCheck, autoUpdate, history: true o false; updateWaitHours: ore intere da 24 a 720) e scrivi il JSON in ${path}, ` +
         `con le stesse chiavi e version 1. Vale dalla prossima sessione. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `Il modulo non è comparso. L'utente può scrivere a mano ${path} o usare le opzioni del comando del server. ${flagsNote}`,
     },
@@ -224,6 +224,7 @@ export const it = {
     global: (latest: string) => `Per aggiornare: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
     npx: (latest: string) => `Per aggiornare cambia la versione in @aigentrica/mcp@${latest} nel comando del server (claude mcp add o .mcp.json), poi riavvia il client.`,
     source: "Per aggiornare il clone: git pull, poi riavvia il client.",
+    launcher: "L'aggiornamento automatico è spento: esegui aigentrica-mcp update in un terminale, o riaccendi autoUpdate; gli strumenti nuovi compaiono senza riavviare il client.",
     message: (latest: string, current: string, how: string) => `È uscita la versione ${latest} di AIgentrica (in uso la ${current}). ${how}`,
   },
 
@@ -241,6 +242,10 @@ export const it = {
       panelHelp: "Una pagina su questo computer con fasi, rilievi, agenti in uso e le scelte da prendere.",
       updateCheck: "Avviso di versione nuova",
       updateCheckHelp: "All'avvio il server controlla sul registro npm se c'è una versione più recente.",
+      autoUpdate: "Aggiornamento automatico",
+      autoUpdateHelp: "Ogni 6 ore il lanciatore controlla il registro npm e installa una versione più recente solo dopo averne verificato firme e provenienza; gli strumenti nuovi compaiono senza riconnettere. Spento: solo l'avviso.",
+      updateWaitHours: "Attesa dopo la pubblicazione (ore)",
+      updateWaitHoursHelp: "Una versione nuova si installa da sola solo dopo queste ore dalla pubblicazione: almeno 24.",
       history: "Storico delle sessioni",
       historyHelp: "Chiamate agli agenti, resoconti, domande e risposte restano su questo computer in ~/.aigentrica/history/ per 90 giorni e 50 sessioni per progetto, letti solo dal pannello. Nulla viene inviato.",
     },

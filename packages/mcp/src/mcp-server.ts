@@ -37,7 +37,7 @@ import { startSession } from "./sessions.ts";
 import { readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
 import { isLang, lang, T } from "./texts/index.ts";
-import { fetchLatest, installKind, isNewer, registryUrl, updateMessage } from "./update.ts";
+import { fetchLatest, installKind, isNewer, launcherLatest, registryUrl, updateMessage } from "./update.ts";
 
 // An error at startup stops the server with a single line on stderr, which the client shows in its logs. The message may
 // contain arguments from the client's configuration: control characters (newline, escape) become \uXXXX.
@@ -124,9 +124,11 @@ const codes = catalog.map((d) => d.code) as [DepartmentCode, ...DepartmentCode[]
 // outcome of a configuration form shown by a prompt.
 const notes: string[] = [];
 if (withUpdateCheck) {
-  void fetchLatest(registryUrl()).then((version) => {
+  const kind = installKind(COMMAND);
+  const seen = kind === "launcher" ? Promise.resolve(launcherLatest(homedir())) : fetchLatest(registryUrl());
+  void seen.then((version) => {
     if (!version || !isNewer(version, VERSION)) return;
-    notes.push(T.server.updateNote(updateMessage(VERSION, version, installKind(COMMAND))));
+    notes.push(T.server.updateNote(updateMessage(VERSION, version, kind)));
   });
 }
 

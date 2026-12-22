@@ -80,7 +80,7 @@ export const en: Texts = {
       allFixed: (path: string) => `All choices are set by the server command options: the file ${path} does not count. Tell the user.`,
       noForms: (config: string, path: string, flagsNote: string) =>
         `The user wants to configure AIgentrica, but this client does not show forms. Current configuration: ${config}. ` +
-        `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, updateCheck, history: true or false) and write the JSON in ${path}, ` +
+        `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, updateCheck, autoUpdate, history: true or false; updateWaitHours: whole hours from 24 to 720) and write the JSON in ${path}, ` +
         `with the same keys and version 1. It applies from the next session. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `The form did not appear. The user can write ${path} by hand or use the server command options. ${flagsNote}`,
     },
@@ -221,6 +221,7 @@ export const en: Texts = {
     global: (latest: string) => `To update: npx -y @aigentrica/mcp@${latest} install, then restart the client.`,
     npx: (latest: string) => `To update, change the version to @aigentrica/mcp@${latest} in the server command (claude mcp add or .mcp.json), then restart the client.`,
     source: "To update the clone: git pull, then restart the client.",
+    launcher: "The automatic update is off: run aigentrica-mcp update in a terminal, or turn autoUpdate back on; the new tools appear without restarting the client.",
     message: (latest: string, current: string, how: string) => `AIgentrica ${latest} is out (you are using ${current}). ${how}`,
   },
 
@@ -238,6 +239,10 @@ export const en: Texts = {
       panelHelp: "A page on this computer with phases, findings, agents in use and the choices to make.",
       updateCheck: "New version notice",
       updateCheckHelp: "At startup the server checks the npm registry for a newer version.",
+      autoUpdate: "Automatic update",
+      autoUpdateHelp: "Every 6 hours the launcher checks the npm registry and installs a newer version only after verifying its signatures and provenance; the new tools appear without reconnecting. Off: only the notice.",
+      updateWaitHours: "Wait after publication (hours)",
+      updateWaitHoursHelp: "A new version is installed automatically only this many hours after it was published: at least 24.",
       history: "Session history",
       historyHelp: "Agent calls, reports, questions and answers stay on this computer in ~/.aigentrica/history/ for 90 days and 50 sessions per project, read only by the panel. Nothing is sent.",
     },

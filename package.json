@@ -8,7 +8,7 @@
   "scripts": {
     "typecheck": "tsc -p packages/catalog && tsc -p packages/mcp && tsc -p packages/panel && tsc -p .",
     "lint": "eslint",
-    "test": "node --test packages/catalog/src/*.test.ts packages/mcp/src/*.test.ts packages/panel/src/lib/*.test.ts scripts/*.test.ts",
+    "test": "node --test packages/catalog/src/*.test.ts packages/mcp/src/*.test.ts packages/mcp/src/launcher/*.test.ts packages/panel/src/lib/*.test.ts scripts/*.test.ts",
     "stats": "node scripts/stats.ts",
     "study": "node scripts/study.ts",
     "build:panel": "npm run build -w @aigentrica/panel",

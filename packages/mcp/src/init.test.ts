@@ -164,7 +164,7 @@ test("init --existing (F35): writes only the missing files, skips the others and
   assert.deepEqual(checkProject(realpathSync(dir)), []);
   assert.deepEqual(plan.phases, []);
   assert.match(plan.notice!, /non ha ancora fasi/);
-  assert.match(readFileSync(join(dir, "plan", "README.md"), "utf8"), /`npx @aigentrica\/mcp init --existing`[\s\S]+Nessuna fase ancora/);
+  assert.match(readFileSync(join(dir, "plan", "README.md"), "utf8"), /`aigentrica-mcp init --existing`[\s\S]+Nessuna fase ancora/);
   // A second time it writes nothing and does not stop.
   const again = init("avviato", "--existing");
   assert.equal(again.status, 0, again.stderr);
@@ -178,7 +178,9 @@ test("init --existing in English: plan without phases with the same hint", () =>
     const plan = files.get("plan/README.md")!;
     assert.doesNotMatch(plan, /^\| F0 \|/m, lang);
     assert.doesNotMatch(plan, /^(Ordine|Order): F0/m, lang);
-    assert.match(plan, /init --existing/, lang);
+    assert.match(plan, /`aigentrica-mcp init --existing`/, lang);
+    // F150-12: the project's own texts name neither .mcp.json nor `npx … init`, which init no longer writes nor needs.
+    for (const [file, text] of files) if (!file.startsWith("agents/")) assert.doesNotMatch(text, /\.mcp\.json|npx (-y )?@aigentrica\/mcp(@\S+)? init/, `${lang} ${file}`);
     assert.ok(!files.has("plan/00-base.md") && !files.has(".nvmrc") && !files.has(".mcp.json"), lang);
   }
 });

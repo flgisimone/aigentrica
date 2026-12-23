@@ -26,6 +26,7 @@ import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
+import { panelTerminal, type TerminalOptions } from "./terminal.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, launcherCurrent, launcherLatest, registryUrl, updateMessage, type InstallKind } from "./update.ts";
 import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
@@ -51,7 +52,8 @@ const UPDATE_MS = 6 * 3_600_000;
 /** F147-05: how long the panel started by «Restart» waits for the old one to release the lock. */
 const HANDOVER_WAIT_MS = 10_000;
 /** F147-05: what the old panel passes on stdin to the one it starts, so the page's cookie still opens it. */
-export const HandoverSchema = z.strictObject({ port: z.number().int().min(1).max(65535), token: z.string().regex(/^[0-9a-f]{64}$/) });
+// F153-05: and the terminal's secret, so a page paired with the old panel stays paired with the new one.
+export const HandoverSchema = z.strictObject({ port: z.number().int().min(1).max(65535), token: z.string().regex(/^[0-9a-f]{64}$/), terminal: z.string().regex(/^[0-9a-f]{64}$/).optional() });
 export type Handover = z.infer<typeof HandoverSchema>;
 
 export const panelJsonPath = (home = homedir()) => join(dataDir(home), "panel.json");
@@ -241,10 +243,13 @@ interface ServeOptions {
   codeMs?: number;
   /** F150-09: how the panel is installed; the tests and the screenshots give their own, by default from this file's path. */
   kind?: InstallKind;
+  /** F153-05: config.json's «terminal» by default; the tests give their own and the terminal's pieces (window, node-pty). */
+  terminal?: boolean;
+  terminalOptions?: Partial<TerminalOptions>;
 }
 
 /** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
-function settings(home: string): { history: boolean; updateCheck: boolean } {
+function settings(home: string): { history: boolean; updateCheck: boolean; terminal: boolean } {
   const read = readConfig(configPath(home));
   return "config" in read ? { ...DEFAULTS, ...read.config } : DEFAULTS;
 }
@@ -352,6 +357,10 @@ async function writeRoute({ home, ctx, writeCtx, restart, newCode }: Routes, url
   return send(res, 404, T.panel.notFound);
 }
 
+/** F153-05: the panel's terminal, from the options or config.json, with the secret of a restarted panel (outside servePanel). */
+const serveTerminal = (options: ServeOptions, configured: boolean, home: string, port: () => number) =>
+  panelTerminal(options.terminal ?? configured, { home, port, secret: options.handover?.terminal, ...options.terminalOptions });
+
 /** F150-09: the tests' kind of installation, or this file's (outside servePanel, which is at its complexity limit). */
 const panelKind = (options: ServeOptions): InstallKind => options.kind ?? installKind(import.meta.filename);
 
@@ -420,7 +429,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     const to = installed();
     if (!to || restarting) return { status: 409, text: restarting ? T.panel.restarting : T.panel.noRestart };
     restarting = true;
-    (options.respawn ?? respawnPanel)({ port, token }, kind === "launcher" ? serverScript(versionDir(launcherPaths(home), to)) : undefined);
+    (options.respawn ?? respawnPanel)({ port, token, ...terminal.handover() }, kind === "launcher" ? serverScript(versionDir(launcherPaths(home), to)) : undefined);
     // ponytail: 200 ms let the answer leave before close() cuts every connection.
     setTimeout(() => void close(), 200).unref();
     return { status: 202, result: { version: to } };
@@ -443,6 +452,8 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     return end !== undefined && end > Date.now();
   };
   const routes: Routes = { home, ctx, writeCtx, restart, newCode };
+  // F153-05: with «terminal» off nothing of the terminal exists and its routes answer 404 like any unknown one.
+  const terminal = serveTerminal(options, config.terminal, home, () => port);
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
   const server = createServer((req, res) => {
     // F140-S-05: an error in a request (a malformed URL makes new URL throw) must not stop the panel of every session.
@@ -483,6 +494,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = admit(req, res);
     if (!url) return;
+    if (url.pathname.startsWith("/api/terminal/")) return terminal.route(req, res, url);
     if (req.method === "POST") return writeRoute(routes, url, req, res);
     if (req.method === "GET" && url.pathname === "/api/events") return events(req, res);
     if (req.method === "GET" && (await readRoute(routes, url, res))) return;
@@ -561,6 +573,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       clearInterval(tick);
       clearInterval(keepalive);
       for (const viewer of viewers) viewer.end();
+      terminal.closeAll();
       server.closeAllConnections();
       server.close(() => resolve());
     }).then(() => {

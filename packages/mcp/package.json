@@ -10,7 +10,12 @@
     "url": "git+https://github.com/flgisimone/aigentrica.git",
     "directory": "packages/mcp"
   },
-  "keywords": ["mcp", "model-context-protocol", "agents", "claude"],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "agents",
+    "claude"
+  ],
   "type": "module",
   "exports": {
     "./catalog": {
@@ -56,6 +61,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "node-pty": "1.1.0",
     "zod": "4.6.7"
   }
 }

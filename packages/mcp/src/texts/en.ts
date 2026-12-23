@@ -80,7 +80,7 @@ export const en: Texts = {
       allFixed: (path: string) => `All choices are set by the server command options: the file ${path} does not count. Tell the user.`,
       noForms: (config: string, path: string, flagsNote: string) =>
         `The user wants to configure AIgentrica, but this client does not show forms. Current configuration: ${config}. ` +
-        `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, updateCheck, autoUpdate, history: true or false; updateWaitHours: whole hours from 24 to 720) and write the JSON in ${path}, ` +
+        `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, updateCheck, autoUpdate, history: true or false; terminal: false to remove the panel's terminal, otherwise left out; updateWaitHours: whole hours from 24 to 720) and write the JSON in ${path}, ` +
         `with the same keys and version 1. It applies from the next session. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `The form did not appear. The user can write ${path} by hand or use the server command options. ${flagsNote}`,
     },
@@ -248,6 +248,8 @@ export const en: Texts = {
       updateWaitHoursHelp: "A new version is installed automatically only this many hours after it was published: at least 24.",
       history: "Session history",
       historyHelp: "Agent calls, reports, questions and answers stay on this computer in ~/.aigentrica/history/ for 90 days and 50 sessions per project, read only by the panel. Nothing is sent.",
+      terminal: "Terminal in the panel",
+      terminalHelp: "The panel's Dev Room opens your computer's shell in a project's folder. Off: no terminal, and its files never run. Applies from the panel's restart.",
     },
     message: (path: string, fixed: boolean) =>
       [
@@ -353,6 +355,17 @@ export const en: Texts = {
     noPhases: "No phases yet: ask Claude to create them by reading the existing code. In that session only the phases with backlog and criteria are written, then `/clear`; each phase opens in a new session.",
   },
 
+  terminal: {
+    cmd: "Command Prompt",
+    window: (code: string) => `Code for the panel's terminal: ${code}\n\nType it in the panel's page. If you did not ask to open a terminal, close this window.`,
+    windowClose: "Close",
+    wait: "A code is already waiting: type it, or try again shortly.",
+    blocked: "Pairing blocked after three failed attempts. Restart the panel to try again.",
+    expired: "The code has expired. Show the window again to get a new one.",
+    notPaired: "This browser is not paired with the panel's terminal.",
+    tooMany: "At most 8 terminals open.",
+    notStarted: "The terminal did not start.",
+  },
   panel: {
     error: "Panel error.",
     badHost: "Invalid host.",

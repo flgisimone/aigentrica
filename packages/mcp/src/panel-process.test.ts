@@ -463,7 +463,9 @@ test("F147-05: «Restart» starts the installed version with the same port and t
     const answer = await call(port, "POST", "/api/panel/restart", json, "{}");
     assert.equal(answer.status, 202);
     assert.deepEqual(JSON.parse(answer.body), { version: "999.0.0" });
-    assert.deepEqual(passed, { port, token: url.slice(-64) });
+    // F153-05: and the terminal's secret, so a paired page stays paired.
+    assert.deepEqual(passed, { port, token: url.slice(-64), terminal: passed!.terminal });
+    assert.match(passed!.terminal!, /^[0-9a-f]{64}$/);
     await old.closed;
     const served = (await next)!;
     try {

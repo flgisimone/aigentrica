@@ -688,11 +688,12 @@ Your configuration is copied from `~/.agentrica` to `~/.aigentrica` the first ti
 To uninstall:
 
 ```sh
+aigentrica-mcp panel --no-icon
 claude mcp remove aigentrica --scope user
 npm uninstall -g @aigentrica/mcp
 ```
 
-Then delete the `~/.aigentrica` folder, which holds the launcher, the installed versions, the [configuration](#configuration), the registry of projects and the [session history](#session-history). For projects of earlier versions, run `aigentrica-mcp migrate` first, or remove their entries with `claude mcp remove aigentrica --scope local` (or `project`) in their folders.
+The first command removes the panel icon, if you made one, and on the Mac also the permission for protected folders. Then delete the `~/.aigentrica` folder, which holds the launcher, the installed versions, the [configuration](#configuration), the registry of projects and the [session history](#session-history). For projects of earlier versions, run `aigentrica-mcp migrate` first, or remove their entries with `claude mcp remove aigentrica --scope local` (or `project`) in their folders.
 
 The same catalog can be read from code, without starting the server: `import { loadCatalog } from "@aigentrica/mcp/catalog"` returns departments and agents (with the `Department` and `Agent` types) from the package's `agents/`. The AIgentrica site uses it. Likewise `import { loadLessons, loadGlossary } from "@aigentrica/mcp/learn"` returns the lessons and glossary of the site's «Learn» course, in Italian or English, from the package's `learn/`.
 

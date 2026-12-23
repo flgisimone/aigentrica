@@ -57,13 +57,16 @@ export function directory(departments: readonly Department[], team?: ReadonlySet
   );
 }
 
-const folderMissing = (root: string) => {
+/** The folder is not there, or macOS refused the permission for protected folders (S151-08: said as such, not as missing). */
+const folderState = (root: string): "ok" | "gone" | "denied" => {
   try {
-    return !statSync(root).isDirectory();
-  } catch {
-    return true;
+    return statSync(root).isDirectory() ? "ok" : "gone";
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return code === "EPERM" || code === "EACCES" ? "denied" : "gone";
   }
 };
+const folderMissing = (root: string) => folderState(root) !== "ok";
 
 export interface Resolved {
   id: string;
@@ -71,6 +74,8 @@ export interface Resolved {
   root: string;
   /** The folder is no longer there (§1.7): history and usage stay readable, the project's files do not. */
   missing: boolean;
+  /** Missing because macOS refused the permission for protected folders (S151-08). */
+  denied: boolean;
 }
 
 /** The registry's entry with this id; null for an unknown id or a registry that cannot be read. */
@@ -78,7 +83,9 @@ export function resolveProject(home: string, id: string | null): Resolved | null
   if (!id) return null;
   const read = readRegistry(home);
   const found = "projects" in read ? read.projects.find((p) => p.id === id) : undefined;
-  return found ? { id: found.id, name: found.name, root: found.root, missing: folderMissing(found.root) } : null;
+  if (!found) return null;
+  const state = folderState(found.root);
+  return { id: found.id, name: found.name, root: found.root, missing: state !== "ok", denied: state === "denied" };
 }
 
 /** F141-06: a GitHub state is read again after STATE_TTL_MS, or on «Refresh» and plan/ changes past REFRESH_MIN_MS. */
@@ -188,7 +195,7 @@ async function projectState(ctx: ApiContext, p: Resolved, live: SessionFile[], r
   const firstStart = Math.min(...live.map((s) => Date.parse(s.startedAt)));
   // Claude Code's subagents since the oldest live session (F34-06): the project's folder of Claude Code is one for all.
   const subagents = live.length ? await subagentRuns(claudeProjectDir(p.root), firstStart).catch(() => []) : [];
-  const base = { id: p.id, name: p.name, missing: p.missing, sessions, subagents };
+  const base = { id: p.id, name: p.name, missing: p.missing, denied: p.denied, sessions, subagents };
   if (p.missing) return { ...base, project: null, source: null, planAt: 0, designAt: 0, noAgent: false };
   const cached = cachedState(ctx.home, p.root, refresh);
   const state = await cached.state;

@@ -332,8 +332,17 @@ export function Workspace() {
 }
 
 /** §1.7: a project whose folder is gone; Activity and Usage still read the history and Claude Code's files. */
-export function FolderMissing({ name }: { name: string }) {
+export function FolderMissing({ name, denied = false }: { name: string; denied?: boolean }) {
   const command = `aigentrica-mcp projects remove ${/^[\w.-]+$/.test(name) ? name : JSON.stringify(name)}`;
+  // S151-08: macOS refused the permission for protected folders; the folder is there, so no removal and no new address.
+  if (denied)
+    return (
+      <Alert className="my-6">
+        <FolderXIcon aria-hidden />
+        <AlertTitle>{t.ws.folderDenied(name)}</AlertTitle>
+        <AlertDescription>{t.ws.folderDeniedHelp}</AlertDescription>
+      </Alert>
+    );
   return (
     <Alert className="my-6">
       <FolderXIcon aria-hidden />

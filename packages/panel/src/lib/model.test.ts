@@ -531,6 +531,7 @@ test("projectState (F140-06): the chosen project's live sessions together, its q
       id: "p",
       name: "p",
       missing: false,
+      denied: false,
       sessions: [
         { session: "s2", startedAt: "2026-12-01T10:02:00.000Z", packageVersion: "2.7.0", activity: [call("AISA-05", 4)] },
         { session: "s1", startedAt: "2026-12-01T10:00:00.000Z", packageVersion: "2.7.0", activity: [call("AISA-02", 5), call("AISA-01", 1)] },

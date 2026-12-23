@@ -196,6 +196,8 @@ export const it: Texts = {
     project: "Progetto",
     noSessions: "Nessuna sessione salvata in nessun progetto.",
     folderMissing: (name) => `La cartella di ${name} non c'è più`,
+    folderDenied: (name) => `macOS non permette ad AIgentrica di leggere la cartella di ${name}`,
+    folderDeniedHelp: "Apri Impostazioni di Sistema › Privacy e sicurezza › File e cartelle, attiva AIgentrica per la cartella del progetto, poi ricarica la pagina.",
     folderMissingHelp: "Se l'hai spostata, aggiungila di nuovo da dove si trova ora. Altrimenti toglila dal registro con questo comando:",
     historyOff: "La cronologia è spenta: il pannello mostra le sessioni accese e le loro domande, non agenti e attività.",
     noLive: "Nessuna sessione accesa su questo progetto",
@@ -614,8 +616,15 @@ export const it: Texts = {
   reduceMotionHint: "Spegne le transizioni. Già spente se lo chiede il sistema.",
   statusHead: "Stato",
   address: "Indirizzo",
-  reopenLabel: "Riaprire il pannello",
-  reopenHint: "Chiusa la scheda: `aigentrica-mcp panel` dal terminale del progetto (in Claude Code `!aigentrica-mcp panel`). Come app: in Chrome ed Edge, menu del browser › Installa AIgentrica; funziona mentre Claude Code è aperto in questo progetto.",
+  openHead: "Aprire il pannello",
+  iconLabel: "Icona",
+  iconText: "Esegui questo comando una volta: crea un'icona che accende il pannello e lo apre, anche senza Claude Code aperto.",
+  iconMac:
+    "La prima volta che il pannello legge un progetto in Scrivania, Documenti, Download, iCloud Drive o un disco esterno, macOS chiede se AIgentrica può accedervi: consenti, altrimenti il pannello non legge quel progetto.",
+  iconRemove: "Per togliere l'icona: `aigentrica-mcp panel --no-icon`.",
+  closesLabel: "Quando si chiude",
+  closesText:
+    "Resta acceso finché una sua pagina è aperta o una sessione è accesa. Poi si chiude da solo dopo 15 minuti. Per riaprirlo da un terminale: `aigentrica-mcp panel`.",
   versionLabel: "Versione",
   serverLang: "Lingua del server",
   // Cowork (F81)

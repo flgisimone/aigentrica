@@ -203,6 +203,8 @@ export const en = {
     project: "Project",
     noSessions: "No session saved in any project.",
     folderMissing: (name: string) => `The folder of ${name} is no longer there`,
+    folderDenied: (name: string) => `macOS does not let AIgentrica read the folder of ${name}`,
+    folderDeniedHelp: "Open System Settings › Privacy & Security › Files & Folders, turn AIgentrica on for the project's folder, then reload the page.",
     folderMissingHelp: "If you moved it, add it again from where it is now. Otherwise remove it from the registry with this command:",
     historyOff: "The history is off: the panel shows the live sessions and their questions, not the agents and the activity.",
     noLive: "No live session on this project",
@@ -639,8 +641,15 @@ export const en = {
   reduceMotionHint: "Turns off transitions. Already off if the system asks for it.",
   statusHead: "Status",
   address: "Address",
-  reopenLabel: "Reopen the panel",
-  reopenHint: "Once the tab is closed: `aigentrica-mcp panel` from the project's terminal (in Claude Code `!aigentrica-mcp panel`). As an app: in Chrome and Edge, browser menu › Install AIgentrica; it works while Claude Code is open in this project.",
+  openHead: "Opening the panel",
+  iconLabel: "Icon",
+  iconText: "Run this command once: it creates an icon that starts the panel and opens it, even with Claude Code closed.",
+  iconMac:
+    "The first time the panel reads a project in Desktop, Documents, Downloads, iCloud Drive or an external disk, macOS asks whether AIgentrica may access it: allow it, or the panel cannot read that project.",
+  iconRemove: "To remove the icon: `aigentrica-mcp panel --no-icon`.",
+  closesLabel: "When it closes",
+  closesText:
+    "It stays on while one of its pages is open or a session is live. Then it closes by itself after 15 minutes. To reopen it from a terminal: `aigentrica-mcp panel`.",
   versionLabel: "Version",
   serverLang: "Server language",
   // Cowork (F81)

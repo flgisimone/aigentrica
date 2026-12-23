@@ -36,7 +36,7 @@ interface Locator {
   first(): Locator;
   locator(selector: string): Locator;
   waitFor(options: { state: "visible"; timeout: number }): Promise<void>;
-  boundingBox(): Promise<{ height: number } | null>;
+  boundingBox(): Promise<{ x: number; y: number; width: number; height: number } | null>;
   count(): Promise<number>;
   evaluate<T>(fn: (el: HTMLElement) => T): Promise<T>;
   click(): Promise<void>;
@@ -281,6 +281,19 @@ async function openedUrl(file: string): Promise<string | undefined> {
   return /https?:\/\/127\.0\.0\.1:\d+\/\S*/.exec(existsSync(file) ? readFileSync(file, "utf8") : "")?.[0];
 }
 
+// F151-06: the first step of «Add project», opened from the Workspace. Only the dialog with a margin, because the page
+// behind it is blurred and would fill most of the image; with --check it only opens and closes it.
+async function shootAddProject(page: Page, lang: Lang, out: string, check: boolean | undefined) {
+  await page.locator("main button").filter({ hasText: lang === "it" ? /^Aggiungi progetto$/ : /^Add project$/ }).first().click();
+  const dialog = page.locator('[role="dialog"]');
+  await dialog.waitFor({ state: "visible", timeout: 20_000 });
+  await page.waitForTimeout(500);
+  const box = await dialog.boundingBox();
+  const m = 48;
+  if (box && !check) await page.screenshot({ path: join(out, `pannello-add-project-${lang}.png`), clip: { x: box.x - m, y: box.y - m, width: box.width + 2 * m, height: box.height + 2 * m } });
+  await page.keyboard.press("Escape");
+}
+
 async function shoot(lang: Lang, browser: Browser | null) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-shots-")));
   try {
@@ -360,6 +373,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
         await view(name === "overview" ? "" : name === "agents" ? "agents/directory?sort=recent" : name);
         await save(name);
       }
+      await view("workspace");
+      await shootAddProject(page, lang, out, values.check);
       // Prototypes studio (F131): full screen without the top bar, so it waits for the Layers tree and the preview. The
       // approved desktop screen of /catalogo, with its mobile version, a route to do and a screen off plan in Layers.
       await page.goto(`${base}/#/prototypes?design=catalogo&screen=catalogo`);

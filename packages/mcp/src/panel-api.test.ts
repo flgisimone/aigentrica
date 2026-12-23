@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 import { after, test } from "node:test";
 import { clientWriter } from "./client-config.ts";
 import { newSessionId, openHistory, projectKey } from "./history.ts";
@@ -274,7 +274,7 @@ test("F151-06: the check gives name and real path, one text for missing, file an
   assert.deepEqual(checkFolder(home, home), { status: 422, text: T.projects.refused.home });
   assert.deepEqual(checkFolder(home, temp), { status: 422, text: T.projects.refused.home }, "a folder that contains the home");
   assert.deepEqual(checkFolder(home, join(home, ".aigentrica")), { status: 422, text: T.projects.refused.data });
-  assert.deepEqual(checkFolder(home, "/"), { status: 422, text: T.projects.refused.system });
+  assert.deepEqual(checkFolder(home, parse(temp).root), { status: 422, text: T.projects.refused.system }, "/ or the drive, D:\\");
   assert.deepEqual(checkFolder(home, "add-sito"), { status: 422, text: T.panel.addPath.relative });
   assert.deepEqual(readRegistry(home), { projects: [] }, "the check writes nothing");
   // Second step: only the real path shown; already registered is not an error.

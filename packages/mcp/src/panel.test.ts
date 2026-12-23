@@ -230,8 +230,13 @@ test("with --panel: open_panel on the single panel, ask_user answered through th
       const [first] = await waitOpened(1);
       assert.match(first!, address);
     }
-    // F151-11: with the browser started, no address in the answer (the user's choice, 2026-12-23).
-    assert.doesNotMatch(texts(await client.callTool({ name: "open_panel" }))[0]!, /http:|\?t=|\?c=/);
+    // F151-11: with the browser started, no address in the answer (the user's choice, 2026-12-23). On Windows the PATH
+    // has no cmd, so no browser starts: the answer gives the address with a one-time code, never the token.
+    const answer = texts(await client.callTool({ name: "open_panel" }))[0]!;
+    if (process.platform === "win32") {
+      assert.match(answer, /\?c=[0-9a-f]{64}/);
+      assert.doesNotMatch(answer, /\?t=/);
+    } else assert.doesNotMatch(answer, /http:|\?t=|\?c=/);
     const url = JSON.parse(readFileSync(join(home, ".aigentrica", "panel.json"), "utf8")).url as string;
     if (process.platform !== "win32") {
       const second = (await waitOpened(2))[1]!;

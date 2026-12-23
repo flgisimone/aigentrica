@@ -18,8 +18,9 @@ import { daysLeft, EXPIRY_WARN_DAYS, expiryOf, keychain, token, verifyPermission
 import { PRIORITIES, readSetup, Unavailable, type Sources } from "./github.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
 import { lastTaskId, projectKey, realRoot, savedSessions } from "./history.ts";
-import { openBrowser } from "./panel.ts";
-import { ensurePanel, HandoverSchema, otherPanel, projectAddress, readLivePanel, servePanel, type Handover, type PanelInfo } from "./panel-process.ts";
+import { openBrowser, openOn } from "./panel.ts";
+import { renewPanel } from "./panel-open.ts";
+import { ensurePanel, HandoverSchema, otherPanel, readLivePanel, servePanel, type Handover, type PanelInfo } from "./panel-process.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { readRegistry } from "./projects.ts";
@@ -468,6 +469,7 @@ export async function runPanel(
   open: (url: string) => Promise<boolean> = openBrowser,
   print = (line: string, error = false): unknown => (error ? process.stderr : process.stdout).write(`${line}\n`),
   ensure: (home: string) => Promise<PanelInfo | null> = (home) => ensurePanel(process.argv[1] ?? "", home),
+  renew: (home: string, info: PanelInfo) => Promise<PanelInfo> = renewPanel,
 ): Promise<number> {
   let root: string;
   let serving: boolean | undefined;
@@ -483,13 +485,20 @@ export async function runPanel(
     return 2;
   }
   if (serving) return serve(home, print, handover);
-  const panel = await ensure(home);
-  if (!panel) {
+  // F151-05 (S151-07): a panel older than this package, even one this session cannot read, restarts into the installed one.
+  const live = (await ensure(home)) ?? (otherPanel(home) ? await readLivePanel(home) : null);
+  const panel = live && (await renew(home, live));
+  if (!panel || otherPanel(home)) {
     const other = otherPanel(home);
     print(other ? T.cli.panelOther(other, VERSION) : T.cli.panelNotStarted, true);
     return 1;
   }
-  const url = projectAddress(panel, nearestProject(root, home));
-  print((await open(url)) ? T.cli.panelOpened : T.cli.panelUrl(url));
+  // F151-11: a one-time code in the address; printed only if the browser did not start.
+  const opened = await openOn(panel, nearestProject(root, home), open);
+  if (!opened) {
+    print(T.cli.panelNotStarted, true);
+    return 1;
+  }
+  print(opened === true ? T.cli.panelOpened : T.cli.panelUrl(opened));
   return 0;
 }

@@ -10,7 +10,8 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, relative, sep } from "node:path";
 import type { History } from "./history.ts";
-import { panelViewers, projectAddress, type PanelInfo } from "./panel-process.ts";
+import { openingAddress } from "./panel-open.ts";
+import { panelViewers, type PanelInfo } from "./panel-process.ts";
 import { askThroughFile, type QuestionKind } from "./questions.ts";
 import { lang, T } from "./texts/index.ts";
 
@@ -77,8 +78,12 @@ export interface CatalogEntry {
 
 /** F140-06: the session's side of the panel: its calls go to the history, its questions to files. */
 export interface Panel {
-  /** The single panel's address on this project, starting the panel if it is not running; null if it does not start. */
-  url(): Promise<string | null>;
+  /**
+   * F151-11: opens the single panel on this project with a one-time code, starting the panel if it is not running. True
+   * once the browser started, the address to show if it did not, null if the panel does not start; with `ifNoPage`,
+   * false when a page of it is already open.
+   */
+  open(ifNoPage?: boolean): Promise<boolean | string | null>;
   /** Writes the question for the single panel and waits for its answer; with `signal` aborted the question goes. */
   ask(question: QuestionInput, signal: AbortSignal, options?: AskOptions): Promise<Answer>;
   record(activity: Omit<Activity, "time" | "report" | "reportedAt">): void;
@@ -233,6 +238,16 @@ export function openBrowser(url: string): Promise<boolean> {
 }
 
 /**
+ * F151-11 (S151-01): opens the panel on a project with a one-time code: true once the browser started, else the address
+ * with the code, still unused, to show; null if the panel gives no code.
+ */
+export async function openOn(info: PanelInfo, project: string, open: (url: string) => Promise<boolean> = openBrowser): Promise<true | string | null> {
+  const address = await openingAddress(info, project);
+  if (!address) return null;
+  return (await open(address)) || address;
+}
+
+/**
  * The last change of a file in a folder of the project (ms), 0 without it: the page reads /api/plan again when plan/
  * moves (F80-02), /api/design when design/ moves (F131-06).
  */
@@ -255,14 +270,16 @@ export function sessionPanel(
   history: History | undefined,
   panel: () => Promise<PanelInfo | null>,
   viewers: () => number = () => panelViewers(files.home),
+  browser: (url: string) => Promise<boolean> = openBrowser,
 ): Panel {
   // The agents loaded in this session: report accepts only them, as before F140-06. The calls are in the history.
   const loaded = new Set<string>();
   let viewed = false;
   return {
-    async url() {
+    async open(ifNoPage = false) {
       const info = await panel();
-      return info && projectAddress(info, files.project);
+      if (!info) return null;
+      return ifNoPage && viewers() > 0 ? false : openOn(info, files.project, browser);
     },
     ask(input, signal, { kind = "ask_user", expiresAt = new Date(Date.now() + 60 * 60_000) } = {}) {
       const question = { ...input, id: randomUUID(), askedAt: new Date().toISOString() };

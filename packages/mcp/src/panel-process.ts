@@ -21,7 +21,7 @@ import { canUseHistory } from "./history.ts";
 import { launcherPaths, serverScript, versionDir } from "./launcher/files.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
-import { clientWrite, directory, migrateProject, migrations, panelState, projectLang, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { checkFolder, clientWrite, directory, migrateProject, migrations, panelState, projectLang, projectRoute, registerFolder, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
@@ -43,6 +43,9 @@ const START_WAIT_MS = 5_000;
 const EVENTS_MS = 2_000;
 const KEEPALIVE_MS = 25_000;
 const MAX_PANEL_FILE_BYTES = 10_000;
+/** F151-11 (S151-01): an opening code lasts a minute and opens once; a few wait at most, only in memory. */
+const CODE_MS = 60_000;
+const MAX_CODES = 8;
 /** F147-05: the registry checked again every 6 hours while the panel runs (the user's choice, 2026-12-21). */
 const UPDATE_MS = 6 * 3_600_000;
 /** F147-05: how long the panel started by «Restart» waits for the old one to release the lock. */
@@ -133,9 +136,6 @@ export function panelViewers(home = homedir()): number {
   const info = readPanelJson(home);
   return info && pidAlive(info.pid) ? info.viewers : 0;
 }
-
-/** F140-06: the panel's address opened on one project (route.ts reads `project` from the hash, the token stays in the query). */
-export const projectAddress = (info: PanelInfo, project: string): string => `${info.url}#/?project=${encodeURIComponent(project)}`;
 
 /** Starts `aigentrica-mcp panel --serve` detached from this process, with the same Node and flags. */
 function spawnPanel(script: string): void {
@@ -237,6 +237,8 @@ interface ServeOptions {
   packageJson?: string | undefined;
   /** F147-05: how «Restart» starts the new panel; the tests give their own. */
   respawn?: (handover: Handover) => void;
+  /** F151-11: how long an opening code lasts; the tests give a short one. */
+  codeMs?: number;
   /** F150-09: how the panel is installed; the tests and the screenshots give their own, by default from this file's path. */
   kind?: InstallKind;
 }
@@ -254,6 +256,8 @@ interface Routes {
   writeCtx: WriteContext;
   /** F147-05: «Restart with vX.Y.Z». */
   restart: () => { status: number; result?: unknown; text?: string };
+  /** F151-11: a new opening code, undefined with too many waiting. */
+  newCode: () => string | undefined;
 }
 type Reply = { status: number; result: unknown };
 
@@ -288,11 +292,11 @@ async function readRoute(routes: Routes, url: URL, res: ServerResponse): Promise
 }
 
 /** Answers a POST: the only requests that write, each on the page's explicit action. */
-async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function writeRoute({ home, ctx, writeCtx, restart, newCode }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
   let sent: {
     project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
     tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
-    tracked?: unknown; on?: unknown; lang?: unknown;
+    tracked?: unknown; on?: unknown; lang?: unknown; path?: unknown; root?: unknown;
   } | null;
   try {
     sent = JSON.parse(await readBody(req));
@@ -310,6 +314,11 @@ async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, re
   if (url.pathname === "/api/projects/lang") return reply(projectLang(home, body.project, body.lang));
   // F150-08: migrate of one project, after the confirmation in the page that showed the preview with this fingerprint.
   if (url.pathname === "/api/migrate") return reply(await migrateProject(ctx, body.project, body.fingerprint, body.tracked));
+  // F151-11: no field read; the opening code for the browser that a local command opens (S151-01).
+  if (url.pathname === "/api/panel/code") {
+    const code = newCode();
+    return code ? json(res, { code }) : send(res, 429, T.panel.error);
+  }
   // F147-05: no field read; the panel starts the installed version and closes.
   if (url.pathname === "/api/panel/restart") return reply(restart());
   // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
@@ -320,6 +329,12 @@ async function writeRoute({ home, ctx, writeCtx, restart }: Routes, url: URL, re
   // F142-09: «Link» and «Unlink» (as projects github), «Remove» a token (as token remove).
   const setup = { "/api/github/token": tokenSave, "/api/github/link": githubLink, "/api/github/token/remove": tokenRemove }[url.pathname];
   if (setup) return reply(await setup(writeCtx, body));
+  // F151-06: «Add project» in two steps, only the path written and then the real path confirmed (S151-02..05).
+  if (url.pathname === "/api/projects/check") return reply(checkFolder(home, body.path));
+  if (url.pathname === "/api/projects/register") {
+    const { status, text, id } = registerFolder(home, body.root);
+    return id ? json(res, { id }, status) : send(res, status, text);
+  }
   // §2.6: «Add to the registry», after the confirmation in the page that shows the full path.
   if (url.pathname === "/api/projects/add") {
     const { status, text, id } = registerSession(home, body.project, body.session);
@@ -411,6 +426,23 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     return { status: 202, result: { version: to } };
   };
   const viewers = new Set<ServerResponse>();
+  // F151-11 (S151-01): the opening codes waiting, with the moment each expires; none survives a restart.
+  const codes = new Map<string, number>();
+  const newCode = () => {
+    const now = Date.now();
+    for (const [code, end] of codes) if (end <= now) codes.delete(code);
+    if (codes.size >= MAX_CODES) return undefined;
+    const code = randomBytes(32).toString("hex");
+    codes.set(code, now + (options.codeMs ?? CODE_MS));
+    return code;
+  };
+  /** True once for a code given and not expired; a code tried is gone, whatever the outcome. */
+  const useCode = (given: string | null) => {
+    const end = given === null ? undefined : codes.get(given);
+    if (given !== null) codes.delete(given);
+    return end !== undefined && end > Date.now();
+  };
+  const routes: Routes = { home, ctx, writeCtx, restart, newCode };
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
   const server = createServer((req, res) => {
     // F140-S-05: an error in a request (a malformed URL makes new URL throw) must not stop the panel of every session.
@@ -427,6 +459,13 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     if (req.headers.host !== `127.0.0.1:${port}`) return void send(res, 421, T.panel.badHost);
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     const cookieName = `aigentrica_panel_${port}`;
+    // F151-11: the one-time code of the commands' openings; the token in the address stays for the sessions of older
+    // versions, which open panel.json's url.
+    if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("c")) {
+      if (!useCode(url.searchParams.get("c"))) return void refuse(req, res, `${T.panel.usedCode} ${T.panel.openFromTool}`);
+      res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
+      return void res.end();
+    }
     if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("t")) {
       if (!sameSecret(url.searchParams.get("t") ?? undefined, token)) return void refuse(req, res, `${T.panel.badToken} ${T.panel.openFromTool}`);
       res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
@@ -444,9 +483,9 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = admit(req, res);
     if (!url) return;
-    if (req.method === "POST") return writeRoute({ home, ctx, writeCtx, restart }, url, req, res);
+    if (req.method === "POST") return writeRoute(routes, url, req, res);
     if (req.method === "GET" && url.pathname === "/api/events") return events(req, res);
-    if (req.method === "GET" && (await readRoute({ home, ctx, writeCtx, restart }, url, res))) return;
+    if (req.method === "GET" && (await readRoute(routes, url, res))) return;
     page(req, res, url.pathname);
   }
   function page(req: IncomingMessage, res: ServerResponse, path: string): void {
@@ -535,7 +574,8 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     // longer find this panel, which closes instead of holding the port.
     if (!ownsFile()) return void close();
     const now = Date.now();
-    if (liveSessions(home, now).length > 0 || pendingQuestions(home, now).length > 0) busyAt = now;
+    // F151-05: a connected page counts as a live session; after the last one, the same idle time.
+    if (viewers.size > 0 || liveSessions(home, now).length > 0 || pendingQuestions(home, now).length > 0) busyAt = now;
     else if (now - busyAt >= idleMs) void close();
   }, checkMs);
   return { info, closed, close };

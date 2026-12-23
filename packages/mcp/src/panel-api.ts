@@ -6,7 +6,7 @@
 // sessions and questions only (user's choice, 2026-12-19). Contract: aigentrica-state docs/f140-pannello-per-progetto.md.
 import { statSync, type Stats } from "node:fs";
 import type { ServerResponse } from "node:http";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { checkProject, formatIssue } from "./check.ts";
 import { stitchScope, type clientWriter, type ConfigResult, type Run } from "./client-config.ts";
 import type { Department } from "./catalog.ts";
@@ -15,7 +15,7 @@ import { configured, localState, resolveState } from "./github.ts";
 import { historyDir, lastTaskId, projectKey, MAX_DAYS, MAX_SESSIONS, projectHistory, shownHistoryPath, type PastQuestion } from "./history.ts";
 import { changedAt, PREVIEW_HEADERS, send, type Activity, type CatalogEntry } from "./panel.ts";
 import { isClosedFinding, readAuditFinding, readDecisions, readFullPlan, readPlan, readProject, type State } from "./project.ts";
-import { addProject, readRegistry, rootProblem, setProjectLang, type Project } from "./projects.ts";
+import { addProject, defaultName, readRegistry, rootProblem, setProjectLang, type Project } from "./projects.ts";
 import { codeName, VERSION } from "./prompt.ts";
 import { pendingQuestions, type QuestionFile } from "./questions.ts";
 import { liveSessions, otherSessions, type SessionFile } from "./sessions.ts";
@@ -389,3 +389,71 @@ export function registerSession(home: string, project: unknown, session: unknown
   }
 }
 
+
+type PathProblem = "empty" | "relative" | "network" | "notDir";
+const NETWORK = /^[\\/]{2}/;
+
+/**
+ * F151-06 (S151-02, S151-03, S151-04): the folder path written in the page, before any disk access. Spaces and one pair
+ * of quotes around it go (Explorer's «Copy as path»); `~` alone or followed by / or \ is the home, `~user` is not.
+ * Refused: a path that is not complete (on Windows drive and root: `\site` and `D:site` are not), a network path
+ * (\\…, //…, so \\?\ and \\.\ too), one longer than 4096 characters or with control characters.
+ */
+export function writtenPath(written: unknown, home: string, platform: NodeJS.Platform = process.platform): { path: string } | { problem: PathProblem } {
+  if (typeof written !== "string") return { problem: "empty" };
+  let path = written.trim();
+  const quoted = /^(["'])(.*)\1$/s.exec(path);
+  if (quoted) path = quoted[2]!.trim();
+  if (!path) return { problem: "empty" };
+  if (path.length > 4096 || /\p{Cc}/u.test(path)) return { problem: "notDir" };
+  if (NETWORK.test(path)) return { problem: "network" };
+  const windows = platform === "win32";
+  if (path === "~" || /^~[\\/]/.test(path)) path = (windows ? win32 : posix).join(home, path.slice(2));
+  return (windows ? /^[A-Za-z]:[\\/]/.test(path) : path.startsWith("/")) ? { path } : { problem: "relative" };
+}
+
+interface CheckedFolder {
+  id: string;
+  name: string;
+  root: string;
+  /** Already in the registry, with this name: not an error (F151-01 §1). */
+  exists: boolean;
+}
+
+/**
+ * F151-06, first step of «Add project»: the project the folder would be, with its real path, refused as `projects add`
+ * refuses it (rootProblem) and with a real path on the network refused too (S151-03). A folder that is missing, a file or
+ * unreadable get one text, and nothing about the folder's content is read (S151-04). Writes nothing; the path goes in
+ * no log (PRIV-01).
+ */
+export function checkFolder(home: string, written: unknown, platform: NodeJS.Platform = process.platform): { status: number; result?: CheckedFolder; text?: string } {
+  const cleaned = writtenPath(written, home, platform);
+  if ("problem" in cleaned) return { status: 422, text: T.panel.addPath[cleaned.problem] };
+  const checked = rootProblem(cleaned.path, home);
+  if ("problem" in checked) return { status: 422, text: checked.problem === "notDir" ? T.panel.addPath.notDir : T.projects.refused[checked.problem] };
+  if (NETWORK.test(checked.real)) return { status: 422, text: T.panel.addPath.network };
+  const read = readRegistry(home);
+  if ("error" in read) return { status: 500, text: T.panel.registryFailed };
+  const id = projectKey(checked.real);
+  const found = read.projects.find((p) => p.id === id);
+  return { status: 200, result: { id, name: found?.name ?? defaultName(checked.real, id), root: checked.real, exists: Boolean(found) } };
+}
+
+/**
+ * F151-06, second step (S151-05): registers only the real path the page showed. Every check runs again from the start;
+ * if the real path is no longer the one confirmed, nothing is written (409). Only from the page, never from a tool
+ * (F138-S3).
+ */
+export function registerFolder(home: string, root: unknown, platform: NodeJS.Platform = process.platform): { status: number; text?: string; id?: string } {
+  if (typeof root !== "string") return { status: 400, text: T.panel.addPath.empty };
+  const again = checkFolder(home, root, platform);
+  if (!again.result) return { status: again.status, text: again.text ?? T.panel.error };
+  if (again.result.root !== root) return { status: 409, text: T.panel.addPath.changed };
+  try {
+    const added = addProject(root, undefined, home);
+    if ("problem" in added) return { status: 422, text: T.projects.refused[added.problem] };
+    return { status: 200, id: "added" in added ? added.added.id : added.exists.id };
+  } catch {
+    return { status: 500, text: T.panel.registryFailed };
+  }
+}

@@ -2,6 +2,7 @@
 // and the short notices. Language and theme are preferences of this browser (F76-13).
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { useEffect, useRef, useState } from "react";
+import { AddProjectDialog } from "@/components/add-project";
 import { InspectorSheet } from "@/components/inspector";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
@@ -128,6 +129,7 @@ export function App() {
             <AttentionSheet />
             <InspectorSheet />
             <PaletteHost />
+            <AddProjectDialog />
             <Toaster />
           </SidebarProvider>
         </TooltipProvider>

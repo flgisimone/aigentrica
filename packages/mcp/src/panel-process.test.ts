@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { newSessionId, projectKey } from "./history.ts";
 import { takeLock } from "./local-files.ts";
 import { ensurePanel, installedVersion, otherPanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel, type Handover } from "./panel-process.ts";
+import { openingAddress, renewPanel } from "./panel-open.ts";
 import { VERSION } from "./prompt.ts";
 import { dataDir } from "./projects.ts";
 import { askThroughFile } from "./questions.ts";
@@ -119,6 +120,59 @@ test("with no live session the panel closes by itself after the idle time; a liv
   await served.closed;
   assert.equal(existsSync(panelJsonPath(h)), false);
   assert.equal(existsSync(join(dataDir(h), "panel.lock")), false);
+});
+
+test("F151-05: a connected page keeps the panel open with no session; after the last one, the idle time", async () => {
+  const h = home();
+  const served = (await servePanel(h, { updateCheck: false, catalog: [], idleMs: 60, checkMs: 20, firstPort: await freePort() }))!;
+  const { port, url } = served.info;
+  let closed = false;
+  void served.closed.then(() => (closed = true));
+  const page = request({ host: "127.0.0.1", port, path: "/api/events", headers: { host: `127.0.0.1:${port}`, cookie: `aigentrica_panel_${port}=${url.slice(-64)}` } });
+  page.on("error", () => {});
+  page.end();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(closed, false, "open with a page and no session, past the idle time");
+  page.destroy();
+  await served.closed;
+  assert.equal(existsSync(panelJsonPath(h)), false);
+});
+
+test("F151-11 (S151-01): an opening code from a local request opens the panel once, within its time; few wait", async () => {
+  const h = home();
+  const served = (await servePanel(h, { updateCheck: false, catalog: [], codeMs: 300, firstPort: await freePort() }))!;
+  const { port, url } = served.info;
+  const token = url.slice(-64);
+  const asked = (headers: Record<string, string>) => call(port, "POST", "/api/panel/code", headers, "{}");
+  const json = { cookie: `aigentrica_panel_${port}=${token}`, origin: `http://127.0.0.1:${port}`, "content-type": "application/json" };
+  try {
+    // Only as the page writes: cookie, Origin and JSON.
+    assert.equal((await asked({ origin: json.origin, "content-type": json["content-type"] })).status, 403);
+    assert.equal((await asked({ ...json, origin: "http://evil.example" })).status, 403);
+    const code = await openingAddress(served.info, "p1");
+    assert.match(code!, new RegExp(`^http://127\\.0\\.0\\.1:${port}/\\?c=[0-9a-f]{64}#/\\?project=p1$`));
+    assert.doesNotMatch(code!, new RegExp(token));
+    const path = new URL(code!).pathname + new URL(code!).search;
+    const ok = await get(port, path);
+    assert.equal(ok.status, 303);
+    assert.equal(ok.headers.location, "/");
+    assert.match(String(ok.headers["set-cookie"]), new RegExp(`aigentrica_panel_${port}=${token}; HttpOnly; SameSite=Strict`));
+    assert.equal((await get(port, path)).status, 403, "used once");
+    assert.equal((await get(port, `/?c=${"0".repeat(64)}`)).status, 403, "unknown");
+    assert.equal((await get(port, "/?c=")).status, 403, "empty");
+    const late = new URL((await openingAddress(served.info, "p1"))!);
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    assert.equal((await get(port, late.pathname + late.search)).status, 403, "expired");
+    // At most eight waiting; the expired ones make room again.
+    const waiting = await Promise.all(Array.from({ length: 9 }, () => openingAddress(served.info, "p1")));
+    assert.deepEqual([waiting.filter(Boolean).length, waiting.at(-1)], [8, null]);
+    assert.equal((await asked(json)).status, 429);
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    assert.ok(await openingAddress(served.info, "p1"));
+  } finally {
+    await served.close();
+  }
+  assert.equal(await openingAddress(served.info, "p1"), null, "no panel: no code");
 });
 
 test("access: wrong Host 421, wrong token 403, token exchanged for an HttpOnly cookie, no cookie 403", async () => {
@@ -340,7 +394,7 @@ test("F145-07: every route answers only after Host and cookie, every write only 
   const origin = `http://127.0.0.1:${port}`;
   const json = { cookie, origin, "content-type": "application/json" };
   // With every defence passed, an empty body and no project: what each route answers on its own.
-  const writes = { "/api/client/stitch": 404, "/api/update/auto": 400, "/api/projects/lang": 400, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/projects/add": 404, "/api/answer": 404, "/api/panel/restart": 409, "/api/nothing": 404 };
+  const writes = { "/api/panel/code": 200, "/api/client/stitch": 404, "/api/update/auto": 400, "/api/projects/lang": 400, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/projects/add": 404, "/api/projects/check": 422, "/api/projects/register": 400, "/api/answer": 404, "/api/panel/restart": 409, "/api/nothing": 404 };
   const reads = { "/": 200, "/api/state": 200, "/api/workspace": 200, "/api/catalog": 200, "/api/github/token": 200, "/api/github/check": 404, "/api/update": 200, "/api/plan": 404, "/api/nothing": 404 };
   try {
     for (const [method, routes] of [["GET", reads], ["POST", writes]] as const) {
@@ -427,6 +481,30 @@ test("F147-05: «Restart» starts the installed version with the same port and t
   }
 });
 
+test("F151-05 (S151-07): renewPanel restarts a panel older than this package into the installed one; a current one stays", async () => {
+  const h = home();
+  const packageJson = join(h, "package.json");
+  writeFileSync(packageJson, JSON.stringify({ name: "@aigentrica/mcp", version: "999.0.0" }));
+  const started: Promise<Awaited<ReturnType<typeof servePanel>>>[] = [];
+  const old = (await servePanel(h, {
+    updateCheck: false,
+    catalog: [],
+    packageJson,
+    firstPort: await freePort(),
+    respawn: (handover) => void started.push(servePanel(h, { updateCheck: false, catalog: [], handover, packageJson: undefined })),
+  }))!;
+  try {
+    assert.equal(await renewPanel(h, old.info), old.info, "not older than this package: left as it is");
+    assert.equal(started.length, 0);
+    const renewed = await renewPanel(h, { ...old.info, packageVersion: "1.0.0" });
+    assert.notEqual(renewed.startedAt, old.info.startedAt);
+    assert.equal(renewed.url, old.info.url, "same port and token");
+    await (await started[0])!.close();
+  } finally {
+    await old.close();
+  }
+});
+
 test("SEC-122-04: no GET route changes state; the only writes are the POSTs after the Origin and JSON checks", () => {
   const source = readFileSync(join(import.meta.dirname, "panel-process.ts"), "utf8");
   const part = (from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
@@ -435,7 +513,7 @@ test("SEC-122-04: no GET route changes state; the only writes are the POSTs afte
   assert.equal(source.match(/\b(admit|readRoute|writeRoute)\(/g)!.length, 6, "each is declared once and called once, by handle");
   const reads = part("const READS = ", "/** Answers a POST");
   const writes = part('    if (req.method === "POST") {', "\n    return url;") + part("async function writeRoute(", "\n}\n");
-  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/client/stitch", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/migrate", "/api/panel/restart", "/api/projects/add", "/api/projects/lang", "/api/update/auto"]);
+  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/client/stitch", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/migrate", "/api/panel/code", "/api/panel/restart", "/api/projects/add", "/api/projects/check", "/api/projects/lang", "/api/projects/register", "/api/update/auto"]);
   assert.ok(writes!.indexOf("badOrigin") < writes!.indexOf("needJson") && writes!.indexOf("needJson") < writes!.indexOf("/api/client/stitch"));
   assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite|prepare\(|approve\(|tokenSave|githubLink|tokenRemove|migrateProject|setAutoUpdate|projectLang/);
   assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);

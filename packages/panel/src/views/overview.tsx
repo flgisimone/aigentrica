@@ -8,6 +8,7 @@ import { EventStream } from "@/components/activity";
 import { DeptTag, Empty, Failed, Inline, LoadingRows, Metric, PriorityBadge, StatusBadge } from "@/components/common";
 import { usePanelContext } from "@/components/panel-context";
 import { ClosedQuestions } from "@/components/forms";
+import { NewSession } from "@/components/new-session";
 import { AlertItem, QuestionList } from "@/components/sheets";
 import { ViewHeader } from "@/components/shell";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -226,7 +227,7 @@ export function Overview() {
   const { state } = usePanelContext();
   return (
     <>
-      <ViewHeader view="overview" />
+      <ViewHeader view="overview" actions={state && <NewSession state={state} />} />
       {!state ? (
         <LoadingRows rows={6} />
       ) : (

@@ -3,6 +3,7 @@
 // execution controls: the panel observes, the client's model runs the agents. Since F142-08 the GitHub card: «Save token»;
 // since F150-08 «Migration», with a preview and a confirmation; since F150-09 «Automatic update» (state and switch) and
 // the language of the open project (the registry, as `projects lang`), the only settings that change the server.
+import { CopyButton, prose } from "@/components/common";
 import { GitHubTokens } from "@/components/github-token";
 import { MigrationCard } from "@/components/migrate";
 import { usePanelContext } from "@/components/panel-context";
@@ -47,6 +48,48 @@ function Toggle({ id, label, hint, checked, onChange }: { id: string; label: str
       </FieldContent>
       <Switch id={id} aria-labelledby={`${id}-label`} aria-describedby={`${id}-hint`} checked={checked} onCheckedChange={onChange} />
     </Field>
+  );
+}
+
+
+const ICON_COMMAND = "aigentrica-mcp panel --icon";
+/** The browser runs on the panel's computer (127.0.0.1), so its system is the panel's. */
+const SYSTEM = /Mac OS X|Macintosh/.test(navigator.userAgent) ? "mac" : /Windows/.test(navigator.userAgent) ? "windows" : "other";
+
+/**
+ * F151-08: «Opening the panel», in place of Status' «Reopen the panel» row: the command that makes the icon (Windows and
+ * macOS only; no button, because a page would write files outside ~/.aigentrica), the permission macOS asks for, and
+ * when the panel closes (F151-05).
+ */
+function OpenPanelCard() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2 className="text-headline-md font-semibold">{t.openHead}</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <dl className="divide-y">
+          {SYSTEM !== "other" && (
+            <Row label={t.iconLabel}>
+              <span className="flex flex-col gap-2 break-normal">
+                <span>{t.iconText}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  <code className="rounded bg-muted px-2 py-1 font-mono text-body-sm">{ICON_COMMAND}</code>
+                  <CopyButton text={ICON_COMMAND} />
+                </span>
+                {SYSTEM === "mac" && <span>{t.iconMac}</span>}
+                <span>{prose(t.iconRemove)}</span>
+              </span>
+            </Row>
+          )}
+          <Row label={t.closesLabel}>
+            <span className="block break-normal">{prose(t.closesText)}</span>
+          </Row>
+        </dl>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -111,12 +154,6 @@ export function System() {
               <Row label={t.address}>
                 <span className="font-mono">{location.origin}</span>
               </Row>
-              <Row label={t.reopenLabel}>
-                {/* F122-05: prose, not a path, so words are not broken like the other rows. */}
-                <span className="block break-normal">
-                  {t.reopenHint.split("`").map((part, i) => (i % 2 ? <code key={i} className="font-mono">{part}</code> : part))}
-                </span>
-              </Row>
               <Row label={t.versionLabel}>
                 <span className="font-mono">{state ? `v${state.version}` : "—"}</span>
                 {state?.update && <span className="block text-warn">{state.update}</span>}
@@ -142,6 +179,7 @@ export function System() {
             </div>
           </CardContent>
         </Card>
+        <OpenPanelCard />
         {/* F150-09: in place of F118's «Update to»: the launcher's state, the switch and «Update now». */}
         <AutoUpdateCard />
         <GitHubTokens />

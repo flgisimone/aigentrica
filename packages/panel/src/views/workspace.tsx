@@ -5,6 +5,7 @@
 import { FolderXIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CopyButton, Empty, Failed, LoadingRows, PriorityBadge } from "@/components/common";
+import { AddProjectButton } from "@/components/add-project";
 import { usePanelContext } from "@/components/panel-context";
 import { toast } from "@/components/toaster";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -31,13 +32,16 @@ interface Card {
   problems: number;
 }
 
-function Header({ title }: { title: string }) {
+function Header({ title, action }: { title: string; action?: React.ReactNode }) {
   return (
-    <header className="mb-6 flex flex-col gap-1">
-      <h1 id="view-title" tabIndex={-1} className="text-headline-lg font-semibold outline-none">
-        {title}
-      </h1>
-      <p className="text-body-md text-muted-foreground">{t.intro.workspace}</p>
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 id="view-title" tabIndex={-1} className="text-headline-lg font-semibold outline-none">
+          {title}
+        </h1>
+        <p className="text-body-md text-muted-foreground">{t.intro.workspace}</p>
+      </div>
+      {action}
     </header>
   );
 }
@@ -164,8 +168,10 @@ function Overview({ unknown }: { unknown: boolean }) {
         <Failed text={t.stateError} onRetry={() => setAttempt((n) => n + 1)} />
       ) : cards.length === 0 ? (
         <Empty>
-          <span className="flex flex-col gap-2">
+          <span className="flex flex-col items-start gap-2">
             <span className="font-medium text-foreground">{t.ws.empty}</span>
+            {/* F151-06: the button is the main action, the command the second way. */}
+            <AddProjectButton variant="default" />
             <span className="flex flex-wrap items-center gap-2">
               <code className="rounded bg-muted px-2 py-1 font-mono text-body-sm">{t.ws.addCommand}</code>
               <CopyButton text={t.ws.addCommand} />
@@ -312,20 +318,31 @@ function WorkspaceUsage() {
 
 /** «?unknown=1»: the address named a project not in the registry (F140-IA-05): the Overview with the notice. */
 export function Workspace() {
-  const { route } = usePanelContext();
+  const { route, panel } = usePanelContext();
   const unknown = route.params.get("unknown") === "1";
   const tab = pick(route.sub, WORKSPACE_TABS);
+  // F151-06: next to the title only in the Overview, and not with the empty registry, which has it as its main action.
+  const action = tab === "" && (panel?.projects.length ?? 0) > 0 ? <AddProjectButton /> : undefined;
   return (
     <>
-      <Header title={tab === "" ? t.views.workspace : t.ws.tabs[tab]} />
+      <Header title={tab === "" ? t.views.workspace : t.ws.tabs[tab]} action={action} />
       {tab === "" ? <Overview unknown={unknown} /> : tab === "activity" ? <WorkspaceActivity /> : <WorkspaceUsage />}
     </>
   );
 }
 
 /** §1.7: a project whose folder is gone; Activity and Usage still read the history and Claude Code's files. */
-export function FolderMissing({ name }: { name: string }) {
+export function FolderMissing({ name, denied = false }: { name: string; denied?: boolean }) {
   const command = `aigentrica-mcp projects remove ${/^[\w.-]+$/.test(name) ? name : JSON.stringify(name)}`;
+  // S151-08: macOS refused the permission for protected folders; the folder is there, so no removal and no new address.
+  if (denied)
+    return (
+      <Alert className="my-6">
+        <FolderXIcon aria-hidden />
+        <AlertTitle>{t.ws.folderDenied(name)}</AlertTitle>
+        <AlertDescription>{t.ws.folderDeniedHelp}</AlertDescription>
+      </Alert>
+    );
   return (
     <Alert className="my-6">
       <FolderXIcon aria-hidden />
@@ -335,6 +352,9 @@ export function FolderMissing({ name }: { name: string }) {
         <span className="flex flex-wrap items-center gap-2">
           <code className="rounded bg-muted px-2 py-1 font-mono text-body-sm">{command}</code>
           <CopyButton text={command} />
+        </span>
+        <span>
+          <AddProjectButton />
         </span>
         <span className="flex flex-wrap gap-3">
           <a href={href("activity")} className={buttonVariants({ variant: "link", size: "sm" })}>

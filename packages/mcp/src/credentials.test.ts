@@ -96,7 +96,8 @@ test("F142-02 T4 (F138-S6): the sources read only the environment variables on t
   // NoDefaultCurrentDirectoryInExePath is only set, never read (AISA-09, F146).
   // A new variable fails here and goes through a security review: a write token must never have one.
   // F150-07: APPDATA … XDG_DATA_HOME are the folders of the Node managers where install looks for a stable Node (ADR D8).
-  const allowed = ["AIGENTRICA_REGISTRY_URL", "APPDATA", "CLAUDE_CONFIG_DIR", "CLAUDE_PROJECT_DIR", "FNM_DIR", "LANG", "LC_ALL", "LC_MESSAGES", "LOCALAPPDATA", "NVM_SYMLINK", "NoDefaultCurrentDirectoryInExePath", "ProgramFiles", "VOLTA_HOME", "XDG_DATA_HOME"];
+  // F151-09 (SEC-151-01): SystemRoot gives the full path of PowerShell and reg on Windows.
+  const allowed = ["AIGENTRICA_REGISTRY_URL", "APPDATA", "CLAUDE_CONFIG_DIR", "CLAUDE_PROJECT_DIR", "FNM_DIR", "LANG", "LC_ALL", "LC_MESSAGES", "LOCALAPPDATA", "NVM_SYMLINK", "NoDefaultCurrentDirectoryInExePath", "ProgramFiles", "SystemRoot", "VOLTA_HOME", "XDG_DATA_HOME"];
   const dir = import.meta.dirname;
   const read = new Set<string>();
   for (const name of readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((n) => n.endsWith(".ts") && !n.endsWith(".test.ts")))

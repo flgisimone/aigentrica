@@ -89,6 +89,8 @@ export interface PanelGlobal {
     id: string;
     name: string;
     missing: boolean;
+    /** Missing because macOS refused the permission for protected folders (S151-08). */
+    denied: boolean;
     sessions: LiveSession[];
     subagents: SubagentRun[];
     project: PanelState["project"] | null;

@@ -43,3 +43,10 @@ export function composeResume(project: Pick<Project, "openPhase" | "phases">, ro
     desktop: message.length <= DESKTOP_MAX ? `claude://code/new?folder=${folder}&q=${q}` : null,
   };
 }
+
+/**
+ * F151-07: a new Claude Code session in the project's folder, with no message: the user writes the first one. The folder
+ * is the served root, never typed in the page (SEC-127-05). ponytail: claude://code/new stays out until it is tried in
+ * Claude's desktop app (F151-04).
+ */
+export const newSessionLink = (root: string): string => `claude-cli://open?cwd=${encodeURIComponent(root)}`;

@@ -27,11 +27,13 @@ The link asks for two confirmations. Claude Code asks you to confirm the folder,
 
 The link was tried with Claude Code 2.1.349 on macOS: Claude Code opens in the project folder, asks you to confirm it and shows the message without sending it.
 
+Since phase F151 the panel opens without a terminal too. You run `aigentrica-mcp panel --icon` once: on macOS it makes the AIgentrica app in your Applications folder, on Windows a shortcut in the Start menu. A double click starts the panel and opens it, even with no Claude Code session. The code is in [panel-icon.ts](../../packages/mcp/src/panel-icon.ts). In Operations, «New session» opens Claude Code in the project folder with the same kind of link, with no message.
+
 The panel does not become a chat: the work stays in Claude Code, which has the agent's loop, the permissions and your login. The lesson on [harness and method](11-harness.md) explains why.
 
 ## Try it
 1. Open Claude's desktop app, Code tab, in the folder of a project with AIgentrica.
-2. Ask Claude to open the panel with `open_panel` and keep it next to the app.
+2. Ask Claude to open the panel with `open_panel` and keep it next to the app. To open it later with a double click, run `aigentrica-mcp panel --icon` once.
 3. Type `/rc` and open the session from the phone, with the Claude app. Send a message and watch it appear on the computer.
 4. When a phase is in progress, press «Resume in Claude Code» in the panel: confirm the folder and read the message before pressing Enter.
 

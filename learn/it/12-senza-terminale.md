@@ -27,11 +27,13 @@ Il link chiede due conferme. Claude Code ti chiede di confermare la cartella, e 
 
 Il link è stato provato con Claude Code 2.1.349 su macOS: Claude Code si apre nella cartella del progetto, chiede di confermarla e mostra il messaggio senza inviarlo.
 
+Dalla fase F151 il pannello si apre anche senza terminale. Lanci una volta `aigentrica-mcp panel --icon`: su macOS crea l'app AIgentrica nella cartella Applicazioni, su Windows un collegamento nel menu Start. Un doppio clic avvia il pannello e lo apre, anche senza una sessione di Claude Code. Il codice è in [panel-icon.ts](../../packages/mcp/src/panel-icon.ts). In Operazioni, «Nuova sessione» apre Claude Code nella cartella del progetto con lo stesso tipo di link, senza messaggio.
+
 Il pannello non diventa una chat: il lavoro resta in Claude Code, che ha il ciclo dell'agente, i permessi e il tuo login. Ne parla la lezione su [harness e metodo](11-harness.md).
 
 ## Prova
 1. Apri l'app desktop di Claude, scheda Code, nella cartella di un progetto con AIgentrica.
-2. Chiedi a Claude di aprire il pannello con `open_panel` e tienilo accanto all'app.
+2. Chiedi a Claude di aprire il pannello con `open_panel` e tienilo accanto all'app. Per aprirlo poi con un doppio clic, lancia una volta `aigentrica-mcp panel --icon`.
 3. Scrivi `/rc` e apri la sessione dal telefono, con l'app Claude. Manda un messaggio e guardalo comparire sul computer.
 4. Quando una fase è in corso, premi «Riprendi in Claude Code» nel pannello: conferma la cartella e leggi il messaggio prima di premere Invio.
 

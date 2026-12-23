@@ -31,7 +31,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { registerDesign, type ToolResult } from "./design-tool.ts";
 import { canUseHistory, newSessionId, openHistory, projectKey, realRoot, type History } from "./history.ts";
-import { openBrowser, sessionPanel, type Panel } from "./panel.ts";
+import { sessionPanel, type Panel } from "./panel.ts";
 import { ensurePanel, otherPanel } from "./panel-process.ts";
 import { startSession } from "./sessions.ts";
 import { readCodeLink } from "./project.ts";
@@ -313,12 +313,7 @@ function showPanelOnce(): void {
 /** Opens the single panel on this project if no page of it is open, starting the panel if it is not running. */
 function showPanel(): void {
   panelShown = true;
-  void panel
-    ?.url()
-    .then((url) => {
-      if (url && !panel?.hasViewers()) void openBrowser(url);
-    })
-    .catch(() => {});
+  void panel?.open(true).catch(() => {});
 }
 
 /** Queued after a tool's answer: the pending sentences (new version, outcome of a form). */
@@ -539,11 +534,11 @@ function registerPanelTools(panel: Panel) {
     },
     async () => {
       panelShown = true;
-      const url = await panel.url();
-      if (!url) return { isError: true, content: [{ type: "text", text: panelMismatch() ?? T.server.openPanel.failed }] };
-      void openBrowser(url);
+      // F151-11: the address, with a one-time code, only if the browser did not start (the user's choice, 2026-12-23).
+      const opened = await panel.open();
+      if (!opened) return { isError: true, content: [{ type: "text", text: panelMismatch() ?? T.server.openPanel.failed }] };
       return remind({
-        content: [{ type: "text", text: T.server.openPanel.opened(url) }],
+        content: [{ type: "text", text: opened === true ? T.server.openPanel.opened : T.server.openPanel.notOpened(opened) }],
       });
     },
   );

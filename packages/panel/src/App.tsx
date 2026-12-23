@@ -2,6 +2,7 @@
 // and the short notices. Language and theme are preferences of this browser (F76-13).
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { useEffect, useRef, useState } from "react";
+import { AddProjectDialog } from "@/components/add-project";
 import { InspectorSheet } from "@/components/inspector";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
@@ -75,7 +76,7 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
 
   // A missing folder says so (§1.7); an id not in the registry has already led to the Workspace (panel-context).
   const body = current?.missing && !WITHOUT_FOLDER.includes(view) ? (
-    <FolderMissing name={current.name} />
+    <FolderMissing name={current.name} denied={current.denied} />
   ) : (
     // A new project mounts the view again, so what a view read for the other project does not stay.
     <Current key={project} />
@@ -89,7 +90,7 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
       <main id="content" className="mx-auto w-full max-w-7xl px-4 py-6 min-[360px]:max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
         <SessionBanner />
         <VersionBanner />
-        {current?.missing && WITHOUT_FOLDER.includes(view) && <FolderMissing name={current.name} />}
+        {current?.missing && WITHOUT_FOLDER.includes(view) && <FolderMissing name={current.name} denied={current.denied} />}
         {body}
       </main>
       <ProjectBar />
@@ -128,6 +129,7 @@ export function App() {
             <AttentionSheet />
             <InspectorSheet />
             <PaletteHost />
+            <AddProjectDialog />
             <Toaster />
           </SidebarProvider>
         </TooltipProvider>

@@ -45,6 +45,13 @@ interface Ctx extends PanelData {
   closed: Closed[];
   /** Forms are disabled while the session is not connected (F66-UX-05). */
   offline: boolean;
+  /** F151-06: «Add project» is open; a single Dialog at the root, since the selector and the phone menu close as it opens. */
+  addingProject: boolean;
+  /** Opens it; `from` takes the focus back when it closes, if it is still on the page (A151-05). */
+  openAddProject: (from: HTMLElement | null) => void;
+  closeAddProject: () => void;
+  /** The control that opened «Add project». */
+  addFrom: HTMLElement | null;
 }
 
 const PanelContext = createContext<Ctx | null>(null);
@@ -80,6 +87,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
   const [closed, setClosed] = useState<Closed[]>([]);
   const [known, setKnown] = useState<PanelQuestion[] | null>(null);
+  const [adding, setAdding] = useState<{ from: HTMLElement | null } | null>(null);
 
   useEffect(() => {
     let view = parseHash(location.hash).view;
@@ -177,6 +185,10 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     closed,
     project,
     offline: data.link !== "live",
+    addingProject: adding !== null,
+    openAddProject: (from) => setAdding({ from }),
+    closeAddProject: () => setAdding(null),
+    addFrom: adding?.from ?? null,
   };
   return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>;
 }

@@ -16,6 +16,12 @@ export const en = {
     restarting: "Restarting…",
     refused: (reason: string) => `The panel did not restart: ${reason}`,
     lost: "The panel did not come back: open it again from Claude Code (open_panel) or with aigentrica-mcp panel.",
+    /** F153-08: «Restart» with open terminals (f153-design.md §10). */
+    askTitle: "Restart the panel?",
+    askText: (n: number) => `${n === 1 ? "1 open terminal" : `${n} open terminals`} will close. A Claude Code conversation can be resumed with claude --resume.`,
+    askConfirm: "Restart and close the terminals",
+    askCancel: "Cancel",
+    elsewhere: "the terminals are open in another browser: close them there or restart from it.",
   },
   /** F153-07: the terminal in the page (texts of f153-design.md §10, AIWDA-10). */
   term: {

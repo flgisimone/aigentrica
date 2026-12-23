@@ -46,6 +46,8 @@ const MAX_FAILED_PAIRINGS = 3;
 const MAX_TERMINALS = 8;
 /** A page that goes away: its terminals close after this, so a stream that drops for a moment does not kill them. */
 const ORPHAN_MS = 5_000;
+/** F153-08: a shell that SIGHUP has not ended gets SIGKILL after this (f153-architettura.md §4). */
+const KILL_MS = 3_000;
 /** Text sent at once; the page splits longer pastes (the panel reads at most 16 000 bytes a request). */
 const MAX_INPUT = 4_000;
 
@@ -155,6 +157,7 @@ export interface TerminalOptions {
   loadPty?: () => Promise<PtyModule>;
   now?: () => number;
   orphanMs?: number;
+  killMs?: number;
 }
 
 export interface TerminalService {
@@ -164,8 +167,11 @@ export interface TerminalService {
   readonly secret: string;
   /** What a restarted panel receives on stdin for the terminal (F147-05): its secret, or nothing when it is off. */
   handover(): { terminal?: string };
+  /** True for a request with the terminal's cookie: only a paired page forces «Restart» over open terminals (SEC-153-08). */
+  paired(req: IncomingMessage): boolean;
   count(): number;
-  closeAll(): void;
+  /** F153-08: closes every terminal and resolves once each has ended or, after SIGHUP, has had SIGKILL. */
+  closeAll(): Promise<void>;
 }
 
 interface Pairing {
@@ -182,6 +188,9 @@ interface Stream {
 interface Terminal {
   pty: Pty;
   stream: string;
+  /** Resolves when the shell has ended. */
+  ended: Promise<void>;
+  gone: boolean;
 }
 
 const json = (res: ServerResponse, body: unknown, status = 200) => send(res, status, JSON.stringify(body), "application/json; charset=utf-8");
@@ -249,7 +258,7 @@ export function terminalService(options: TerminalOptions): TerminalService {
     res.write(`event: hello\ndata: ${JSON.stringify({ stream: id })}\n\n`);
     req.on("close", () => {
       entry.orphan = setTimeout(() => {
-        for (const terminal of entry.terminals) kill(terminal);
+        for (const terminal of entry.terminals) void kill(terminal);
         streams.delete(id);
       }, options.orphanMs ?? ORPHAN_MS);
       entry.orphan.unref();
@@ -265,16 +274,33 @@ export function terminalService(options: TerminalOptions): TerminalService {
     }
   }
 
-  function kill(id: string) {
+  /**
+   * F153-08: SIGHUP (macOS) or the pseudo-console closed (Windows, where ConPTY ends the tree); a shell still there after
+   * KILL_MS gets SIGKILL. The timer is not unref'd, so a panel that is closing waits for it before exiting. Resolves when
+   * the shell has ended or has had SIGKILL.
+   */
+  function kill(id: string): Promise<void> {
     const terminal = terminals.get(id);
-    if (!terminal) return;
+    if (!terminal) return Promise.resolve();
     terminals.delete(id);
     streams.get(terminal.stream)?.terminals.delete(id);
-    try {
-      terminal.pty.kill();
-    } catch {
-      // already gone
-    }
+    const signal = (name?: string) => {
+      try {
+        terminal.pty.kill(name);
+      } catch {
+        // already gone
+      }
+    };
+    signal();
+    if (terminal.gone) return Promise.resolve();
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        if (!terminal.gone && platform !== "win32") signal("SIGKILL");
+        resolve();
+      }, options.killMs ?? KILL_MS);
+    });
+    return Promise.race([terminal.ended, late]).finally(() => clearTimeout(timer));
   }
 
   async function open(res: ServerResponse, body: unknown) {
@@ -293,10 +319,14 @@ export function terminalService(options: TerminalOptions): TerminalService {
       return send(res, 500, T.terminal.notStarted);
     }
     const id = randomBytes(16).toString("hex");
-    terminals.set(id, { pty, stream: streamId });
+    let end!: () => void;
+    const terminal: Terminal = { pty, stream: streamId, ended: new Promise((resolve) => (end = resolve)), gone: false };
+    terminals.set(id, terminal);
     entry.terminals.add(id);
     pty.onData((data) => emit(streams.get(streamId), "term", { id, data }, pty));
     pty.onExit(({ exitCode }) => {
+      terminal.gone = true;
+      end();
       terminals.delete(id);
       streams.get(streamId)?.terminals.delete(id);
       emit(streams.get(streamId), "exit", { id, code: exitCode });
@@ -313,7 +343,7 @@ export function terminalService(options: TerminalOptions): TerminalService {
     if (!terminal) return send(res, 404, T.panel.notFound);
     if (path === "input") terminal.pty.write(data.data!);
     else if (path === "resize") terminal.pty.resize(data.cols!, data.rows!);
-    else kill(data.id);
+    else void kill(data.id);
     res.writeHead(204, SECURITY_HEADERS);
     res.end();
   }
@@ -345,14 +375,16 @@ export function terminalService(options: TerminalOptions): TerminalService {
     route: (req, res, url) => answer(req, res, url.pathname.slice("/api/terminal/".length)),
     secret,
     handover: () => ({ terminal: secret }),
+    paired,
     count: () => terminals.size,
-    closeAll() {
-      for (const id of [...terminals.keys()]) kill(id);
+    async closeAll() {
+      const ending = [...terminals.keys()].map(kill);
       for (const entry of streams.values()) {
         clearTimeout(entry.orphan);
         entry.res.end();
       }
       streams.clear();
+      await Promise.all(ending);
     },
   };
 }
@@ -363,5 +395,5 @@ export function terminalService(options: TerminalOptions): TerminalService {
  */
 export function panelTerminal(on: boolean, options: TerminalOptions): TerminalService {
   if (on) return terminalService(options);
-  return { route: async (_req, res) => send(res, 404, T.panel.notFound), secret: "", handover: () => ({}), count: () => 0, closeAll: () => {} };
+  return { route: async (_req, res) => send(res, 404, T.panel.notFound), secret: "", handover: () => ({}), paired: () => false, count: () => 0, closeAll: async () => {} };
 }

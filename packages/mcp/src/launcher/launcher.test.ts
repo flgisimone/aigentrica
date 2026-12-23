@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -147,6 +147,8 @@ test("ADR D6: cleanup keeps the version in use, the previous one, the new one an
   for (const v of ["2.13.0", "2.13.1", "2.13.2", "2.13.3", "2.14.0"]) fakeVersion(versionDir(h.paths, v), v);
   mkdirSync(join(h.paths.versions, ".staging-2.15.0-999999999"));
   mkdirSync(join(h.paths.versions, `.staging-2.15.0-${process.pid}`));
+  // F153-08: what an earlier deletion left halfway goes at the next round.
+  fakeVersion(join(h.paths.versions, ".trash-2.12.0-4243"), "2.12.0");
   privateDir(h.paths.inUse);
   writeFileSync(join(h.paths.inUse, "4242"), "2.13.1");
   const state = parseState(JSON.stringify({ version: 1, current: "2.13.3", previous: "2.13.2" }));
@@ -154,6 +156,23 @@ test("ADR D6: cleanup keeps the version in use, the previous one, the new one an
   const removed = prune(h.paths, state, ["2.14.0"], (pid) => pid === 4242 || pid === process.pid);
   assert.deepEqual(removed.sort(), [".staging-2.15.0-999999999", "2.13.0"]);
   assert.deepEqual(readdirSync(h.paths.versions).sort(), [".in-use", `.staging-2.15.0-${process.pid}`, "2.13.1", "2.13.2", "2.13.3", "2.14.0"]);
+});
+
+test("F153-08: prune renames an old version before deleting it; a version it cannot rename stays whole and in the state", { skip: process.platform === "win32" || process.getuid?.() === 0 }, () => {
+  using h = home();
+  for (const v of ["2.13.0", "2.13.3"]) fakeVersion(versionDir(h.paths, v), v);
+  const state = parseState(JSON.stringify({ version: 1, current: "2.13.3", installed: { "2.13.0": { integrity: INTEGRITY, commit: "a".repeat(40), logIndex: "1", installedAt: "2027-01-01T00:00:00.000Z", requires: 1 } } }));
+  // A folder that cannot be moved, as a version with a file in use on Windows: here the parent is read-only.
+  chmodSync(h.paths.versions, 0o500);
+  try {
+    assert.deepEqual(prune(h.paths, state, [], () => false), []);
+  } finally {
+    chmodSync(h.paths.versions, 0o700);
+  }
+  assert.ok(existsSync(serverScript(versionDir(h.paths, "2.13.0"))), "whole");
+  assert.ok(state.installed["2.13.0"]);
+  assert.deepEqual(prune(h.paths, state, [], () => false), ["2.13.0"]);
+  assert.deepEqual(readdirSync(h.paths.versions).sort(), ["2.13.3"]);
 });
 
 test("settings: autoUpdate and updateCheck from config.json and the flags; the wait only from 24 to 720 hours", () => {

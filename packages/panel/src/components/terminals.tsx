@@ -398,6 +398,11 @@ function answerPaste(paste: boolean): void {
   ask.session.term.focus();
 }
 
+/** F153-08: after a forced «Restart» the panel has closed every terminal; marked closed here, so the reload asks nothing. */
+export function panelRestarted(): void {
+  for (const s of sessions) if (s.phase !== "closed") s.fail(t.term.restarted);
+}
+
 function setScreenReader(on: boolean): void {
   setPrefs({ screenReader: on });
   for (const s of sessions) s.term.options.screenReaderMode = on;

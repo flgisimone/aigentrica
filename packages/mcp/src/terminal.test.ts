@@ -1,7 +1,7 @@
 // F153-05: the terminal in the panel, server side. The shells and the child environment as pure functions; the routes on
 // a real panel in a temporary home, with a fake window of the system and a fake node-pty: no test opens a real shell.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import { DEFAULTS, parseConfig, writeConfig } from "./config.ts";
 import { registerFolder } from "./panel-api.ts";
+import { renewPanel } from "./panel-open.ts";
 import { panelJsonPath, servePanel, type Handover } from "./panel-process.ts";
 import { childEnv, findShells, type Pty, type PtyModule } from "./terminal.ts";
 
@@ -105,12 +106,15 @@ interface Reply {
   body: string;
 }
 
-/** A fake node-pty that records what the panel does with it. */
+/**
+ * A fake node-pty that records what the panel does with it. Its shells end on the first signal, like a real one on
+ * SIGHUP; with `stubborn` set (a shell that ignores SIGHUP) only on SIGKILL.
+ */
 function fakePty() {
-  const spawned: { file: string; args: string[]; cwd: string; env: Record<string, string>; written: string[]; resized: number[][]; killed: boolean; data?: (d: string) => void; exit?: (e: { exitCode: number }) => void }[] = [];
+  const spawned: { file: string; args: string[]; cwd: string; env: Record<string, string>; written: string[]; resized: number[][]; killed: boolean; signals: string[]; stubborn: boolean; data?: (d: string) => void; exit?: (e: { exitCode: number }) => void }[] = [];
   const module: PtyModule = {
     spawn(file, args, options) {
-      const record: (typeof spawned)[number] = { file, args, cwd: options.cwd, env: options.env, written: [], resized: [], killed: false };
+      const record: (typeof spawned)[number] = { file, args, cwd: options.cwd, env: options.env, written: [], resized: [], killed: false, signals: [], stubborn: false };
       spawned.push(record);
       const pty: Pty = {
         pid: 1,
@@ -118,7 +122,12 @@ function fakePty() {
         onExit: (listener) => (record.exit = listener),
         write: (data) => record.written.push(data),
         resize: (cols, rows) => record.resized.push([cols, rows]),
-        kill: () => (record.killed = true),
+        // node-pty's default is SIGHUP on macOS and the pseudo-console closed on Windows: recorded as «default».
+        kill: (signal) => {
+          record.killed = true;
+          record.signals.push(signal ?? "default");
+          if (!record.stubborn || signal === "SIGKILL") record.exit?.({ exitCode: 129 });
+        },
         pause: () => {},
         resume: () => {},
       };
@@ -128,7 +137,7 @@ function fakePty() {
   return { module, spawned };
 }
 
-async function panel(options: { terminal?: boolean } = {}) {
+async function panel({ platform = "darwin", orphanMs = 50, ...options }: { terminal?: boolean; idleMs?: number; checkMs?: number; platform?: NodeJS.Platform; orphanMs?: number } = {}) {
   const h = home();
   const project = join(h, "project");
   mkdirSync(project);
@@ -148,11 +157,12 @@ async function panel(options: { terminal?: boolean } = {}) {
     respawn: (handover) => handovers.push(handover),
     ...options,
     terminalOptions: {
-      platform: "darwin",
+      platform,
       shells: [{ id: "zsh", name: "zsh", path: "/bin/zsh", args: ["-l"] }],
       showCode: (code) => codes.push(code),
       loadPty: async () => (loads++, pty.module),
-      orphanMs: 50,
+      orphanMs,
+      killMs: 150,
     },
   }))!;
   const port = served.info.port;
@@ -291,9 +301,79 @@ test("the page going away closes its terminals; closing the panel closes every o
 
   const other = await p.openStream();
   await p.call("POST", "/api/terminal/open", { stream: other.id, project: p.id, shell: "zsh", cols: 80, rows: 24 });
-  assert.equal((await p.call("POST", "/api/panel/restart", {})).status, 202);
+  assert.equal((await p.call("POST", "/api/panel/restart", { force: true })).status, 202);
   assert.equal(p.handovers.length, 1);
   assert.equal(p.handovers[0]!.terminal, cookie.split("=")[1]);
   await p.served.closed;
   assert.equal(p.pty.spawned[1]!.killed, true);
+});
+
+test("F153-08 (SEC-153-12, SEC-153-08): Restart answers 409 with the open terminals; only a paired page forces it", async () => {
+  const p = await panel();
+  await p.pairNow();
+  const stream = await p.openStream();
+  for (let i = 0; i < 2; i++) await p.call("POST", "/api/terminal/open", { stream: stream.id, project: p.id, shell: "zsh", cols: 80, rows: 24 });
+  const asked = await p.call("POST", "/api/panel/restart", {});
+  assert.equal(asked.status, 409);
+  assert.deepEqual(JSON.parse(asked.body), { terminals: 2 });
+  // The token on disk alone (no terminal cookie) does not close the user's terminals, nor does a force that is not true.
+  assert.equal((await p.call("POST", "/api/panel/restart", { force: true }, {}, false)).status, 409);
+  assert.equal((await p.call("POST", "/api/panel/restart", { force: "yes" })).status, 409);
+  // A command that opens the panel never forces: an older panel with terminals stays as it is.
+  const older = { ...p.served.info, packageVersion: "0.0.1" };
+  assert.equal(await renewPanel(p.h, older, 100), older);
+  assert.equal(p.handovers.length, 0);
+  assert.equal(p.pty.spawned.filter((s) => s.killed).length, 0);
+  assert.equal((await p.call("POST", "/api/panel/restart", { force: true })).status, 202);
+  await p.served.closed;
+  assert.deepEqual(p.pty.spawned.map((s) => s.signals), [["default"], ["default"]]);
+});
+
+test("F153-08: a shell that ignores SIGHUP gets SIGKILL, and the panel releases its lock only after every shell has ended", async () => {
+  const p = await panel();
+  await p.pairNow();
+  const stream = await p.openStream();
+  for (let i = 0; i < 2; i++) await p.call("POST", "/api/terminal/open", { stream: stream.id, project: p.id, shell: "zsh", cols: 80, rows: 24 });
+  p.pty.spawned[1]!.stubborn = true;
+  const started = Date.now();
+  await p.served.close();
+  assert.ok(Date.now() - started >= 140, "waited for the stubborn shell");
+  assert.deepEqual(p.pty.spawned.map((s) => s.signals), [["default"], ["default", "SIGKILL"]]);
+  assert.equal(existsSync(panelJsonPath(p.h)), false);
+});
+
+test("F153-08: the user closing a stubborn shell sends SIGKILL after the wait too", async () => {
+  const p = await panel();
+  await p.pairNow();
+  const stream = await p.openStream();
+  const { id } = JSON.parse((await p.call("POST", "/api/terminal/open", { stream: stream.id, project: p.id, shell: "zsh", cols: 80, rows: 24 })).body) as { id: string };
+  p.pty.spawned[0]!.stubborn = true;
+  assert.equal((await p.call("POST", "/api/terminal/close", { id })).status, 204);
+  assert.deepEqual(p.pty.spawned[0]!.signals, ["default"]);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.deepEqual(p.pty.spawned[0]!.signals, ["default", "SIGKILL"]);
+  stream.close();
+  await p.served.close();
+});
+
+test("F153-08: on Windows no signal is sent, the pseudo-console closes once and nothing follows", async () => {
+  const p = await panel({ platform: "win32" });
+  await p.pairNow();
+  const stream = await p.openStream();
+  await p.call("POST", "/api/terminal/open", { stream: stream.id, project: p.id, shell: "zsh", cols: 80, rows: 24 });
+  p.pty.spawned[0]!.stubborn = true;
+  await p.served.close();
+  assert.deepEqual(p.pty.spawned[0]!.signals, ["default"], "kill() without a signal, once");
+});
+
+test("F153-08: an open terminal keeps the panel open with no page and no session; closed, the idle time runs", async () => {
+  const p = await panel({ idleMs: 300, checkMs: 30, orphanMs: 60_000 });
+  await p.pairNow();
+  const stream = await p.openStream();
+  const { id } = JSON.parse((await p.call("POST", "/api/terminal/open", { stream: stream.id, project: p.id, shell: "zsh", cols: 80, rows: 24 })).body) as { id: string };
+  stream.close();
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  assert.equal(existsSync(panelJsonPath(p.h)), true, "still open with the terminal");
+  assert.equal((await p.call("POST", "/api/terminal/close", { id })).status, 204);
+  await p.served.closed;
 });

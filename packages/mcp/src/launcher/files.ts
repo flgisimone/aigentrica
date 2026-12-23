@@ -363,20 +363,45 @@ export function versionsInUse(paths: LauncherPaths, alive = pidAlive): Set<strin
   return out;
 }
 
+/** A folder deleted as far as it goes: what a file in use (EPERM, EBUSY on Windows) holds stays for the next round. */
+function removeTree(path: string): void {
+  try {
+    rmSync(path, { recursive: true, force: true });
+  } catch {
+    // the rest goes at the next prune
+  }
+}
+
 /**
  * ADR D6: keeps the version in use, the previous one, `keepAlso` (the one just installed) and those live launchers run; removes the others and the staging
  * folders of dead processes. Returns what it removed.
+ *
+ * F153-08: an old version is first renamed to `.trash-<version>-<pid>`, then deleted. A rename that fails (a file in use
+ * on Windows) leaves the version whole, tried again next time; a deletion that stops halfway leaves only a `.trash-`
+ * folder, removed at the next round, never a broken version.
  */
 export function prune(paths: LauncherPaths, state: UpdateState, keepAlso: readonly string[] = [], alive = pidAlive): string[] {
   const keep = versionsInUse(paths, alive);
   for (const version of [state.current, state.previous, ...keepAlso]) if (version) keep.add(version);
   const removed: string[] = [];
   for (const name of readdirSync(paths.versions)) {
+    if (/^\.trash-/.test(name)) {
+      removeTree(join(paths.versions, name));
+      continue;
+    }
     const staging = /^\.staging-(\d{1,6}\.\d{1,6}\.\d{1,6})-(\d+)$/.exec(name);
     const old = SEMVER.test(name) && !keep.has(name);
     if (!old && !(staging && !alive(Number(staging[2])))) continue;
-    rmSync(join(paths.versions, name), { recursive: true, force: true });
-    if (old) delete state.installed[name];
+    if (old) {
+      const trash = join(paths.versions, `.trash-${name}-${process.pid}`);
+      try {
+        renameSync(join(paths.versions, name), trash);
+      } catch {
+        continue;
+      }
+      removeTree(trash);
+      delete state.installed[name];
+    } else removeTree(join(paths.versions, name));
     removed.push(name);
   }
   return removed;

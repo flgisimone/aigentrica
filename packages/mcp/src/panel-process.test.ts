@@ -15,6 +15,7 @@ import { takeLock } from "./local-files.ts";
 import { ensurePanel, installedVersion, otherPanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel, type Handover } from "./panel-process.ts";
 import { openingAddress, renewPanel } from "./panel-open.ts";
 import { VERSION } from "./prompt.ts";
+import { launcherPaths } from "./launcher/files.ts";
 import { dataDir } from "./projects.ts";
 import { askThroughFile } from "./questions.ts";
 import { startSession } from "./sessions.ts";
@@ -120,6 +121,15 @@ test("with no live session the panel closes by itself after the idle time; a liv
   await served.closed;
   assert.equal(existsSync(panelJsonPath(h)), false);
   assert.equal(existsSync(join(dataDir(h), "panel.lock")), false);
+});
+
+test("F153-08: under the launcher the panel marks its version as in use while it runs, so prune keeps it", async () => {
+  const h = home();
+  const served = (await servePanel(h, { updateCheck: false, catalog: [], kind: "launcher", firstPort: await freePort() }))!;
+  const mark = join(launcherPaths(h).inUse, String(process.pid));
+  assert.equal(readFileSync(mark, "utf8"), VERSION);
+  await served.close();
+  assert.equal(existsSync(mark), false);
 });
 
 test("F151-05: a connected page keeps the panel open with no session; after the last one, the idle time", async () => {

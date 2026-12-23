@@ -16,6 +16,11 @@ export const it: Texts = {
     restarting: "Riavvio…",
     refused: (reason) => `Il pannello non si è riavviato: ${reason}`,
     lost: "Il pannello non è tornato: riaprilo da Claude Code (open_panel) o con aigentrica-mcp panel.",
+    askTitle: "Riavviare il pannello?",
+    askText: (n) => `${n === 1 ? "Si chiude 1 terminale aperto" : `Si chiudono ${n} terminali aperti`}. Una conversazione di Claude Code si riprende con claude --resume.`,
+    askConfirm: "Riavvia e chiudi i terminali",
+    askCancel: "Annulla",
+    elsewhere: "i terminali sono aperti in un altro browser: chiudili lì o riavvia da quello.",
   },
   /** F153-07: il terminale nella pagina (testi di f153-design.md §10, AIWDA-10). */
   term: {

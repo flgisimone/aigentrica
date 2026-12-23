@@ -14,7 +14,7 @@
 // are not the user's, and a fake `open` in the PATH stops the server from opening the browser.
 // ponytail: the fake command is an sh script, so the script runs on macOS and Linux; on Windows an open.cmd is needed.
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -23,6 +23,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { caseDefects, caseKey, loadReferences, threshold } from "../packages/mcp/src/cases.ts";
 import { keychain } from "../packages/mcp/src/credentials.ts";
+import { readLivePanel } from "../packages/mcp/src/panel-process.ts";
 import { evalDir } from "../packages/mcp/src/eval.ts";
 import { claudeProjectDir } from "../packages/mcp/src/usage.ts";
 
@@ -35,7 +36,7 @@ interface Locator {
   first(): Locator;
   locator(selector: string): Locator;
   waitFor(options: { state: "visible"; timeout: number }): Promise<void>;
-  boundingBox(): Promise<{ height: number } | null>;
+  boundingBox(): Promise<{ x: number; y: number; width: number; height: number } | null>;
   count(): Promise<number>;
   evaluate<T>(fn: (el: HTMLElement) => T): Promise<T>;
   click(): Promise<void>;
@@ -274,6 +275,25 @@ function designFiles(it: boolean): Record<string, string> {
   };
 }
 
+/** F151-11: the address the fake browser received; it writes after it started, so open_panel may answer first. */
+async function openedUrl(file: string): Promise<string | undefined> {
+  for (let i = 0; i < 50 && !existsSync(file); i++) await new Promise((done) => setTimeout(done, 100));
+  return /https?:\/\/127\.0\.0\.1:\d+\/\S*/.exec(existsSync(file) ? readFileSync(file, "utf8") : "")?.[0];
+}
+
+// F151-06: the first step of «Add project», opened from the Workspace. Only the dialog with a margin, because the page
+// behind it is blurred and would fill most of the image; with --check it only opens and closes it.
+async function shootAddProject(page: Page, lang: Lang, out: string, check: boolean | undefined) {
+  await page.locator("main button").filter({ hasText: lang === "it" ? /^Aggiungi progetto$/ : /^Add project$/ }).first().click();
+  const dialog = page.locator('[role="dialog"]');
+  await dialog.waitFor({ state: "visible", timeout: 20_000 });
+  await page.waitForTimeout(500);
+  const box = await dialog.boundingBox();
+  const m = 48;
+  if (box && !check) await page.screenshot({ path: join(out, `pannello-add-project-${lang}.png`), clip: { x: box.x - m, y: box.y - m, width: box.width + 2 * m, height: box.height + 2 * m } });
+  await page.keyboard.press("Escape");
+}
+
 async function shoot(lang: Lang, browser: Browser | null) {
   const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-shots-")));
   try {
@@ -285,7 +305,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
     mkdirSync(bin);
     mkdirSync(project);
     for (const name of ["open", "xdg-open"]) {
-      writeFileSync(join(bin, name), "#!/bin/sh\nexit 0\n");
+      // F151-11: open_panel gives the address only when the browser does not start, so the fake one keeps it.
+      writeFileSync(join(bin, name), `#!/bin/sh\nprintf '%s\\n' "$1" > '${join(tmp, "opened.txt")}'\n`);
       chmodSync(join(bin, name), 0o755);
     }
     const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: join(tmp, "claude"), PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` } as Record<string, string>;
@@ -307,8 +328,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
     const client = new Client({ name: "panel-screenshots", version: "1.0.0" });
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [server, "--lang", lang, "--no-update-check"], cwd: project, env, stderr: "ignore" }));
     try {
-      const opened = (await client.callTool({ name: "open_panel", arguments: {} })) as { content: { text: string }[] };
-      const url = /https?:\/\/127\.0\.0\.1:\d+\/\S*/.exec(opened.content[0]!.text)?.[0];
+      await client.callTool({ name: "open_panel", arguments: {} });
+      const url = await openedUrl(join(tmp, "opened.txt"));
       if (!url) throw new Error("panel URL not found");
       const base = new URL(url).origin;
       writeSubagent(claudeProjectDir(project, env), f.subagent);
@@ -318,7 +339,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
           if (i < f.agents.length - 1) await client.callTool({ name: "report", arguments: { id, summary: f.report } });
         }
         void client.callTool({ name: "ask_user", arguments: f.question }, undefined, { timeout: 3_600_000 }).catch(() => {});
-        console.log(url);
+        // F151-11: the opening code lasts a minute and opens once; by hand, the address with the test home's token.
+        console.log((await readLivePanel(home))?.url ?? url);
         await new Promise((done) => process.once("SIGINT", done));
         return;
       }
@@ -351,6 +373,8 @@ async function shoot(lang: Lang, browser: Browser | null) {
         await view(name === "overview" ? "" : name === "agents" ? "agents/directory?sort=recent" : name);
         await save(name);
       }
+      await view("workspace");
+      await shootAddProject(page, lang, out, values.check);
       // Prototypes studio (F131): full screen without the top bar, so it waits for the Layers tree and the preview. The
       // approved desktop screen of /catalogo, with its mobile version, a route to do and a screen off plan in Layers.
       await page.goto(`${base}/#/prototypes?design=catalogo&screen=catalogo`);

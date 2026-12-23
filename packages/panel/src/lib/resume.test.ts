@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Project, Task } from "../../../mcp/src/project.ts";
-import { composeResume, DESKTOP_MAX, TERMINAL_MAX, type ResumeTexts } from "./resume.ts";
+import { composeResume, DESKTOP_MAX, newSessionLink, TERMINAL_MAX, type ResumeTexts } from "./resume.ts";
 
 const texts: ResumeTexts = {
   next: (phase, title, file, id, task) => `Resume ${phase} «${title}»${file ? ` (plan/${file})` : ""}, from task ${id}: ${task}.`,
@@ -60,4 +60,10 @@ test("a message over a link's limit leaves that link out", () => {
   assert.equal(over?.terminal, null);
   assert.notEqual(over?.desktop, null);
   assert.equal(long(DESKTOP_MAX)?.desktop, null);
+});
+
+test("F151-07: the new session opens Claude Code in the served folder with no message, Windows and macOS paths", () => {
+  assert.equal(newSessionLink("D:\\progetti\\sito vetrina"), "claude-cli://open?cwd=D%3A%5Cprogetti%5Csito%20vetrina");
+  assert.equal(newSessionLink("/Users/anna/sito & co"), "claude-cli://open?cwd=%2FUsers%2Fanna%2Fsito%20%26%20co");
+  assert.doesNotMatch(newSessionLink("/a"), /[?&]q=/);
 });

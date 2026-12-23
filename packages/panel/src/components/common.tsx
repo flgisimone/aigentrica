@@ -330,3 +330,10 @@ export function Assignees({ task, inspectHref }: { task: Pick<Task, "departments
     </span>
   );
 }
+
+/**
+ * Text with `code` spans, as prose (F122-05: words are not broken like paths). A command is never split across lines
+ * (F151-09: «--no-icon» broke at its hyphen on a phone).
+ */
+export const prose = (text: string) =>
+  text.split("`").map((part, i) => (i % 2 ? <code key={i} className="font-mono whitespace-nowrap">{part}</code> : part));

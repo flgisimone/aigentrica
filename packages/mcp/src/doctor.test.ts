@@ -2,6 +2,8 @@
 // home with made-up data. No test touches the real ~/.aigentrica or ~/.claude.json, and none uses the network.
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
@@ -11,7 +13,7 @@ import { diagnose, doctorText, launcherChecks, githubChecks, npxCommand, runDoct
 import { historyDir, projectKey } from "./history.ts";
 import { projectFiles, STOP_COMMAND } from "./init.ts";
 import { oldNpmReason } from "./launcher/contract.ts";
-import type { PanelInfo } from "./panel-process.ts";
+import { servePanel } from "./panel-process.ts";
 import { readPlan } from "./project.ts";
 import { addProject, updateRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
@@ -256,11 +258,23 @@ test("status: history off in the configuration", async () => {
   assert.match((await output(() => runStatus([root], home))).text, /Storico delle sessioni spento\./);
 });
 
+/** A port free right now, for a real panel (F151-11: the opening code is asked to it). */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
 test("F140-06 panel: the single panel opened on the nearest registered project, started if needed; 1 if it does not start", async () => {
   const { home, root } = place();
   const sub = join(root, "src", "deep");
   mkdirSync(sub, { recursive: true });
-  const info = { url: `http://127.0.0.1:29990/?t=${"b".repeat(64)}` } as PanelInfo;
+  chmodSync(join(home, ".aigentrica"), 0o700);
+  const served = (await servePanel(home, { updateCheck: false, catalog: [], firstPort: await freePort() }))!;
+  const info = served.info;
+  const at = (project: string) => new RegExp(`^http://127\\.0\\.0\\.1:${info.port}/\\?c=[0-9a-f]{64}#/\\?project=${project}$`);
   const opened: string[] = [];
   const printed: string[] = [];
   const print = (line: string) => printed.push(line);
@@ -269,16 +283,19 @@ test("F140-06 panel: the single panel opened on the nearest registered project, 
     process.chdir(sub);
     // Not registered: the folder's own id, which the page answers with «unknown project» in the Workspace.
     assert.equal(await runPanel([], home, async (url) => (opened.push(url), true), print, async () => info), 0);
-    assert.equal(opened.pop(), `${info.url}#/?project=${projectKey(realpathSync.native(sub))}`);
+    // F151-11: a one-time code in the address, never the token.
+    assert.match(opened.pop()!, at(projectKey(realpathSync.native(sub))));
     chmodSync(join(home, ".aigentrica"), 0o700);
     assert.ok("added" in addProject(root, "Prova", home));
     assert.equal(await runPanel([], home, async (url) => (opened.push(url), false), print, async () => info), 0);
-    assert.equal(opened.pop(), `${info.url}#/?project=${projectKey(realpathSync.native(root))}`, "the registered folder above");
-    assert.match(printed.pop()!, /#\/\?project=/, "the address printed when the browser does not open");
+    assert.match(opened.pop()!, at(projectKey(realpathSync.native(root))), "the registered folder above");
+    assert.match(printed.pop()!, /\?c=[0-9a-f]{64}#\/\?project=/, "the address printed when the browser does not open");
+    assert.doesNotMatch(printed.join("\n"), new RegExp(info.url.slice(-64)), "never the token");
     assert.equal(await runPanel([], home, async () => true, print, async () => null), 1);
     assert.equal(await runPanel(["extra"], home, async () => true, print, async () => info), 2);
   } finally {
     process.chdir(cwd);
+    await served.close();
   }
 });
 

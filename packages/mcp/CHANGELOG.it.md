@@ -2,6 +2,20 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.14.0 — 2026-12-23
+
+### Nuovo
+- **Un'icona che apre il pannello.** `aigentrica-mcp panel --icon` la crea una volta: su macOS l'app `AIgentrica` in `~/Applications` (Launchpad, Spotlight, il Dock), su Windows un collegamento nel menu Start. Un doppio clic avvia il pannello e lo apre, senza terminale e senza una sessione di Claude Code; con Chrome, Edge, Brave o Chromium come browser predefinito si apre in una finestra sua. `panel --no-icon` la toglie e, su macOS, toglie anche il permesso per le cartelle protette. F151.
+- Pannello: **Aggiungi progetto**, nel selettore, nel Workspace, nel registro vuoto e in «Cartella non trovata». Scrivi o incolli il percorso completo della cartella, il pannello lo controlla e mostra che cosa ha trovato, e la registra solo dopo la tua conferma; i percorsi di rete sono rifiutati. F151.
+- Pannello, Operazioni: **Nuova sessione** apre Claude Code nella cartella del progetto senza messaggio, o copia la cartella se non si apre nulla. F151.
+- Pannello, Sistema: la scheda «Aprire il pannello», con i comandi che creano e tolgono l'icona. F151.
+
+### Cambiato
+- Il browser apre il pannello con un codice monouso (valido 60 secondi e una volta sola) al posto del token, così il token non resta nella cronologia del browser. `open_panel` e `panel` danno un indirizzo solo se il browser non parte. F151.
+- Il pannello resta acceso finché una sua pagina è aperta; i 15 minuti partono dopo che si chiude l'ultima. `panel` e l'icona riavviano un pannello di una versione precedente. F151.
+- `doctor` dice quando l'icona del pannello non funziona più, con `panel --icon` come rimedio. F151.
+- Su macOS, quando il sistema nega ad AIgentrica l'accesso alla cartella di un progetto, il pannello lo dice e spiega dove consentirlo, al posto di «Cartella non trovata». F151.
+
 ## 2.13.0 — 2026-12-22
 
 ### Nuovo

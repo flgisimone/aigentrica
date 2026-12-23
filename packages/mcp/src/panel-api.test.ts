@@ -4,17 +4,18 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { ServerResponse } from "node:http";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 import { after, test } from "node:test";
 import { clientWriter } from "./client-config.ts";
 import { newSessionId, openHistory, projectKey } from "./history.ts";
-import { cachedState, panelState, projectAnswers, projectRoute, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { cachedState, checkFolder, panelState, projectAnswers, projectRoute, registerFolder, registerSession, writtenPath, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { readState, type State } from "./project.ts";
 import { addProject, readRegistry, updateRegistry } from "./projects.ts";
 import { askThroughFile } from "./questions.ts";
 import { sessionsDir, startSession } from "./sessions.ts";
+import { T } from "./texts/index.ts";
 
 // F140-09: the native call, as realRoot: on Windows the temporary folder can have an 8.3 name.
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-panel-api-")));
@@ -234,4 +235,67 @@ test("signature moves with a new live session and with its history", async () =>
   } finally {
     stop();
   }
+});
+
+test("F151-06 (S151-02..04): the written path is cleaned and refused before the disk, on Windows and macOS", () => {
+  const mac = (written: unknown) => writtenPath(written, "/Users/anna", "darwin");
+  const win = (written: unknown) => writtenPath(written, "C:\\Users\\anna", "win32");
+  // Explorer's «Copy as path» and the Finder's, spaces around, ~ as the home.
+  assert.deepEqual(win('  "D:\\progetti\\sito vetrina"  '), { path: "D:\\progetti\\sito vetrina" });
+  assert.deepEqual(win("d:/progetti/sito"), { path: "d:/progetti/sito" });
+  assert.deepEqual(mac("'/Users/anna/sito vetrina' "), { path: "/Users/anna/sito vetrina" });
+  assert.deepEqual(mac("~"), { path: "/Users/anna" });
+  assert.deepEqual(mac("~/sito"), { path: "/Users/anna/sito" });
+  assert.deepEqual(win("~\\sito"), { path: "C:\\Users\\anna\\sito" });
+  // F151-UX-01: what the process's folder would complete (percorsi.txt) is not complete.
+  for (const written of ['"Uno due"', ".", "D:", "D:sito", "\\Temp", "/Users/anna", "~anna/sito", "sito/"]) assert.deepEqual(win(written), { problem: "relative" }, written);
+  for (const written of ["sito", ".", "D:\\sito", "~anna", "~anna/sito"]) assert.deepEqual(mac(written), { problem: "relative" }, written);
+  // S151-03: network paths, in every form, before touching the disk.
+  for (const written of ["\\\\server\\cartella", "//server/cartella", "\\\\?\\C:\\x", "\\\\.\\C:\\x", '"\\\\server\\x"']) {
+    assert.deepEqual(win(written), { problem: "network" }, written);
+    assert.deepEqual(mac(written), { problem: "network" }, written);
+  }
+  for (const written of ["", "   ", '""', 5, undefined, null]) assert.deepEqual(mac(written), { problem: "empty" }, String(written));
+  // S151-04: control characters and overlong paths get the one text of a missing folder.
+  for (const written of ["/Users/anna/a\nb", "/Users/anna/a\u0000b", `/${"a".repeat(4096)}`]) assert.deepEqual(mac(written), { problem: "notDir" });
+});
+
+test("F151-06: the check gives name and real path, one text for missing, file and unreadable, refusals of projects add", () => {
+  const home = join(temp, "add-home");
+  const root = join(temp, "add-sito");
+  mkdirSync(join(home, ".aigentrica"), { recursive: true, mode: 0o700 });
+  mkdirSync(root);
+  writeFileSync(join(temp, "add-file"), "x");
+  const result = { id: projectKey(root), name: "add-sito", root, exists: false };
+  assert.deepEqual(checkFolder(home, `"${root}"`), { status: 200, result });
+  const notDir = { status: 422, text: T.panel.addPath.notDir };
+  assert.deepEqual(checkFolder(home, join(temp, "missing")), notDir);
+  assert.deepEqual(checkFolder(home, join(temp, "add-file")), notDir);
+  assert.deepEqual(checkFolder(home, home), { status: 422, text: T.projects.refused.home });
+  assert.deepEqual(checkFolder(home, temp), { status: 422, text: T.projects.refused.home }, "a folder that contains the home");
+  assert.deepEqual(checkFolder(home, join(home, ".aigentrica")), { status: 422, text: T.projects.refused.data });
+  assert.deepEqual(checkFolder(home, parse(temp).root), { status: 422, text: T.projects.refused.system }, "/ or the drive, D:\\");
+  assert.deepEqual(checkFolder(home, "add-sito"), { status: 422, text: T.panel.addPath.relative });
+  assert.deepEqual(readRegistry(home), { projects: [] }, "the check writes nothing");
+  // Second step: only the real path shown; already registered is not an error.
+  assert.deepEqual(registerFolder(home, root), { status: 200, id: result.id });
+  assert.deepEqual(checkFolder(home, root), { status: 200, result: { ...result, exists: true } });
+  assert.deepEqual(registerFolder(home, root), { status: 200, id: result.id });
+  assert.deepEqual(registerFolder(home, 5), { status: 400, text: T.panel.addPath.empty });
+});
+
+test("F151-06 (S151-05): a folder that changes between the two steps is not registered", { skip: process.platform === "win32" }, () => {
+  const home = join(temp, "swap-home");
+  mkdirSync(join(home, ".aigentrica"), { recursive: true, mode: 0o700 });
+  const [a, b, link] = ["swap-a", "swap-b", "swap-link"].map((name) => join(temp, name)) as [string, string, string];
+  mkdirSync(a);
+  mkdirSync(b);
+  symlinkSync(a, link);
+  const shown = checkFolder(home, link).result!;
+  assert.equal(shown.root, a, "the real path, not the link");
+  // The page sends back the link instead of the real path it showed: the real path differs, nothing is written.
+  assert.deepEqual(registerFolder(home, link), { status: 409, text: T.panel.addPath.changed });
+  rmSync(a, { recursive: true });
+  assert.deepEqual(registerFolder(home, shown.root), { status: 422, text: T.panel.addPath.notDir }, "gone since the check");
+  assert.equal((readRegistry(home) as { projects: unknown[] }).projects.length, 0);
 });

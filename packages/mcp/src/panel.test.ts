@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { request } from "node:http";
+import { createServer, request } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -17,7 +18,7 @@ import { startSession } from "./sessions.ts";
 import { VERSION } from "./prompt.ts";
 import { en } from "./texts/en.ts";
 import { T } from "./texts/index.ts";
-import { stopPanel } from "./panel-process.ts";
+import { servePanel, stopPanel, type PanelInfo } from "./panel-process.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-")));
 const repo = realpathSync(join(import.meta.dirname, "..", "..", ".."));
@@ -106,6 +107,15 @@ test("pageFiles: only known extensions, URL paths from the folder, language in i
   assert.equal(pageFiles(join(root, "missing")).size, 0);
 });
 
+/** A port free right now, for a real panel (F151-11: the opening code is asked to it). */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
 test("F140-06 sessionPanel: calls and reports in the history, questions only through files, the address on the project", async () => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-session-panel-")));
   const project = projectKey(root);
@@ -114,12 +124,23 @@ test("F140-06 sessionPanel: calls and reports in the history, questions only thr
   // The single panel lists only the questions of live sessions: this one has its session file, as mcp-server.ts writes it.
   const stop = startSession(root, session, home);
   let viewers = 0;
-  let live: { url: string } | null = null;
-  const panel = sessionPanel({ home, project, session }, history, async () => live as never, () => viewers);
+  let live: PanelInfo | null = null;
+  const opened: string[] = [];
+  let started = true;
+  const panel = sessionPanel({ home, project, session }, history, async () => live, () => viewers, async (url) => (opened.push(url), started));
+  const served = (await servePanel(home, { updateCheck: false, catalog: [], firstPort: await freePort() }))!;
   try {
-    assert.equal(await panel.url(), null, "no panel: no address");
-    live = { url: "http://127.0.0.1:29990/?t=" + "a".repeat(64) };
-    assert.equal(await panel.url(), `${live.url}#/?project=${project}`);
+    assert.equal(await panel.open(), null, "no panel: nothing opened");
+    live = served.info;
+    // F151-11: the browser gets a one-time code, never the token; the address comes back only if it did not start.
+    assert.equal(await panel.open(), true);
+    assert.match(opened.pop()!, new RegExp(`^http://127\\.0\\.0\\.1:${live.port}/\\?c=[0-9a-f]{64}#/\\?project=${project}$`));
+    started = false;
+    assert.match(String(await panel.open()), /\?c=[0-9a-f]{64}#/);
+    viewers = 1;
+    assert.equal(await panel.open(true), false, "a page already open: nothing opened");
+    assert.equal(opened.length, 1);
+    viewers = 0;
 
     assert.equal(panel.report("AISA-02", "Esito: fatto."), false, "an agent not loaded in this session");
     panel.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false, task: "Rivedi", taskId: "F99-01" });
@@ -148,6 +169,7 @@ test("F140-06 sessionPanel: calls and reports in the history, questions only thr
     viewers = 0;
     assert.deepEqual([panel.hasViewers(), panel.closedAfterViewing()], [false, true]);
   } finally {
+    await served.close();
     stop?.();
     rmSync(home, { recursive: true, force: true });
   }
@@ -197,7 +219,8 @@ test("with --panel: open_panel on the single panel, ask_user answered through th
       return opened();
     };
     // F87-04: the first AIgentrica call opens the panel once, on this project; the next ones do not.
-    const address = new RegExp(`^http://127\\.0\\.0\\.1:\\d+/\\?t=[0-9a-f]{64}#/\\?project=${projectKey(repo)}$`);
+    // F151-11: a one-time code in the address, never the token.
+    const address = new RegExp(`^http://127\\.0\\.0\\.1:\\d+/\\?c=[0-9a-f]{64}#/\\?project=${projectKey(repo)}$`);
     if (process.platform !== "win32") {
       // F140-QA-08-01: the server starts the panel at startup; under the load of the whole suite it can take longer than
       // ensurePanel's 5 s, and then the first call has no address to open. Waiting for panel.json tests the opening alone.
@@ -207,9 +230,20 @@ test("with --panel: open_panel on the single panel, ask_user answered through th
       const [first] = await waitOpened(1);
       assert.match(first!, address);
     }
-    const url = /(http:\/\/127\.0\.0\.1:\d+\/\?t=[0-9a-f]{64}#\/\?project=[0-9a-f]{32})/.exec(texts(await client.callTool({ name: "open_panel" }))[0]!)![1]!;
-    assert.match(url, address);
-    if (process.platform !== "win32") assert.equal((await waitOpened(2)).length, 2, "open_panel always opens it");
+    // F151-11: with the browser started, no address in the answer (the user's choice, 2026-12-23). On Windows the PATH
+    // has no cmd, so no browser starts: the answer gives the address with a one-time code, never the token.
+    const answer = texts(await client.callTool({ name: "open_panel" }))[0]!;
+    if (process.platform === "win32") {
+      assert.match(answer, /\?c=[0-9a-f]{64}/);
+      assert.doesNotMatch(answer, /\?t=/);
+    } else assert.doesNotMatch(answer, /http:|\?t=|\?c=/);
+    const url = JSON.parse(readFileSync(join(home, ".aigentrica", "panel.json"), "utf8")).url as string;
+    if (process.platform !== "win32") {
+      const second = (await waitOpened(2))[1]!;
+      assert.match(second, address, "open_panel always opens it");
+      await login(second.split("#")[0]!);
+      assert.equal((await call(second.split("#")[0]!)).status, 403, "the code opens once");
+    }
 
     await client.getPrompt({ name: "aisa-02-software", arguments: { task: "Rivedi   i confini\ndel modulo." } });
     // F42: the check tool on this repository's plan; report always saves and warns about the missing parts.

@@ -18,8 +18,10 @@ import { daysLeft, EXPIRY_WARN_DAYS, expiryOf, keychain, token, verifyPermission
 import { PRIORITIES, readSetup, Unavailable, type Sources } from "./github.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
 import { lastTaskId, projectKey, realRoot, savedSessions } from "./history.ts";
-import { openBrowser } from "./panel.ts";
-import { ensurePanel, HandoverSchema, otherPanel, projectAddress, readLivePanel, servePanel, type Handover, type PanelInfo } from "./panel-process.ts";
+import { openBrowser, openOn } from "./panel.ts";
+import { alertWindow, iconCheck, makeIcon, removeIcon, windowOpener } from "./panel-icon.ts";
+import { renewPanel } from "./panel-open.ts";
+import { ensurePanel, HandoverSchema, otherPanel, readLivePanel, servePanel, type Handover, type PanelInfo } from "./panel-process.ts";
 import { CONFIRM_RULES, isReminder, isStopCheck, STOP_COMMAND } from "./init.ts";
 import { isInProgress, LINK_FILE, readCodeLink, readPlan } from "./project.ts";
 import { readRegistry } from "./projects.ts";
@@ -238,6 +240,9 @@ export function diagnose(deps: DoctorDeps): Check[] {
   if (scopes.length === 0) out.push({ level: "fail", text: d.notRegistered, fix: command("install") });
   else out.push({ level: "ok", text: d.registered(scopes.map((s) => T.setup.scope[s]).join("; ")) });
   out.push(...launcherChecks(clientServers(deps.home, deps.root).user.aigentrica, { home: deps.home, old: deps.old, ...(deps.probe ? { probe: deps.probe } : {}) }, command));
+  // F151-08: only with an icon made by `panel --icon`.
+  const icon = iconCheck(deps.home);
+  if (icon) out.push(icon.ok ? { level: "ok", text: icon.text } : { level: "fail", text: icon.text, fix: d.fixIcon });
   // F150-08: the per-project installations, in any folder (a project or not).
   const items = findItems(deps.root, { home: deps.home, ...(deps.tracked ? { tracked: deps.tracked } : {}) });
   installChecks(items, deps.folder ? ` "${deps.folder}"` : "", command, out);
@@ -462,34 +467,75 @@ function nearestProject(root: string, home: string): string {
  * panel` in Claude Code too); since F140-06 it starts the single panel if it is not running. The URL is printed only if
  * the browser does not open (SEC-122-07). 0 opened, 1 not started, 2 wrong usage.
  */
+/** F151-08: `panel --icon` makes the icon (again), `panel --no-icon` removes it. */
+function runIcon(make: boolean, home: string, print: (line: string, error?: boolean) => unknown): number {
+  if (!make) {
+    const removed = removeIcon(home);
+    print(removed ? T.cli.iconRemoved(removed) : T.cli.iconNone);
+    return 0;
+  }
+  const made = makeIcon(home);
+  if ("problem" in made) {
+    print(made.problem, true);
+    return 1;
+  }
+  print(T.cli.iconMade(made.made));
+  if (process.platform === "darwin") print(T.cli.iconMac);
+  if (made.unstable) print(T.cli.iconUnstable(made.unstable));
+  return 0;
+}
+
 export async function runPanel(
   args: string[],
   home = homedir(),
   open: (url: string) => Promise<boolean> = openBrowser,
   print = (line: string, error = false): unknown => (error ? process.stderr : process.stdout).write(`${line}\n`),
   ensure: (home: string) => Promise<PanelInfo | null> = (home) => ensurePanel(process.argv[1] ?? "", home),
+  renew: (home: string, info: PanelInfo) => Promise<PanelInfo> = renewPanel,
 ): Promise<number> {
   let root: string;
   let serving: boolean | undefined;
   let handover = false;
+  let icon: boolean | undefined;
+  let window = false;
   try {
-    const { positionals, values } = parseArgs({ args, options: { lang: { type: "string" }, serve: { type: "boolean" }, handover: { type: "boolean" } }, allowPositionals: true });
-    if (positionals.length > 0) throw new Error();
+    const { positionals, values } = parseArgs({
+      args,
+      options: { lang: { type: "string" }, serve: { type: "boolean" }, handover: { type: "boolean" }, icon: { type: "boolean" }, "no-icon": { type: "boolean" }, window: { type: "boolean" } },
+      allowPositionals: true,
+    });
+    if (positionals.length > 0 || (values.icon && values["no-icon"])) throw new Error();
     serving = values.serve;
     handover = values.handover === true;
+    icon = values.icon ? true : values["no-icon"] ? false : undefined;
+    window = values.window === true;
     root = realRoot(".");
   } catch {
     print(T.cli.panelUsage, true);
     return 2;
   }
   if (serving) return serve(home, print, handover);
-  const panel = await ensure(home);
-  if (!panel) {
+  if (icon !== undefined) return runIcon(icon, home, print);
+  // F151-08: the icon's click (`--window`) has no terminal: a window of its own, and its errors shown (F151-ARC-02).
+  if (window) {
+    open = windowOpener(open);
+    const said = print;
+    print = (line, error = false) => (error && alertWindow(line.replaceAll("`", "")), said(line, error));
+  }
+  // F151-05 (S151-07): a panel older than this package, even one this session cannot read, restarts into the installed one.
+  const live = (await ensure(home)) ?? (otherPanel(home) ? await readLivePanel(home) : null);
+  const panel = live && (await renew(home, live));
+  if (!panel || otherPanel(home)) {
     const other = otherPanel(home);
     print(other ? T.cli.panelOther(other, VERSION) : T.cli.panelNotStarted, true);
     return 1;
   }
-  const url = projectAddress(panel, nearestProject(root, home));
-  print((await open(url)) ? T.cli.panelOpened : T.cli.panelUrl(url));
+  // F151-11: a one-time code in the address; printed only if the browser did not start.
+  const opened = await openOn(panel, nearestProject(root, home), open);
+  if (!opened) {
+    print(T.cli.panelNotStarted, true);
+    return 1;
+  }
+  print(opened === true ? T.cli.panelOpened : T.cli.panelUrl(opened));
   return 0;
 }

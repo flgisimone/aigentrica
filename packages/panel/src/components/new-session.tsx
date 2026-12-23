@@ -3,7 +3,7 @@
 // anything, so the folder to copy is the fallback (F151-UX-02). The folder is the root the server serves.
 import { TerminalIcon } from "lucide-react";
 import { useState } from "react";
-import { CopyButton } from "@/components/common";
+import { CopyButton, prose } from "@/components/common";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { t } from "@/lib/i18n";
@@ -41,7 +41,7 @@ export function NewSession({ state }: { state: PanelState }) {
               .
             </p>
           )}
-          <p className="text-body-sm text-muted-foreground">{t.newSession.hint}</p>
+          <p className="text-body-sm text-muted-foreground">{prose(t.newSession.hint)}</p>
           <DialogFooter>
             {/* PRIV-02: the folder goes to the clipboard only with this click. */}
             <CopyButton text={root} label={t.newSession.copy} />

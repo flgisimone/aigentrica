@@ -3,7 +3,7 @@
 // execution controls: the panel observes, the client's model runs the agents. Since F142-08 the GitHub card: «Save token»;
 // since F150-08 «Migration», with a preview and a confirmation; since F150-09 «Automatic update» (state and switch) and
 // the language of the open project (the registry, as `projects lang`), the only settings that change the server.
-import { CopyButton } from "@/components/common";
+import { CopyButton, prose } from "@/components/common";
 import { GitHubTokens } from "@/components/github-token";
 import { MigrationCard } from "@/components/migrate";
 import { usePanelContext } from "@/components/panel-context";
@@ -51,8 +51,6 @@ function Toggle({ id, label, hint, checked, onChange }: { id: string; label: str
   );
 }
 
-/** Text with `code` spans, as prose (F122-05: words are not broken like the paths of the other rows). */
-const prose = (text: string) => text.split("`").map((part, i) => (i % 2 ? <code key={i} className="font-mono">{part}</code> : part));
 
 const ICON_COMMAND = "aigentrica-mcp panel --icon";
 /** The browser runs on the panel's computer (127.0.0.1), so its system is the panel's. */

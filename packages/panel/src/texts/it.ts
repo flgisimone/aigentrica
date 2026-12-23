@@ -924,6 +924,6 @@ export const it: Texts = {
     plan: "Piano",
     terminal: "Apri nel terminale",
     copy: "Copia la cartella",
-    hint: "Non si apre nulla? Copia la cartella, apri lì un terminale e scrivi claude.",
+    hint: "Non si apre nulla? Copia la cartella, apri lì un terminale e scrivi `claude`.",
   },
 };

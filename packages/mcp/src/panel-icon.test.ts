@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { BUNDLE_ID, CHECK_ENV, chromiumDefault, icoFrom, iconCheck, iconPath, infoPlist, macScript, makeIcon, removeIcon, windowOpener, type IconEnv, type Run } from "./panel-icon.ts";
-import { T } from "./texts/index.ts";
+import { T, TEXTS } from "./texts/index.ts";
 
 const posixOnly = { skip: process.platform === "win32" };
 
@@ -87,6 +87,11 @@ test("F151-08: the Mac application, made, checked by doctor and removed after tc
 
     assert.deepEqual(iconCheck(home, e), { ok: true, text: T.doctor.iconOk(app, "/opt/node") });
     assert.deepEqual(calls.at(-1)?.env, { HOME: home, [CHECK_ENV]: "1" });
+    // CR-151-01: an icon made in the other language is not «another version».
+    for (const texts of Object.values(TEXTS)) {
+      writeFileSync(script, macScript(texts.cli.iconNoNode), { mode: 0o755 });
+      assert.equal(iconCheck(home, e)?.ok, true);
+    }
     writeFileSync(script, "#!/bin/bash\n", { mode: 0o755 });
     assert.deepEqual(iconCheck(home, e), { ok: false, text: T.doctor.iconBroken(app, T.doctor.iconOld) });
     makeIcon(home, e);
@@ -121,10 +126,11 @@ test("F151-08: the Windows shortcut, minimised, to node.exe with start.mjs, valu
   const home = tempHome();
   try {
     const { calls, run } = recorder((_, args) => ({ status: 0, stdout: args.at(-1)?.endsWith("$l.TargetPath") ? "C:\\node\\node.exe\r\n" : "" }));
-    const e: IconEnv = { home, platform: "win32", env: { APPDATA: join(home, "Roaming") }, run };
+    const e: IconEnv = { home, platform: "win32", env: { APPDATA: join(home, "Roaming"), SystemRoot: "D:\\Win" }, run };
     const made = makeIcon(home, e);
     assert.ok("made" in made && made.unstable, "no stable Node on this computer: the one in use, said");
-    const call = calls.find((c) => c.command === "powershell.exe");
+    // SEC-151-01: PowerShell by its full path, never looked up in the current folder.
+    const call = calls.find((c) => c.command === "D:\\Win\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
     assert.ok(call?.env);
     assert.match(call.args.at(-1) ?? "", /\$l\.WindowStyle = 7/);
     assert.ok(!(call.args.at(-1) ?? "").includes(home), "paths go in variables");
@@ -157,7 +163,12 @@ test("F151-08 (F151-04): a window of its own only with a Chromium default browse
   const win = (progId: string, command: string) =>
     chromiumDefault({
       platform: "win32",
-      run: (_, args) => ({ status: 0, stdout: args.includes("ProgId") ? `\r\n    ProgId    REG_SZ    ${progId}\r\n` : `\r\n    (Default)    REG_SZ    ${command}\r\n` }),
+      env: { SystemRoot: "C:\\Windows" },
+      // SEC-151-01: reg by its full path; by name it answers nothing.
+      run: (program, args) => ({
+        status: 0,
+        stdout: program !== "C:\\Windows\\System32\\reg.exe" ? "" : args.includes("ProgId") ? `\r\n    ProgId    REG_SZ    ${progId}\r\n` : `\r\n    (Default)    REG_SZ    ${command}\r\n`,
+      }),
     });
   assert.equal(win("MSEdgeHTM", '"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" --single-argument %1'), "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe");
   assert.equal(win("FirefoxURL-308046B0AF4A39CB", '"C:\\Program Files\\Mozilla Firefox\\firefox.exe" -osint -url "%1"'), null);

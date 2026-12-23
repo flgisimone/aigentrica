@@ -10,7 +10,7 @@ import { basename, join, posix, win32 } from "node:path";
 import { launcherPaths } from "./launcher/files.ts";
 import { nodeCandidates, probeNode, stableNode } from "./launcher-install.ts";
 import { startScript } from "./via-launcher.ts";
-import { T } from "./texts/index.ts";
+import { T, TEXTS } from "./texts/index.ts";
 
 /** The Mac application's id: `tccutil reset` takes it (S151-08). */
 export const BUNDLE_ID = "com.github.flgisimone.aigentrica";
@@ -19,7 +19,15 @@ export const CHECK_ENV = "AIGENTRICA_ICON_CHECK";
 const PAGE = join(import.meta.dirname, "page");
 
 export type Run = (command: string, args: string[], env?: NodeJS.ProcessEnv) => Pick<SpawnSyncReturns<string>, "status" | "stdout">;
-const run: Run = (command, args, env) => spawnSync(command, args, { encoding: "utf8", timeout: 30_000, windowsHide: true, ...(env ? { env: { ...process.env, ...env } } : {}) });
+const runFor = (timeout?: number): Run => (command, args, env) =>
+  spawnSync(command, args, { encoding: "utf8", windowsHide: true, ...(timeout ? { timeout } : {}), ...(env ? { env: { ...process.env, ...env } } : {}) });
+const run = runFor(30_000);
+
+/**
+ * SEC-151-01: a Windows program by its full path in System32, never by name: a program named like it in the current
+ * folder would come before the PATH.
+ */
+const system32 = (env: NodeJS.ProcessEnv, ...path: string[]) => win32.join(env.SystemRoot ?? "C:\\Windows", "System32", ...path);
 
 export interface IconEnv {
   home: string;
@@ -43,7 +51,7 @@ const shq = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
  * The Mac application's script. Node: the fixed paths of `nodeCandidates`, then nvm's default alias, then the newest
  * Node 22 or later nvm has; written with $HOME, never with the account's folder (S151-06), and never from the PATH.
  */
-export function macScript(): string {
+export function macScript(noNode = T.cli.iconNoNode): string {
   const fixed = nodeCandidates("darwin", {}, "$HOME").map((path) => `"${path}"`).join(" ");
   const alert = (message: string) => `osascript -e 'on run argv' -e 'display alert (item 1 of argv) message (item 2 of argv) as critical' -e 'end run' AIgentrica ${message} >/dev/null`;
   return `#!/bin/bash
@@ -61,7 +69,7 @@ pick() {
 }
 node=$(pick)
 [ -n "$${CHECK_ENV}" ] && { echo "$node"; exit 0; }
-[ -z "$node" ] && { ${alert(shq(T.cli.iconNoNode))}; exit 1; }
+[ -z "$node" ] && { ${alert(shq(noNode))}; exit 1; }
 cd "$HOME" || exit 1
 err=$("$node" "$HOME/.aigentrica/launcher/start.mjs" panel --window 2>&1 >/dev/null) || ${alert('"$err"')}
 `;
@@ -116,7 +124,7 @@ function makeIcns(to: string, run: Run): boolean {
 
 /** PowerShell with its values in variables, never in the command: paths with quotes cannot break it. */
 const powershell = (e: IconEnv, script: string, values: Record<string, string>) =>
-  e.run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], Object.fromEntries(Object.entries(values).map(([k, v]) => [`AIGENTRICA_${k}`, v])));
+  e.run(system32(e.env, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", script], Object.fromEntries(Object.entries(values).map(([k, v]) => [`AIGENTRICA_${k}`, v])));
 
 export type IconResult = { made: string; unstable?: string } | { problem: string };
 
@@ -167,7 +175,9 @@ export function iconCheck(home: string, e: IconEnv = real(home), probe = probeNo
     const script = join(path, "Contents", "MacOS", "aigentrica");
     try {
       if (!(statSync(script).mode & 0o100)) return broken(T.doctor.iconOld);
-      if (readFileSync(script, "utf8") !== macScript()) return broken(T.doctor.iconOld);
+      // CR-151-01: the script holds one text in the language of `panel --icon`, which may not be doctor's.
+      const text = readFileSync(script, "utf8");
+      if (!Object.values(TEXTS).some((texts) => text === macScript(texts.cli.iconNoNode))) return broken(T.doctor.iconOld);
     } catch {
       return broken(T.doctor.iconOld);
     }
@@ -185,17 +195,18 @@ const CHROMIUM_APP = /^(Google Chrome|Microsoft Edge|Brave Browser|Chromium)( [\
 const CHROMIUM_EXE = /^(chrome|msedge|brave|chromium)\.exe$/i;
 
 /** The default browser's application (Mac) or program (Windows), when it is a Chromium one that takes `--app`. */
-export function chromiumDefault(e: Pick<IconEnv, "platform" | "run">): string | null {
+export function chromiumDefault(e: Pick<IconEnv, "platform" | "run"> & { env?: NodeJS.ProcessEnv }): string | null {
   if (e.platform === "darwin") {
     // NSWorkspace, read without permissions (F151-02).
     const app = e.run("osascript", ["-l", "JavaScript", "-e", 'ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL($.NSURL.URLWithString("http://127.0.0.1")).path.js']).stdout?.trim() ?? "";
     return CHROMIUM_APP.test(basename(app)) ? app : null;
   }
   if (e.platform === "win32") {
-    const choice = e.run("reg", ["query", "HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice", "/v", "ProgId"]).stdout ?? "";
+    const reg = system32(e.env ?? process.env, "reg.exe");
+    const choice = e.run(reg, ["query", "HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http\\UserChoice", "/v", "ProgId"]).stdout ?? "";
     const progId = /ProgId\s+REG_SZ\s+(\S+)/.exec(choice)?.[1];
     if (!progId) return null;
-    const command = e.run("reg", ["query", `HKCR\\${progId}\\shell\\open\\command`, "/ve"]).stdout ?? "";
+    const command = e.run(reg, ["query", `HKCR\\${progId}\\shell\\open\\command`, "/ve"]).stdout ?? "";
     const exe = /REG_SZ\s+"([^"]+)"/.exec(command)?.[1];
     return exe && CHROMIUM_EXE.test(win32.basename(exe)) ? exe : null;
   }
@@ -206,7 +217,7 @@ export function chromiumDefault(e: Pick<IconEnv, "platform" | "run">): string | 
  * The icon's opener: a window of its own (`--app`) with a Chromium default browser, otherwise `fallback` (the tab of
  * today, Safari too). True once the browser started.
  */
-export function windowOpener(fallback: (url: string) => Promise<boolean>, e: Pick<IconEnv, "platform" | "run"> = { platform: process.platform, run }) {
+export function windowOpener(fallback: (url: string) => Promise<boolean>, e: Pick<IconEnv, "platform" | "run"> & { env?: NodeJS.ProcessEnv } = { platform: process.platform, run }) {
   return (url: string): Promise<boolean> => {
     const browser = chromiumDefault(e);
     if (!browser) return fallback(url);
@@ -226,8 +237,8 @@ export function windowOpener(fallback: (url: string) => Promise<boolean>, e: Pic
 
 /**
  * F151-ARC-02: the icon has no terminal, so on Windows its errors are shown in a window (the Mac script shows them
- * itself, with osascript). Elsewhere the error stays on stderr.
+ * itself, with osascript). Elsewhere the error stays on stderr. No time limit: the window stays until it is read (CR-151-02).
  */
-export function alertWindow(text: string, e: IconEnv = real("")): void {
+export function alertWindow(text: string, e: IconEnv = { ...real(""), run: runFor() }): void {
   if (e.platform === "win32") powershell(e, "Add-Type -AssemblyName PresentationFramework; [void][System.Windows.MessageBox]::Show($env:AIGENTRICA_TEXT, 'AIgentrica')", { TEXT: text });
 }

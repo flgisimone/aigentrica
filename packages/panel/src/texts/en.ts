@@ -951,7 +951,7 @@ export const en = {
     plan: "Plan",
     terminal: "Open in the terminal",
     copy: "Copy the folder",
-    hint: "Nothing opens? Copy the folder, open a terminal there and type claude.",
+    hint: "Nothing opens? Copy the folder, open a terminal there and type `claude`.",
   },
 };
 

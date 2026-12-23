@@ -15,6 +15,8 @@ export interface Prefs {
   closedGroups: string[];
   /** Widths of the studio's columns in px (F131-05), null for the default; clamped by the studio. */
   studioWidths: { layers: number | null; inspector: number | null };
+  /** F153-07 (F153-A11Y-02): xterm's screen reader mode in the terminals. */
+  screenReader: boolean;
 }
 
 const KEY = "aigentrica.panel.prefs";
@@ -30,9 +32,10 @@ function read(): Omit<Prefs, "lang"> {
       reduceMotion: raw.reduceMotion === true,
       closedGroups: Array.isArray(raw.closedGroups) ? raw.closedGroups.filter((g): g is string => typeof g === "string") : [],
       studioWidths: { layers: width(raw.studioWidths?.layers), inspector: width(raw.studioWidths?.inspector) },
+      screenReader: raw.screenReader === true,
     };
   } catch {
-    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: { layers: null, inspector: null } };
+    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: { layers: null, inspector: null }, screenReader: false };
   }
 }
 
@@ -82,3 +85,5 @@ const subscribe = (listener: () => void) => {
 };
 
 export const usePrefs = (): Prefs => useSyncExternalStore(subscribe, () => prefs);
+/** The preferences outside React (F153-07: a terminal created by the store). */
+export const currentPrefs = (): Prefs => prefs;

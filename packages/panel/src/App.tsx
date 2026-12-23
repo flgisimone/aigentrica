@@ -7,6 +7,7 @@ import { InspectorSheet } from "@/components/inspector";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
 import { AttentionSheet } from "@/components/sheets";
+import { DevRoom, TerminalsHost } from "@/components/terminals";
 import { AppSidebar, ProjectBar, SessionBanner, TopBar, VersionBanner } from "@/components/shell";
 import { Toaster } from "@/components/toaster";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -42,6 +43,7 @@ const VIEW: Record<Exclude<View, "prototypes">, () => React.JSX.Element> = {
   backlog: Backlog,
   kanban: Kanban,
   findings: Findings,
+  devroom: DevRoom,
   usage: Usage,
   quality: Quality,
   system: System,
@@ -130,6 +132,7 @@ export function App() {
             <InspectorSheet />
             <PaletteHost />
             <AddProjectDialog />
+            <TerminalsHost />
             <Toaster />
           </SidebarProvider>
         </TooltipProvider>

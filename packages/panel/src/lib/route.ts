@@ -2,7 +2,7 @@
 // The browser's back and forward work without the server, and an address can be copied. Since F76 the inspector is a
 // parameter of the view below it (F76-IA-03): «#/findings?prio=P1&inspect=finding:F66-IA-01».
 
-export const VIEWS = ["workspace", "overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "prototypes", "usage", "quality", "system"] as const;
+export const VIEWS = ["workspace", "overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "prototypes", "devroom", "usage", "quality", "system"] as const;
 export type View = (typeof VIEWS)[number];
 
 /**
@@ -68,6 +68,7 @@ const PATHS: Record<View, string> = {
   kanban: "kanban",
   findings: "findings",
   prototypes: "prototypes",
+  devroom: "devroom",
   usage: "usage",
   quality: "quality",
   system: "system",

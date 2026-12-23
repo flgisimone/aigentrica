@@ -1,0 +1,125 @@
+// F153-07: the terminal's calls from the page and the logic that needs no browser. The server is packages/mcp/src/terminal.ts:
+// its schemas are strict, so these calls do not go through api.ts's post(), which adds the project to every body.
+
+/** The largest `data` the server accepts in one input request (MAX_INPUT in terminal.ts). */
+export const MAX_INPUT = 4_000;
+/** The server's limit of open terminals per panel (MAX_TERMINALS in terminal.ts). */
+export const MAX_TERMINALS = 8;
+
+export interface TermShell {
+  id: string;
+  name: string;
+}
+
+/** GET /api/terminal/status: off (404, «terminal: false» in config.json), or what the server says. */
+export type TermStatus = { off: true } | { off: false; supported: boolean; paired: boolean; blocked: boolean };
+
+export interface Reply {
+  status: number;
+  json: unknown;
+  text: string;
+}
+
+/** POST with JSON to /api/terminal/<path>; status 0 if the panel does not answer. */
+export async function termPost(path: string, body: unknown = {}): Promise<Reply> {
+  const response = await fetch(`/api/terminal/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  if (!response) return { status: 0, json: null, text: "" };
+  const text = await response.text();
+  let json: unknown = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // a text answer: the server's message
+  }
+  return { status: response.status, json, text };
+}
+
+export async function termStatus(): Promise<TermStatus | null> {
+  const response = await fetch("/api/terminal/status").catch(() => null);
+  if (!response) return null;
+  if (response.status === 404) return { off: true };
+  if (!response.ok) return null;
+  const body = (await response.json().catch(() => null)) as { supported?: boolean; paired?: boolean; blocked?: boolean } | null;
+  return body ? { off: false, supported: !!body.supported, paired: !!body.paired, blocked: !!body.blocked } : null;
+}
+
+export async function termShells(): Promise<TermShell[] | null> {
+  const response = await fetch("/api/terminal/shells").catch(() => null);
+  if (!response?.ok) return null;
+  return ((await response.json().catch(() => null)) as { shells?: TermShell[] } | null)?.shells ?? null;
+}
+
+/**
+ * Splits text into pieces of at most `max` UTF-16 units, never between the two halves of a surrogate pair, so an emoji
+ * at the edge of a piece reaches the shell whole.
+ */
+export function chunks(text: string, max = MAX_INPUT): string[] {
+  const out: string[] = [];
+  let at = 0;
+  while (at < text.length) {
+    let end = Math.min(at + max, text.length);
+    const last = text.charCodeAt(end - 1);
+    if (end < text.length && last >= 0xd800 && last <= 0xdbff) end--;
+    out.push(text.slice(at, end));
+    at = end;
+  }
+  return out;
+}
+
+/**
+ * The keys of one terminal, sent one request at a time so their order holds (f153-architettura.md §3): what arrives while
+ * a request is on its way waits and leaves with the next one.
+ */
+export function inputQueue(send: (data: string) => Promise<unknown>): (data: string) => void {
+  let waiting = "";
+  let busy = false;
+  const next = async () => {
+    busy = true;
+    while (waiting) {
+      const [piece] = chunks(waiting);
+      waiting = waiting.slice(piece!.length);
+      await send(piece!).catch(() => {});
+    }
+    busy = false;
+  };
+  return (data) => {
+    waiting += data;
+    if (!busy) void next();
+  };
+}
+
+/**
+ * The lines of a paste that needs the user's confirmation, or 0. A shell runs each line as soon as it arrives, so text
+ * with a line break asks first, unless the program in use has asked for bracketed paste, which receives it as one block
+ * (SEC-153-14, f153-design.md §5). A final line break counts: it would run the line too.
+ */
+export function pasteLines(text: string, bracketed: boolean): number {
+  if (bracketed) return 0;
+  const normal = text.replace(/\r\n?/g, "\n");
+  if (!normal.includes("\n")) return 0;
+  return normal.replace(/\n$/, "").split("\n").length;
+}
+
+/** The pairing's answers (terminal.ts confirm and pair), in what the page shows. */
+export type PairOutcome = { ok: true } | { ok: false; kind: "wrong"; left: number } | { ok: false; kind: "expired" | "blocked" | "wait" | "error"; text: string };
+
+export function pairOutcome(reply: Reply): PairOutcome {
+  if (reply.status === 204 || reply.status === 202) return { ok: true };
+  if (reply.status === 403 && typeof (reply.json as { left?: unknown } | null)?.left === "number") return { ok: false, kind: "wrong", left: (reply.json as { left: number }).left };
+  if (reply.status === 410) return { ok: false, kind: "expired", text: reply.text };
+  if (reply.status === 423) return { ok: false, kind: "blocked", text: reply.text };
+  if (reply.status === 429) return { ok: false, kind: "wait", text: reply.text };
+  return { ok: false, kind: "error", text: reply.text };
+}
+
+/** WebGL 2, which the terminal's renderer needs: without it the page says so, never the DOM renderer (requirement 4). */
+export function hasWebgl(): boolean {
+  try {
+    return !!document.createElement("canvas").getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
+
+/** macOS copies and pastes with ⌘; elsewhere Ctrl+C with a selection copies and Ctrl+V pastes, as in VS Code. */
+export const isMac = (): boolean => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);

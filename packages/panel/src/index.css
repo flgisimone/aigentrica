@@ -389,3 +389,14 @@ a:is([data-slot="card"], [data-slot="metric"]):hover,
 .studio-grid {
   background-image: radial-gradient(circle, color-mix(in oklab, var(--border) 40%, transparent) 1px, transparent 1px);
 }
+
+/* F153-07: xterm writes its scrollbar colours in a <style> element, which the CSP 'self' blocks (F152-06): here instead. */
+.terminal-surface .xterm .xterm-scrollable-element > .scrollbar > .slider {
+  background: rgb(229 231 235 / 0.2);
+}
+.terminal-surface .xterm .xterm-scrollable-element > .scrollbar > .slider:hover {
+  background: rgb(229 231 235 / 0.35);
+}
+.terminal-surface .xterm .xterm-scrollable-element > .scrollbar > .slider.active {
+  background: rgb(229 231 235 / 0.45);
+}

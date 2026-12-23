@@ -1,4 +1,5 @@
-// The bar of the Prototypes studio (48 px): back first in the focus order (F131-A11Y-02), project, devices, zoom and the rest.
+// The bar of the Design Studio (48 px): project, devices, zoom and the rest. Since F153-09 the studio is a panel over the
+// Dev Room: «Back to the panel» became the × at the end of the bar, top right (f153-design.md §3).
 import type { DesignView, RouteGroup } from "../../../../mcp/src/design.ts";
 import { usePanelContext } from "@/components/panel-context";
 import type { Canvas } from "@/components/studio/canvas";
@@ -10,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { Resource } from "@/hooks/use-panel";
 import { t } from "@/lib/i18n";
 import { DEVICES, levelAbove, levelBelow, versionFor, type Column, type DesignProject, type Device, type Version } from "@/lib/studio";
-import { ArrowLeftIcon, KeyboardIcon, MessageCircleQuestionIcon, MinusIcon, PanelLeftIcon, PanelRightIcon, PlusIcon, RefreshCwIcon, ScanIcon, type LucideIcon } from "lucide-react";
+import { KeyboardIcon, MessageCircleQuestionIcon, MinusIcon, PanelLeftIcon, PanelRightIcon, PlusIcon, RefreshCwIcon, ScanIcon, XIcon, type LucideIcon } from "lucide-react";
 
 function IconButton({ label, icon: Icon, onClick, disabled = false }: { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
   return (
@@ -43,7 +44,7 @@ function DeviceItem({ device, group }: { device: Device; group: RouteGroup | und
 }
 
 export function StudioBar({
-  back,
+  onClose,
   view,
   version,
   canvas,
@@ -53,7 +54,7 @@ export function StudioBar({
   onHelp,
   onSheet,
 }: {
-  back: string;
+  onClose: () => void;
   view: DesignProject | undefined;
   version: Version | undefined;
   canvas: Canvas;
@@ -70,11 +71,6 @@ export function StudioBar({
   return (
     <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b bg-sidebar px-2 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
       <div className="flex min-w-0 shrink-0 items-center gap-2 md:shrink">
-        <Button variant="ghost" size="sm" render={<a href={back} aria-label={S.back} />}>
-          <ArrowLeftIcon aria-hidden data-icon="inline-start" />
-          <span className="max-md:hidden">{S.back}</span>
-        </Button>
-        <Separator orientation="vertical" className="h-5 max-md:hidden" />
         {view && (
           <span className="flex min-w-0 items-center gap-2 max-md:hidden">
             <span className="truncate font-medium">{view.design.name}</span>
@@ -116,6 +112,8 @@ export function StudioBar({
             <IconButton label={S.openInspector} icon={PanelRightIcon} onClick={() => onSheet("inspector")} />
           </>
         )}
+        <Separator orientation="vertical" className="mx-1 h-5" />
+        <IconButton label={t.devroom.closeStudio} icon={XIcon} onClick={onClose} />
       </div>
     </header>
   );

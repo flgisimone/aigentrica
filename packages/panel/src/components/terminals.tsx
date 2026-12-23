@@ -7,6 +7,7 @@ import type { Terminal } from "@xterm/xterm";
 import { ChevronDownIcon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/common";
+import { DevRoomStrip, StudioButton, StudioSheet } from "@/components/devroom";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -62,6 +63,8 @@ let status: TermStatus | null | undefined;
 let shells: TermShell[] | null = null;
 let pairing: PairState | null = null;
 let pasteAsk: PasteAsk | null = null;
+/** F153-09: the terminal asked for before the notice of the first terminal was read (f153-design.md §4). */
+let warning: Target | null = null;
 const webgl = hasWebgl();
 
 /** The output stream (SEC-153-01): one for every terminal of the page, opened at the first terminal. */
@@ -295,6 +298,11 @@ async function refreshStatus(): Promise<void> {
 /** Opens a terminal in a registered project: the pairing first if this browser is not paired yet (§4). */
 export async function openTerminal(target: Target): Promise<void> {
   if (!status || status.off || !status.supported || status.blocked || !webgl || opened() >= MAX_TERMINALS) return;
+  if (!currentPrefs().termWarned) {
+    warning = target;
+    changed();
+    return;
+  }
   if (!status.paired) return startPairing(target);
   shells ??= await termShells();
   const shell = shells?.find((s) => s.id === target.shell) ?? shells?.[0];
@@ -383,6 +391,14 @@ async function confirmCode(code: string): Promise<void> {
   changed();
 }
 
+function answerWarning(go: boolean): void {
+  const target = warning;
+  warning = null;
+  if (go) setPrefs({ termWarned: true });
+  changed();
+  if (go && target) void openTerminal(target);
+}
+
 function cancelPairing(): void {
   pairing = null;
   changed();
@@ -413,6 +429,8 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 const useTerms = () => useSyncExternalStore(subscribe, () => version);
+/** F153-09: the terminals open in the page, for the sidebar's Dev Room item. */
+export const useOpenTerminals = (): number => useSyncExternalStore(subscribe, opened);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The components.
@@ -432,9 +450,43 @@ export function TerminalsHost() {
   }, []);
   return (
     <>
+      <WarnDialog />
       <PairDialog />
       <PasteDialog />
     </>
+  );
+}
+
+/** F153-09: once per browser, before the first terminal: what it is, its risks, how to remove it (§4, §10). */
+function WarnDialog() {
+  const cancel = useRef<HTMLButtonElement>(null);
+  const w = t.term.warn;
+  return (
+    <Dialog open={!!warning} onOpenChange={(open) => !open && answerWarning(false)}>
+      <DialogContent className="sm:max-w-lg" initialFocus={cancel}>
+        <DialogHeader>
+          <DialogTitle>{w.title}</DialogTitle>
+          <DialogDescription>{w.intro}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-2 text-body-sm">
+          <p>{w.before}</p>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5">
+            {w.risks.map(([head, text]) => (
+              <li key={head}>
+                <strong className="font-medium">{head}</strong> {text}
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground">{w.remove}</p>
+        </div>
+        <DialogFooter>
+          <Button ref={cancel} variant="outline" onClick={() => answerWarning(false)}>
+            {w.cancel}
+          </Button>
+          <Button onClick={() => answerWarning(true)}>{w.confirm}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -707,42 +759,41 @@ function State({ title, children }: { title: string; children?: ReactNode }) {
 
 const CONFIGURE = "/mcp__aigentrica__configure";
 
-/** The Dev Room of F153-07, reachable at #/devroom: the terminals and their states. F153-09 adds the studio and the strip. */
+/**
+ * The Dev Room (F153-07, F153-09): header with «Design Studio», the strip of questions and revisions, the terminals and
+ * their states; the studio opens over it. It fills the height the page leaves (App.tsx), so a banner above shrinks the
+ * terminal instead of pushing its bottom bar out of the window.
+ */
 export function DevRoom() {
   useTerms();
   const prefs = usePrefs();
-  const header = <ViewHeader view="devroom" />;
-  if (status === undefined) return header;
-  if (status === null)
-    return (
-      <>
-        {header}
-        <State title={t.term.noAnswer} />
-      </>
-    );
+  const header = <ViewHeader view="devroom" actions={<StudioButton />} />;
+  const studio = <StudioSheet />;
+  const state = (body: ReactNode) => (
+    <>
+      {header}
+      <DevRoomStrip className="mb-4 rounded-lg border" />
+      {body}
+      {studio}
+    </>
+  );
+  if (status === undefined) return state(null);
+  if (status === null) return state(<State title={t.term.noAnswer} />);
   if (status.off)
-    return (
-      <>
-        {header}
-        <State title={t.term.off}>
-          <p>{t.term.offHow}</p>
-          <CopyButton text={CONFIGURE} label={t.term.copyCommand} />
-        </State>
-      </>
+    return state(
+      <State title={t.term.off}>
+        <p>{t.term.offHow}</p>
+        <CopyButton text={CONFIGURE} label={t.term.copyCommand} />
+      </State>,
     );
-  if (!status.supported || !webgl)
-    return (
-      <>
-        {header}
-        <State title={status.supported ? t.term.noWebgl : t.term.linux} />
-      </>
-    );
+  if (!status.supported || !webgl) return state(<State title={status.supported ? t.term.noWebgl : t.term.linux} />);
   const current = sessions.find((s) => s.key === active);
   return (
     <>
       {header}
       {status.blocked && <State title={t.term.pair.blocked} />}
-      <section aria-label={t.views.devroom} className="flex h-[calc(100dvh-16rem)] min-h-80 flex-col overflow-hidden rounded-lg border bg-card">
+      <section aria-label={t.views.devroom} className="flex min-h-80 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
+        <DevRoomStrip />
         <div className="flex items-center gap-2 border-b p-1.5">
           <Tabs />
           <NewTerminal disabled={status.blocked} />
@@ -784,6 +835,7 @@ export function DevRoom() {
           </Label>
         </div>
       </section>
+      {studio}
     </>
   );
 }

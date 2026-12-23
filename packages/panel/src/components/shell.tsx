@@ -11,6 +11,7 @@ import { PaletteButton } from "@/components/palette-button";
 import { ProjectSelector } from "@/components/project-selector";
 import { lastProject, usePanelContext } from "@/components/panel-context";
 import { AttentionButton } from "@/components/sheets";
+import { useOpenTerminals } from "@/components/terminals";
 import { RestartButton, UpdateSignal } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -134,40 +135,38 @@ function Connection({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** The name of a view's item with its badge: «Findings, 2 to look at»; «Dev Room, 2 terminals open» (F153-A11Y-06). */
+const itemName = (view: View, n: number) => (n === 0 ? t.views[view] : view === "devroom" ? t.devroom.navOpen(n) : t.badgeLabel(t.views[view], n));
+
 function NavItems({ views }: { views: readonly View[] }) {
   const { route, state } = usePanelContext();
-  const { setOpenMobile, state: sidebar } = useSidebar();
+  const { setOpenMobile } = useSidebar();
+  const terminals = useOpenTerminals();
   return (
     <SidebarMenu>
       {views.map((view) => {
-                const Icon = ICONS[view];
-                const n = badge(view, state);
-                const name = n > 0 ? t.badgeLabel(t.views[view], n) : t.views[view];
-                // F118-07: the Design Studio has its own colour and a cloud for «external service» (1.4.1: never the colour
-                // alone), said in the name for screen readers and in a tooltip, also with the sidebar open.
-                const studio = view === "prototypes";
-                return (
-                  <SidebarMenuItem key={view}>
-                    <SidebarMenuButton
-                      isActive={route.view === view}
-                      className={studio ? "text-studio hover:text-studio! data-active:text-studio" : "data-active:text-brand"}
-                      tooltip={studio ? { children: sidebar === "collapsed" ? t.studio.collapsed(name) : t.studio.external, hidden: false } : name}
-                      render={<a href={href(view)} aria-current={route.view === view ? "page" : undefined} aria-label={n > 0 ? name : undefined} />}
-                      onClick={() => setOpenMobile(false)}
-                    >
-                      <Icon aria-hidden />
-                      <span>
-                        {t.views[view]}
-                        {studio && <span className="sr-only">, {t.studio.external}</span>}
-                      </span>
-                      {studio && <CloudIcon aria-hidden className="size-3!" />}
-                    </SidebarMenuButton>
-                    {n > 0 && (
-                      <SidebarMenuBadge aria-hidden className="rounded-full bg-warn/15 font-mono text-warn">
-                        {n}
-                      </SidebarMenuBadge>
-                    )}
-                  </SidebarMenuItem>
+        const Icon = ICONS[view];
+        // F153-09: the Dev Room counts its open terminals, in a neutral badge: they ask for no attention.
+        const n = view === "devroom" ? terminals : badge(view, state);
+        const name = itemName(view, n);
+        return (
+          <SidebarMenuItem key={view}>
+            <SidebarMenuButton
+              isActive={route.view === view}
+              className="data-active:text-brand"
+              tooltip={name}
+              render={<a href={href(view)} aria-current={route.view === view ? "page" : undefined} aria-label={n > 0 ? name : undefined} />}
+              onClick={() => setOpenMobile(false)}
+            >
+              <Icon aria-hidden />
+              <span>{t.views[view]}</span>
+            </SidebarMenuButton>
+            {n > 0 && (
+              <SidebarMenuBadge aria-hidden className={`rounded-full font-mono ${view === "devroom" ? "bg-muted text-muted-foreground" : "bg-warn/15 text-warn"}`}>
+                {n}
+              </SidebarMenuBadge>
+            )}
+          </SidebarMenuItem>
         );
       })}
     </SidebarMenu>
@@ -412,10 +411,11 @@ function ViewButton({ view, className = "" }: { view: View; className?: string }
 /**
  * The Project views at the bottom (F118-05), only where the sidebar is in the menu (below md) and from 360 px: six items
  * of at least 56×48 px (2.5.8 asks for 24×24). Below 360 px no bar, the views stay in the menu. CSS only, no script.
- * Same badge and names as the sidebar; the Design Studio has a short label, its name stays the full one (2.5.3).
+ * Same badge and names as the sidebar.
  */
 export function ProjectBar() {
   const { route, state } = usePanelContext();
+  const terminals = useOpenTerminals();
   if (route.view === "workspace") return null;
   return (
     <nav
@@ -424,10 +424,10 @@ export function ProjectBar() {
     >
       {PROJECT_VIEWS.map((view) => {
         const Icon = ICONS[view];
-        const n = badge(view, state);
+        const n = view === "devroom" ? terminals : badge(view, state);
         const active = route.view === view;
-        const label = view === "prototypes" ? t.designShort : t.views[view];
-        const name = n > 0 ? t.badgeLabel(t.views[view], n) : t.views[view];
+        const label = t.views[view];
+        const name = itemName(view, n);
         return (
           <a
             key={view}

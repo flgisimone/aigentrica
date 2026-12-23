@@ -1,7 +1,7 @@
 // The panel page (F66, F76): shell, one view at a time from the address, the inspector, the attention Sheet, the palette
 // and the short notices. Language and theme are preferences of this browser (F76-13).
 import { CSPProvider } from "@base-ui/react/csp-provider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { AddProjectDialog } from "@/components/add-project";
 import { InspectorSheet } from "@/components/inspector";
 import { PaletteHost } from "@/components/palette-button";
@@ -14,7 +14,8 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { t } from "@/lib/i18n";
 import { setPrefs, usePrefs } from "@/lib/prefs";
-import { href, type View } from "@/lib/route";
+import { type View } from "@/lib/route";
+import { cn } from "@/lib/utils";
 import { Activity } from "@/views/activity";
 import { Agents } from "@/views/agents";
 import { Backlog } from "@/views/backlog";
@@ -24,7 +25,6 @@ import { Findings } from "@/views/findings";
 import { Kanban } from "@/views/kanban";
 import { Overview } from "@/views/overview";
 import { Plan } from "@/views/plan";
-import { Prototypes } from "@/views/prototypes";
 import { Quality } from "@/views/quality";
 import { Roadmap } from "@/views/roadmap";
 import { System } from "@/views/system";
@@ -57,6 +57,7 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
   const Current = VIEW[view];
   const current = panel?.current;
   const first = useRef(true);
+  const fill = view === "devroom" && !(current?.missing && !WITHOUT_FOLDER.includes(view));
 
   // F46: the h1 of the new view takes the focus, except at the first load.
   useEffect(() => {
@@ -71,10 +72,12 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
   // name tells two tabs apart (§1.2).
   const waiting = panel?.questions.length ?? 0;
   const name = current?.name ?? "";
+  // F153-09: the studio over the Dev Room writes its own title; closing it gives the view's back.
+  const studio = route.params.get("studio");
   useEffect(() => {
     const where = [t.views[route.view], name].filter(Boolean).join(" · ");
     document.title = waiting ? `(${waiting}) ${where} · ${t.title}` : `${where} · ${t.title}`;
-  }, [waiting, route.view, name]);
+  }, [waiting, route.view, name, studio]);
 
   // A missing folder says so (§1.7); an id not in the registry has already led to the Workspace (panel-context).
   const body = current?.missing && !WITHOUT_FOLDER.includes(view) ? (
@@ -85,11 +88,12 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
   );
 
   return (
-    // min-w-0: a wide table scrolls inside its own box instead of widening the page (F66-UI-06).
-    <SidebarInset className="min-w-0">
+    // min-w-0: a wide table scrolls inside its own box instead of widening the page (F66-UI-06). F153-09: the Dev Room
+    // fills the window's height, so the terminal takes what the banners leave.
+    <SidebarInset className={cn("min-w-0", fill && "h-svh overflow-y-auto")}>
       <TopBar />
       {/* With the bottom Project bar (F118-05) the page ends above it. */}
-      <main id="content" className="mx-auto w-full max-w-7xl px-4 py-6 min-[360px]:max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+      <main id="content" className={cn("mx-auto w-full max-w-7xl px-4 py-6 min-[360px]:max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8", fill && "flex min-h-0 flex-1 flex-col")}>
         <SessionBanner />
         <VersionBanner />
         {current?.missing && WITHOUT_FOLDER.includes(view) && <FolderMissing name={current.name} denied={current.denied} />}
@@ -100,13 +104,10 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
   );
 }
 
-/** F131-05: Prototypes is a full-screen studio outside the shell; «Back to the panel» returns to the last view seen. */
 function Page() {
   const { route } = usePanelContext();
-  const [last, setLast] = useState("#/");
-  if (route.view === "prototypes") return <Prototypes key={route.params.get("design") ?? ""} back={last} />;
-  const here = href(route.view, route.sub, Object.fromEntries(route.params));
-  if (here !== last) setLast(here);
+  // F153-09: «#/prototypes» is replaced by the studio over the Dev Room before it becomes the route (panel-context).
+  if (route.view === "prototypes") return null;
   return (
     <>
       <a href="#content" data-slot="skip" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:p-2">

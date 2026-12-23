@@ -10,7 +10,8 @@ export type View = (typeof VIEWS)[number];
  * decision log. Since F80 Roadmap, Backlog and Kanban are views of their own in Project, and the groups open and close
  * as an accordion. Since F118 System is a button of the top bar, outside the groups.
  */
-export const PROJECT_VIEWS = ["plan", "roadmap", "backlog", "kanban", "findings", "prototypes"] as const satisfies readonly View[];
+// F153-09: the Dev Room takes the Design Studio's place; the studio opens from it, in a panel over the window.
+export const PROJECT_VIEWS = ["plan", "roadmap", "backlog", "kanban", "findings", "devroom"] as const satisfies readonly View[];
 export const GROUPS = [
   { id: "session", views: ["overview", "activity", "agents"] },
   { id: "cowork", views: ["conversation", "decisions"] },
@@ -94,6 +95,29 @@ export function href(view: View, sub = "", params: Record<string, string> = {}):
   const all = view === "workspace" ? params : { project, ...params };
   const query = new URLSearchParams(Object.entries(all).filter(([, v]) => v !== "")).toString();
   return `#/${[PATHS[view], sub].filter(Boolean).join("/")}${query ? `?${query}` : ""}`;
+}
+
+/** F153-09: the parameters of the Design Studio, which opens over the Dev Room with «studio=1». */
+export const STUDIO_PARAMS = ["studio", "design", "screen", "rev", "tab", "compare", "device", "zoom"] as const;
+
+/** The address of the Design Studio over the Dev Room, with its selection. */
+export const studioHref = (params: Record<string, string> = {}): string => href("devroom", "", { studio: "1", ...params });
+
+/** The Dev Room's address with the studio closed: the other parameters stay. */
+export function withoutStudio(route: Route): string {
+  const params = Object.fromEntries(route.params);
+  for (const key of STUDIO_PARAMS) delete params[key];
+  return href("devroom", route.sub, params);
+}
+
+/** F153-09 (F152-IA-04): «#/prototypes?…» (the studio's address until F153) is the studio over the Dev Room, for ever; null for any other address. */
+export function studioAlias(hash: string): string | null {
+  const [path = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
+  if (path.split("/")[0] !== "prototypes") return null;
+  const params = new URLSearchParams(query);
+  params.delete("studio");
+  const rest = params.toString();
+  return `#/devroom?studio=1${rest ? `&${rest}` : ""}`;
 }
 
 /** One of the allowed values, or the first. */

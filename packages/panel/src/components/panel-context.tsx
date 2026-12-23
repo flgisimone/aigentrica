@@ -9,7 +9,7 @@ import { post } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { type PanelQuestion } from "@/lib/model";
 import { motionReduced } from "@/lib/prefs";
-import { href, parseHash, parseInspect, setProject, withInspect, type Inspect, type Route } from "@/lib/route";
+import { href, parseHash, parseInspect, setProject, studioAlias, withInspect, type Inspect, type Route } from "@/lib/route";
 
 export interface AnswerDraft {
   choices: string[];
@@ -39,7 +39,7 @@ interface Ctx extends PanelData {
   setPaletteOpen: (open: boolean) => void;
   answers: Record<string, AnswerDraft>;
   setAnswer: (id: string, draft: AnswerDraft) => void;
-  sendAnswer: (question: PanelQuestion) => Promise<string | null>;
+  sendAnswer: (question: PanelQuestion, choice?: string) => Promise<string | null>;
   /** The project of the address (F140-06): "" in the Workspace and before the default one is chosen. */
   project: string;
   closed: Closed[];
@@ -75,8 +75,16 @@ export const lastProject = () => {
   }
 };
 
+/** The address of the page, with an old studio address replaced by the Dev Room's (F153-09), so Back does not return to it. */
+function currentHash(): string {
+  const alias = studioAlias(location.hash);
+  if (alias === null) return location.hash;
+  location.replace(alias);
+  return alias;
+}
+
 export function PanelProvider({ children }: { children: ReactNode }) {
-  const [route, setRoute] = useState(() => parseHash(location.hash));
+  const [route, setRoute] = useState(() => parseHash(currentHash()));
   const project = route.view === "workspace" ? "" : (route.params.get("project") ?? "");
   // F140-IA-03: href() and the API read it, so it is set before any child renders a link.
   setProject(project);
@@ -92,7 +100,7 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let view = parseHash(location.hash).view;
     const onHash = () => {
-      const next = parseHash(location.hash);
+      const next = parseHash(currentHash());
       const update = () =>
         setRoute((before) => {
           // Leaving the timeline: what was there has been seen.
@@ -154,8 +162,10 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [closed]);
 
-  const sendAnswer = async (question: PanelQuestion): Promise<string | null> => {
-    const draft = answers[question.id] ?? EMPTY_ANSWER;
+  const sendAnswer = async (question: PanelQuestion, choice?: string): Promise<string | null> => {
+    // F153-09: an option of the Dev Room's strip answers at once, with the note written in the attention Sheet, if any.
+    const saved = answers[question.id] ?? EMPTY_ANSWER;
+    const draft = choice === undefined ? saved : { ...saved, choices: [choice] };
     if (draft.choices.length === 0 && draft.note.trim() === "") return t.pickOrNote;
     // The question's own project and session (F140-05): the Sheet answers questions of any project.
     const reply = await post("/api/answer", { project: question.project, session: question.session, id: question.id, choices: draft.choices, note: draft.note });

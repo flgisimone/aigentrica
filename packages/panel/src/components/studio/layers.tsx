@@ -4,7 +4,7 @@ import type { DesignView, RevisionState, RouteGroup } from "../../../../mcp/src/
 import { deviceName, ICON, ProjectBadge, S, StateBadge } from "@/components/studio/common";
 import { Badge } from "@/components/ui/badge";
 import { t } from "@/lib/i18n";
-import { href } from "@/lib/route";
+import { studioHref } from "@/lib/route";
 import { currentRevision, stateOf, type Device, type Version } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
@@ -91,7 +91,7 @@ export function Layers({ list, project, selected, onPick }: { list: DesignView[]
         {list.map((v) => (
           <a
             key={v.id}
-            href={href("prototypes", "", { design: v.id })}
+            href={studioHref({ design: v.id })}
             aria-current={v === project ? "true" : undefined}
             className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1 text-body-sm no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent aria-[current]:font-medium max-lg:min-h-10"
           >

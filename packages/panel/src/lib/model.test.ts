@@ -216,7 +216,7 @@ test("route since F76: new views, the addresses of 1.12, groups and the inspecto
   assert.equal(parseHash("#/system").view, "system");
   for (const old of ["", "#/", "#/agents/map", "#/plan", "#/findings", "#/quality", "#/usage"]) assert.notEqual(parseHash(old).view, undefined);
   assert.equal(parseHash("#/agents/map").sub, "map", "1.12 addresses keep their sub-view");
-  assert.deepEqual([...GROUPS.flatMap((g) => g.views), ...TOP_VIEWS].sort(), VIEWS.filter((v) => v !== "system" && v !== "workspace" && v !== "devroom").sort(), "every view but System, the Workspace (F140-06) and the Dev Room (by address until F153-09) once, in a group or in the top bar");
+  assert.deepEqual([...GROUPS.flatMap((g) => g.views), ...TOP_VIEWS].sort(), VIEWS.filter((v) => v !== "system" && v !== "workspace" && v !== "prototypes").sort(), "every view but System, the Workspace (F140-06) and the old studio address (F153-09) once, in a group or in the top bar");
   assert.equal(groupOf("system"), null, "System is a button of the top bar (F118-05)");
   assert.deepEqual(TOP_VIEWS.map(groupOf), [null, null], "Usage and Measurements too (F145-17)");
   assert.equal(groupOf("overview"), "session");

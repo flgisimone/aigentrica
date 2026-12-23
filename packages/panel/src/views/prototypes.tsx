@@ -1,4 +1,5 @@
-// Prototypes (F108-02, F131-05): the Design Studio of design/, read only, full screen outside the shell. A bar (back to
+// Prototypes (F108-02, F131-05): the Design Studio of design/, read only. Since F153-09 it opens over the Dev Room, in a
+// panel that covers the window (components/devroom.tsx), at «#/devroom?studio=1&…». A bar (back to
 // the panel, project, device, zoom), three columns: Layers (projects, then the routes with their device versions, mobile
 // first), the canvas (the screen in a frame of its device's real size, zoom and pan) and the Inspector (revisions,
 // comparison, brief). Spec in aigentrica-state plan/131-studio-prototipi.md, «Specifica dello studio (F131-01)». The
@@ -22,7 +23,7 @@ import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { useResource } from "@/hooks/use-panel";
 import { t } from "@/lib/i18n";
-import { href, navigate } from "@/lib/route";
+import { navigate, studioHref } from "@/lib/route";
 import { hold, select, versionFor, type Column, type CompareMode, type Device, type Held, type Version } from "@/lib/studio";
 import { XIcon } from "lucide-react";
 
@@ -30,7 +31,7 @@ import { XIcon } from "lucide-react";
  * The design projects. F131-06: when design/ changes (the state is read at every server change and every 10 s in view)
  * they are read again; selection, zoom and pan live in the address and in memory, so they stay.
  */
-function useDesigns() {
+export function useDesigns() {
   const { state } = usePanelContext();
   const designs = useResource<DesignView[]>("/api/design", true);
   const { reload } = designs;
@@ -80,12 +81,12 @@ function NewRevision({ notice, onShow, onClose }: { notice: { name: string; n: n
   );
 }
 
-export function Prototypes({ back }: { back: string }) {
+export function Prototypes({ onClose }: { onClose: () => void }) {
   const { route, panel } = usePanelContext();
   const designs = useDesigns();
   const isWide = useWide();
   const params = Object.fromEntries(route.params);
-  const address = useCallback((changes: Record<string, string>) => href("prototypes", "", { ...Object.fromEntries(route.params), ...changes }), [route.params]);
+  const address = useCallback((changes: Record<string, string>) => studioHref({ ...Object.fromEntries(route.params), ...changes }), [route.params]);
   const go = (changes: Record<string, string>) => navigate(address(changes));
   const replace = useCallback((changes: Record<string, string>) => location.replace(address(changes)), [address]);
 
@@ -128,9 +129,9 @@ export function Prototypes({ back }: { back: string }) {
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-background">
-      <h1 className="sr-only">{view ? `${t.views.prototypes}: ${view.design.name}` : t.views.prototypes}</h1>
-      <StudioBar back={back} view={view} version={version} canvas={canvas} designs={designs} isWide={isWide} onDevice={chooseDevice} onHelp={() => setHelp(true)} onSheet={setSheet} />
+    <div className="flex h-full w-full flex-col overflow-hidden bg-background">
+      <h1 id="studio-title" tabIndex={-1} className="sr-only">{view ? `${t.views.prototypes}: ${view.design.name}` : t.views.prototypes}</h1>
+      <StudioBar onClose={onClose} view={view} version={version} canvas={canvas} designs={designs} isWide={isWide} onDevice={chooseDevice} onHelp={() => setHelp(true)} onSheet={setSheet} />
       {/* On touch there is no hover: below 1024 px the reason of a missing device is text under the bar. */}
       {!isWide && hint && (
         <p role="status" className="border-b bg-sidebar px-3 py-1.5 text-body-sm text-muted-foreground">

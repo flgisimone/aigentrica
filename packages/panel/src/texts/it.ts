@@ -9,7 +9,6 @@ export const it: Texts = {
   panel: "pannello",
   skip: "Vai al contenuto",
   nav: "Sezioni del pannello",
-  designShort: "Design",
   restart: {
     label: (v) => `Riavvia con la v${v}`,
     hint: "Il pannello passa alla versione installata e la pagina si ricarica da sola; le sessioni restano collegate.",
@@ -22,8 +21,36 @@ export const it: Texts = {
     askCancel: "Annulla",
     elsewhere: "i terminali sono aperti in un altro browser: chiudili lì o riavvia da quello.",
   },
+  /** F153-09: la Dev Room (f153-design.md §1–§3, §10). */
+  devroom: {
+    studio: "Studio Design",
+    closeStudio: "Chiudi lo Studio Design",
+    navOpen: (n) => `Dev Room, ${n} ${plural(n, "terminale aperto", "terminali aperti")}`,
+    strip: "Domande e revisioni",
+    asks: (header, project) => `${header || "Un agente"} chiede · ${project}`,
+    of: (i, n) => `${i} di ${n}`,
+    details: "Dettagli",
+    answer: (label) => `Rispondi «${label}»`,
+    review: (n, name) => `Revisione ${n} di «${name}» in attesa`,
+    openInStudio: "Apri nello studio",
+    announceQuestion: (text) => `Domanda: ${text}`,
+    announceReview: (text) => `Revisione in attesa: ${text}`,
+  },
   /** F153-07: il terminale nella pagina (testi di f153-design.md §10, AIWDA-10). */
   term: {
+    warn: {
+      title: "Un terminale nel pannello",
+      intro: "Qui apri la shell del tuo computer nella cartella di un progetto, come nel terminale di VS Code. Quello che esegui, con i tuoi accessi e i loro costi, è tuo: il pannello non avvia comandi e non scrive nel terminale, e il testo non si salva e non esce dal computer.",
+      before: "Prima di continuare:",
+      risks: [
+        ["Estensioni del browser.", "Un'estensione che può leggere e modificare tutti i siti può usare anche questo terminale. Con Chrome, Edge o Brave il pannello si apre in un profilo suo, senza estensioni; con un altro browser usa un profilo senza estensioni."],
+        ["Codice di terzi.", "Il terminale usa node-pty, una libreria con parti compilate per ogni sistema, inclusa nel pacchetto e caricata solo quando apri un terminale."],
+        ["Windows condiviso.", "Su un Windows con più utenti collegati insieme, il collegamento interno del terminale ha i permessi predefiniti del sistema."],
+      ],
+      remove: "Per togliere il terminale: in Claude Code /mcp__aigentrica__configure, voce «Terminale», poi riavvia il pannello.",
+      confirm: "Ho capito, continua",
+      cancel: "Annulla",
+    },
     tabs: "Terminali",
     newTerminal: "Nuovo terminale",
     choose: "Scegli progetto e shell",
@@ -151,7 +178,6 @@ export const it: Texts = {
   },
   studio: {
     external: "Può usare Stitch, un servizio esterno di Google",
-    collapsed: (name) => `${name} · servizio esterno`,
     none: "Stitch non è configurato in Claude Code: le schermate le scrive il modello.",
     configured: (scope) => `Stitch è configurato in Claude Code (ambito ${scope}). In un progetto si usa solo dopo l'avviso, che compare alla prima schermata.`,
     inUse: (n) => `Stitch è configurato e l'avviso è accettato in ${n} ${plural(n, "progetto", "progetti")}.`,
@@ -875,7 +901,6 @@ export const it: Texts = {
     noCompare: "Serve almeno un'altra revisione per il confronto.",
     /** The full-screen studio (F131-05, texts of AIWDA-10 in plan/131-studio-prototipi.md). */
     studio: {
-      back: "Torna al pannello",
       layers: "Livelli",
       inspector: "Dettagli",
       canvas: "Area di lavoro",

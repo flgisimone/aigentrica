@@ -7,8 +7,6 @@ export const en = {
   panel: "panel",
   skip: "Skip to content",
   nav: "Panel sections",
-  /** The short label of the Design Studio in the bottom Project bar (F118-05); its name stays the full one. */
-  designShort: "Design",
   /** F147-05: «Restart with vX.Y.Z», after an install on disk newer than the panel's process. */
   restart: {
     label: (v: string) => `Restart with v${v}`,
@@ -23,8 +21,37 @@ export const en = {
     askCancel: "Cancel",
     elsewhere: "the terminals are open in another browser: close them there or restart from it.",
   },
+  /** F153-09: the Dev Room (f153-design.md §1–§3, §10). */
+  devroom: {
+    studio: "Design Studio",
+    closeStudio: "Close the Design Studio",
+    navOpen: (n: number) => `Dev Room, ${n} ${plural(n, "terminal", "terminals")} open`,
+    strip: "Questions and revisions",
+    asks: (header: string, project: string) => `${header || "An agent"} asks · ${project}`,
+    of: (i: number, n: number) => `${i} of ${n}`,
+    details: "Details",
+    answer: (label: string) => `Answer «${label}»`,
+    review: (n: number, name: string) => `Revision ${n} of «${name}» waiting`,
+    openInStudio: "Open in the studio",
+    announceQuestion: (text: string) => `Question: ${text}`,
+    announceReview: (text: string) => `Revision waiting: ${text}`,
+  },
   /** F153-07: the terminal in the page (texts of f153-design.md §10, AIWDA-10). */
   term: {
+    /** F153-09: the notice at the first terminal of an installation (f153-design.md §4, §10). */
+    warn: {
+      title: "A terminal in the panel",
+      intro: "Here you open your computer's shell in a project's folder, as in the VS Code terminal. What you run, with your access and its costs, is yours: the panel starts no commands and never writes in the terminal, and the text is not saved and does not leave the computer.",
+      before: "Before you go on:",
+      risks: [
+        ["Browser extensions.", "An extension that can read and change every site can also use this terminal. With Chrome, Edge or Brave the panel opens in a profile of its own, without extensions; with another browser use a profile without extensions."],
+        ["Third-party code.", "The terminal uses node-pty, a library with compiled parts for each system, included in the package and loaded only when you open a terminal."],
+        ["Shared Windows.", "On a Windows computer with several users signed in at once, the terminal's internal connection has the system's default permissions."],
+      ] as [string, string][],
+      remove: "To remove the terminal: in Claude Code /mcp__aigentrica__configure, «Terminal» option, then restart the panel.",
+      confirm: "Got it, continue",
+      cancel: "Cancel",
+    },
     tabs: "Terminals",
     newTerminal: "New terminal",
     choose: "Choose project and shell",
@@ -156,7 +183,6 @@ export const en = {
   /** The Design Studio and Stitch (F118-07, plan/118 §4–6, PRIV-STITCH-01). */
   studio: {
     external: "It can use Stitch, an external Google service",
-    collapsed: (name: string) => `${name} · external service`,
     none: "Stitch is not configured in Claude Code: the model writes the screens.",
     configured: (scope: string) => `Stitch is configured in Claude Code (${scope} scope). In a project it is used only after the notice, which appears at the first screen.`,
     inUse: (n: number) => `Stitch is configured and the notice is accepted in ${n} ${plural(n, "project", "projects")}.`,
@@ -903,7 +929,6 @@ export const en = {
     noCompare: "At least one other revision is needed to compare.",
     /** The full-screen studio (F131-05, texts of AIWDA-10 in plan/131-studio-prototipi.md). */
     studio: {
-      back: "Back to the panel",
       layers: "Layers",
       inspector: "Inspector",
       canvas: "Canvas",

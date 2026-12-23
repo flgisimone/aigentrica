@@ -65,8 +65,11 @@ export interface ProjectEntry {
   lang: "it" | "en" | null;
 }
 
-/** A question of any project, with its project and session (questions/ files, F140-05). */
-export type PanelQuestion = Question & { project: string; session: string };
+/**
+ * A question of any project, with its project and session (questions/ files, F140-05); `kind` «design» for the notice,
+ * the reviews and the authorisation of the design tool, which the Dev Room's strip does not answer with one click (F153-09).
+ */
+export type PanelQuestion = Question & { project: string; session: string; kind?: "ask_user" | "design" };
 
 /**
  * /api/state of the single panel (F140-06): the selector's projects, every project's questions, the live sessions in folders

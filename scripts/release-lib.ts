@@ -118,6 +118,8 @@ export interface BundleFacts {
   links: string[];
   /** Tarball size in bytes. */
   size: number;
+  /** The files node-pty must have in the tarball, relative to its folder (scripts/node-pty-files.json). */
+  pty?: string[];
 }
 
 export const MAX_TARBALL = 10 * 1024 * 1024;
@@ -140,5 +142,59 @@ export function bundleProblems(facts: BundleFacts): string[] {
   for (const path of bundled) if (!paths.has(path)) problems.push(`${path} bundled but not in the lock`);
   for (const link of facts.links) problems.push(`${link} is a link`);
   if (facts.size > MAX_TARBALL) problems.push(`tarball of ${facts.size} bytes, over ${MAX_TARBALL}`);
+  if (facts.pty) {
+    const packed = new Set(facts.files.filter((file) => file.startsWith(`${NODE_PTY}/`)).map((file) => file.slice(NODE_PTY.length + 1)));
+    for (const path of facts.pty) if (!packed.delete(path)) problems.push(`node-pty/${path} not in the tarball`);
+    for (const path of packed) problems.push(`node-pty/${path} in the tarball but not in the list`);
+  }
+  return problems;
+}
+
+// node-pty (F153-06, SEC-152-09): its tarball carries the sources, winpty, the debug symbols and the build scripts next
+// to the compiled files for every system. The release copy keeps only what runs on macOS and Windows, drops the install
+// scripts from its package.json, and compares every kept file with the list in scripts/node-pty-files.json: a file more,
+// a file less or another sha256 stops the release, so a new version of node-pty is read before it ships.
+export const NODE_PTY = "node_modules/node-pty";
+const PTY_TOP = new Set(["package.json", "README.md", "LICENSE", "lib", "typings", "prebuilds"]);
+const PTY_SYSTEMS = new Set(["darwin-arm64", "darwin-x64", "win32-arm64", "win32-x64"]);
+
+/** Whether `path`, relative to node-pty's folder with «/», goes out of the release copy. */
+export function prunedFromPty(path: string): boolean {
+  const [top, system] = path.split("/");
+  if (!PTY_TOP.has(top!)) return true;
+  if (top === "prebuilds" && !PTY_SYSTEMS.has(system!)) return true;
+  return path.endsWith(".pdb");
+}
+
+/** The mode a kept file gets: spawn-helper runs as a program on macOS (node-pty 1.1.0 ships it without x, F152-05). */
+export const ptyMode = (path: string) => (/^prebuilds\/darwin-[^/]+\/spawn-helper$/.test(path) ? 0o755 : 0o644);
+
+/**
+ * node-pty's package.json in the release copy: npm runs the install scripts of bundled dependencies when scripts are on
+ * (`npx … install`), and with the build files gone `node scripts/prebuild.js || node-gyp rebuild` would fail, everywhere
+ * the first part and on Linux both. Without scripts and with gypfile false, every install is the launcher's
+ * --ignore-scripts one.
+ */
+export function ptyManifest(manifest: Record<string, unknown>): string {
+  const { scripts: _scripts, ...rest } = manifest;
+  return `${JSON.stringify({ ...rest, gypfile: false }, null, 2)}\n`;
+}
+
+export interface PtyFiles {
+  version: string;
+  /** Path relative to node-pty's folder, with «/» → sha256 in hex. */
+  files: Record<string, string>;
+}
+
+/** Empty when the kept files of node-pty are exactly the expected ones. */
+export function ptyProblems(expected: PtyFiles, version: unknown, actual: PtyFiles["files"]): string[] {
+  const problems: string[] = [];
+  if (version !== expected.version) problems.push(`node-pty ${String(version)}, the list is for ${expected.version}`);
+  for (const [path, want] of Object.entries(expected.files)) {
+    const got = actual[path];
+    if (!got) problems.push(`node-pty/${path} missing`);
+    else if (got !== want) problems.push(`node-pty/${path} has another sha256`);
+  }
+  for (const path of Object.keys(actual)) if (!expected.files[path]) problems.push(`node-pty/${path} not in the list`);
   return problems;
 }

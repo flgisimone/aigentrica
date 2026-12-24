@@ -196,20 +196,22 @@ function QuestionsSide() {
 /**
  * The strip above the tabs (§2) below 1024 px, where the studio is not in the view, only when there is something: the
  * first open question of every project, then the revisions waiting with «Open in the studio», which opens it at full
- * window. Approving stays in the studio, where the screen is seen.
- * `ponytail:` every revision is a row, also from 768 to 1023 px (§7 asks for one row and «N more»); shorten it if a project
- * shows more than a few at once.
+ * window. Approving stays in the studio, where the screen is seen. §7: one row, the first item, and «N more» opens the
+ * rest, so the terminal keeps its height (also at 200% zoom).
  */
 export function DevRoomStrip({ className }: { className?: string }) {
   const { panel } = usePanelContext();
   const questions = panel?.questions ?? [];
   const reviews = pendingReviews(useDesigns().data ?? []);
+  const [open, setOpen] = useState(false);
   const first = questions[0];
-  if (!first && reviews.length === 0) return null;
+  const count = (first ? 1 : 0) + reviews.length;
+  if (count === 0) return null;
+  const shown = open ? reviews : first ? [] : reviews.slice(0, 1);
   return (
     <section aria-label={t.devroom.strip} className={cn("max-h-48 shrink-0 overflow-y-auto", className)}>
       {first && <QuestionRow key={first.id} question={first} index={0} count={questions.length} />}
-      {reviews.map((r) => (
+      {shown.map((r) => (
         <div key={`${r.design}/${r.screen}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-warn/30 bg-warn/5 px-3 py-1.5">
           <LayoutTemplateIcon aria-hidden className="size-4 shrink-0 text-warn" />
           <span className="min-w-0 flex-1 text-body-sm">{t.devroom.review(r.n, r.name)}</span>
@@ -218,6 +220,11 @@ export function DevRoomStrip({ className }: { className?: string }) {
           </Button>
         </div>
       ))}
+      {count > 1 && (
+        <Button variant="ghost" size="sm" aria-expanded={open} className="w-full justify-start rounded-none border-b border-warn/30" onClick={() => setOpen(!open)}>
+          {open ? t.devroom.less : t.devroom.more(count - 1)}
+        </Button>
+      )}
     </section>
   );
 }

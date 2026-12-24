@@ -25,6 +25,8 @@ export const en = {
   devroom: {
     studio: "Design Studio",
     closeStudio: "Close the Design Studio",
+    more: (n: number) => `${n} more`,
+    less: "Show less",
     questions: "Agents' questions",
     noQuestions: "No open questions. When an agent asks something, answer from here.",
     reviewIn: (n: number, name: string) => `Open revision ${n} of «${name}» in the Design Studio`,

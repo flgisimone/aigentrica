@@ -25,6 +25,8 @@ export const it: Texts = {
   devroom: {
     studio: "Studio Design",
     closeStudio: "Chiudi lo Studio Design",
+    more: (n: number) => `Altre ${n}`,
+    less: "Mostra meno",
     questions: "Domande degli agenti",
     noQuestions: "Nessuna domanda aperta. Quando un agente chiede qualcosa, rispondi da qui.",
     reviewIn: (n: number, name: string) => `Apri la revisione ${n} di «${name}» nello Studio Design`,

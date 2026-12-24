@@ -835,14 +835,7 @@ export function DevRoom() {
   // From 1024 px the studio is inside the view, above the terminals, with «Design Studio» in its bar and the questions in
   // its right column; below, or with the terminals maximised, a bar with «Design Studio» and the strip (§7).
   const above = isWide && !prefs.termMax;
-  const top = (
-    <>
-      <div className="flex shrink-0 items-center justify-end gap-2 border-b px-3 py-1.5">
-        <StudioButton size="sm" />
-      </div>
-      <DevRoomStrip />
-    </>
-  );
+  const top = <DevRoomStrip />;
   const state = (body: ReactNode) => (
     <>
       {header}
@@ -851,7 +844,12 @@ export function DevRoom() {
           <EmbeddedStudio />
         </div>
       ) : (
-        top
+        <>
+          <div className="flex shrink-0 justify-end border-b px-3 py-1.5">
+            <StudioButton size="sm" />
+          </div>
+          {top}
+        </>
       )}
       <div className="p-4">{body}</div>
       {studio}
@@ -884,6 +882,7 @@ export function DevRoom() {
           <div className="flex items-center gap-2 border-b p-1.5">
             <Tabs />
             <NewTerminal disabled={status.blocked} />
+            {!above && <StudioButton size="sm" />}
             {isWide && (
               <Tooltip>
                 <TooltipTrigger

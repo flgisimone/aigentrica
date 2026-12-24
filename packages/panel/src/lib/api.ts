@@ -17,8 +17,8 @@ export async function getJson<T>(path: string): Promise<T | null> {
 }
 
 /** POST with JSON: the status and the body (JSON or text); status 0 if the session does not answer. */
-export async function post(path: string, body: unknown): Promise<{ status: number; json: unknown; text: string }> {
-  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ project: currentProject(), ...(body as object) }) }).catch(() => null);
+export async function post(path: string, body: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: unknown; text: string }> {
+  const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ project: currentProject(), ...(body as object) }) }).catch(() => null);
   if (!response) return { status: 0, json: null, text: "" };
   const text = await response.text();
   let json: unknown = null;

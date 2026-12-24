@@ -1,10 +1,13 @@
 // Small pieces shared by the views (F66-13): states of a block, department and status badges, copy, Markdown text.
-import { BanIcon, CheckIcon, CircleCheckIcon, CircleDashedIcon, CircleDotIcon, CircleIcon, CopyIcon, EyeIcon, HourglassIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react";
+import { BanIcon, CheckIcon, ChevronDownIcon, CircleCheckIcon, CircleDashedIcon, CircleDotIcon, CircleIcon, CopyIcon, EyeIcon, HourglassIcon, MessageCircleQuestionIcon, MinusCircleIcon, TriangleAlertIcon, UsersIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, AlertAction, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty as ShadcnEmpty, EmptyDescription } from "@/components/ui/empty";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { t } from "@/lib/i18n";
@@ -219,6 +222,9 @@ export function Metric({ label, value, note, to, tone }: { label: string; value:
   );
 }
 
+/** With more options than this a filter is a menu, not a row of toggles (F153-13). */
+const MENU_AFTER = 8;
+
 /**
  * One filter as a row of toggles with a visible label (F66-09); "" is «All». `labels` names the values (F77-02),
  * `counts` shows how many items each value would show (F78, D1).
@@ -240,19 +246,58 @@ export function Filter({
   counts?: Record<string, number>;
   all?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const list = all ? ["", ...options] : options;
+  const text = (o: string) => labels?.[o] ?? (o || t.all);
+  const count = (o: string) => counts && <span className="font-mono text-xs tabular-nums text-muted-foreground">{counts[o] ?? 0}</span>;
+  // F153-13: options written by hand can be whole sentences: each is cut with an ellipsis (the full text in the tooltip and
+  // in the accessible name, which is the text itself), and with more than MENU_AFTER the row becomes a menu.
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="w-20 text-sm text-muted-foreground" aria-hidden>
         {label}
       </span>
-      <ToggleGroup aria-label={label} variant="outline" size="sm" value={[value]} onValueChange={(v) => onChange(String(v[0] ?? ""))} className="flex-wrap">
-        {(all ? ["", ...options] : options).map((o) => (
-          <ToggleGroupItem key={o || "all"} value={o} className={labels ? "" : "font-mono"}>
-            {labels?.[o] ?? (o || t.all)}
-            {counts && <span className="font-mono text-xs tabular-nums text-muted-foreground">{counts[o] ?? 0}</span>}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      {options.length > MENU_AFTER ? (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger render={<Button variant="outline" size="sm" aria-label={`${label}: ${text(value)}`} className="max-w-full" />}>
+            <span className={cn("max-w-60 truncate", !labels && "font-mono")} title={text(value)}>
+              {text(value)}
+            </span>
+            {count(value)}
+            <ChevronDownIcon aria-hidden />
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
+            <RadioGroup
+              aria-label={label}
+              value={value}
+              onValueChange={(v) => {
+                setOpen(false);
+                onChange(String(v));
+              }}
+              className="max-h-72 gap-1 overflow-y-auto"
+            >
+              {list.map((o) => (
+                <Label key={o || "all"} className="flex min-w-0 items-center gap-2 py-1 font-normal">
+                  <RadioGroupItem value={o} />
+                  <span className={cn("min-w-0 flex-1 truncate", !labels && "font-mono")} title={text(o)}>
+                    {text(o)}
+                  </span>
+                  {count(o)}
+                </Label>
+              ))}
+            </RadioGroup>
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <ToggleGroup aria-label={label} variant="outline" size="sm" value={[value]} onValueChange={(v) => onChange(String(v[0] ?? ""))} className="max-w-full flex-wrap">
+          {list.map((o) => (
+            <ToggleGroupItem key={o || "all"} value={o} title={text(o)} className={cn("max-w-full", !labels && "font-mono")}>
+              <span className="max-w-60 truncate">{text(o)}</span>
+              {count(o)}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      )}
     </div>
   );
 }

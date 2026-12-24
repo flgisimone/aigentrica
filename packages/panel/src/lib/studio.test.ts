@@ -12,6 +12,7 @@ import {
   levelAbove,
   levelBelow,
   missingReason,
+  pendingReviews,
   projectState,
   scaleOf,
   select,
@@ -181,4 +182,13 @@ test("studio: a column keeps its range and leaves the canvas its minimum", () =>
   assert.equal(columnWidth("layers", 300), 300);
   assert.deepEqual(columnRange("layers", 320, 1440), { def: 264, min: 200, max: 400 });
   assert.deepEqual(columnRange("inspector", 264, 1024), { def: 320, min: 260, max: 400 }, "1024 − 264 − 360");
+});
+
+test("studio: the Dev Room's strip lists the screens whose last revision waits for a review (F153-09)", () => {
+  const later = project("later", { home: screen("Home", "mobile", "in_review", "generated"), card: screen("Card", "mobile", "approved", "in_review") }, []);
+  assert.deepEqual(pendingReviews([shop, broken, empty, later]), [
+    { design: "shop", screen: "list", name: "List", n: 2 },
+    { design: "later", screen: "card", name: "Card", n: 2 },
+  ], "an earlier revision in review under a newer one does not count; unreadable and empty projects give none");
+  assert.deepEqual(pendingReviews([]), []);
 });

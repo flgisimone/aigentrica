@@ -2,6 +2,21 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.15.0 — 2026-12-24
+
+### Added
+- **A terminal in the panel.** Project › Dev Room opens your computer's shell (zsh or bash on macOS; PowerShell, cmd or Git Bash on Windows) in a registered project's folder, as in the VS Code terminal: you write `claude`, or anything else, with your own access. A paste of several lines, or with control characters, asks to confirm before reaching the shell. Up to 8 terminals in tabs; they stay alive while you move between views and close with the page, after the browser's confirmation. The panel starts no commands, never writes in the terminal, and neither saves nor sends its text. Above the terminals the Design Studio of the project and the agents' questions, answered without leaving the view. F153.
+- **Pairing.** The first terminal of a browser asks for a 6-digit code that the panel shows only in a window of your system; the pairing gives the page a key of its own, kept in the browser, which every terminal request needs together with the panel's cookie. Once per browser and per panel start. F153.
+- A notice before the first terminal, with the residual risks (browser extensions, node-pty, shared Windows computers) and how to remove the terminal. F153.
+- `terminal` in the configuration: `/mcp__aigentrica__configure` › «Terminal in the panel», or `"terminal": false` in `~/.aigentrica/config.json`. Off, from the panel's restart, its routes answer 404 and node-pty is never loaded. F153.
+
+### Changed
+- The sidebar: «Dev Room», in orange, in place of «Design Studio»; «Design Studio» under it opens the full-window studio, in its pink with the cloud of Stitch. The address `#/prototypes` leads to the studio. F153.
+- From the icon, with Chrome, Edge or Brave, the panel opens in a browser profile of its own in `~/.aigentrica/browser/`, without extensions or sync. F153.
+- «Restart» with terminals open says how many and asks to confirm, because it closes them. A terminal open counts as activity: the panel does not close for inactivity. F153.
+- Findings: the «Status» filter groups statuses written by hand by their base (the text before the first «:», «(» or «,»), becomes a menu above 8 options and cuts long ones with an ellipsis; the table keeps the full status. F153.
+- The package includes node-pty 1.1.0, trimmed to macOS and Windows and checked file by file at release; it is loaded only when you open a terminal. F153.
+
 ## 2.14.0 — 2026-12-23
 
 ### Added

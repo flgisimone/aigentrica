@@ -83,7 +83,7 @@ export const it = {
       allFixed: (path: string) => `Tutte le scelte sono fissate dalle opzioni del comando del server: il file ${path} non conta. Dillo all'utente.`,
       noForms: (config: string, path: string, flagsNote: string) =>
         `L'utente vuole configurare AIgentrica, ma questo client non mostra i moduli. Configurazione attuale: ${config}. ` +
-        `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, updateCheck, autoUpdate, history: true o false; updateWaitHours: ore intere da 24 a 720) e scrivi il JSON in ${path}, ` +
+        `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, updateCheck, autoUpdate, history: true o false; terminal: false per togliere il terminale del pannello, altrimenti da omettere; updateWaitHours: ore intere da 24 a 720) e scrivi il JSON in ${path}, ` +
         `con le stesse chiavi e version 1. Vale dalla prossima sessione. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `Il modulo non è comparso. L'utente può scrivere a mano ${path} o usare le opzioni del comando del server. ${flagsNote}`,
     },
@@ -251,6 +251,8 @@ export const it = {
       updateWaitHoursHelp: "Una versione nuova si installa da sola solo dopo queste ore dalla pubblicazione: almeno 24.",
       history: "Storico delle sessioni",
       historyHelp: "Chiamate agli agenti, resoconti, domande e risposte restano su questo computer in ~/.aigentrica/history/ per 90 giorni e 50 sessioni per progetto, letti solo dal pannello. Nulla viene inviato.",
+      terminal: "Terminale nel pannello",
+      terminalHelp: "La Dev Room del pannello apre la shell del tuo computer nella cartella di un progetto. Spento: nessun terminale, e i suoi file non si eseguono. Vale dal riavvio del pannello.",
     },
     message: (path: string, fixed: boolean) =>
       [
@@ -358,6 +360,17 @@ export const it = {
     noPhases: "Nessuna fase ancora: chiedi a Claude di crearle leggendo il codice esistente. In quella sessione si scrivono solo le fasi con backlog e criteri, poi `/clear`; ogni fase si apre in una sessione nuova.",
   },
 
+  terminal: {
+    cmd: "Prompt dei comandi",
+    window: (code: string) => `Codice per il terminale del pannello: ${code}\n\nScrivilo nella pagina del pannello. Se non hai chiesto tu di aprire un terminale, chiudi questa finestra.`,
+    windowClose: "Chiudi",
+    wait: "C'è già un codice in attesa: scrivilo, o riprova fra poco.",
+    blocked: "Abbinamento bloccato dopo tre tentativi non riusciti. Riavvia il pannello per riprovare.",
+    expired: "Il codice è scaduto. Mostra di nuovo la finestra per averne uno nuovo.",
+    notPaired: "Questo browser non è abbinato al terminale del pannello.",
+    tooMany: "Al massimo 8 terminali aperti.",
+    notStarted: "Il terminale non è partito.",
+  },
   panel: {
     error: "Errore del pannello.",
     badHost: "Host non valido.",

@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { BUNDLE_ID, CHECK_ENV, chromiumDefault, icoFrom, iconCheck, iconPath, infoPlist, macScript, makeIcon, removeIcon, windowOpener, type IconEnv, type Run } from "./panel-icon.ts";
+import { BUNDLE_ID, CHECK_ENV, chromiumDefault, icoFrom, iconCheck, iconPath, infoPlist, macScript, makeIcon, removeIcon, windowCommand, windowOpener, type IconEnv, type Run } from "./panel-icon.ts";
 import { T, TEXTS } from "./texts/index.ts";
 
 const posixOnly = { skip: process.platform === "win32" };
@@ -126,7 +126,8 @@ test("F151-08: the Windows shortcut, minimised, to node.exe with start.mjs, valu
   const home = tempHome();
   try {
     const { calls, run } = recorder((_, args) => ({ status: 0, stdout: args.at(-1)?.endsWith("$l.TargetPath") ? "C:\\node\\node.exe\r\n" : "" }));
-    const e: IconEnv = { home, platform: "win32", env: { APPDATA: join(home, "Roaming"), SystemRoot: "D:\\Win" }, run };
+    // ProgramFiles without Node: on Windows the real one would be found.
+    const e: IconEnv = { home, platform: "win32", env: { APPDATA: join(home, "Roaming"), ProgramFiles: join(home, "Programs"), SystemRoot: "D:\\Win" }, run };
     const made = makeIcon(home, e);
     assert.ok("made" in made && made.unstable, "no stable Node on this computer: the one in use, said");
     // SEC-151-01: PowerShell by its full path, never looked up in the current folder.
@@ -175,9 +176,25 @@ test("F151-08 (F151-04): a window of its own only with a Chromium default browse
   assert.equal(chromiumDefault({ platform: "linux", run: () => ({ status: 0, stdout: "" }) }), null);
 
   const opened: string[] = [];
-  const open = windowOpener(async (url) => (opened.push(url), true), { platform: "darwin", run: () => ({ status: 0, stdout: "/Applications/Safari.app" }) });
+  const open = windowOpener("/Users/u", async (url) => (opened.push(url), true), { platform: "darwin", run: () => ({ status: 0, stdout: "/Applications/Safari.app" }) });
   assert.equal(await open("http://127.0.0.1:1/?c=x"), true);
   assert.deepEqual(opened, ["http://127.0.0.1:1/?c=x"]);
+});
+
+test("SEC-152-01: the icon's window opens in a browser profile of its own, without extensions or sync", () => {
+  const flags = ["--disable-extensions", "--disable-sync", "--no-first-run", "--no-default-browser-check"];
+  const mac = join("/Users/u", ".aigentrica", "browser", "google-chrome");
+  assert.deepEqual(windowCommand("/Applications/Google Chrome.app", "http://127.0.0.1:1/", "/Users/u", "darwin"), {
+    command: "open",
+    args: ["-na", "/Applications/Google Chrome.app", "--args", "--app=http://127.0.0.1:1/", `--user-data-dir=${mac}`, ...flags],
+    profile: mac,
+  });
+  const win = join("C:\\Users\\u", ".aigentrica", "browser", "msedge");
+  assert.deepEqual(windowCommand("C:\\Edge\\msedge.exe", "http://127.0.0.1:1/", "C:\\Users\\u", "win32"), {
+    command: "C:\\Edge\\msedge.exe",
+    args: ["--app=http://127.0.0.1:1/", `--user-data-dir=${win}`, ...flags],
+    profile: win,
+  });
 });
 
 test("F151-08: panel refuses --icon together with --no-icon", async () => {

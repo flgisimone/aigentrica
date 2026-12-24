@@ -15,6 +15,13 @@ export interface Prefs {
   closedGroups: string[];
   /** Widths of the studio's columns in px (F131-05), null for the default; clamped by the studio. */
   studioWidths: { layers: number | null; inspector: number | null };
+  /** F153-07 (F153-A11Y-02): xterm's screen reader mode in the terminals. */
+  screenReader: boolean;
+  /** F153-09: the notice of the first terminal has been read in this browser (f153-design.md §4). */
+  termWarned: boolean;
+  /** F153-14: height of the terminals under the studio in the Dev Room, in px (null for the default); maximised. */
+  termHeight: number | null;
+  termMax: boolean;
 }
 
 const KEY = "aigentrica.panel.prefs";
@@ -30,9 +37,13 @@ function read(): Omit<Prefs, "lang"> {
       reduceMotion: raw.reduceMotion === true,
       closedGroups: Array.isArray(raw.closedGroups) ? raw.closedGroups.filter((g): g is string => typeof g === "string") : [],
       studioWidths: { layers: width(raw.studioWidths?.layers), inspector: width(raw.studioWidths?.inspector) },
+      screenReader: raw.screenReader === true,
+      termWarned: raw.termWarned === true,
+      termHeight: width(raw.termHeight),
+      termMax: raw.termMax === true,
     };
   } catch {
-    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: { layers: null, inspector: null } };
+    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: { layers: null, inspector: null }, screenReader: false, termWarned: false, termHeight: null, termMax: false };
   }
 }
 
@@ -82,3 +93,5 @@ const subscribe = (listener: () => void) => {
 };
 
 export const usePrefs = (): Prefs => useSyncExternalStore(subscribe, () => prefs);
+/** The preferences outside React (F153-07: a terminal created by the store). */
+export const currentPrefs = (): Prefs => prefs;

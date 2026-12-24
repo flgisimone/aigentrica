@@ -2,7 +2,7 @@
 // The browser's back and forward work without the server, and an address can be copied. Since F76 the inspector is a
 // parameter of the view below it (F76-IA-03): «#/findings?prio=P1&inspect=finding:F66-IA-01».
 
-export const VIEWS = ["workspace", "overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "prototypes", "usage", "quality", "system"] as const;
+export const VIEWS = ["workspace", "overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "prototypes", "devroom", "usage", "quality", "system"] as const;
 export type View = (typeof VIEWS)[number];
 
 /**
@@ -10,7 +10,8 @@ export type View = (typeof VIEWS)[number];
  * decision log. Since F80 Roadmap, Backlog and Kanban are views of their own in Project, and the groups open and close
  * as an accordion. Since F118 System is a button of the top bar, outside the groups.
  */
-export const PROJECT_VIEWS = ["plan", "roadmap", "backlog", "kanban", "findings", "prototypes"] as const satisfies readonly View[];
+// F153-09: the Dev Room takes the Design Studio's place; the studio opens from it, in a panel over the window.
+export const PROJECT_VIEWS = ["plan", "roadmap", "backlog", "kanban", "findings", "devroom"] as const satisfies readonly View[];
 export const GROUPS = [
   { id: "session", views: ["overview", "activity", "agents"] },
   { id: "cowork", views: ["conversation", "decisions"] },
@@ -68,6 +69,7 @@ const PATHS: Record<View, string> = {
   kanban: "kanban",
   findings: "findings",
   prototypes: "prototypes",
+  devroom: "devroom",
   usage: "usage",
   quality: "quality",
   system: "system",
@@ -93,6 +95,33 @@ export function href(view: View, sub = "", params: Record<string, string> = {}):
   const all = view === "workspace" ? params : { project, ...params };
   const query = new URLSearchParams(Object.entries(all).filter(([, v]) => v !== "")).toString();
   return `#/${[PATHS[view], sub].filter(Boolean).join("/")}${query ? `?${query}` : ""}`;
+}
+
+/** The address of the Design Studio over the Dev Room, at full window («studio=1»), with its selection. */
+export const studioHref = (params: Record<string, string> = {}): string => href("devroom", "", { studio: "1", ...params });
+
+/**
+ * F153-14: a link inside the studio keeps the studio where it is, at full window or inside the Dev Room; the selection
+ * (design, screen, rev…) is the same parameters in both.
+ */
+export const studioLink = (params: Record<string, string> = {}): string =>
+  href("devroom", "", { studio: new URLSearchParams(location.hash.split("?")[1] ?? "").get("studio") === "1" ? "1" : "", ...params });
+
+/** The Dev Room's address with the full-window studio closed: the selection stays, for the studio inside the Dev Room. */
+export function withoutStudio(route: Route): string {
+  const params = Object.fromEntries(route.params);
+  delete params.studio;
+  return href("devroom", route.sub, params);
+}
+
+/** F153-09 (F152-IA-04): «#/prototypes?…» (the studio's address until F153) is the studio over the Dev Room, for ever; null for any other address. */
+export function studioAlias(hash: string): string | null {
+  const [path = "", query = ""] = hash.replace(/^#\/?/, "").split("?");
+  if (path.split("/")[0] !== "prototypes") return null;
+  const params = new URLSearchParams(query);
+  params.delete("studio");
+  const rest = params.toString();
+  return `#/devroom?studio=1${rest ? `&${rest}` : ""}`;
 }
 
 /** One of the allowed values, or the first. */

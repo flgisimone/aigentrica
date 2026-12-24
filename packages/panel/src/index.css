@@ -82,6 +82,8 @@
   --warn: #fbbf24;
   /* The Design Studio (F118-07): 10.62:1 on --sidebar, 7.89:1 on --secondary; never alone, always with the cloud. */
   --studio: #f9a8d4;
+  /* The Dev Room in the sidebar (F153-15): 8.51:1 on --sidebar, 6.32:1 on --secondary. */
+  --devroom: #fb923c;
   /* The studio's canvas (F131-05): lower than --background, the frames stand out on it. */
   --canvas: #0b0d14;
 
@@ -122,6 +124,7 @@
   --ok: #11703a;
   --warn: #985400;
   --studio: #a3195b;
+  --devroom: #b43c0a;
   --canvas: #e9e8f3;
 
   --aibpd: #985400;
@@ -168,6 +171,7 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-studio: var(--studio);
+  --color-devroom: var(--devroom);
   --color-canvas: var(--canvas);
   --color-dept: var(--dept);
   --color-aibpd: var(--aibpd);
@@ -388,4 +392,15 @@ a:is([data-slot="card"], [data-slot="metric"]):hover,
 /* The studio's canvas (F131-05): a dot every 16 px in --border at 40 %; size and position follow zoom and pan inline. */
 .studio-grid {
   background-image: radial-gradient(circle, color-mix(in oklab, var(--border) 40%, transparent) 1px, transparent 1px);
+}
+
+/* F153-07: xterm writes its scrollbar colours in a <style> element, which the CSP 'self' blocks (F152-06): here instead. */
+.terminal-surface .xterm .xterm-scrollable-element > .scrollbar > .slider {
+  background: rgb(229 231 235 / 0.2);
+}
+.terminal-surface .xterm .xterm-scrollable-element > .scrollbar > .slider:hover {
+  background: rgb(229 231 235 / 0.35);
+}
+.terminal-surface .xterm .xterm-scrollable-element > .scrollbar > .slider.active {
+  background: rgb(229 231 235 / 0.45);
 }

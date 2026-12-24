@@ -92,8 +92,8 @@ test("writeConfig: folder and file for the user only, no temporary file left beh
 });
 
 test("configForm toglie i campi fissati dai flag; parseConfigForm rifiuta i tipi sbagliati", () => {
-  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set()).properties), ["lang", "agents", "panel", "updateCheck", "autoUpdate", "updateWaitHours", "history"]);
-  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set(["lang", "agents", "panel"])).properties), ["updateCheck", "autoUpdate", "updateWaitHours", "history"]);
+  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set()).properties), ["lang", "agents", "panel", "updateCheck", "autoUpdate", "updateWaitHours", "history", "terminal"]);
+  assert.deepEqual(Object.keys(configForm(DEFAULTS, new Set(["lang", "agents", "panel"])).properties), ["updateCheck", "autoUpdate", "updateWaitHours", "history", "terminal"]);
   assert.deepEqual(parseConfigForm(DEFAULTS, { agents: " aisa ", history: false }), { ...DEFAULTS, agents: "aisa", history: false });
   assert.equal(parseConfigForm(DEFAULTS, { panel: "true" }), undefined);
 });
@@ -170,7 +170,7 @@ test("invalid team in the form: no file; invalid file: ignored with one line on 
   await again.client.callTool({ name: "list_agents", arguments: {} });
   assert.match(again.stderr(), /^aigentrica: ~\/\.aigentrica\/config\.json ignorato \(squadra non valida\)\n/);
   assert.ok(!again.stderr().includes("xyz"), "without the file content");
-  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "autoUpdate", "updateWaitHours", "history"], "--panel and --no-update-check do not appear in the form");
+  assert.deepEqual(Object.keys(shown[0]!.requestedSchema.properties), ["agents", "autoUpdate", "updateWaitHours", "history", "terminal"], "--panel and --no-update-check do not appear in the form");
   assert.deepEqual(readConfig(configPath(home)), { config: DEFAULTS });
 });
 

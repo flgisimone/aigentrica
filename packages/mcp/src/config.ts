@@ -21,15 +21,17 @@ export interface Config {
   updateWaitHours: number;
   /** The local session history (F82), on by default: the panel says where it is and how to turn it off. */
   history: boolean;
+  /** F153: the terminal in the panel's Dev Room, on by default; off, its routes answer 404 and node-pty is never loaded. */
+  terminal: boolean;
 }
 export type ConfigKey = keyof Config;
 
 // Since F29 everything on at the first installation (the user's choice, 2026-11-21): panel, notice, history.
 // F150-05: the automatic update on by default too, announced by install and migrate (PRIV-150-05).
-export const DEFAULTS: Config = { lang: "", agents: "", panel: true, updateCheck: true, autoUpdate: true, updateWaitHours: 24, history: true };
+export const DEFAULTS: Config = { lang: "", agents: "", panel: true, updateCheck: true, autoUpdate: true, updateWaitHours: 24, history: true, terminal: true };
 export const MAX_CONFIG_BYTES = 4096;
 export const MAX_AGENTS = 500;
-export const KEYS = ["lang", "agents", "panel", "updateCheck", "autoUpdate", "updateWaitHours", "history"] as const satisfies readonly ConfigKey[];
+export const KEYS = ["lang", "agents", "panel", "updateCheck", "autoUpdate", "updateWaitHours", "history", "terminal"] as const satisfies readonly ConfigKey[];
 export const MIN_WAIT_HOURS = 24;
 export const MAX_WAIT_HOURS = 720;
 
@@ -110,12 +112,21 @@ export function readConfig(path: string): ReadResult {
   }
 }
 
+/**
+ * The file's content. F153: «terminal» only when off, so the versions before 2.15.0, which refuse a key they do not know,
+ * still read the file of a user who never switched it off (after a rollback, or in a session not yet updated).
+ */
+export function savedForm(config: Config): Record<string, unknown> {
+  const { terminal, ...rest } = config;
+  return { version: 1, ...rest, ...(terminal ? {} : { terminal }) };
+}
+
 /** Atomic write (SEC-CFG-03): folder 0700, temporary file 0600 in the same folder, then rename. */
 export function writeConfig(path: string, config: Config): void {
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const temp = join(dir, `config.${process.pid}.tmp`);
-  writeFileSync(temp, `${JSON.stringify({ version: 1, ...config }, null, 2)}\n`, { mode: 0o600 });
+  writeFileSync(temp, `${JSON.stringify(savedForm(config), null, 2)}\n`, { mode: 0o600 });
   chmodSync(temp, 0o600);
   renameSync(temp, path);
 }
@@ -132,6 +143,7 @@ export function configForm(base: Config, fixed: ReadonlySet<ConfigKey>) {
     autoUpdate: { type: "boolean" as const, title: f.autoUpdate, description: f.autoUpdateHelp, default: base.autoUpdate },
     updateWaitHours: { type: "integer" as const, title: f.updateWaitHours, description: f.updateWaitHoursHelp, minimum: MIN_WAIT_HOURS, maximum: MAX_WAIT_HOURS, default: base.updateWaitHours },
     history: { type: "boolean" as const, title: f.history, description: f.historyHelp, default: base.history },
+    terminal: { type: "boolean" as const, title: f.terminal, description: f.terminalHelp, default: base.terminal },
   };
   return { type: "object" as const, properties: Object.fromEntries(KEYS.filter((key) => !fixed.has(key)).map((key) => [key, fields[key]])) };
 }

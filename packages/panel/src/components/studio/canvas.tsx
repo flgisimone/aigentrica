@@ -13,9 +13,12 @@ import { t } from "@/lib/i18n";
 import { arrowPan, CANVAS_MIN, fitScale, FRAME, GAP, LABEL, levelAbove, levelBelow, scaleOf, wheelZoom, type CompareMode, type Device, type Point, type Selection, type Size } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
-/** A key the studio must leave alone: typing in a field, or a dialog open over the page. */
-const inField = (target: EventTarget | null) =>
-  target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.closest("[role=dialog]") !== null);
+/** A key the studio must leave alone: typing in a field, or a dialog open over the page (not the studio's own Sheet, F153-09). */
+const inField = (target: EventTarget | null) => {
+  if (!(target instanceof HTMLElement)) return false;
+  const dialog = target.closest("[role=dialog]");
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || (dialog !== null && !dialog.querySelector("[data-studio]"));
+};
 
 const CENTRE: Point = { x: 0, y: 0 };
 const SHORTCUTS: Record<string, "fit" | "actual" | "zoomIn" | "zoomOut" | "help"> = { "0": "fit", "1": "actual", "+": "zoomIn", "=": "zoomIn", "-": "zoomOut", "?": "help" };
@@ -73,6 +76,8 @@ export function useCanvas({ device, comparison, zoom, setZoom, onHelp }: { devic
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || inField(e.target)) return;
+      // F153-14: in the Dev Room the page has other controls next to the studio: only the studio's own or none focused.
+      if (e.target !== document.body && !(e.target instanceof Node && element?.closest("[data-studio]")?.contains(e.target))) return;
       if (e.key === " " && (e.target === document.body || e.target === element)) {
         e.preventDefault();
         setSpace(e.type === "keydown");

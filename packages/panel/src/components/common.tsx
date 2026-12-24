@@ -260,7 +260,7 @@ export function Filter({
       {options.length > MENU_AFTER ? (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger render={<Button variant="outline" size="sm" aria-label={`${label}: ${text(value)}`} className="max-w-full" />}>
-            <span className={cn("max-w-60 truncate", !labels && "font-mono")} title={text(value)}>
+            <span className={cn("min-w-0 max-w-60 truncate", !labels && "font-mono")} title={text(value)}>
               {text(value)}
             </span>
             {count(value)}
@@ -292,7 +292,7 @@ export function Filter({
         <ToggleGroup aria-label={label} variant="outline" size="sm" value={[value]} onValueChange={(v) => onChange(String(v[0] ?? ""))} className="max-w-full flex-wrap">
           {list.map((o) => (
             <ToggleGroupItem key={o || "all"} value={o} title={text(o)} className={cn("max-w-full", !labels && "font-mono")}>
-              <span className="max-w-60 truncate">{text(o)}</span>
+              <span className="min-w-0 max-w-60 truncate">{text(o)}</span>
               {count(o)}
             </ToggleGroupItem>
           ))}

@@ -1,11 +1,11 @@
 // The side columns of the Prototypes studio, Layers and Inspector, around the canvas: beside it with a handle that
 // resizes them, or in a Sheet where there is no room.
-import { useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from "react";
 import { S } from "@/components/studio/common";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { setPrefs, usePrefs } from "@/lib/prefs";
-import { clamp, columnRange, columnWidth, type Column, type StudioView } from "@/lib/studio";
+import { clamp, columnRange, columnWidth, fitColumns, type Column, type StudioView } from "@/lib/studio";
 
 /** Below 1024 px the side columns become Sheets (F131-UI-01). */
 const wide = "(min-width: 1024px)";
@@ -82,11 +82,23 @@ export function StudioColumns({
 }) {
   const { studioWidths } = usePrefs();
   const saved = studioWidths[view];
-  const [widths, setWidths] = useState(() => ({ layers: columnWidth(view, "layers", saved.layers), inspector: columnWidth(view, "inspector", saved.inspector) }));
+  const [stored, setWidths] = useState(() => ({ layers: columnWidth(view, "layers", saved.layers), inspector: columnWidth(view, "inspector", saved.inspector) }));
   const commit = (column: Column) => (v: number | null) => setPrefs({ studioWidths: { ...studioWidths, [view]: { ...saved, [column]: v } } });
+  // F155-09: the view's own width, not the window's (the sidebar takes part of it): a narrower room narrows the saved
+  // widths that are shown, as a lower window does with the terminals' height; a wider one gives them back.
+  const box = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setRoom(el.clientWidth));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const widths = fitColumns(view, stored, room);
   return (
     <>
-      <div className="flex min-h-0 flex-1">
+      <div ref={box} className="flex min-h-0 flex-1">
         {isWide && (
           <>
             <aside aria-label={S.layers} className="flex min-h-0 shrink-0 flex-col border-r bg-sidebar" style={{ width: widths.layers }}>
@@ -95,9 +107,9 @@ export function StudioColumns({
             <Handle
               label={S.resizeLayers}
               value={widths.layers}
-              range={columnRange(view, "layers", widths.inspector, window.innerWidth)}
+              range={columnRange(view, "layers", widths.inspector, room)}
               dir={1}
-              onChange={(v) => setWidths({ ...widths, layers: v })}
+              onChange={(v) => setWidths((w) => ({ ...w, layers: v }))}
               onCommit={commit("layers")}
             />
           </>
@@ -108,9 +120,9 @@ export function StudioColumns({
             <Handle
               label={S.resizeInspector}
               value={widths.inspector}
-              range={columnRange(view, "inspector", widths.layers, window.innerWidth)}
+              range={columnRange(view, "inspector", widths.layers, room)}
               dir={-1}
-              onChange={(v) => setWidths({ ...widths, inspector: v })}
+              onChange={(v) => setWidths((w) => ({ ...w, inspector: v }))}
               onCommit={commit("inspector")}
             />
             <aside aria-label={inspectorLabel ?? S.inspector} className="flex min-h-0 shrink-0 flex-col border-l bg-sidebar" style={{ width: widths.inspector }}>

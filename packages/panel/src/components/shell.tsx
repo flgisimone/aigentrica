@@ -560,7 +560,8 @@ export function StateSource() {
               {runText}
             </Badge>
           ))}
-        {source.repo && (
+        {/* F155-09: without a keychain GitHub cannot be read here; «Update plan/» in the notice is the one way to refresh. */}
+        {source.repo && !source.noKeychain && (
           <Button
             variant="ghost"
             size="sm"

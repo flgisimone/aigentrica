@@ -210,6 +210,16 @@ export const columnWidth = (view: StudioView, column: Column, stored: number | n
 /** The range of a column that leaves the canvas its minimum width next to the other column. */
 export const columnRange = (view: StudioView, column: Column, other: number, page: number) => ({ ...COLUMNS[view][column], max: Math.min(COLUMNS[view][column].max, page - other - CANVAS_MIN) });
 
+/**
+ * F155-09: the widths shown in a room of `room` px (the view, not the window): the saved ones, narrowed when the canvas
+ * would get less than CANVAS_MIN, the right column first, never below their minimum. A wider room gives them back.
+ */
+export function fitColumns(view: StudioView, widths: { layers: number; inspector: number }, room: number) {
+  const over = (layers: number, inspector: number) => Math.max(0, layers + inspector + CANVAS_MIN - room);
+  const inspector = Math.max(COLUMNS[view].inspector.min, widths.inspector - over(widths.layers, widths.inspector));
+  return { layers: Math.max(COLUMNS[view].layers.min, widths.layers - over(widths.layers, inspector)), inspector };
+}
+
 const width = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 const pair = (value: Partial<ColumnWidths> | undefined): ColumnWidths => ({ layers: width(value?.layers), inspector: width(value?.inspector) });
 export const NO_WIDTHS: Record<StudioView, ColumnWidths> = { devroom: { layers: null, inspector: null }, studio: { layers: null, inspector: null } };

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -232,9 +232,10 @@ test("loadCatalog (F125): roles that do not exist and card ids repeated across d
   withCopy(
     (agents) => {
       const library = join(agents, "ai_software_agency", "it", "library");
-      writeFileSync(join(library, "04-owasp-top-10-2025.md"), readFileSync(join(library, "01-mcp-2026-07-28.md"), "utf8"));
+      const next = String(readdirSync(library).length + 1).padStart(2, "0"); // the next free number, whatever the cards of the day
+      writeFileSync(join(library, `${next}-owasp-top-10-2025.md`), readFileSync(join(library, "01-mcp-2026-07-28.md"), "utf8"));
     },
-    (agents) => assert.throws(() => loadCatalog(agents), /04-owasp-top-10-2025\.md: card id «owasp-top-10-2025» already used by agents\/ai_cybersecurity_agency/),
+    (agents) => assert.throws(() => loadCatalog(agents), /\d{2}-owasp-top-10-2025\.md: card id «owasp-top-10-2025» already used by agents\/ai_cybersecurity_agency/),
   );
   withCopy(
     (agents) => edit(join(agents, "ai_software_agency", "sources.json"), '"id": "semver",', '"id": "nist-csf",'),

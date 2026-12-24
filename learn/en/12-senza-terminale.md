@@ -31,6 +31,8 @@ Since phase F151 the panel opens without a terminal too. You run `aigentrica-mcp
 
 Since phase F153 the terminal can live inside the panel. In the Dev Room you open your computer's shell in the project folder, type `claude` and sign in as you like; above it, in the same view, are the Design Studio and the agents' questions. The panel offers only the terminal: it starts no commands, does not type for you and does not save its text. The first terminal of a browser asks for a code that appears only in a window of your system, because whoever controls the page, a browser extension for example, would have a shell. The code is in [terminal.ts](../../packages/mcp/src/terminal.ts).
 
+Since phase F154 the Dev Room also shows the app you are building. You start it in that terminal and write its port in the panel: you see it beside the prototype, and it updates while Claude changes the code. Here too the panel only looks: it does not start the server or read its output, and accepts only addresses of your computer. The code is in [app-frame.ts](../../packages/mcp/src/app-frame.ts).
+
 The panel does not become a chat: the work stays in Claude Code, which has the agent's loop, the permissions and your login. The lesson on [harness and method](11-harness.md) explains why.
 
 ## Try it

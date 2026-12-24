@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.18.0 — 2026-12-24
+
+### Nuovo
+- **Un modello e un effort misurati per tutti i 56 agenti.** 598 esecuzioni su cinque configurazioni: Sonnet medium per 29 agenti, Haiku medium per 21, Fable high per AISA-01, AIWDA-01, 02 e 05, Opus medium per AIBPD-01 e low per AISA-05. L'effort è nuovo: sta nel testo dell'agente, in `list_agents`, nell'ispettore del pannello e nella riga `effort:` dei subagent di `init --subagents`. La tabella è in «Modelli consigliati». F144.
+- `eval judge` ha un riferimento anche per AICA-01, AIPCA-01 e AIWDA-01: ora la soglia vale per i direttori di tutti e cinque i casi. F144.
+
+### Cambiato
+- **I 17 agenti che seguivano il modello della sessione ora ne hanno uno proprio**, direttori compresi. I subagent già copiati nei tuoi progetti non cambiano; quelli copiati da adesso sì. Fable può avere un limite a parte o usare crediti a pagamento, a seconda del tuo piano: per evitarlo cambia `model:` nei quattro subagent. F144.
+- `eval judge` confronta con la configurazione migliore misurata per l'agente, non più sempre con Opus, e dice qual è; quattro agenti tengono il riferimento di Opus. F144.
+- La regola di riesame dei reparti nomina Fable accanto a Opus. F144.
+
 ## 2.17.0 — 2026-12-24
 
 ### Nuovo

@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.17.0 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.18.0 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -140,6 +140,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F130 | Studio delle novità della biblioteca del 24 dicembre 2026: schede nuove su RFC 10095 e Prisma ORM 8, rivedute Node.js (CVE-2026-143945) e TypeScript 7.1 | completata (2.15.2) |
 | F131 | Studio dei prototipi: studio a schermo pieno nel pannello (livelli, area di lavoro con zoom, dettagli), dispositivi come versioni della stessa rotta con il mobile per primo, aggiornamento automatico, timeout di Stitch | completata (2.7.0) |
 | F140 | Un solo pannello organizzato per progetto: registro dei progetti, selettore e Workspace, sessioni e domande attraverso file in `~/.aigentrica/`, avviso fra sessione e pannello di versioni diverse | completata (2.8.0) |
+| F144 | Rimisura dei modelli: tutti i 56 ruoli su cinque configurazioni, 598 esecuzioni; modello ed effort consigliati per ogni agente (Sonnet 29, Haiku 21, Fable 4, Opus 2), soglia di `eval` con il riferimento dichiarato | completata (2.18.0) |
 | F150 | Installazione una volta per computer e aggiornamento automatico: lanciatore in `~/.aigentrica/` che scarica, verifica (firme e provenance) e attiva la versione nuova senza riconnettere il server, `migrate` per i progetti delle versioni precedenti, `init` senza `.mcp.json` | completata (2.13.0) |
 | F151 | Pannello come applicazione: icona che lo apre senza terminale (`panel --icon`, app in `~/Applications` su macOS, collegamento nel menu Start su Windows), codice di apertura monouso al posto del token, «Aggiungi progetto» e «Nuova sessione», pannello acceso finché una pagina è aperta | completata (2.14.0) |
 | F153 | Terminale nel pannello: Dev Room con lo Studio Design e la shell del computer nella cartella del progetto (macOS e Windows), abbinamento con un codice nella finestra del sistema e chiave della pagina, `node-pty` nel pacchetto caricato al primo terminale, profilo del browser senza estensioni per la finestra dell'icona, «Studio Design» sotto «Dev Room» | completata (2.15.0) |

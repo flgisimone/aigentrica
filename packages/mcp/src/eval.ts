@@ -303,7 +303,8 @@ const ResultSchema = z.object({
   acceptable: z.number(),
   findings: z.number(),
   holds: z.boolean().nullable(),
-  reference: z.object({ opusFound: z.number(), opusFalse: z.number(), version: z.string(), date: z.string() }).nullable(),
+  /** `model` and `effort` since F144; without them the reference is Opus. */
+  reference: z.object({ opusFound: z.number(), opusFalse: z.number(), model: z.string().optional(), effort: z.string().optional(), version: z.string(), date: z.string() }).nullable(),
   /** F62: the agents loaded (department run or orchestration session). */
   team: z.array(z.string()).optional(),
   /** F62-02: department run, the counts of each agent of the team. */
@@ -326,13 +327,13 @@ export function judgeRun(c: EvalCase, agentId: string, report: string, verdicts:
   const by = new Map([...byOriginal].map(([original, member]) => [neutral.get(original)!, member]));
   const { outcomes, ...counts } = countVerdicts(agent, findings, verdicts);
   const reference = loadReference(c.name, agent.id);
-  // F133: the F24 threshold measures the agent text against Opus with it; a run without the text has no threshold.
-  const bar = arm === "with" ? threshold(reference, counts.found.length, counts.false) : undefined;
+  // F133: the F24 threshold measures the agent text against the reference with it; a run without the text has no threshold.
+  const { holds, ...bar } = (arm === "with" && threshold(reference, counts.found.length, counts.false)) || { holds: null };
   const result: EvalResult = {
     ...declaredRun(c.name, agent.id, who, now),
     ...counts,
-    holds: bar?.holds ?? null,
-    reference: bar && reference ? { opusFound: bar.opusFound, opusFalse: bar.opusFalse, version: reference.version, date: reference.date } : null,
+    holds,
+    reference: "opusFound" in bar ? bar : null,
     ...(department ? { team, byAgent: countByAgent(team, by, outcomes) } : {}),
     ids,
   };

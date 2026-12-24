@@ -55,6 +55,7 @@ export function directory(departments: readonly Department[], team?: ReadonlySet
       department: `${department.code} · ${department.short}`,
       director: agent.number === 1,
       model: agent.model,
+      ...(agent.effort && { effort: agent.effort }),
       team: team?.has(agent.id) ?? true,
     })),
   );

@@ -149,35 +149,43 @@ test("CHANGELOG.md and CHANGELOG.it.md: the first entry is VERSION, every entry 
 // F24-08: an agent's text enters the context at every use. Since F25 the threshold was 10 KB (the user's decision of
 // 2026-11-19): the library index adds about 0.8 KB and about 60 bytes per card. Since 2026-12-09 it is 11 KB (#147, the
 // user's decision): AIWDA-01 had reached 10 231 bytes, mostly the common rules and the directors' text, not its role file.
+// Since F144 it is 11.5 KB (the user's decision of 2026-12-24): the directors have the recommended model line too.
 // Whoever exceeds it changes it with a decision.
-test("agentText: no agent exceeds 11 KB, with the report request and the library", () => {
+test("agentText: no agent exceeds 11.5 KB, with the report request and the library", () => {
   const big = selectSquad(catalog).flatMap((department) =>
     department.agents.map((agent) => ({ id: agent.id, bytes: Buffer.byteLength(agentText({ department, agent }, undefined, { report: true })) })),
   );
   assert.equal(big.length, 56);
-  assert.deepEqual(big.filter((a) => a.bytes > 11_264), []);
+  assert.deepEqual(big.filter((a) => a.bytes > 11_776), []);
 });
 
 // F24-06: the recommended model comes from the catalogue, only for measured roles; the subagents of .claude/agents/
 // (also copied by init) have the same model as the catalogue for their role file.
-test("modelAdvice: recommended model only for measured roles, in the agent text", () => {
+test("modelAdvice: recommended model and effort only for measured roles, in the agent text", () => {
   const qa = findAgent(catalog, "aisa-08")!;
-  assert.equal(qa.agent.model, "haiku");
-  assert.match(agentText(qa), /Modello consigliato: Haiku, misurato sui casi di prova di AIgentrica\. Se il progetto ha i subagent di AIgentrica \(init --subagents\)/);
-  const architect = findAgent(catalog, "aisa-02")!;
-  assert.equal(architect.agent.model, "inherit");
-  assert.equal(modelAdvice(architect.agent), undefined);
-  assert.doesNotMatch(agentText(architect), /Modello consigliato/);
-  const measured = catalog.flatMap((d) => d.agents.filter((a) => a.model !== "inherit").map((a) => `${a.id}:${a.model}`));
-  // F24 (2026-11-19-modelli.md), F37 (2026-11-23-ondata-1.md), F49 (2026-11-27-ondata-2.md), F50 (2026-11-27-ondata-3.md) and F51 (2026-11-27-ondata-4.md): only the roles that pass the threshold.
-  assert.deepEqual(measured, [
-    ...["AIBPD-02", "AIBPD-03", "AIBPD-04", "AIBPD-05", "AIBPD-06", "AIBPD-07"].map((id) => `${id}:sonnet`),
-    ...["AIBPD-08", "AIBPD-09", "AIBPD-10", "AIBPD-11", "AIBPD-12"].map((id) => `${id}:sonnet`),
-    ...["AICA-03:sonnet", "AICA-04:sonnet", "AICA-05:sonnet", "AICA-06:sonnet", "AICA-07:sonnet", "AICA-08:sonnet"],
-    ...["AICA-09:haiku", "AICA-12:haiku"],
-    ...["AIPCA-02:sonnet", "AIPCA-03:sonnet", "AIPCA-05:sonnet", "AIPCA-06:sonnet", "AIPCA-07:sonnet", "AIPCA-08:sonnet"],
-    ...["AISA-03:sonnet", "AISA-05:sonnet", "AISA-06:sonnet", "AISA-07:sonnet", "AISA-08:haiku", "AISA-09:sonnet", "AISA-10:sonnet", "AISA-11:sonnet"],
-    ...["AIWDA-04", "AIWDA-05", "AIWDA-06", "AIWDA-07", "AIWDA-08", "AIWDA-10"].map((id) => `${id}:sonnet`),
+  assert.deepEqual([qa.agent.model, qa.agent.effort], ["haiku", "medium"]);
+  assert.match(agentText(qa), /Modello consigliato: Haiku, effort medium, misurato sui casi di prova di AIgentrica\. Se il progetto ha i subagent di AIgentrica \(init --subagents\)/);
+  assert.match(agentList(catalog, "AISA"), /AISA-01 · SIRIUS: .* Modello consigliato: Fable, effort high, /);
+  const { effort: _, ...unmeasured } = { ...qa.agent, model: "inherit" as const };
+  assert.equal(modelAdvice(unmeasured), undefined);
+  assert.doesNotMatch(agentText({ ...qa, agent: unmeasured }), /Modello consigliato/);
+  // F144 (2026-12-24-f144.md): the user's choice on the 598 runs, with the signature and AIWDA's JSON required.
+  assert.deepEqual(catalog.flatMap((d) => d.agents.map((a) => `${a.id}:${a.model} ${a.effort}`)), [
+    "AIBPD-01:opus medium", "AIBPD-02:sonnet medium", "AIBPD-03:haiku medium", "AIBPD-04:haiku medium",
+    "AIBPD-05:haiku medium", "AIBPD-06:haiku medium", "AIBPD-07:haiku medium", "AIBPD-08:haiku medium",
+    "AIBPD-09:sonnet medium", "AIBPD-10:haiku medium", "AIBPD-11:sonnet medium", "AIBPD-12:sonnet medium",
+    "AICA-01:sonnet medium", "AICA-02:haiku medium", "AICA-03:haiku medium", "AICA-04:haiku medium",
+    "AICA-05:haiku medium", "AICA-06:haiku medium", "AICA-07:haiku medium", "AICA-08:sonnet medium",
+    "AICA-09:haiku medium", "AICA-10:haiku medium", "AICA-11:sonnet medium", "AICA-12:haiku medium",
+    "AIPCA-01:sonnet medium", "AIPCA-02:sonnet medium", "AIPCA-03:haiku medium", "AIPCA-04:sonnet medium",
+    "AIPCA-05:sonnet medium", "AIPCA-06:haiku medium", "AIPCA-07:sonnet medium", "AIPCA-08:haiku medium",
+    "AIPCA-09:sonnet medium", "AIPCA-10:sonnet medium",
+    "AISA-01:fable high", "AISA-02:sonnet medium", "AISA-03:sonnet medium", "AISA-04:sonnet medium",
+    "AISA-05:opus low", "AISA-06:sonnet medium", "AISA-07:sonnet medium", "AISA-08:haiku medium",
+    "AISA-09:sonnet medium", "AISA-10:sonnet medium", "AISA-11:sonnet medium", "AISA-12:haiku medium",
+    "AIWDA-01:fable high", "AIWDA-02:fable high", "AIWDA-03:sonnet medium", "AIWDA-04:sonnet medium",
+    "AIWDA-05:fable high", "AIWDA-06:sonnet medium", "AIWDA-07:sonnet medium", "AIWDA-08:sonnet medium",
+    "AIWDA-09:sonnet medium", "AIWDA-10:sonnet medium",
   ]);
 });
 
@@ -196,7 +204,7 @@ test("hierarchy (F34-04): the director coordinates, the specialist reports to th
   assert.equal(directorOf(alone.department), undefined);
 });
 
-test("subagents: model: equal to the catalogue's recommended model for the role file", () => {
+test("subagents: model: and effort: equal to the catalogue's for the role file", () => {
   const root = join(import.meta.dirname, "..", "..", "..");
   // This repository's subagents and those init copies, per language (F59).
   for (const dir of [join(root, ".claude", "agents"), subagentsDir("it"), subagentsDir("en")]) {
@@ -208,6 +216,7 @@ test("subagents: model: equal to the catalogue's recommended model for the role 
       const agent = catalog.flatMap((d) => d.agents).find((a) => a.source === `agents/${source}`);
       assert.ok(agent, `${dir}/${file}: role file not found`);
       assert.equal(/^model: (\w+)$/m.exec(text)?.[1], agent.model, file);
+      assert.equal(/^effort: (\w+)$/m.exec(text)?.[1], agent.effort, file);
     }
   }
 });

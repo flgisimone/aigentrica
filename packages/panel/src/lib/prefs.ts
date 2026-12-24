@@ -2,6 +2,8 @@
 // localStorage, never on the server; the theme and the motion are attributes of <html> that index.css reads.
 import { useSyncExternalStore } from "react";
 import { currentLang, setLang, type Lang } from "@/lib/i18n";
+import type { AppAddress } from "../../../mcp/src/app-frame.ts";
+import { savedApps } from "@/lib/app";
 import { NO_WIDTHS, studioWidths, type ColumnWidths, type StudioView } from "@/lib/studio";
 
 export type Theme = "dark" | "light" | "system";
@@ -11,6 +13,8 @@ export interface Prefs {
   lang: Lang;
   theme: Theme;
   collapsed: boolean;
+  /** F154: the sidebar in the Dev Room, collapsed unless the user opens it there (the user's choice, 2026-12-24). */
+  devroomSidebar: boolean;
   reduceMotion: boolean;
   /** Sidebar groups the user closed (F80): the accordion keeps the others open. */
   closedGroups: string[];
@@ -25,9 +29,15 @@ export interface Prefs {
   /** F153-14: height of the terminals under the studio in the Dev Room, in px (null for the default); maximised. */
   termHeight: number | null;
   termMax: boolean;
+  /** F154-04: where each project's app runs, by project id; only here, never read from the project's files (SEC-154-01). */
+  apps: Record<string, AppAddress>;
+  /** F154-04: the sections of the Dev Room's left column the user closed. */
+  closedSections: string[];
 }
 
 const KEY = "aigentrica.panel.prefs";
+/** The port of this page, which the project's app may never use (SEC-154-01); the server checks its own again. */
+export const PANEL_PORT = Number(location.port);
 
 const width = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 function read(): Omit<Prefs, "lang"> {
@@ -36,6 +46,7 @@ function read(): Omit<Prefs, "lang"> {
     return {
       theme: THEMES.includes(raw.theme as Theme) ? (raw.theme as Theme) : "system",
       collapsed: raw.collapsed === true,
+      devroomSidebar: raw.devroomSidebar === true,
       reduceMotion: raw.reduceMotion === true,
       closedGroups: Array.isArray(raw.closedGroups) ? raw.closedGroups.filter((g): g is string => typeof g === "string") : [],
       studioWidths: studioWidths(raw.studioWidths),
@@ -44,9 +55,11 @@ function read(): Omit<Prefs, "lang"> {
       termWarned: raw.termWarned === true,
       termHeight: width(raw.termHeight),
       termMax: raw.termMax === true,
+      apps: savedApps(raw.apps, PANEL_PORT),
+      closedSections: Array.isArray(raw.closedSections) ? raw.closedSections.filter((s): s is string => typeof s === "string") : [],
     };
   } catch {
-    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: NO_WIDTHS, keptLinks: [], screenReader: false, termWarned: false, termHeight: null, termMax: false };
+    return { theme: "system", collapsed: false, devroomSidebar: false, reduceMotion: false, closedGroups: [], studioWidths: NO_WIDTHS, keptLinks: [], screenReader: false, termWarned: false, termHeight: null, termMax: false, apps: {}, closedSections: [] };
   }
 }
 

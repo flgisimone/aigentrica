@@ -57,8 +57,9 @@ export async function termPost(path: string, body: unknown = {}): Promise<Reply>
   return { status: response.status, json, text };
 }
 
+/** Null also after 5 s without an answer: with six connections of the browser taken, a request waits without an end. */
 export async function termStatus(): Promise<TermStatus | null> {
-  const response = await fetch("/api/terminal/status", { headers: termHeaders() }).catch(() => null);
+  const response = await fetch("/api/terminal/status", { headers: termHeaders(), signal: AbortSignal.timeout(5_000) }).catch(() => null);
   if (!response) return null;
   if (response.status === 404) return { off: true };
   if (!response.ok) return null;

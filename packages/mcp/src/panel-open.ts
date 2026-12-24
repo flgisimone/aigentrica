@@ -1,6 +1,6 @@
 // F151-11 (S151-01), F151-05 (S151-07): what a command of this user asks the live panel, as its page asks it (cookie,
 // Origin, JSON): an opening code for the browser and «Restart» of a panel older than this package. The only requests are
-// to http://127.0.0.1 on the panel's port; the panel itself, in panel-process.ts, opens no connection.
+// to http://127.0.0.1 on the panel's port; the panel itself, in panel-process.ts, opens none but the check of the project's app (panel-api.ts, checkApp).
 import { readLivePanel, type PanelInfo } from "./panel-process.ts";
 import { VERSION } from "./prompt.ts";
 import { isNewer } from "./update.ts";

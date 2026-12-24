@@ -77,14 +77,14 @@ F144 measures all 56 roles again, including those never measured, with the steps
 | Configuration | `model` | `effort` | Model expected in the subagent's file |
 |---|---|---|---|
 | Fable 5.2, high | `fable` | `high` | `claude-fable-5-2` |
-| Opus 5.5, medium | `opus` | `medium` | `claude-opus-5-5` |
-| Opus 5.5, low | `opus` | `low` | `claude-opus-5-5` |
-| Sonnet 5.5, medium | `sonnet` | `medium` | `claude-sonnet-5-5` |
+| Opus 5.6, medium | `opus` | `medium` | `claude-opus-5-6` |
+| Opus 5.6, low | `opus` | `low` | `claude-opus-5-6` |
+| Sonnet 5.6, medium | `sonnet` | `medium` | `claude-sonnet-5-6` |
 | Haiku 5.5, medium | `haiku` | `medium` | `claude-haiku-5-5` |
 
 **Before a wave**
 
-- Claude Code 2.1.321 or later, the same version for the whole wave if possible; the version and the commit of the agent text are written in the result.
+- Claude Code 2.1.354 or later (before it, `opus` and `sonnet` are the 5.5 models), the same version for the whole wave if possible; the version and the commit of the agent text are written in the result.
 - `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`, so no second model helps the one being measured, and `CLAUDE_CODE_EFFORT_LEVEL` not set, because it overrides the effort of every run.
 - No `ANTHROPIC_API_KEY`, and usage credits turned off in the account: the runs stay within the subscription.
 - The list of runs (`runs.tsv`: role, configuration, run number, name of the copy, state, subagent id), with every run of the wave «to do».
@@ -109,17 +109,17 @@ F144 measures all 56 roles again, including those never measured, with the steps
 
 The `holds` of `eval judge` is not used here: it still compares with the Opus runs of November.
 
-**Cost.** Dollars equivalent to the API prices, per request, from the tokens in the subagents' files. The assessor is counted apart. Prices per million tokens on 2026-12-21 ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)), to be read again if a wave starts after a price change:
+**Cost.** Dollars equivalent to the API prices, per request, from the tokens in the subagents' files. The assessor is counted apart. Prices per million tokens on 2026-12-24 ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)), to be read again if a wave starts after a price change:
 
 | Model | Input | Cache write, 5 min | Cache write, 1 hour | Cache read | Output |
 |---|---|---|---|---|---|
 | Fable 5.2 | $8 | $10 | $16 | $0.20 | $40 |
-| Opus 5.5 | $4 | $5 | $8 | $0.20 | $20 |
-| Sonnet 5.5 | $2 | $2.50 | $4 | $0.10 | $10 |
+| Opus 5.6 | $4 | $5 | $8 | $0.20 | $20 |
+| Sonnet 5.6 | $2 | $2.50 | $4 | $0.10 | $10 |
 | Haiku 5.5, request up to 100,000 input tokens | $0.10 | $0.125 | $0.20 | $0.01 | $0.50 |
 | Haiku 5.5, request over 100,000 input tokens | $0.50 | $0.625 | $1 | $0.05 | $2.50 |
 
-The input tokens of a request include cache reads and writes. The dollars of the earlier waves count every cache read at 10% of the input price, so they are compared with these only after recomputing them from their tokens.
+The input tokens of a request include cache reads and writes. The dollars of the earlier waves count every cache read at 10% of the input price, so they are compared with these only after recomputing them from their tokens. Those waves measured Opus 5.5 and Sonnet 5.5: a difference from November can come from the model version as well as from the method.
 
 ### With and without AIgentrica (F133)
 

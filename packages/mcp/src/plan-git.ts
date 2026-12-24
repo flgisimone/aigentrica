@@ -44,7 +44,7 @@ export interface Exit {
 /** Runs git in `cwd` with `args`, stopped with its children after `timeout` ms. */
 export type Git = (cwd: string, args: string[], timeout: number) => Promise<Exit>;
 
-const git: Git = (cwd, args, timeout) =>
+export const runGit: Git = (cwd, args, timeout) =>
   new Promise((resolve) => {
     // detached on POSIX: a session of its own, without the panel's terminal, so ssh cannot ask on /dev/tty, and a group
     // that the timeout stops whole (ssh and the remote helpers too, which execFile's timeout would leave running).
@@ -54,6 +54,13 @@ const git: Git = (cwd, args, timeout) =>
     let timedOut = false;
     child.stdout.on("data", (d: Buffer) => (stdout += d.toString()));
     child.stderr.on("data", (d: Buffer) => stderr.length < 64_000 && (stderr += d.toString()));
+    let done = false;
+    const end = (code: number | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr, timedOut });
+    };
     const timer = setTimeout(() => {
       timedOut = true;
       try {
@@ -62,14 +69,10 @@ const git: Git = (cwd, args, timeout) =>
       } catch {
         // already gone
       }
+      // SEC-155-08: a process outside the group (a helper gone to the background) may still hold stderr, so «close»
+      // would never come: the answer goes now, and the folder is free for another pull.
+      end(null);
     }, timeout);
-    let done = false;
-    const end = (code: number | null) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      resolve({ code, stdout, stderr, timedOut });
-    };
     child.on("error", () => end(-1));
     child.on("close", end);
   });
@@ -105,7 +108,7 @@ export async function pullPlan(ctx: PullContext, projectId: unknown): Promise<{ 
   const { root } = project;
   if (running.has(root)) return no("busy");
   running.add(root);
-  const g = ctx.git ?? git;
+  const g = ctx.git ?? runGit;
   const read = async (...args: string[]) => {
     const r = await g(root, args, READ_MS);
     return r.code === 0 ? r.stdout.trim() : null;

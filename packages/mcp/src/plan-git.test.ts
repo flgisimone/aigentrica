@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { failure, planFreshness, pullPlan, type Git } from "./plan-git.ts";
+import { failure, planFreshness, pullPlan, runGit, type Git } from "./plan-git.ts";
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-plan-git-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -114,6 +114,17 @@ test("SEC-155-02, SEC-155-05: a pull past the time is a timeout; stderr is only 
   const refused = await pullPlan({ ...ctx, git: fake({ code: 128, stderr: secret, timedOut: false }) }, "p");
   assert.deepEqual(refused, { status: 502, result: { ok: false, reason: "auth", branch: "main" } });
   assert.ok(!JSON.stringify(refused).includes("SECRET"));
+});
+
+test("SEC-155-08: past the time the answer goes even if a process outside the group still holds stderr", { skip: process.platform === "win32" }, async () => {
+  const root = join(temp, "escaped");
+  mkdirSync(root);
+  // An alias that leaves a process in a session of its own, with git's stderr, for 5 s.
+  const alias = 'alias.h=!perl -MPOSIX -e "fork and exit; POSIX::setsid(); sleep 5"; sleep 5';
+  const start = Date.now();
+  const exit = await runGit(root, ["-c", alias, "h"], 300);
+  assert.equal(exit.timedOut, true);
+  assert.ok(Date.now() - start < 2_000, `${Date.now() - start} ms`);
 });
 
 test("F155-05: git's messages by cause", () => {

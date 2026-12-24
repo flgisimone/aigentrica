@@ -339,7 +339,7 @@ const matches = (x: Finding, f: Partial<FindingFilter>) => {
   return (
     (!f.dept || x.department === f.dept) &&
     (!f.prio || x.priority === f.prio) &&
-    (!f.status || (x.status ?? NO_STATUS) === f.status) &&
+    (!f.status || (baseStatus(x.status ?? "").toLowerCase() || NO_STATUS) === f.status.toLowerCase()) &&
     (!f.source || x.source === f.source) &&
     (!q || `${x.id} ${x.title} ${x.source}`.toLowerCase().includes(q))
   );
@@ -349,10 +349,22 @@ export function filterFindings(findings: readonly Finding[], f: Partial<FindingF
   return findings.filter((x) => matches(x, f));
 }
 
-/** The statuses written in the files, in order of appearance, then NO_STATUS if some finding has none. */
+/**
+ * F153-13: a status written by hand is often a whole sentence; the filter takes its base, the text before the first «:»,
+ * «(» or «,», or the whole status when nothing comes before. The table keeps the full status.
+ */
+export const baseStatus = (status: string) => status.split(/[:(,]/)[0]!.trim().replace(/\s+/g, " ") || status.trim();
+
+/** The base statuses written in the files, as first written, apart from case; then NO_STATUS if some finding has none. */
 export function findingStatuses(findings: readonly Finding[]): string[] {
-  const written = [...new Set(findings.map((f) => f.status).filter((s): s is string => Boolean(s)))];
-  return findings.some((f) => !f.status) ? [...written, NO_STATUS] : written;
+  const bases = new Map<string, string>();
+  for (const f of findings) {
+    const base = baseStatus(f.status ?? "");
+    if (base && !bases.has(base.toLowerCase())) bases.set(base.toLowerCase(), base);
+  }
+  const written = [...bases.values()];
+  // A status of spaces only counts as none.
+  return findings.some((f) => !baseStatus(f.status ?? "")) ? [...written, NO_STATUS] : written;
 }
 
 /**

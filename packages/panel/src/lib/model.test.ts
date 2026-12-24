@@ -15,6 +15,7 @@ import {
   events,
   findFinding,
   findingKey,
+  baseStatus,
   findingStatuses,
   NO_STATUS,
   optionCounts,
@@ -280,6 +281,23 @@ test("findings explorer (F78-03): keys for the inspector, search, status filter 
   const filter = { q: "", dept: "", prio: "P1", status: "", source: "" };
   assert.deepEqual(optionCounts(all, filter, "status", findingStatuses(all)), { "": 2, aperto: 0, accettato: 1, [NO_STATUS]: 1 }, "counts with the other filters on");
   assert.deepEqual(optionCounts(all, filter, "prio", ["P1", "P2", "P3"]), { "": 4, P1: 2, P2: 1, P3: 1 }, "a filter's own value does not narrow its counts");
+});
+
+test("status filter (F153-13): base statuses of sentences written by hand, apart from case; the full status stays", () => {
+  assert.equal(baseStatus("Condizionato: serve la prova su Windows"), "Condizionato");
+  assert.equal(baseStatus("Risolto (F66), con la prova"), "Risolto");
+  assert.equal(baseStatus("Rinviato,  alla fase dopo"), "Rinviato");
+  assert.equal(baseStatus("  Residuo   accettato in F153-04 "), "Residuo accettato in F153-04");
+  assert.equal(baseStatus("(vedi sotto)"), "(vedi sotto)", "nothing before the parenthesis: the whole status");
+  const f = (status: string | null): Finding => ({ id: "X", title: "x", priority: "P2", department: "AICA", source: "a/b.json", status });
+  const all = [f("Aperto: da provare"), f("Condizionato (F153-10)"), f("aperto"), f("not_verifiable"), f(null), f("Aperto")];
+  assert.deepEqual(findingStatuses(all), ["Aperto", "Condizionato", "not_verifiable", NO_STATUS]);
+  assert.deepEqual(filterFindings(all, { status: "Aperto" }).map((x) => x.status), ["Aperto: da provare", "aperto", "Aperto"]);
+  assert.deepEqual(filterFindings(all, { status: "aperto" }).length, 3, "an address written in another case");
+  assert.deepEqual(optionCounts(all, { q: "", dept: "", prio: "", status: "", source: "" }, "status", findingStatuses(all)), { "": 6, Aperto: 3, Condizionato: 1, not_verifiable: 1, [NO_STATUS]: 1 });
+  const blank = [f("  "), f("Aperto")];
+  assert.deepEqual(findingStatuses(blank), ["Aperto", NO_STATUS], "a status of spaces only counts as none (AISA-12, P3)");
+  assert.equal(filterFindings(blank, { status: NO_STATUS }).length, 1);
 });
 
 test("weeks (F78-05): last 7 days against the 7 before, input and output apart, the 14 days with zeros", () => {

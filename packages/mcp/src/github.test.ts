@@ -160,7 +160,11 @@ test("F141-04: resolveState reads plan/ unless the registry and the keychain giv
   const noToken = await resolveState(root, { home, chain: chain(), get });
   assert.equal(noToken.source, "plan");
   assert.match(noToken.notice!, /token set github/);
-  assert.equal((await resolveState(root, { home, chain: undefined, get })).source, "plan", "no keychain");
+  assert.equal(noToken.keychain, undefined);
+  // F155-05 (#69): no keychain is told apart and asks for no token.
+  const noKeychain = await resolveState(root, { home, chain: undefined, get });
+  assert.deepEqual([noKeychain.source, noKeychain.notice, noKeychain.keychain, noKeychain.github], ["plan", T.token.noKeychain, false, true]);
+  assert.doesNotMatch(noKeychain.notice!, /token set|Salva|Save token/);
   const fromGitHub = await resolveState(root, { home, chain: chain(SECRET), get });
   assert.deepEqual([fromGitHub.source, fromGitHub.notice], ["github", null]);
   const offline = await resolveState(root, { home, chain: chain(SECRET), get: fakeGitHub(ROUTES, { owner: 503 }).get });

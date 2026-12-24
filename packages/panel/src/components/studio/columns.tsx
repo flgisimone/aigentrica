@@ -5,7 +5,7 @@ import { S } from "@/components/studio/common";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { setPrefs, usePrefs } from "@/lib/prefs";
-import { clamp, columnRange, columnWidth, type Column } from "@/lib/studio";
+import { clamp, columnRange, columnWidth, type Column, type StudioView } from "@/lib/studio";
 
 /** Below 1024 px the side columns become Sheets (F131-UI-01). */
 const wide = "(min-width: 1024px)";
@@ -66,6 +66,7 @@ export function StudioColumns({
   layers,
   inspector,
   inspectorLabel,
+  view,
   children,
 }: {
   isWide: boolean;
@@ -75,11 +76,14 @@ export function StudioColumns({
   inspector: ReactNode;
   /** F153-14: in the Dev Room the right column holds the agents' questions. */
   inspectorLabel?: string | undefined;
+  /** F155-07: each view keeps its own widths and defaults. */
+  view: StudioView;
   children: ReactNode;
 }) {
   const { studioWidths } = usePrefs();
-  const [widths, setWidths] = useState(() => ({ layers: columnWidth("layers", studioWidths.layers), inspector: columnWidth("inspector", studioWidths.inspector) }));
-  const commit = (column: Column) => (v: number | null) => setPrefs({ studioWidths: { ...studioWidths, [column]: v } });
+  const saved = studioWidths[view];
+  const [widths, setWidths] = useState(() => ({ layers: columnWidth(view, "layers", saved.layers), inspector: columnWidth(view, "inspector", saved.inspector) }));
+  const commit = (column: Column) => (v: number | null) => setPrefs({ studioWidths: { ...studioWidths, [view]: { ...saved, [column]: v } } });
   return (
     <>
       <div className="flex min-h-0 flex-1">
@@ -91,7 +95,7 @@ export function StudioColumns({
             <Handle
               label={S.resizeLayers}
               value={widths.layers}
-              range={columnRange("layers", widths.inspector, window.innerWidth)}
+              range={columnRange(view, "layers", widths.inspector, window.innerWidth)}
               dir={1}
               onChange={(v) => setWidths({ ...widths, layers: v })}
               onCommit={commit("layers")}
@@ -104,7 +108,7 @@ export function StudioColumns({
             <Handle
               label={S.resizeInspector}
               value={widths.inspector}
-              range={columnRange("inspector", widths.layers, window.innerWidth)}
+              range={columnRange(view, "inspector", widths.layers, window.innerWidth)}
               dir={-1}
               onChange={(v) => setWidths({ ...widths, inspector: v })}
               onCommit={commit("inspector")}

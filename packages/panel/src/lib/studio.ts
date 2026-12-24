@@ -28,8 +28,22 @@ type Tab = (typeof TABS)[number];
 export const LABEL = 24; // the label above a frame, in screen px
 export const GAP = 48; // between the two frames of a comparison
 export const CANVAS_MIN = 360;
-const COLUMNS: Record<Column, { def: number; min: number; max: number }> = { layers: { def: 264, min: 200, max: 400 }, inspector: { def: 320, min: 260, max: 480 } };
-const LEVELS = [50, 75, 100, 150, 200];
+/** F155-07: the Dev Room (questions on the right) and the full-window Design Studio (Inspector) keep their own column widths. */
+export type StudioView = "devroom" | "studio";
+export interface ColumnWidths {
+  layers: number | null;
+  inspector: number | null;
+}
+type Range = { def: number; min: number; max: number };
+/** F155-07 (#70, the user's choice 2026-12-24): Layers 320 in both; the questions 480 up to 640, the Inspector 320. */
+const COLUMNS: Record<StudioView, Record<Column, Range>> = {
+  devroom: { layers: { def: 320, min: 200, max: 400 }, inspector: { def: 480, min: 260, max: 640 } },
+  studio: { layers: { def: 320, min: 200, max: 400 }, inspector: { def: 320, min: 260, max: 480 } },
+};
+const LEVELS = [25, 50, 75, 100, 150, 200];
+/** F155-08: the zoom's range, of the buttons, the wheel and the address; «Fit» may go below. */
+export const ZOOM_MIN = 25;
+export const ZOOM_MAX = 200;
 const MARGIN = 32; // around the stage when it fits
 
 export const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -165,10 +179,10 @@ export function fitScale(canvas: Size, device: Device, comparison: CompareMode |
   return clamp(Math.min((canvas.w - MARGIN * 2) / stage.w, (canvas.h - MARGIN * 2 - labels) / stage.h), 0.05, 1);
 }
 
-/** The scale of the address (?zoom=, a percentage from 10 to 400), else the fitted one. */
+/** The scale of the address (?zoom=, a percentage from ZOOM_MIN to ZOOM_MAX), else the fitted one. */
 export function scaleOf(zoom: string | undefined, fit: number): number {
   const manual = Number(zoom);
-  return zoom && manual >= 10 && manual <= 400 ? manual / 100 : fit;
+  return zoom && manual >= ZOOM_MIN && manual <= ZOOM_MAX ? manual / 100 : fit;
 }
 
 /** The next zoom level above or below a percentage; undefined at the end of the range. */
@@ -176,7 +190,7 @@ export const levelAbove = (percent: number) => LEVELS.find((l) => l > percent);
 export const levelBelow = (percent: number) => LEVELS.findLast((l) => l < percent);
 
 /** Ctrl/⌘ + wheel: proportional to the movement, within the levels' range. */
-export const wheelZoom = (percent: number, deltaY: number) => clamp(percent * Math.exp(-deltaY * 0.002), 50, 200);
+export const wheelZoom = (percent: number, deltaY: number) => clamp(percent * Math.exp(-deltaY * 0.002), ZOOM_MIN, ZOOM_MAX);
 
 /** How far an arrow key moves the view, ×4 with Shift; undefined for the other keys. */
 export function arrowPan(key: string, shift: boolean): Point | undefined {
@@ -191,7 +205,19 @@ export function arrowPan(key: string, shift: boolean): Point | undefined {
 /* ---------------------------------------------------------------- Columns */
 
 /** The stored width of a column, clamped to its range: a hand-edited value cannot break the layout. */
-export const columnWidth = (column: Column, stored: number | null) => clamp(stored ?? COLUMNS[column].def, COLUMNS[column].min, COLUMNS[column].max);
+export const columnWidth = (view: StudioView, column: Column, stored: number | null) => clamp(stored ?? COLUMNS[view][column].def, COLUMNS[view][column].min, COLUMNS[view][column].max);
 
 /** The range of a column that leaves the canvas its minimum width next to the other column. */
-export const columnRange = (column: Column, other: number, page: number) => ({ ...COLUMNS[column], max: Math.min(COLUMNS[column].max, page - other - CANVAS_MIN) });
+export const columnRange = (view: StudioView, column: Column, other: number, page: number) => ({ ...COLUMNS[view][column], max: Math.min(COLUMNS[view][column].max, page - other - CANVAS_MIN) });
+
+const width = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+const pair = (value: Partial<ColumnWidths> | undefined): ColumnWidths => ({ layers: width(value?.layers), inspector: width(value?.inspector) });
+export const NO_WIDTHS: Record<StudioView, ColumnWidths> = { devroom: { layers: null, inspector: null }, studio: { layers: null, inspector: null } };
+
+/** F155-07: the saved widths; the pair saved by 2.15.0 ({ layers, inspector }) stays the full-window studio's, the Dev Room starts from its defaults. */
+export function studioWidths(raw: unknown): Record<StudioView, ColumnWidths> {
+  if (!raw || typeof raw !== "object") return NO_WIDTHS;
+  const r = raw as Partial<Record<StudioView, Partial<ColumnWidths>>> & Partial<ColumnWidths>;
+  if ("studio" in r || "devroom" in r) return { devroom: pair(r.devroom), studio: pair(r.studio) };
+  return { devroom: NO_WIDTHS.devroom, studio: pair(r) };
+}

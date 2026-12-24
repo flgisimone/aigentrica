@@ -119,6 +119,25 @@ export const SECURITY_HEADERS = {
 } as const;
 
 /** F108-02: the preview of a design revision, the only page that may load something from outside (user's choice). */
+/**
+ * F155-08 (#70): in «Interact» the prototype takes the pointer and the keys, and Ctrl/⌘ + wheel or + − 0 would zoom the
+ * page. This script, first in the preview, stops them and sends them to the panel, which accepts them only from its own
+ * frames (canvas.tsx). The parent's origin cannot be named from the sandbox's opaque origin, hence «*»: the messages
+ * carry only a number or a key. The CSP of PREVIEW_HEADERS already allows inline scripts, the prototype's own.
+ */
+export const PREVIEW_FORWARD =
+  "<script>(()=>{const send=(m)=>parent.postMessage(Object.assign({aigentrica:1},m),\"*\");" +
+  "addEventListener(\"wheel\",(e)=>{if(e.ctrlKey||e.metaKey){e.preventDefault();send({zoom:e.deltaY})}},{passive:false,capture:true});" +
+  "addEventListener(\"keydown\",(e)=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&[\"+\",\"=\",\"-\",\"_\",\"0\"].includes(e.key)){e.preventDefault();send({key:e.key})}},true);" +
+  "addEventListener(\"gesturestart\",(e)=>e.preventDefault());addEventListener(\"gesturechange\",(e)=>e.preventDefault())})()</script>";
+
+/** The revision with PREVIEW_FORWARD first in its <head> (or after <html>, or after the doctype), never before the doctype: that would be quirks mode. */
+export function withForward(html: string): string {
+  const at = /<head(\s[^>]*)?>/i.exec(html) ?? /<html(\s[^>]*)?>/i.exec(html) ?? /^\s*<!doctype[^>]*>/i.exec(html);
+  const end = at ? at.index + at[0].length : 0;
+  return html.slice(0, end) + PREVIEW_FORWARD + html.slice(end);
+}
+
 export const PREVIEW_HEADERS = {
   "Content-Security-Policy":
     "default-src 'none'; script-src 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'unsafe-inline' https://fonts.googleapis.com; " +

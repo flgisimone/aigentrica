@@ -2,6 +2,7 @@
 // localStorage, never on the server; the theme and the motion are attributes of <html> that index.css reads.
 import { useSyncExternalStore } from "react";
 import { currentLang, setLang, type Lang } from "@/lib/i18n";
+import { NO_WIDTHS, studioWidths, type ColumnWidths, type StudioView } from "@/lib/studio";
 
 export type Theme = "dark" | "light" | "system";
 export const THEMES: readonly Theme[] = ["dark", "light", "system"];
@@ -13,8 +14,10 @@ export interface Prefs {
   reduceMotion: boolean;
   /** Sidebar groups the user closed (F80): the accordion keeps the others open. */
   closedGroups: string[];
-  /** Widths of the studio's columns in px (F131-05), null for the default; clamped by the studio. */
-  studioWidths: { layers: number | null; inspector: number | null };
+  /** Widths of the studio's columns in px (F131-05), null for the default; clamped by the studio. F155-07: one pair per view. */
+  studioWidths: Record<StudioView, ColumnWidths>;
+  /** F155-06 (#69): projects whose GitHub link the user keeps on this computer without a keychain: a quiet line instead of the notice. */
+  keptLinks: string[];
   /** F153-07 (F153-A11Y-02): xterm's screen reader mode in the terminals. */
   screenReader: boolean;
   /** F153-09: the notice of the first terminal has been read in this browser (f153-design.md §4). */
@@ -27,7 +30,6 @@ export interface Prefs {
 const KEY = "aigentrica.panel.prefs";
 
 const width = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
-
 function read(): Omit<Prefs, "lang"> {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>;
@@ -36,14 +38,15 @@ function read(): Omit<Prefs, "lang"> {
       collapsed: raw.collapsed === true,
       reduceMotion: raw.reduceMotion === true,
       closedGroups: Array.isArray(raw.closedGroups) ? raw.closedGroups.filter((g): g is string => typeof g === "string") : [],
-      studioWidths: { layers: width(raw.studioWidths?.layers), inspector: width(raw.studioWidths?.inspector) },
+      studioWidths: studioWidths(raw.studioWidths),
+      keptLinks: Array.isArray(raw.keptLinks) ? raw.keptLinks.filter((id): id is string => typeof id === "string") : [],
       screenReader: raw.screenReader === true,
       termWarned: raw.termWarned === true,
       termHeight: width(raw.termHeight),
       termMax: raw.termMax === true,
     };
   } catch {
-    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: { layers: null, inspector: null }, screenReader: false, termWarned: false, termHeight: null, termMax: false };
+    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: NO_WIDTHS, keptLinks: [], screenReader: false, termWarned: false, termHeight: null, termMax: false };
   }
 }
 

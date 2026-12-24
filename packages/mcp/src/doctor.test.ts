@@ -350,6 +350,16 @@ test("F143-03: no GitHub registered means no GitHub check and no request", async
   assert.deepEqual(seen, []);
 });
 
+test("F155-05 (#69): no keychain says it, asks for no token and makes no request; a keychain without the token asks for it", async () => {
+  const { home, root } = registered();
+  const seen: string[] = [];
+  assert.deepEqual(await githubChecks(root, home, { chain: undefined, get: fakeGitHub({}, seen) }), [{ level: "warn", text: T.token.noKeychain }]);
+  assert.deepEqual(seen, []);
+  const [empty] = await githubChecks(root, home, { chain: chainOf({}), get: fakeGitHub({}, seen) });
+  assert.equal(empty!.text, T.doctor.github.noToken("acme/state"));
+  assert.match(empty!.fix!, /token set|projects github/);
+});
+
 test("F143-03: a healthy setup is all ok; the token never appears in the report", async () => {
   const { home, root, open } = registered();
   const later = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);

@@ -6,13 +6,14 @@ import type { Canvas } from "@/components/studio/canvas";
 import { deviceName, ICON, missingText, ProjectBadge, S } from "@/components/studio/common";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Resource } from "@/hooks/use-panel";
 import { t } from "@/lib/i18n";
 import { navigate, studioHref } from "@/lib/route";
 import { DEVICES, levelAbove, levelBelow, versionFor, type Column, type DesignProject, type Device, type Version } from "@/lib/studio";
-import { CloudIcon, KeyboardIcon, LayoutTemplateIcon, MessageCircleQuestionIcon, MinusIcon, PanelLeftIcon, PanelRightIcon, PlusIcon, RefreshCwIcon, ScanIcon, XIcon, type LucideIcon } from "lucide-react";
+import { CloudIcon, KeyboardIcon, LayoutTemplateIcon, MessageCircleQuestionIcon, MinusIcon, MousePointerClickIcon, PanelLeftIcon, PanelRightIcon, PlusIcon, RefreshCwIcon, ScanIcon, XIcon, type LucideIcon } from "lucide-react";
 
 function IconButton({ label, icon: Icon, onClick, disabled = false }: { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
   return (
@@ -119,6 +120,14 @@ export function StudioBar({
           <IconButton label={S.zoomIn} icon={PlusIcon} onClick={canvas.zoomIn} disabled={levelAbove(percent) === undefined} />
         </span>
         <IconButton label={S.zoomFit} icon={ScanIcon} onClick={canvas.fit} />
+        {/* F155-08 (#70): the clicks go to the prototype; the canvas's outline says the mode too (UX-155-01, A11Y-155-03). */}
+        <Tooltip>
+          <TooltipTrigger render={<Toggle size="sm" variant="outline" pressed={canvas.interact} onPressedChange={canvas.setInteract} />}>
+            <MousePointerClickIcon aria-hidden />
+            <span className="max-md:sr-only">{S.interact}</span>
+          </TooltipTrigger>
+          <TooltipContent>{S.interactHint}</TooltipContent>
+        </Tooltip>
         <Separator orientation="vertical" className="mx-1 h-5 max-sm:hidden" />
         <IconButton label={t.design.refresh} icon={RefreshCwIcon} onClick={designs.reload} disabled={designs.loading} />
         <span className="contents max-lg:hidden">

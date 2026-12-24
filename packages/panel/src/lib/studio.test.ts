@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DesignView, RevisionState, RouteGroup } from "../../../mcp/src/design.ts";
 import {
+  CANVAS_MIN,
   arrowPan,
   columnRange,
   columnWidth,
@@ -15,6 +16,7 @@ import {
   pendingReviews,
   projectState,
   scaleOf,
+  studioWidths,
   select,
   stageSize,
   stateOf,
@@ -148,22 +150,23 @@ test("studio: the stage fits the canvas with its margins and labels, never above
   assert.equal(fitScale({ w: 40, h: 40 }, "desktop", "side"), 0.05, "never 0 or negative");
 });
 
-test("studio: the zoom of the address from 10 to 400, else the fitted one", () => {
+test("studio: the zoom of the address from 25 to 200 (F155-08), else the fitted one", () => {
   assert.equal(scaleOf("150", 0.4), 1.5);
-  assert.equal(scaleOf("10", 0.4), 0.1);
-  assert.equal(scaleOf("400", 0.4), 4);
-  for (const zoom of [undefined, "", "9", "401", "-50", "x"]) assert.equal(scaleOf(zoom, 0.4), 0.4, `zoom=${zoom}`);
+  assert.equal(scaleOf("25", 0.4), 0.25);
+  assert.equal(scaleOf("200", 0.4), 2);
+  for (const zoom of [undefined, "", "24", "201", "10", "400", "-50", "x"]) assert.equal(scaleOf(zoom, 0.4), 0.4, `zoom=${zoom}`);
 });
 
 test("studio: zoom by levels and by wheel", () => {
-  assert.deepEqual([20, 50, 63, 100, 199].map(levelAbove), [50, 75, 75, 150, 200]);
-  assert.deepEqual([400, 200, 100, 63, 51].map(levelBelow), [200, 150, 75, 50, 50]);
+  assert.deepEqual([10, 20, 25, 50, 63, 100, 199].map(levelAbove), [25, 25, 50, 75, 75, 150, 200]);
+  assert.deepEqual([400, 200, 100, 63, 51, 30].map(levelBelow), [200, 150, 75, 50, 50, 25]);
   assert.equal(levelAbove(200), undefined);
-  assert.equal(levelBelow(50), undefined);
+  assert.equal(levelBelow(25), undefined, "the − button stops at 25 %");
+  assert.equal(levelBelow(12), undefined, "below 25 % only «Fit» goes");
   assert.equal(wheelZoom(100, 0), 100);
   assert.ok(wheelZoom(100, -100) > 100 && wheelZoom(100, 100) < 100, "up zooms in, down zooms out");
   assert.equal(wheelZoom(190, -1000), 200);
-  assert.equal(wheelZoom(60, 1000), 50);
+  assert.equal(wheelZoom(60, 1000), 25);
 });
 
 test("studio: the arrows move the view, not the page, four times as far with Shift", () => {
@@ -174,14 +177,24 @@ test("studio: the arrows move the view, not the page, four times as far with Shi
   assert.equal(arrowPan("Enter", false), undefined);
 });
 
-test("studio: a column keeps its range and leaves the canvas its minimum", () => {
-  assert.equal(columnWidth("layers", null), 264);
-  assert.equal(columnWidth("inspector", null), 320);
-  assert.equal(columnWidth("layers", 10), 200);
-  assert.equal(columnWidth("inspector", 9999), 480);
-  assert.equal(columnWidth("layers", 300), 300);
-  assert.deepEqual(columnRange("layers", 320, 1440), { def: 264, min: 200, max: 400 });
-  assert.deepEqual(columnRange("inspector", 264, 1024), { def: 320, min: 260, max: 400 }, "1024 − 264 − 360");
+test("studio: a column keeps its range per view and leaves the canvas its minimum (F155-07)", () => {
+  assert.deepEqual([columnWidth("devroom", "layers", null), columnWidth("devroom", "inspector", null)], [320, 480]);
+  assert.deepEqual([columnWidth("studio", "layers", null), columnWidth("studio", "inspector", null)], [320, 320]);
+  assert.equal(columnWidth("studio", "layers", 10), 200);
+  assert.equal(columnWidth("studio", "inspector", 9999), 480);
+  assert.equal(columnWidth("devroom", "inspector", 9999), 640);
+  assert.equal(columnWidth("devroom", "layers", 300), 300);
+  assert.equal(1440 - 320 - 480 >= CANVAS_MIN, true, "at 1440 px the defaults leave the canvas its minimum");
+  assert.deepEqual(columnRange("devroom", "inspector", 320, 1440), { def: 480, min: 260, max: 640 });
+  assert.deepEqual(columnRange("studio", "inspector", 320, 1024), { def: 320, min: 260, max: 344 }, "1024 − 320 − 360");
+});
+
+test("studio: saved widths per view; the pair of 2.15.0 stays the full-window studio's (F155-07)", () => {
+  const none = { layers: null, inspector: null };
+  assert.deepEqual(studioWidths(undefined), { devroom: none, studio: none });
+  assert.deepEqual(studioWidths({ layers: 250, inspector: 300 }), { devroom: none, studio: { layers: 250, inspector: 300 } });
+  assert.deepEqual(studioWidths({ devroom: { inspector: 600 }, studio: { layers: "x" } }), { devroom: { layers: null, inspector: 600 }, studio: none });
+  assert.deepEqual(studioWidths("bad"), { devroom: none, studio: none });
 });
 
 test("studio: the Dev Room's strip lists the screens whose last revision waits for a review (F153-09)", () => {

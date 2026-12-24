@@ -131,19 +131,28 @@ function QuestionRow({ question, index, count, stacked = false }: { question: Pa
     <div className={cn("flex flex-wrap gap-x-3 gap-y-2 border-b border-warn/30 bg-warn/5 px-3 py-2", stacked ? "items-start" : "items-center")}>
       <MessageCircleQuestionIcon aria-hidden className="size-4 shrink-0 text-warn" />
       <div className={cn("flex min-w-0 flex-1 flex-col", !stacked && "basis-64")}>
-        <span className="eyebrow text-warn">
+        <span className="eyebrow text-warn [overflow-wrap:anywhere]">
           {t.devroom.asks(question.header, names.get(question.project) ?? t.ws.notRegistered)}
           {count > 1 && <span className="ml-2 font-mono tabular-nums">{t.devroom.of(index + 1, count)}</span>}
         </span>
-        <span className={cn("text-body-sm", !stacked && "line-clamp-2")}>{question.question}</span>
+        {/* F155-07 (#70): a long path or URL wraps anywhere, so the column never scrolls sideways. */}
+        <span className={cn("text-body-sm [overflow-wrap:anywhere]", !stacked && "line-clamp-2")}>{question.question}</span>
       </div>
-      <div className={cn("flex flex-wrap gap-1.5", stacked && "basis-full pl-7")}>
+      <div className={cn("flex min-w-0 flex-wrap gap-1.5", stacked && "basis-full pl-7")}>
         {!question.multiple &&
           question.kind !== "design" &&
           question.options.map((o) => {
             const { text } = optionLabel(o.label);
             return (
-              <Button key={o.label} size="sm" variant="outline" disabled={busy || ctx.offline} aria-label={t.devroom.answer(text)} onClick={() => void answer(o.label)}>
+              <Button
+                key={o.label}
+                size="sm"
+                variant="outline"
+                className={cn(stacked && "h-auto max-w-full py-1 text-left whitespace-normal [overflow-wrap:anywhere]")}
+                disabled={busy || ctx.offline}
+                aria-label={t.devroom.answer(text)}
+                onClick={() => void answer(o.label)}
+              >
                 {text}
               </Button>
             );

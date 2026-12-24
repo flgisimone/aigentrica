@@ -27,6 +27,7 @@ import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { panelTerminal, type TerminalOptions } from "./terminal.ts";
+import { pullPlan } from "./plan-git.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, launcherCurrent, launcherLatest, registryUrl, updateMessage, type InstallKind } from "./update.ts";
 import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
@@ -332,6 +333,8 @@ async function writeRoute({ home, ctx, writeCtx, restart, newCode }: Routes, url
   if (url.pathname === "/api/github/approve") return reply(await approve(writeCtx, body.project, body.approval, body.fingerprint));
   // F142-08 «Save token»: the token only in this body, saved as `token set` does, never sent back (R1, R2).
   // F142-09: «Link» and «Unlink» (as projects github), «Remove» a token (as token remove).
+  // F155-05 (#69): «Update plan/», git pull --ff-only after the confirmation in the page; only the project's id is read.
+  if (url.pathname === "/api/plan/pull") return reply(await pullPlan(writeCtx, body.project));
   const setup = { "/api/github/token": tokenSave, "/api/github/link": githubLink, "/api/github/token/remove": tokenRemove }[url.pathname];
   if (setup) return reply(await setup(writeCtx, body));
   // F151-06: «Add project» in two steps, only the path written and then the real path confirmed (S151-02..05).

@@ -69,11 +69,19 @@ test("macOS: the token goes on stdin in hex, never as an argument, and comes bac
 
 test("Linux: secret-tool with the token on stdin; Windows: no keychain", async () => {
   const tool = fakeTool();
-  const chain = keychain("linux", tool.run)!;
+  const chain = keychain("linux", tool.run, () => true)!;
   assert.equal(await chain.save("github", SECRET), true);
   assert.deepEqual(tool.calls[0], { file: "secret-tool", args: ["store", "--label", "AIgentrica github", "service", "aigentrica", "account", "github"], input: SECRET });
   assert.equal(await chain.read("github"), SECRET);
   assert.equal(keychain("win32", tool.run), undefined);
+});
+
+test("F155-05: Linux without secret-tool has no keychain, as Windows, and nothing is run", () => {
+  const tool = fakeTool();
+  const looked: string[] = [];
+  assert.equal(keychain("linux", tool.run, (name) => (looked.push(name), false)), undefined);
+  assert.deepEqual(looked, ["secret-tool"]);
+  assert.equal(tool.calls.length, 0);
 });
 
 test("F138-S6: the token comes from the keychain only, never from a variable", async () => {
@@ -138,7 +146,7 @@ test("a keychain that cuts the token or fails leaves nothing behind and does not
 
 test("AICA-06 R1: a classic, gh or malformed token is refused without saving or echoing it", async () => {
   const tool = fakeTool();
-  const chain = keychain("linux", tool.run);
+  const chain = keychain("linux", tool.run, () => true);
   for (const typed of ["ghp_" + "a".repeat(36), "gho_" + "b".repeat(36), "github_pat_has space", "has a space", "github_pat_ab!"]) {
     const r = await capture(SET(), { chain, input: async () => typed });
     assert.equal(r.code, 1, typed);
@@ -150,7 +158,7 @@ test("AICA-06 R1: a classic, gh or malformed token is refused without saving or 
 
 test("no keychain, cancelled input and wrong usage save nothing", async () => {
   const tool = fakeTool();
-  const chain = keychain("linux", tool.run);
+  const chain = keychain("linux", tool.run, () => true);
   const windows = await capture(SET(), { chain: undefined, input: async () => SECRET });
   assert.equal(windows.code, 1);
   assert.match(windows.err, /plan\//);
@@ -329,7 +337,7 @@ test("F142-03 W6: the write token's expiry is required, within a year, and statu
 });
 
 test("F142-03 W11: on Linux token set github.write says the keychain does not ask before each read", async () => {
-  const chain = keychain("linux", fakeTool().run)!;
+  const chain = keychain("linux", fakeTool().run, () => true)!;
   assert.equal(chain.asks, false);
   const r = await capture(["set", "github.write", "--expires", inDays(30)], { chain, input: async () => SECRET });
   assert.equal(r.code, 0);

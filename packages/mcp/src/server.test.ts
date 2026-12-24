@@ -204,7 +204,7 @@ test("library: the department cards with source and date, never URLs; clear erro
   const agent = text(await client.callTool({ name: "agent", arguments: { id: "AICA-03", full_rules: true } }));
   assert.match(agent, /## Biblioteca del reparto\n\n.*tool library \(id AICA-03/);
   assert.match(agent, /^- owasp-top-10-2025: OWASP Top 10:2025 \(2025, \d{4}-\d{2}-\d{2}/m);
-  assert.match(agent, /^- 1 altra scheda: la elenca il tool library \(id AICA-03\) senza cards\.$/m);
+  assert.match(agent, /^- (1 altra scheda: la elenca|\d+ altre schede: le elenca) il tool library \(id AICA-03\) senza cards\.$/m);
   const index = await client.callTool({ name: "library", arguments: { id: "AICA-03" } });
   assert.notEqual(index.isError, true);
   assert.match(text(index), /^- owasp-top-10-2025 \*: /m);

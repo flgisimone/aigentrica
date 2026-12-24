@@ -138,7 +138,7 @@
     "update": "rss",
     "feed": "https://www.nngroup.com/feed/rss/",
     "access": "free",
-    "checked": "2026-11-19",
+    "checked": "2026-12-24",
     "roles": [
       "AIWDA-01",
       "AIWDA-02",
@@ -209,7 +209,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/web-platform-dx/web-features/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AIWDA-05",
       "AISA-05"
@@ -420,7 +420,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/nvaccess/nvda/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AIWDA-08"
     ]

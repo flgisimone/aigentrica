@@ -101,11 +101,14 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     let view = parseHash(location.hash).view;
     const onHash = () => {
       const next = parseHash(currentHash());
+      // F153-12: the address when the change applies, not when it arrived. A view transition applies it later, after the
+      // hashchange of a location.replace (the studio's alias, the default project) that a stale address would undo.
       const update = () =>
         setRoute((before) => {
+          const now = parseHash(location.hash);
           // Leaving the timeline: what was there has been seen.
-          if (before.view === "agents" && (before.sub === "" || before.sub === "timeline") && next.view !== before.view) setSeenUntil(new Date().toISOString());
-          return next;
+          if (before.view === "agents" && (before.sub === "" || before.sub === "timeline") && now.view !== before.view) setSeenUntil(new Date().toISOString());
+          return now;
         });
       // F85-03: a new view enters with the view transition of index.css; a sub-view, a filter or the inspector does not.
       const changed = next.view !== view;

@@ -29,6 +29,8 @@ Il link è stato provato con Claude Code 2.1.349 su macOS: Claude Code si apre n
 
 Dalla fase F151 il pannello si apre anche senza terminale. Lanci una volta `aigentrica-mcp panel --icon`: su macOS crea l'app AIgentrica nella cartella Applicazioni, su Windows un collegamento nel menu Start. Un doppio clic avvia il pannello e lo apre, anche senza una sessione di Claude Code. Il codice è in [panel-icon.ts](../../packages/mcp/src/panel-icon.ts). In Operazioni, «Nuova sessione» apre Claude Code nella cartella del progetto con lo stesso tipo di link, senza messaggio.
 
+Dalla fase F153 il terminale può stare dentro il pannello. Nella Dev Room apri la shell del tuo computer nella cartella del progetto, scrivi `claude` e accedi come vuoi; sopra, nella stessa vista, ci sono lo Studio Design e le domande degli agenti. Il pannello offre solo il terminale: non avvia comandi, non scrive al tuo posto e non ne salva il testo. Il primo terminale di un browser chiede un codice che compare solo in una finestra del tuo sistema, perché chi controlla la pagina, per esempio un'estensione del browser, avrebbe una shell. Il codice è in [terminal.ts](../../packages/mcp/src/terminal.ts).
+
 Il pannello non diventa una chat: il lavoro resta in Claude Code, che ha il ciclo dell'agente, i permessi e il tuo login. Ne parla la lezione su [harness e metodo](11-harness.md).
 
 ## Prova

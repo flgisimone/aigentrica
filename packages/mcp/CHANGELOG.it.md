@@ -2,6 +2,21 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.15.0 — 2026-12-24
+
+### Nuovo
+- **Un terminale nel pannello.** Progetto › Dev Room apre la shell del tuo computer (zsh o bash su macOS; PowerShell, cmd o Git Bash su Windows) nella cartella di un progetto registrato, come il terminale di VS Code: scrivi `claude`, o altro, con il tuo accesso. Un incolla su più righe, o con caratteri di controllo, chiede conferma prima di arrivare alla shell. Fino a 8 terminali in schede; restano vivi cambiando vista e si chiudono con la pagina, dopo la conferma del browser. Il pannello non avvia comandi, non scrive nel terminale e non ne salva né invia il testo. Sopra i terminali lo Studio Design del progetto e le domande degli agenti, a cui rispondi senza cambiare vista. F153.
+- **Abbinamento.** Il primo terminale di un browser chiede un codice di 6 cifre che il pannello mostra solo in una finestra del sistema; l'abbinamento dà alla pagina una chiave sua, tenuta nel browser, che ogni richiesta del terminale deve portare insieme al cookie del pannello. Una volta per browser e per avvio del pannello. F153.
+- Un avviso prima del primo terminale, con i rischi residui (estensioni del browser, node-pty, computer Windows condivisi) e come togliere il terminale. F153.
+- `terminal` nella configurazione: `/mcp__aigentrica__configure` › «Terminale nel pannello», o `"terminal": false` in `~/.aigentrica/config.json`. Spento, dal riavvio del pannello, le sue rotte rispondono 404 e node-pty non è mai caricato. F153.
+
+### Cambiato
+- La barra laterale: «Dev Room», in arancione, al posto di «Studio Design»; «Studio Design» sotto di essa apre lo studio a tutta finestra, nel suo rosa con la nuvola di Stitch. L'indirizzo `#/prototypes` porta allo studio. F153.
+- Dall'icona, con Chrome, Edge o Brave, il pannello si apre in un profilo del browser suo in `~/.aigentrica/browser/`, senza estensioni né sincronizzazione. F153.
+- «Riavvia» con terminali aperti dice quanti sono e chiede conferma, perché li chiude. Un terminale aperto conta come attività: il pannello non si chiude per inattività. F153.
+- Rilievi: il filtro «Stato» raggruppa gli stati scritti a mano per stato di base (il testo prima del primo «:», «(» o «,»), diventa un menu sopra le 8 opzioni e tronca quelle lunghe con i puntini; la tabella mostra lo stato intero. F153.
+- Il pacchetto contiene node-pty 1.1.0, sfoltito a macOS e Windows e controllato file per file al rilascio; è caricato solo quando apri un terminale. F153.
+
 ## 2.14.0 — 2026-12-23
 
 ### Nuovo

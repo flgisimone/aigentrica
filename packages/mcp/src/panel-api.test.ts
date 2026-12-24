@@ -148,6 +148,8 @@ test("F141-06: /api/state says the source; the state is read once per plan/ chan
   writeFileSync(join(local, "plan", "README.md"), "# Plan\n\n## Phases\n\n| Phase | File | Content | Status |\n|---|---|---|---|\n");
   const current = (await panelState(context(home), projectKey(local))).current;
   assert.deepEqual(current?.source && [current.source.kind, current.source.repo, current.source.notice, current.source.run], ["plan", null, null, null]);
+  // F155-05: without GitHub there is no keychain notice and no git read for freshness.
+  assert.deepEqual(current?.source && [current.source.noKeychain, current.source.fresh], [false, null]);
 
   let reads = 0;
   const read = async (root: string): Promise<State> => (reads++, readState(root));

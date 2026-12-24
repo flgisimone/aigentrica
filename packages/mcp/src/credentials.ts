@@ -13,8 +13,9 @@
 //   2026-12-20): the reader then falls back to plan/.
 // ponytail: no Windows keychain (PowerShell DPAPI) until someone uses it there: without a token the state comes from plan/.
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 import { parseArgs } from "node:util";
 import { isRepo, readRegistry } from "./projects.ts";
 import { T } from "./texts/index.ts";
@@ -66,8 +67,14 @@ export interface Keychain {
 
 const stored = (value: string | undefined) => (value !== undefined && STORED.test(value) ? value : undefined);
 
-/** The system keychain, or undefined where there is none (Windows). */
-export function keychain(platform: NodeJS.Platform = process.platform, run: Exec = exec): Keychain | undefined {
+/** Whether a program is in one of PATH's folders: a look at the files, nothing run. */
+const onPath = (name: string) => (process.env.PATH ?? "").split(delimiter).some((dir) => dir !== "" && existsSync(join(dir, name)));
+
+/**
+ * The system keychain, or undefined where there is none: Windows, and Linux without secret-tool (F155-05, #69), so that
+ * every caller tells «no keychain» from «no token» with the same `!chain`.
+ */
+export function keychain(platform: NodeJS.Platform = process.platform, run: Exec = exec, found: (name: string) => boolean = onPath): Keychain | undefined {
   if (platform === "darwin") {
     const security = "/usr/bin/security";
     const remove = async (id: Account) => (await run(security, ["delete-generic-password", "-s", SERVICE, "-a", id], "")).code === 0;
@@ -89,7 +96,7 @@ export function keychain(platform: NodeJS.Platform = process.platform, run: Exec
       has: async (id) => (await run(security, ["find-generic-password", "-s", SERVICE, "-a", id], "")).code === 0,
     };
   }
-  if (platform === "linux") {
+  if (platform === "linux" && found("secret-tool")) {
     const attributes = (id: Account) => ["service", SERVICE, "account", id];
     return {
       save: async (id, value) => (await run("secret-tool", ["store", "--label", `AIgentrica ${id}`, ...attributes(id)], value)).code === 0,

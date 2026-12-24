@@ -5,11 +5,13 @@ import type { PastQuestion, PastSession, SessionSummary } from "../../../mcp/src
 import type { PastQuestion as HistoryQuestion, TaskCall } from "../../../mcp/src/history.ts";
 import type { Activity, Answer, AnsweredQuestion, CatalogEntry, Question } from "../../../mcp/src/panel.ts";
 import type { Challenge, Decision, DecisionLog, Finding, FindingDetail, Phase, PlanPhase, Project, Run, Task, TaskState } from "../../../mcp/src/project.ts";
+import type { Freshness, PullResult } from "../../../mcp/src/plan-git.ts";
 import type { SubagentRun, Totals, UsageReport } from "../../../mcp/src/usage.ts";
 
 export type { PastQuestion, PastSession, SessionSummary };
 export type { Activity, Answer, AnsweredQuestion, CatalogEntry, Decision, DecisionLog, Challenge, EvalResult, Finding, FindingDetail, Phase, PlanPhase, Question, SubagentRun, Task, TaskCall, TaskState, Totals, UsageReport };
 export type { HistoryQuestion };
+export type { Freshness, PullResult };
 
 /** The chosen project as the views read it (projectState, F140-06). */
 export interface PanelState {
@@ -52,6 +54,9 @@ export interface StateSource {
   notice: string | null;
   run: Run | null;
   readAt: number;
+  /** F155-05 (#69): GitHub configured, but this computer has no keychain; `fresh` says how old plan/ is (local git only). */
+  noKeychain: boolean;
+  fresh: Freshness | null;
 }
 
 /** A project of the selector (§1.2), in alphabetical order. */

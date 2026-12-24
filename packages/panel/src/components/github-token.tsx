@@ -16,6 +16,7 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { useResource } from "@/hooks/use-panel";
+import { NoKeychain } from "@/components/no-keychain";
 import { usePanelContext } from "@/components/panel-context";
 import { getJson, post } from "@/lib/api";
 import { currentProject } from "@/lib/route";
@@ -489,6 +490,7 @@ export function GitHubTokens() {
                 <AlertDescription className="text-body-md text-foreground">{g.noKeychain}</AlertDescription>
               </Alert>
             )}
+            {!data.keychain && data.repos && <NoKeychain actionsOnly />}
             {data.keychain && !data.asks && <p className="text-body-md text-warn">{g.noSecondGesture}</p>}
             {data.repos && (
               <div className="grid gap-2">

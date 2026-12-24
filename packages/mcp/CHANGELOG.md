@@ -2,6 +2,14 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.15.1 — 2026-12-24
+
+### Fixed
+- **GitHub without a keychain.** On Windows, and on Linux without `secret-tool`, the panel no longer asks to save a token that cannot be saved there: Plan and System › GitHub say that the state comes from `plan/` and how up to date it is, from your local git. «Update plan/» runs `git pull --ff-only` in that folder after your confirmation, with your own git access, and says why when it cannot (local changes, not a fast-forward, network, credentials) without changing the folder; «GitHub link…» lets you keep the link or remove it on this computer. «Refresh from GitHub» is not shown there. The same text in `doctor` and in the writes. #69, F155.
+- **Dev Room columns.** Layers 320 px and Questions 480 px (up to 640), the full-window studio 320/320; a width you drag is saved per view, and widths saved in a wider window shrink to fit a narrower one. Long questions, paths and URLs wrap instead of scrolling sideways. #70, F155.
+- **Canvas.** The left button drags the canvas in every direction, also over the screen; «Interact» (I) gives the clicks to the prototype instead. Zoom from 25 % to 200 %; in the studio Ctrl/⌘ + `+` `-` `0`, Ctrl/⌘ + wheel and pinch zoom the canvas, also over the preview, never the browser page. #70, F155.
+- Findings: the «Status» chips stay inside a narrow column, and long statuses wrap in the table without pushing «Source» out of view. #67, F155.
+
 ## 2.15.0 — 2026-12-24
 
 ### Added

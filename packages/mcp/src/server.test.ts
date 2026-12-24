@@ -64,7 +64,7 @@ test("four read-only tools and eval, which writes only locally; no tool opens a 
   assert.deepEqual([evalTool.annotations?.readOnlyHint, evalTool.annotations?.openWorldHint], [false, false]);
   for (const name of ["rate_agent", "share_usage", "submit_project"]) assert.ok(!(client.getInstructions() ?? "").includes(name), name);
   // F39-04: what leaves the computer; F141-08: GitHub reads too; F142-07: the approved writes.
-  assert.match(client.getInstructions() ?? "", /I dati restano sul computer: ad AIgentrica non parte niente\. Fuori vanno solo, se attivo, l'aggiornamento automatico \(controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore\) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub \(check, doctor e pannello\) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello\./);
+  assert.match(client.getInstructions() ?? "", /I dati restano sul computer: ad AIgentrica non parte niente\. Fuori vanno solo, se attivo, l'aggiornamento automatico \(controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore\) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub \(check, doctor e pannello\) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello; e «Aggiorna plan\/», un git pull dal remoto del progetto che l'utente conferma nella pagina del pannello\./);
   // F35: phases in plan/ and sessions per phase also in projects installed with add. F58-06: the format is in the
   // check description and in the directors' text, the instructions point there.
   assert.match(client.getInstructions() ?? "", /Il lavoro va per fasi in plan\/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan\/ o audit\/\. Durante una fase passa ad agent il task_id dell'attività del backlog \(es\. F3-02\)\. Se plan\/ manca, proponi di crearlo leggendo il codice\./);
@@ -138,8 +138,10 @@ test("F120, F141, F142: the outbound requests are the npm version check (update.
   // user's read token, writes.ts (F142-04) the approved writes with github.write, launcher/updater.ts (F150-06) the npm
   // registry's packument for the automatic update (the download itself goes through npm, launcher/npm.ts), panel-open.ts
   // (F151-11) the live panel on 127.0.0.1, for an opening code and «Restart»; terminal.ts (F153-05) answers the
-  // panel's terminal routes (node:http types only).
-  assert.deepEqual(calling.sort(), ["credentials.ts", "github.ts", "launcher/updater.ts", "panel-api.ts", "panel-open.ts", "panel-process.ts", "panel.ts", "terminal.ts", "update.ts", "writes.ts"]);
+  // panel's terminal routes (node:http types only); plan-git.ts (F155-05) runs git pull from the project's own remote,
+  // only after the user's confirmation in the panel (the word «fetch» is git's, there is no fetch() in it).
+  assert.deepEqual(calling.sort(), ["credentials.ts", "github.ts", "launcher/updater.ts", "panel-api.ts", "panel-open.ts", "panel-process.ts", "panel.ts", "plan-git.ts", "terminal.ts", "update.ts", "writes.ts"]);
+  assert.ok(!/\bfetch\(|node:https?["']/.test(readFileSync(join(import.meta.dirname, "plan-git.ts"), "utf8")), "plan-git.ts: git does the pull, the module opens no connection");
   assert.deepEqual([...new Set(readFileSync(join(import.meta.dirname, "panel-open.ts"), "utf8").match(/https?:\/\/[^/:"'`\s]+/g))], ["http://127.0.0.1"], "panel-open.ts calls the local panel only");
   for (const f of ["credentials.ts", "github.ts"]) {
     const source = readFileSync(join(import.meta.dirname, f), "utf8");
@@ -264,7 +266,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-api.ts", "panel-open.ts", "panel-process.ts", "project-lang.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "state.ts", "terminal.ts", "update.ts", "usage.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-api.ts", "panel-open.ts", "panel-process.ts", "plan-git.ts", "project-lang.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "state.ts", "terminal.ts", "update.ts", "usage.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "launcher"));
     for (const file of ["contract.ts", "files.ts", "npm.ts", "versions.ts"]) copyFileSync(join(import.meta.dirname, "launcher", file), join(src, "launcher", file));
     mkdirSync(join(src, "texts"));

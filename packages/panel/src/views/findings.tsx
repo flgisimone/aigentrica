@@ -118,7 +118,8 @@ export function Findings() {
                           </a>
                         </TableHead>
                         <TableCell>{f.department ? <DeptTag code={f.department} /> : "—"}</TableCell>
-                        <TableCell className="text-muted-foreground">{f.status ?? "—"}</TableCell>
+                        {/* UX-155-10: a hand-written status wraps between 28ch and 40ch, so «Source» stays in view; the whole text, as F153-13 keeps it. */}
+                        <TableCell className="max-w-[40ch] min-w-[28ch] whitespace-normal text-muted-foreground [overflow-wrap:anywhere]">{f.status ?? "—"}</TableCell>
                         <TableCell>
                           {isPhaseSource(f.source) ? (
                             // A plain <a> with the link style: Button with render would give it role="button" (#109).

@@ -165,6 +165,7 @@ export function Prototypes({ onClose, embedded = false, side }: { onClose: () =>
         }
         inspector={side ?? <Inspector selection={selection} mode={mode} setMode={setMode} accepted={accepted} go={go} />}
         inspectorLabel={side ? t.devroom.questions : undefined}
+        view={side ? "devroom" : "studio"}
       >
         <StudioCanvas canvas={canvas} designs={designs} selection={selection} mode={mode} isWide={isWide}>
           <NewRevision

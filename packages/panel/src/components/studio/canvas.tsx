@@ -21,7 +21,13 @@ const inField = (target: EventTarget | null) => {
 };
 
 const CENTRE: Point = { x: 0, y: 0 };
-const SHORTCUTS: Record<string, "fit" | "actual" | "zoomIn" | "zoomOut" | "help"> = { "0": "fit", "1": "actual", "+": "zoomIn", "=": "zoomIn", "-": "zoomOut", "?": "help" };
+const SHORTCUTS: Record<string, "fit" | "actual" | "zoomIn" | "zoomOut" | "help" | "interact"> = { "0": "fit", "1": "actual", "+": "zoomIn", "=": "zoomIn", "-": "zoomOut", "?": "help", i: "interact", I: "interact" };
+/**
+ * F155-08 (#70): Ctrl/⌘ with these keys zooms the canvas, not the page, while the studio has the focus, also from inside
+ * a prototype in «Interact» (the preview forwards them). Outside the studio, and from the browser's menu, the page zooms
+ * as always (WCAG 1.4.4, A11Y-155-05).
+ */
+const BROWSER_ZOOM: Record<string, "zoomIn" | "zoomOut" | "actual"> = { "+": "zoomIn", "=": "zoomIn", "-": "zoomOut", _: "zoomOut", "0": "actual" };
 
 export type Canvas = ReturnType<typeof useCanvas>;
 
@@ -53,7 +59,8 @@ export function useCanvas({ device, comparison, zoom, setZoom, onHelp }: { devic
     setZoom(null);
   };
 
-  // Ctrl/⌘ + wheel zooms, the wheel alone pans; the listener is not passive, so the page itself does not zoom.
+  // Ctrl/⌘ + wheel (and a trackpad's pinch, which Chromium and Firefox send as one) zooms, the wheel alone pans; the
+  // listener is not passive, so the page itself does not zoom. Safari's pinch comes as gesture events.
   useEffect(() => {
     if (!element) return;
     const onWheel = (e: WheelEvent) => {
@@ -61,23 +68,39 @@ export function useCanvas({ device, comparison, zoom, setZoom, onHelp }: { devic
       if (e.ctrlKey || e.metaKey) setZoom(wheelZoom(percent, e.deltaY));
       else setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
     };
+    const onGesture = (e: Event) => e.preventDefault();
     element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
+    element.addEventListener("gesturestart", onGesture);
+    element.addEventListener("gesturechange", onGesture);
+    return () => {
+      element.removeEventListener("wheel", onWheel);
+      element.removeEventListener("gesturestart", onGesture);
+      element.removeEventListener("gesturechange", onGesture);
+    };
   }, [element, percent, setZoom]);
+
+  // F155-08: «Interact» gives the clicks to the prototype; off at each opening (the user's choice, 2026-12-24).
+  const [interact, setInteract] = useState(false);
 
   // Shortcuts of the whole studio, off while typing in a field or with a dialog open (F131-A11Y-01). `space`: held, so
   // the pointer drags the view.
   const [space, setSpace] = useState(false);
-  const actions = { fit, actual: () => setZoom(100), zoomIn, zoomOut, help: onHelp };
+  const actions = { fit, actual: () => setZoom(100), zoomIn, zoomOut, help: onHelp, interact: () => setInteract((on) => !on), wheel: (deltaY: number) => setZoom(wheelZoom(percent, deltaY)) };
   const keys = useRef(actions);
   useEffect(() => {
     keys.current = actions;
   });
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || inField(e.target)) return;
       // F153-14: in the Dev Room the page has other controls next to the studio: only the studio's own or none focused.
-      if (e.target !== document.body && !(e.target instanceof Node && element?.closest("[data-studio]")?.contains(e.target))) return;
+      const inStudio = e.target === document.body || (e.target instanceof Node && element?.closest("[data-studio]")?.contains(e.target) === true);
+      const zoom = (e.ctrlKey || e.metaKey) && !e.altKey ? BROWSER_ZOOM[e.key] : undefined;
+      if (zoom && inStudio && !inField(e.target)) {
+        e.preventDefault();
+        if (e.type === "keydown") keys.current[zoom]();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey || inField(e.target) || !inStudio) return;
       if (e.key === " " && (e.target === document.body || e.target === element)) {
         e.preventDefault();
         setSpace(e.type === "keydown");
@@ -89,6 +112,17 @@ export function useCanvas({ device, comparison, zoom, setZoom, onHelp }: { devic
       e.preventDefault();
     };
     const onBlur = () => setSpace(false);
+    // F155-08: from a prototype in «Interact» the preview's script forwards Ctrl/⌘ + wheel and + − 0 (panel-api.ts,
+    // PREVIEW_FORWARD). Only a frame of this canvas is listened to, and only these two shapes: a prototype that sends
+    // them itself reaches the zoom and nothing else.
+    const onMessage = (e: MessageEvent) => {
+      if (!element || ![...element.querySelectorAll("iframe")].some((frame) => frame.contentWindow === e.source)) return;
+      const data = e.data as { aigentrica?: unknown; zoom?: unknown; key?: unknown } | null;
+      if (data?.aigentrica !== 1) return;
+      if (typeof data.zoom === "number" && Number.isFinite(data.zoom)) keys.current.wheel(data.zoom);
+      else if (typeof data.key === "string" && Object.hasOwn(BROWSER_ZOOM, data.key)) keys.current[BROWSER_ZOOM[data.key]!]();
+    };
+    window.addEventListener("message", onMessage);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
     window.addEventListener("blur", onBlur);
@@ -96,14 +130,15 @@ export function useCanvas({ device, comparison, zoom, setZoom, onHelp }: { devic
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("message", onMessage);
     };
   }, [element]);
 
-  return { setElement, scale, percent, pan, setPan, centre, space, zoomIn, zoomOut, fit };
+  return { setElement, scale, percent, pan, setPan, centre, space, zoomIn, zoomOut, fit, interact, setInteract };
 }
 
 /** One frame: the preview of a revision at the device's real size, or why it cannot be shown (F131-UX-02). */
-function Frame({ project, screen, name, n, device, scale }: { project: string; screen: string; name: string; n: number; device: Device; scale: number }) {
+function Frame({ project, screen, name, n, device, scale, interact }: { project: string; screen: string; name: string; n: number; device: Device; scale: number; interact: boolean }) {
   // F140-06: the design project goes in «design=», the panel's project in «project=» (withProject).
   const src = withProject(`/design/preview?${new URLSearchParams({ design: project, screen, n: String(n) })}`);
   const [check, setCheck] = useState<"loading" | "ok" | "missing">("loading");
@@ -154,6 +189,8 @@ function Frame({ project, screen, name, n, device, scale }: { project: string; s
                 // A scaled iframe ignored the rounded corners of overflow-hidden in Chromium (F131-08).
                 sandbox="allow-scripts"
                 referrerPolicy="no-referrer"
+                // A11Y-155-04: outside «Interact» the frame takes no clicks, so Tab does not enter it either.
+                tabIndex={interact ? undefined : -1}
                 onLoad={() => setLoaded(true)}
                 style={{ clipPath: `inset(0 round ${Math.max(0, frame.r - 1)}px)` }}
                 className="block size-full border-0"
@@ -189,7 +226,7 @@ function CanvasContent({ designs, selection, mode, canvas, still }: { designs: R
   if (!screen || rev === undefined) return <CanvasMessage><Empty>{t.design.screenToDo}</Empty></CanvasMessage>;
   const { pan, scale } = canvas;
   const stack = mode === "stack";
-  const frame = { project: project.id, screen: version.id, name: screen.name, device: version.device, scale };
+  const frame = { project: project.id, screen: version.id, name: screen.name, device: version.device, scale, interact: canvas.interact };
   return (
     <div
       className={cn("absolute top-1/2 left-1/2 flex origin-center", stack ? "flex-col" : "flex-row", !still && "transition-transform duration-[120ms] ease-out")}
@@ -203,9 +240,10 @@ function CanvasContent({ designs, selection, mode, canvas, still }: { designs: R
 
 /** The canvas itself, with the ways to move the view; `children` lies above the frames. */
 export function StudioCanvas({ canvas, designs, selection, mode, isWide, children }: { canvas: Canvas; designs: Resource<DesignView[]>; selection: Selection; mode: CompareMode; isWide: boolean; children: ReactNode }) {
-  const { setElement, scale, pan, setPan, space } = canvas;
-  // Space + drag pans (with the arrows as the alternative, WCAG 2.5.7). While it is held a layer covers the frames, so
-  // the iframes do not take the pointer.
+  const { setElement, scale, pan, setPan, space, interact } = canvas;
+  // F155-08 (#70): the left button drags the view anywhere, the frames included, under a layer that covers them; the
+  // middle button and Space + drag in «Interact» too, where the layer goes and the clicks reach the prototype. The
+  // arrows are the alternative to dragging (WCAG 2.5.7).
   const [drag, setDrag] = useState<(Point & { pan: Point }) | null>(null);
   const onKeyDown = (e: KeyboardEvent) => {
     const by = arrowPan(e.key, e.shiftKey);
@@ -221,21 +259,25 @@ export function StudioCanvas({ canvas, designs, selection, mode, isWide, childre
       tabIndex={0}
       onKeyDown={onKeyDown}
       onPointerDown={(e) => {
-        if (!space && e.button !== 1) return;
+        if (e.button !== 0 && e.button !== 1) return;
+        if (interact && !space && e.button !== 1) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
         setDrag({ x: e.clientX, y: e.clientY, pan });
       }}
       onPointerMove={(e) => drag && setPan({ x: drag.pan.x + e.clientX - drag.x, y: drag.pan.y + e.clientY - drag.y })}
       onPointerUp={() => setDrag(null)}
-      className={cn("studio-grid relative min-w-0 flex-1 overflow-hidden bg-canvas outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset", space && (drag ? "cursor-grabbing" : "cursor-grab"))}
+      // Released outside the window, or taken by the system: the drag ends.
+      onPointerCancel={() => setDrag(null)}
+      onLostPointerCapture={() => setDrag(null)}
+      className={cn("studio-grid relative min-w-0 flex-1 overflow-hidden bg-canvas outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset", (space || !interact) && (drag ? "cursor-grabbing" : "cursor-grab"), interact && "outline-2 -outline-offset-2 outline-primary")}
       style={{ minWidth: isWide ? CANVAS_MIN : undefined, backgroundSize: `${16 * scale}px ${16 * scale}px`, backgroundPosition: `calc(50% + ${pan.x}px) calc(50% + ${pan.y}px)` }}
     >
       <p id="studio-canvas-keys" className="sr-only">
-        {`${S.keys.pan}: ← ↑ → ↓ · ${S.keys.fit}: 0 · ${S.keys.actual}: 1 · ${S.shortcuts}: ?`}
+        {`${S.keys.pan}: ← ↑ → ↓ · ${S.keys.fit}: 0 · ${S.keys.actual}: 1 · ${S.keys.interact}: I · ${S.shortcuts}: ?`}
       </p>
       <CanvasContent designs={designs} selection={selection} mode={mode} canvas={canvas} still={drag !== null} />
-      {(space || drag) && <div aria-hidden className="absolute inset-0 z-10" />}
+      {(!interact || space || drag) && <div aria-hidden className="absolute inset-0 z-10" />}
       {children}
     </section>
   );

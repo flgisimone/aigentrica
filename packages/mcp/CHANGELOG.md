@@ -2,6 +2,21 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.16.0 — 2026-12-24
+
+### Added
+- **Your project's app in the Dev Room.** Start it in the terminal, write its port in «Environment» (`3000`, or `localhost:5173/app`) and the canvas shows it at the size of the chosen device, hot reload included, or beside the prototype with «Compare», on the route of the screen. The panel does not start or stop your server and does not read its output: it only asks the port whether it answers, every 5 seconds until it does. The address is saved per project in the browser. Only `localhost`, never the panel's port. F154.
+- When the app forbids being shown inside another page, or asks to sign in, the panel says why and offers «Open in the browser»: in the frame the sign-in may not work, because the browser does not send `SameSite` Lax or Strict cookies there. F154.
+
+### Changed
+- **Dev Room in two columns** (from 1024 px): on the left the studio with the terminals below, on the right the agents' questions at full height; «Environment» above «Projects» (the former Layers), the studio's bar over both columns, the panel's sidebar collapsed unless you open it there. F154.
+- **Questions as a list** in the Dev Room: the options one below the other, «Other» to write an answer of your own or a note, then «Send»; choosing an option no longer answers at once. F154.
+- The panel's Content-Security-Policy allows frames from `localhost`, for the app; the app stays in a sandboxed frame of another origin, which reaches neither the panel nor the terminal. F154.
+
+### Fixed
+- The Dev Room sometimes opened without its terminal until the page was reloaded: now it says that the panel does not answer and tries again by itself. F154.
+- «Show» on a new revision, on the canvas, did not lead to it. F154.
+
 ## 2.15.2 — 2026-12-24
 
 ### Added

@@ -65,19 +65,22 @@ export function StudioColumns({
   onCloseSheet,
   layers,
   inspector,
-  inspectorLabel,
   view,
+  label = S.layers,
+  resizeLabel = S.resizeLayers,
   children,
 }: {
   isWide: boolean;
   sheet: Column | null;
   onCloseSheet: () => void;
   layers: ReactNode;
-  inspector: ReactNode;
-  /** F153-14: in the Dev Room the right column holds the agents' questions. */
-  inspectorLabel?: string | undefined;
+  /** F154: none in the Dev Room, where the agents' questions have a full-height column of their own. */
+  inspector?: ReactNode;
   /** F155-07: each view keeps its own widths and defaults. */
   view: StudioView;
+  /** F154-04: the names of the left column and of its handle, when it is not only Layers. */
+  label?: string;
+  resizeLabel?: string;
   children: ReactNode;
 }) {
   const { studioWidths } = usePrefs();
@@ -95,17 +98,19 @@ export function StudioColumns({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  const right = inspector !== undefined;
   const widths = fitColumns(view, stored, room);
   return (
     <>
       <div ref={box} className="flex min-h-0 flex-1">
         {isWide && (
           <>
-            <aside aria-label={S.layers} className="flex min-h-0 shrink-0 flex-col border-r bg-sidebar" style={{ width: widths.layers }}>
-              <ScrollArea className="min-h-0 flex-1">{layers}</ScrollArea>
+            <aside aria-label={label} className="flex min-h-0 shrink-0 flex-col border-r bg-sidebar" style={{ width: widths.layers }}>
+              {/* The Dev Room's column scrolls by itself, section by section. */}
+              {right ? <ScrollArea className="min-h-0 flex-1">{layers}</ScrollArea> : layers}
             </aside>
             <Handle
-              label={S.resizeLayers}
+              label={resizeLabel}
               value={widths.layers}
               range={columnRange(view, "layers", widths.inspector, room)}
               dir={1}
@@ -115,7 +120,7 @@ export function StudioColumns({
           </>
         )}
         {children}
-        {isWide && (
+        {isWide && right && (
           <>
             <Handle
               label={S.resizeInspector}
@@ -125,7 +130,7 @@ export function StudioColumns({
               onChange={(v) => setWidths((w) => ({ ...w, inspector: v }))}
               onCommit={commit("inspector")}
             />
-            <aside aria-label={inspectorLabel ?? S.inspector} className="flex min-h-0 shrink-0 flex-col border-l bg-sidebar" style={{ width: widths.inspector }}>
+            <aside aria-label={S.inspector} className="flex min-h-0 shrink-0 flex-col border-l bg-sidebar" style={{ width: widths.inspector }}>
               {inspector}
             </aside>
           </>

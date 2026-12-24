@@ -44,7 +44,7 @@ function Submit({ busy, disabled, children }: { busy: boolean; disabled: boolean
 }
 
 // The --input border of base-nova is below 3:1 on the cards: unchecked controls take the muted text colour (WCAG 1.4.11).
-const CONTROL = "border-muted-foreground";
+export const CONTROL = "border-muted-foreground";
 
 /** One option as a choice card: the control, the label with «Recommended», the reason. */
 function Choice({ id, label, description, control }: { id: string; label: string; description: string; control: ReactNode }) {

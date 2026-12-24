@@ -21,7 +21,7 @@ import { canUseHistory } from "./history.ts";
 import { launcherPaths, markInUse, serverScript, unmarkInUse, versionDir } from "./launcher/files.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
-import { checkFolder, clientWrite, directory, migrateProject, migrations, panelState, projectLang, projectRoute, registerFolder, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { checkApp, checkFolder, clientWrite, directory, migrateProject, migrations, panelState, projectLang, projectRoute, registerFolder, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
@@ -262,6 +262,8 @@ interface Routes {
   writeCtx: WriteContext;
   /** F147-05: «Restart with vX.Y.Z»; F153-08: `force` closes the open terminals, only from a paired page. */
   restart: (req: IncomingMessage, force: unknown) => { status: number; result?: unknown; text?: string };
+  /** F154-04: the port this panel answers on, which the app's frame may never use (SEC-154-01). */
+  port: () => number;
   /** F151-11: a new opening code, undefined with too many waiting. */
   newCode: () => string | undefined;
 }
@@ -298,11 +300,11 @@ async function readRoute(routes: Routes, url: URL, res: ServerResponse): Promise
 }
 
 /** Answers a POST: the only requests that write, each on the page's explicit action. */
-async function writeRoute({ home, ctx, writeCtx, restart, newCode }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function writeRoute({ home, ctx, writeCtx, restart, port, newCode }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
   let sent: {
     project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
     tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
-    tracked?: unknown; on?: unknown; lang?: unknown; path?: unknown; root?: unknown; force?: unknown;
+    tracked?: unknown; on?: unknown; lang?: unknown; path?: unknown; root?: unknown; force?: unknown; port?: unknown; https?: unknown;
   } | null;
   try {
     sent = JSON.parse(await readBody(req));
@@ -327,6 +329,8 @@ async function writeRoute({ home, ctx, writeCtx, restart, newCode }: Routes, url
   }
   // F147-05: the panel starts the installed version and closes; F153-08: only `force`, a boolean, is read.
   if (url.pathname === "/api/panel/restart") return reply(restart(req, body.force));
+  // F154-04 (SEC-154-05): writes nothing; a POST for its defences, because it makes the panel ask a local port.
+  if (url.pathname === "/api/app/check") return reply(await checkApp(body, port()));
   // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
   // macOS's keychain dialog at approve (T1, T3). Answer files are never read here (T2).
   if (url.pathname === "/api/github/prepare") return reply(await prepare(writeCtx, body.project, body.operation));
@@ -476,7 +480,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     return end !== undefined && end > Date.now();
   };
   // SEC-153-08: `force` counts only from a paired page (terminal.ts), so the token on disk alone does not close the terminals.
-  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), newCode };
+  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), port: () => port, newCode };
   // F153-05: with «terminal» off nothing of the terminal exists and its routes answer 404 like any unknown one.
   const terminal = serveTerminal(options, config.terminal, home, () => port);
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.

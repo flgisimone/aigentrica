@@ -5,8 +5,10 @@
 // can propose to register it (§2.6). The live state of the sessions comes from the history (§2.9): with the history off,
 // sessions and questions only (user's choice, 2026-12-19). Contract: aigentrica-state docs/f140-pannello-per-progetto.md.
 import { statSync, type Stats } from "node:fs";
-import type { ServerResponse } from "node:http";
+import { request as httpRequest, type ServerResponse } from "node:http";
+import { request as httpsRequest } from "node:https";
 import { join, posix, win32 } from "node:path";
+import { appAddress, appUrl, frameAllowed, type AppAddress, type AppCheck } from "./app-frame.ts";
 import { checkProject, formatIssue } from "./check.ts";
 import { stitchScope, type clientWriter, type ConfigResult, type Run } from "./client-config.ts";
 import type { Department } from "./catalog.ts";
@@ -471,4 +473,45 @@ export function registerFolder(home: string, root: unknown, platform: NodeJS.Pla
   } catch {
     return { status: 500, text: T.panel.registryFailed };
   }
+}
+
+/** SEC-154-05: how long each of the two local addresses has to answer. */
+const APP_CHECK_MS = 2_000;
+
+/** One GET of the app's address on a loopback address: status and the two headers read, the body dropped, no redirect followed. */
+function askApp(address: AppAddress, host: "127.0.0.1" | "::1", panelPort: number): Promise<AppCheck> {
+  const url = new URL(appUrl(address));
+  return new Promise((resolve) => {
+    const options = { host, port: address.port, path: url.pathname + url.search, headers: { host: url.host, accept: "text/html" }, agent: false, signal: AbortSignal.timeout(APP_CHECK_MS) } as const;
+    // A development certificate is self-signed: only loopback is reached, nothing is sent and nothing is trusted from it.
+    const req = address.https ? httpsRequest({ ...options, servername: "localhost", rejectUnauthorized: false }) : httpRequest(options);
+    req.on("response", (res) => {
+      const status = res.statusCode ?? 0;
+      const xfo = res.headers["x-frame-options"];
+      resolve({ reachable: true, status, frame: frameAllowed(status, String(res.headers["content-security-policy"] ?? ""), String(xfo ?? ""), panelPort) });
+      res.destroy();
+    });
+    req.on("error", () => resolve({ reachable: false }));
+    // SEC-154-09: a «101 Switching Protocols» gives neither a response nor an error, only the close; without it the next checks wait for ever.
+    req.on("close", () => resolve({ reachable: false }));
+    req.end();
+  });
+}
+
+let appChecks: Promise<unknown> = Promise.resolve();
+
+/**
+ * F154-04 (SEC-154-05): whether the app the user started answers on its port and lets the panel frame it, which the browser
+ * does not tell the page. The page sends port and path, never an address, checked again here (SEC-154-01); one check at a
+ * time. Node listens on 127.0.0.1 or on ::1 depending on the server, so the second is tried when the first does not answer.
+ */
+export function checkApp(body: { port?: unknown; path?: unknown; https?: unknown }, panelPort: number): Promise<{ status: number; result?: AppCheck; text?: string }> {
+  const address = appAddress(body.port, body.path, body.https, panelPort);
+  if (!address) return Promise.resolve({ status: 400, text: T.panel.badRequest });
+  const check = appChecks.then(async () => {
+    const first = await askApp(address, "127.0.0.1", panelPort);
+    return { status: 200, result: first.reachable ? first : await askApp(address, "::1", panelPort) };
+  });
+  appChecks = check;
+  return check;
 }

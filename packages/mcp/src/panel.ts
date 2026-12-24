@@ -109,8 +109,10 @@ export interface QuestionFiles {
 }
 
 const MAX_BODY_BYTES = 16_000;
+// F154-04 (SEC-154-02): the project's app in the Dev Room is the only frame of another origin. ponytail: any port of
+// localhost, because it changes with the project without loading the page again; app-frame.ts decides which (SEC-154-01).
 export const SECURITY_HEADERS = {
-  "Content-Security-Policy": "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'self'; frame-src 'self' http://localhost:* https://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",

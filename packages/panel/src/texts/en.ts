@@ -1068,7 +1068,7 @@ export const en = {
         help: "This list",
       },
       interact: "Interact",
-      interactHint: "Try the prototype: clicks go to the screen (I)",
+      interactHint: "Try what you see: clicks go to the screen (I)",
       shortcutsOff: "Shortcuts are off while you type in a field.",
       resizeLayers: "Layers width",
       resizeInspector: "Inspector width",

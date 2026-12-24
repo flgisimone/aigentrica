@@ -119,7 +119,8 @@ export function AppFrame({ app, device, scale, interact }: { app: App; device: D
   const { ref, inside } = useFocusInside();
   return (
     <figure className="relative" style={{ width: frame.w }}>
-      <figcaption className="absolute bottom-full left-0 w-full truncate text-muted-foreground" style={{ fontSize: 13 / scale, lineHeight: 1.4, paddingBottom: 6 / scale }}>
+      {/* UI-154-01: on one line past a narrow frame, or the state is cut; nothing is on its right. */}
+      <figcaption className="absolute bottom-full left-0 w-max whitespace-nowrap text-muted-foreground" style={{ fontSize: 13 / scale, lineHeight: 1.4, paddingBottom: 6 / scale }}>
         {t.app.label(app.label)}
         {app.state && ` · ${stateText(app)}`}
       </figcaption>

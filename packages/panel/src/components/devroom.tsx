@@ -2,7 +2,7 @@
 // the agents' questions in a full-height column beside it, the full-window studio over them, and below 1024 px the strip with the questions
 // and the revisions waiting. Answers go to the panel, never to the terminal: nothing here writes in a terminal (plan/153).
 import { GripVerticalIcon, LayoutTemplateIcon, MessageCircleQuestionIcon } from "lucide-react";
-import { useId, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { CONTROL } from "@/components/forms";
 import { answerOf, usePanelContext } from "@/components/panel-context";
 import { Badge } from "@/components/ui/badge";
@@ -133,6 +133,12 @@ function QuestionRow({ question, index, count, stacked = false }: { question: Pa
   const [error, setError] = useState<string | null>(null);
   const [otherPicked, setOtherPicked] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  // A11Y-154-15 (2.4.3): sending disables the fields, which drops the focus; after a failure it goes back where it was.
+  const sentFrom = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (error) sentFrom.current?.focus();
+    sentFrom.current = null;
+  }, [error]);
   const id = useId();
   const draft = answerOf(ctx, question.id);
   const set = (patch: Partial<typeof draft>) => {
@@ -145,9 +151,12 @@ function QuestionRow({ question, index, count, stacked = false }: { question: Pa
     event.preventDefault();
     if (draft.choices.length === 0 && draft.note.trim() === "") return setError(t.devroom.pickOrOther);
     const form = event.currentTarget;
+    const from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setError(null);
     setBusy(true);
     const failed = await ctx.sendAnswer(question);
     setBusy(false);
+    sentFrom.current = failed ? from : null;
     setError(failed);
     if (failed) return;
     // F154-08 (2.4.3): the question goes, so the focus moves to the next one, else to the column's title or the terminal.
@@ -185,6 +194,8 @@ function QuestionRow({ question, index, count, stacked = false }: { question: Pa
         maxLength={2000}
         className="h-7 min-w-0 flex-1 text-body-sm"
         onChange={(e) => set({ note: e.target.value })}
+        // UX-154-01: the arrows move the caret; at the end of the text the radio group took them and chose another option.
+        onKeyDown={(e) => e.key.startsWith("Arrow") && e.stopPropagation()}
       />
       <span id={`${id}-hint`} className="sr-only">
         {t.devroom.otherHint}

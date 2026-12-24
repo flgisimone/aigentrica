@@ -492,6 +492,8 @@ function askApp(address: AppAddress, host: "127.0.0.1" | "::1", panelPort: numbe
       res.destroy();
     });
     req.on("error", () => resolve({ reachable: false }));
+    // SEC-154-09: a «101 Switching Protocols» gives neither a response nor an error, only the close; without it the next checks wait for ever.
+    req.on("close", () => resolve({ reachable: false }));
     req.end();
   });
 }

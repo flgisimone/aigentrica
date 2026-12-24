@@ -1039,7 +1039,7 @@ export const it: Texts = {
         help: "Questo elenco",
       },
       interact: "Interagisci",
-      interactHint: "Prova il prototipo: i clic vanno alla schermata (I)",
+      interactHint: "Prova quello che vedi: i clic vanno alla schermata (I)",
       shortcutsOff: "Le scorciatoie non valgono mentre scrivi in un campo.",
       resizeLayers: "Larghezza dei livelli",
       resizeInspector: "Larghezza dei dettagli",

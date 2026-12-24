@@ -49,7 +49,7 @@ export type AppCheck = { reachable: false } | { reachable: true; status: number;
 /** One source of frame-ancestors against the panel's origin, http://127.0.0.1:<port>. */
 function allowsPanel(source: string, panelPort: number): boolean {
   if (source === "*" || source === "http:") return true;
-  const match = /^(?:http:\/\/)?127\.0\.0\.1:(\*|\d+)\/?$/.exec(source);
+  const match = /^(?:http:\/\/)?(?:127\.0\.0\.1|\*):(\*|\d+)\/?$/.exec(source);
   return match !== null && (match[1] === "*" || match[1] === String(panelPort));
 }
 

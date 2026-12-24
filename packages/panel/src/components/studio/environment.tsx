@@ -55,6 +55,13 @@ function Address({ app, onConnect }: { app: App; onConnect: () => void }) {
     app.recheck();
     onConnect();
   };
+  // UX-154-02: «Edit» can be left with the saved address as it was.
+  const cancel = () => {
+    setProblem(null);
+    setEditing(false);
+    setMoved(moved + 1);
+  };
+  const help = saved ? stateHelp(app) : t.app.help.none();
   if (form)
     return (
       <form noValidate onSubmit={connect} className="flex flex-col gap-1.5">
@@ -79,17 +86,25 @@ function Address({ app, onConnect }: { app: App; onConnect: () => void }) {
             setDraft(e.target.value);
             setProblem(null);
           }}
+          onKeyDown={(e) => saved && e.key === "Escape" && cancel()}
         />
         {/* A placeholder goes at the first letter: the example stays in the field's description (A11Y-154-01). */}
         <span id={`${id}-example`} className="sr-only">
           {t.app.example}
         </span>
-        <p id={`${id}-help`} role={problem ? "alert" : undefined} className={`text-body-sm ${problem ? "text-destructive" : "text-muted-foreground"}`}>
-          {problem ? t.app.problem[problem] : t.app.help.none()}
+        <p id={`${id}-help`} role={problem ? "alert" : undefined} className={`text-body-sm empty:hidden ${problem ? "text-destructive" : "text-muted-foreground"}`}>
+          {problem ? t.app.problem[problem] : help}
         </p>
-        <Button type="submit" size="sm" className="self-start">
-          {t.app.connect}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm">
+            {t.app.connect}
+          </Button>
+          {saved && (
+            <Button type="button" variant="ghost" size="sm" onClick={cancel}>
+              {t.cancel}
+            </Button>
+          )}
+        </div>
       </form>
     );
   return (
@@ -102,7 +117,7 @@ function Address({ app, onConnect }: { app: App; onConnect: () => void }) {
       </div>
       <span className="font-mono text-body-sm [overflow-wrap:anywhere]">{appUrl(saved)}</span>
       {swapped && <p className="text-body-sm text-muted-foreground">{t.app.swapped}</p>}
-      {!app.checking && stateHelp(app) && <p className="text-body-sm text-muted-foreground">{stateHelp(app)}</p>}
+      {help && <p className="text-body-sm text-muted-foreground">{help}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
           ref={edit}

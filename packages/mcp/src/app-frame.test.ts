@@ -1,7 +1,7 @@
 // F154-04: the address of the project's app, who may frame it and the check of its port (SEC-154-01, SEC-154-02, SEC-154-05).
 import assert from "node:assert/strict";
 import { createServer, type RequestListener } from "node:http";
-import type { AddressInfo } from "node:net";
+import { createServer as createTcpServer, type AddressInfo } from "node:net";
 import { test } from "node:test";
 import { appAddress, appUrl, frameAllowed, parseAppAddress } from "./app-frame.ts";
 import { SECURITY_HEADERS } from "./panel.ts";
@@ -55,6 +55,10 @@ test("SEC-154-05: frame-ancestors first, then X-Frame-Options; a redirect is not
     ["frame-ancestors 'self' http://127.0.0.1:*", undefined, "yes"],
     [`Frame-Ancestors 127.0.0.1:${PANEL}`, undefined, "yes"],
     ["frame-ancestors http://127.0.0.1:1", undefined, "no"],
+    ["frame-ancestors http://*:*", undefined, "yes"],
+    [`frame-ancestors *:${PANEL}`, undefined, "yes"],
+    ["frame-ancestors http://*", undefined, "no"],
+    ["frame-ancestors https://*:*", undefined, "no"],
     ["frame-ancestors *, frame-ancestors 'none'", undefined, "no"],
   ];
   for (const [csp, xfo, expected] of cases) assert.equal(frameAllowed(200, csp, xfo, PANEL), expected, `${csp} | ${xfo}`);
@@ -103,6 +107,17 @@ test("SEC-154-05: an app that listens only on ::1 is found; a closed port and on
     if (error.code !== "EADDRNOTAVAIL" && error.code !== "EAFNOSUPPORT") throw error;
     t.diagnostic("no IPv6 on this computer");
   });
+});
+
+test("SEC-154-09: an app that answers «101 Switching Protocols» does not stop the checks after it", async () => {
+  const server = createTcpServer((socket) => socket.on("error", () => {}).once("data", () => socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n")));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    assert.deepEqual((await checkApp({ port: (server.address() as AddressInfo).port, path: "/" }, PANEL)).result, { reachable: false });
+  } finally {
+    server.close();
+  }
+  await withApp("127.0.0.1", (_, res) => res.end(), async (port) => assert.equal((await checkApp({ port, path: "/" }, PANEL)).result?.reachable, true));
 });
 
 test("SEC-154-02: the page may frame only itself and localhost, and nobody may frame it", () => {

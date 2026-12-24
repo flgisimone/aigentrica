@@ -66,7 +66,7 @@
     "update": "rss",
     "feed": "https://www.rfc-editor.org/rfcrss.xml",
     "access": "free",
-    "checked": "2026-11-19",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-02",
       "AISA-04",
@@ -107,7 +107,7 @@
     "update": "rss",
     "feed": "https://nodejs.org/en/feed/blog.xml",
     "access": "free",
-    "checked": "2026-11-19",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-01",
       "AISA-02",
@@ -132,7 +132,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/microsoft/TypeScript/releases",
     "access": "free",
-    "checked": "2026-11-19",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-01",
       "AISA-02",
@@ -174,7 +174,7 @@
     ],
     "update": "github",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-05",
       "AISA-06"
@@ -215,7 +215,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/microsoft/playwright/releases",
     "access": "free",
-    "checked": "2026-11-19",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-08"
     ]
@@ -583,7 +583,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/fastify/fastify/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-04",
       "AISA-06"
@@ -623,7 +623,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/fastapi/fastapi/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-04",
       "AISA-06"
@@ -680,7 +680,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/angular/angular/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-05"
     ]
@@ -699,7 +699,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/vuejs/core/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-05"
     ]
@@ -737,7 +737,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/vitejs/vite/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-05",
       "AISA-06",
@@ -775,7 +775,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/mui/base-ui/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-05",
       "AIWDA-06"
@@ -894,7 +894,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/trpc/trpc/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-06"
     ]
@@ -911,7 +911,7 @@
     "update": "rss",
     "feed": "https://www.postgresql.org/news.rss",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-07"
     ]
@@ -998,7 +998,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/prisma/prisma/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-06",
       "AISA-07"
@@ -1057,7 +1057,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/kysely-org/kysely/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-07"
     ]
@@ -1171,7 +1171,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/mswjs/msw/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-08"
     ]
@@ -1225,7 +1225,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/semgrep/semgrep/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-09",
       "AICA-03"
@@ -1360,7 +1360,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/opentofu/opentofu/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-10",
       "AICA-04"
@@ -1380,7 +1380,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/open-telemetry/opentelemetry-specification/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-10",
       "AISA-11",
@@ -1439,7 +1439,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/GoogleChrome/lighthouse/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AISA-11"
     ]

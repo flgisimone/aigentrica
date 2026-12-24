@@ -2,6 +2,16 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.15.2 — 2026-12-24
+
+### Added
+- **Library: credentials in HTTP APIs** (RFC 10095, BCP 249): an API answers 403 to a credential received over HTTP instead of redirecting to HTTPS, and revokes it. For AISA-04, 06, 09, 10 and AICA-03, 05. F130.
+- **Library: Prisma ORM 8**, first stable release: the new contract file, commands and client, what is missing, and how to stay on 7. For AISA-02, 04, 06, 07, 12. F130.
+
+### Changed
+- **Library: Node.js.** CVE-2026-143945, critical, in 26.x before 26.15.1; minimum versions 26.15.1, 24.24.0 and 22.24.0; the card now also reaches AISA-09 and AICA-09. If you run AIgentrica on Node.js 26, update Node.js too. F130.
+- **Library: TypeScript 7.1**, stable, with its new API and content mappers. F130.
+
 ## 2.15.1 — 2026-12-24
 
 ### Fixed

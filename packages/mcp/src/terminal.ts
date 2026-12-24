@@ -2,12 +2,13 @@
 // and carries keys and text between it and the page; it starts no command and never writes in the terminal. Decisions in
 // aigentrica-state plan/153-terminale-nel-pannello.md («Decisioni di F153-04») and docs/f153-architettura.md:
 // - a second credential (SEC-152-02, SEC-153-02): a 6-digit code shown only in a window of the system, typed by the user
-//   in the page, gives a cookie whose secret lives only in memory (and on the stdin of a restarted panel);
-// - every route but status and pairing needs that cookie too, the output stream included (SEC-153-01);
+//   in the page, gives a cookie and a key of the page; their secret lives only in memory (and on the stdin of a restarted panel);
+// - every route but status and pairing needs both, the output stream included (SEC-153-01): the browser sends the cookie to
+//   every port of 127.0.0.1, the key stays in the storage of this page's origin (SEC-153-18);
 // - the shell comes from a list built here with absolute paths, the folder from the registry: the page sends ids only;
 // - node-pty is imported at the first terminal, never before (SEC-152-10).
 import { spawn } from "node:child_process";
-import { randomBytes, randomInt } from "node:crypto";
+import { createHmac, randomBytes, randomInt } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { posix, win32 } from "node:path";
@@ -34,6 +35,8 @@ export interface Pty {
   kill(signal?: string): void;
   pause(): void;
   resume(): void;
+  /** Windows only, private in node-pty 1.1.0: the pipe the keys go to. */
+  _agent?: { inSocket?: { on(event: "error", listener: () => void): unknown } };
 }
 export interface PtyModule {
   spawn(file: string, args: string[], options: { name: string; cols: number; rows: number; cwd: string; env: Record<string, string>; useConptyDll?: boolean }): Pty;
@@ -50,6 +53,8 @@ const ORPHAN_MS = 5_000;
 const KILL_MS = 3_000;
 /** Text sent at once; the page splits longer pastes (the panel reads at most 16 000 bytes a request). */
 const MAX_INPUT = 4_000;
+/** The page's key (SEC-153-18), given once by the pairing. */
+const KEY_HEADER = "x-aigentrica-terminal";
 
 /**
  * The shells found on this computer, by absolute path only: never the current folder nor a relative PATH entry
@@ -170,7 +175,7 @@ export interface TerminalService {
   readonly secret: string;
   /** What a restarted panel receives on stdin for the terminal (F147-05): its secret, or nothing when it is off. */
   handover(): { terminal?: string };
-  /** True for a request with the terminal's cookie: only a paired page forces «Restart» over open terminals (SEC-153-08). */
+  /** True for a request with the terminal's cookie and the page's key: only a paired page forces «Restart» over open terminals (SEC-153-08). */
   paired(req: IncomingMessage): boolean;
   count(): number;
   /** F153-08: closes every terminal and resolves once each has ended or, after SIGHUP, has had SIGKILL. */
@@ -215,7 +220,12 @@ export function terminalService(options: TerminalOptions): TerminalService {
   const terminals = new Map<string, Terminal>();
 
   const cookieName = () => `aigentrica_term_${options.port()}`;
-  const paired = (req: IncomingMessage) => sameSecret(cookie(req, cookieName()), secret);
+  // SEC-153-18: neither value leads to the other nor to the secret, so who receives the cookie on another port has no key.
+  const derived = (use: "cookie" | "page") => createHmac("sha256", secret).update(use).digest("hex");
+  const cookieValue = derived("cookie");
+  const pageKey = derived("page");
+  /** The key comes in a header; in the address only for the stream, because EventSource sends no headers. */
+  const paired = (req: IncomingMessage, key = req.headers[KEY_HEADER]) => sameSecret(cookie(req, cookieName()), cookieValue) && typeof key === "string" && sameSecret(key, pageKey);
   /** A pairing that ends without the right code counts towards the block (SEC-153-02, SEC-153-07). */
   const fail = () => {
     pairing = undefined;
@@ -249,8 +259,8 @@ export function terminalService(options: TerminalOptions): TerminalService {
     }
     pairing = undefined;
     failures = 0;
-    res.writeHead(204, { ...SECURITY_HEADERS, "Set-Cookie": `${cookieName()}=${secret}; HttpOnly; SameSite=Strict; Path=/` });
-    res.end();
+    res.setHeader("Set-Cookie", `${cookieName()}=${cookieValue}; HttpOnly; SameSite=Strict; Path=/`);
+    json(res, { key: pageKey });
   }
 
   function stream(req: IncomingMessage, res: ServerResponse) {
@@ -310,6 +320,9 @@ export function terminalService(options: TerminalOptions): TerminalService {
     const parsed = Open.safeParse(body);
     if (!parsed.success) return send(res, 400, T.panel.badRequest);
     const { stream: streamId, project, shell: shellId, cols, rows } = parsed.data;
+    // Loaded before the checks: nothing waits between them and spawn, so two first openings cannot pass the limit together.
+    const module = await loadPty().catch(() => null);
+    if (!module) return send(res, 500, T.terminal.notStarted);
     const entry = streams.get(streamId);
     const target = resolveProject(options.home, project);
     const shell = shellList().find((s) => s.id === shellId);
@@ -317,10 +330,14 @@ export function terminalService(options: TerminalOptions): TerminalService {
     if (terminals.size >= MAX_TERMINALS) return send(res, 409, T.terminal.tooMany);
     let pty: Pty;
     try {
-      pty = (await loadPty()).spawn(shell.path, shell.args, { name: "xterm-256color", cols, rows, cwd: target.root, env: childEnv(env, platform), ...(platform === "win32" ? { useConptyDll: true } : {}) });
+      pty = module.spawn(shell.path, shell.args, { name: "xterm-256color", cols, rows, cwd: target.root, env: childEnv(env, platform), ...(platform === "win32" ? { useConptyDll: true } : {}) });
     } catch {
       return send(res, 500, T.terminal.notStarted);
     }
+    // SEC-153-20: on Windows a key that reaches a shell while it ends makes this pipe emit «write EAGAIN», and node-pty does not
+    // listen: unheard, it would end the panel with every terminal in it. The shell's exit arrives by itself.
+    // ponytail: a private field of node-pty, pinned to 1.1.0; read it again when the version changes.
+    pty._agent?.inSocket?.on("error", () => {});
     const id = randomBytes(16).toString("hex");
     let end!: () => void;
     const terminal: Terminal = { pty, stream: streamId, ended: new Promise((resolve) => (end = resolve)), gone: false };
@@ -351,7 +368,7 @@ export function terminalService(options: TerminalOptions): TerminalService {
     res.end();
   }
 
-  async function answer(req: IncomingMessage, res: ServerResponse, path: string): Promise<void> {
+  async function answer(req: IncomingMessage, res: ServerResponse, path: string, url: URL): Promise<void> {
     // SEC-153-06: a request from another port of 127.0.0.1 carries the cookies too; the browsers that say so are refused.
     const site = req.headers["sec-fetch-site"];
     if (site !== undefined && site !== "same-origin") return send(res, 403, T.panel.badOrigin);
@@ -366,19 +383,20 @@ export function terminalService(options: TerminalOptions): TerminalService {
     }
     if (req.method === "POST" && path === "pair") return pair(res);
     if (req.method === "POST" && path === "pair/confirm") return confirm(res, body);
-    if (!paired(req)) return send(res, 403, T.terminal.notPaired);
+    const streaming = req.method === "GET" && path === "stream";
+    if (!(streaming ? paired(req, url.searchParams.get("key") ?? undefined) : paired(req))) return send(res, 403, T.terminal.notPaired);
     if (req.method === "GET" && path === "shells") return json(res, { shells: shellList().map(({ id, name }) => ({ id, name })) });
-    if (req.method === "GET" && path === "stream") return stream(req, res);
+    if (streaming) return stream(req, res);
     if (req.method === "POST" && path === "open") return open(res, body);
     if (req.method === "POST" && (path === "input" || path === "resize" || path === "close")) return act(res, path, body);
     send(res, 404, T.panel.notFound);
   }
 
   return {
-    route: (req, res, url) => answer(req, res, url.pathname.slice("/api/terminal/".length)),
+    route: (req, res, url) => answer(req, res, url.pathname.slice("/api/terminal/".length), url),
     secret,
     handover: () => ({ terminal: secret }),
-    paired,
+    paired: (req) => paired(req),
     count: () => terminals.size,
     async closeAll() {
       const ending = [...terminals.keys()].map(kill);

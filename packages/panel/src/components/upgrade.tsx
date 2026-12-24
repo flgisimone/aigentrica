@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { getJson, post } from "@/lib/api";
+import { termHeaders } from "@/lib/terminal";
 import { date, t, time } from "@/lib/i18n";
 import { href } from "@/lib/route";
 
@@ -106,7 +107,7 @@ export function RestartButton({ version }: { version: string }) {
   const restart = async (force: boolean) => {
     setAsk(null);
     setStep("restarting");
-    const reply = await post("/api/panel/restart", force ? { force: true } : {});
+    const reply = await post("/api/panel/restart", force ? { force: true } : {}, termHeaders());
     const open = (reply.json as { terminals?: unknown } | null)?.terminals;
     if (reply.status === 409 && typeof open === "number") {
       setStep("idle");

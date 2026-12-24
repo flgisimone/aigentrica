@@ -1,7 +1,7 @@
 // F153-07: the page's side of the terminal that needs no browser: pieces of input, their order, paste and pairing.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chunks, inputQueue, pairOutcome, pasteLines } from "./terminal.ts";
+import { chunks, cleanPaste, inputQueue, pairOutcome, pasteLines } from "./terminal.ts";
 
 test("chunks keep the order and never split a surrogate pair", () => {
   assert.deepEqual(chunks(""), []);
@@ -56,8 +56,14 @@ test("a paste asks for confirmation only with a line break and without bracketed
   assert.equal(pasteLines("a\nb", true), 0);
 });
 
+test("a paste loses its control characters, so it cannot end the bracketed paste by itself (SEC-153-19)", () => {
+  assert.equal(cleanPaste("echo a\x1b[201~\necho b\x0f"), "echo a[201~\necho b");
+  assert.equal(cleanPaste("\x9b201~\x00\x03\x7fx"), "201~x");
+  assert.equal(cleanPaste("a\tb\r\nè 日本 😀"), "a\tb\r\nè 日本 😀");
+});
+
 test("the pairing's answers", () => {
-  assert.deepEqual(pairOutcome({ status: 204, json: null, text: "" }), { ok: true });
+  assert.deepEqual(pairOutcome({ status: 200, json: { key: "k" }, text: "" }), { ok: true });
   assert.deepEqual(pairOutcome({ status: 403, json: { left: 2 }, text: "" }), { ok: false, kind: "wrong", left: 2 });
   assert.equal(pairOutcome({ status: 410, json: null, text: "expired" }).ok, false);
   assert.deepEqual(pairOutcome({ status: 423, json: null, text: "blocked" }), { ok: false, kind: "blocked", text: "blocked" });

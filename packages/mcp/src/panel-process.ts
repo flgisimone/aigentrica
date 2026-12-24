@@ -472,7 +472,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     if (given !== null) codes.delete(given);
     return end !== undefined && end > Date.now();
   };
-  // SEC-153-08: `force` counts only with the terminal's cookie, so the token on disk alone does not close the terminals.
+  // SEC-153-08: `force` counts only from a paired page (terminal.ts), so the token on disk alone does not close the terminals.
   const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), newCode };
   // F153-05: with «terminal» off nothing of the terminal exists and its routes answer 404 like any unknown one.
   const terminal = serveTerminal(options, config.terminal, home, () => port);

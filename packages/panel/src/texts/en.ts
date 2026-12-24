@@ -49,14 +49,14 @@ export const en = {
     /** F153-09: the notice at the first terminal of an installation (f153-design.md §4, §10). */
     warn: {
       title: "A terminal in the panel",
-      intro: "Here you open your computer's shell in a project's folder, as in the VS Code terminal. What you run, with your access and its costs, is yours: the panel starts no commands and never writes in the terminal, and the text is not saved and does not leave the computer.",
+      intro: "Here you open your computer's shell in a project's folder, as in the VS Code terminal. What you run, with your access and its costs, is yours: the panel starts no commands, never writes in the terminal, and neither saves nor sends its text.",
       before: "Before you go on:",
       risks: [
-        ["Browser extensions.", "An extension that can read and change every site can also use this terminal. With Chrome, Edge or Brave the panel opens in a profile of its own, without extensions; with another browser use a profile without extensions."],
+        ["Browser extensions.", "An extension that can read and change every site can also use this terminal. From its icon, with Chrome, Edge or Brave, the panel opens in a profile of its own, without extensions; in a browser tab or with another browser use a profile without extensions."],
         ["Third-party code.", "The terminal uses node-pty, a library with compiled parts for each system, included in the package and loaded only when you open a terminal."],
         ["Shared Windows.", "On a Windows computer with several users signed in at once, the terminal's internal connection has the system's default permissions."],
       ] as [string, string][],
-      remove: "To remove the terminal: in Claude Code /mcp__aigentrica__configure, «Terminal» option, then restart the panel.",
+      remove: "To remove the terminal: in Claude Code /mcp__aigentrica__configure, «Terminal» option, then restart the panel. node-pty is no longer loaded; its files stay in the package.",
       confirm: "Got it, continue",
       cancel: "Cancel",
     },

@@ -20,9 +20,32 @@ export interface Reply {
   text: string;
 }
 
+const KEY = "aigentrica.panel.term";
+let pageKey: string | null = null;
+/**
+ * SEC-153-18: the key of the pairing, sent with every terminal request beside the cookie, which the browser also sends to the
+ * other ports of 127.0.0.1. In localStorage, which is of this origin only, so one pairing serves every tab.
+ */
+export function termKey(): string {
+  try {
+    return localStorage.getItem(KEY) ?? pageKey ?? "";
+  } catch {
+    return pageKey ?? "";
+  }
+}
+export function saveTermKey(key: string): void {
+  pageKey = key;
+  try {
+    localStorage.setItem(KEY, key);
+  } catch {
+    // storage closed: this page only
+  }
+}
+export const termHeaders = (): Record<string, string> => ({ "X-AIgentrica-Terminal": termKey() });
+
 /** POST with JSON to /api/terminal/<path>; status 0 if the panel does not answer. */
 export async function termPost(path: string, body: unknown = {}): Promise<Reply> {
-  const response = await fetch(`/api/terminal/${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const response = await fetch(`/api/terminal/${path}`, { method: "POST", headers: { "Content-Type": "application/json", ...termHeaders() }, body: JSON.stringify(body) }).catch(() => null);
   if (!response) return { status: 0, json: null, text: "" };
   const text = await response.text();
   let json: unknown = null;
@@ -35,7 +58,7 @@ export async function termPost(path: string, body: unknown = {}): Promise<Reply>
 }
 
 export async function termStatus(): Promise<TermStatus | null> {
-  const response = await fetch("/api/terminal/status").catch(() => null);
+  const response = await fetch("/api/terminal/status", { headers: termHeaders() }).catch(() => null);
   if (!response) return null;
   if (response.status === 404) return { off: true };
   if (!response.ok) return null;
@@ -44,7 +67,7 @@ export async function termStatus(): Promise<TermStatus | null> {
 }
 
 export async function termShells(): Promise<TermShell[] | null> {
-  const response = await fetch("/api/terminal/shells").catch(() => null);
+  const response = await fetch("/api/terminal/shells", { headers: termHeaders() }).catch(() => null);
   if (!response?.ok) return null;
   return ((await response.json().catch(() => null)) as { shells?: TermShell[] } | null)?.shells ?? null;
 }
@@ -89,6 +112,12 @@ export function inputQueue(send: (data: string) => Promise<unknown>): (data: str
 }
 
 /**
+ * SEC-153-19: a paste without its control characters, tab and line breaks apart. xterm 6.0.0 does not remove them: an ESC[201~
+ * in the text would end the bracketed paste, and what follows would run without the question of pasteLines.
+ */
+export const cleanPaste = (text: string): string => text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "");
+
+/**
  * The lines of a paste that needs the user's confirmation, or 0. A shell runs each line as soon as it arrives, so text
  * with a line break asks first, unless the program in use has asked for bracketed paste, which receives it as one block
  * (SEC-153-14, f153-design.md §5). A final line break counts: it would run the line too.
@@ -104,7 +133,7 @@ export function pasteLines(text: string, bracketed: boolean): number {
 export type PairOutcome = { ok: true } | { ok: false; kind: "wrong"; left: number } | { ok: false; kind: "expired" | "blocked" | "wait" | "error"; text: string };
 
 export function pairOutcome(reply: Reply): PairOutcome {
-  if (reply.status === 204 || reply.status === 202) return { ok: true };
+  if (reply.status === 200 || reply.status === 202) return { ok: true };
   if (reply.status === 403 && typeof (reply.json as { left?: unknown } | null)?.left === "number") return { ok: false, kind: "wrong", left: (reply.json as { left: number }).left };
   if (reply.status === 410) return { ok: false, kind: "expired", text: reply.text };
   if (reply.status === 423) return { ok: false, kind: "blocked", text: reply.text };

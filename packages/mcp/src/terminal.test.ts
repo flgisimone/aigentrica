@@ -112,13 +112,14 @@ interface Reply {
  * SIGHUP; with `stubborn` set (a shell that ignores SIGHUP) only on SIGKILL.
  */
 function fakePty() {
-  const spawned: { file: string; args: string[]; cwd: string; env: Record<string, string>; written: string[]; resized: number[][]; killed: boolean; signals: string[]; stubborn: boolean; data?: (d: string) => void; exit?: (e: { exitCode: number }) => void }[] = [];
+  const spawned: { inError?: () => void; file: string; args: string[]; cwd: string; env: Record<string, string>; written: string[]; resized: number[][]; killed: boolean; signals: string[]; stubborn: boolean; data?: (d: string) => void; exit?: (e: { exitCode: number }) => void }[] = [];
   const module: PtyModule = {
     spawn(file, args, options) {
       const record: (typeof spawned)[number] = { file, args, cwd: options.cwd, env: options.env, written: [], resized: [], killed: false, signals: [], stubborn: false };
       spawned.push(record);
       const pty: Pty = {
         pid: 1,
+        _agent: { inSocket: { on: (_event, listener) => (record.inError = listener) } },
         onData: (listener) => (record.data = listener),
         onExit: (listener) => (record.exit = listener),
         write: (data) => record.written.push(data),
@@ -169,11 +170,12 @@ async function panel({ platform = "darwin", orphanMs = 50, ...options }: { termi
   const port = served.info.port;
   const token = JSON.parse(readFileSync(panelJsonPath(h), "utf8")).url.slice(-64) as string;
   let termCookie = "";
+  let key = "";
   const call = (method: string, path: string, body?: unknown, extra: Record<string, string> = {}, withTerminal = true) =>
     new Promise<Reply>((resolve, reject) => {
       const cookies = [`aigentrica_panel_${port}=${token}`, ...(withTerminal && termCookie ? [termCookie] : [])].join("; ");
-      const headers: Record<string, string> = { host: `127.0.0.1:${port}`, cookie: cookies, ...(method === "POST" ? { origin: `http://127.0.0.1:${port}`, "content-type": "application/json" } : {}), ...extra };
-      const req = request({ host: "127.0.0.1", port, path, method, headers }, (res) => {
+      const headers: Record<string, string> = { host: `127.0.0.1:${port}`, cookie: cookies, ...(method === "POST" ? { origin: `http://127.0.0.1:${port}`, "content-type": "application/json" } : {}), ...(withTerminal && key ? { "x-aigentrica-terminal": key } : {}), ...extra };
+      const req = request({ host: "127.0.0.1", port, path, method, headers, agent: false }, (res) => {
         let text = "";
         res.on("data", (chunk) => (text += chunk));
         res.on("end", () => resolve({ status: res.statusCode!, headers: res.headers, body: text }));
@@ -184,7 +186,8 @@ async function panel({ platform = "darwin", orphanMs = 50, ...options }: { termi
   const pairNow = async () => {
     assert.equal((await call("POST", "/api/terminal/pair", {})).status, 202);
     const done = await call("POST", "/api/terminal/pair/confirm", { code: codes.at(-1) });
-    assert.equal(done.status, 204);
+    assert.equal(done.status, 200);
+    key = (JSON.parse(done.body) as { key: string }).key;
     termCookie = String(done.headers["set-cookie"]).split(";")[0]!;
     return termCookie;
   };
@@ -192,7 +195,7 @@ async function panel({ platform = "darwin", orphanMs = 50, ...options }: { termi
   const openStream = () =>
     new Promise<{ id: string; events: string[]; close: () => void }>((resolve, reject) => {
       const events: string[] = [];
-      const req = request({ host: "127.0.0.1", port, path: "/api/terminal/stream", headers: { host: `127.0.0.1:${port}`, cookie: `aigentrica_panel_${port}=${token}; ${termCookie}` } }, (res) => {
+      const req = request({ host: "127.0.0.1", port, path: `/api/terminal/stream?key=${key}`, headers: { host: `127.0.0.1:${port}`, cookie: `aigentrica_panel_${port}=${token}; ${termCookie}` } }, (res) => {
         res.on("data", (chunk) => {
           events.push(String(chunk));
           const hello = /event: hello\ndata: (.*)\n/.exec(String(chunk));
@@ -237,7 +240,8 @@ test("pairing: the code goes only to the window; one request every 30 s; three w
   assert.equal((await p.call("POST", "/api/terminal/pair/confirm", { code: "12345" })).status, 400, "not six digits");
   assert.equal((await p.call("POST", "/api/terminal/pair/confirm", { code: p.codes[0], extra: 1 })).status, 400, "strict schema");
   const done = await p.call("POST", "/api/terminal/pair/confirm", { code: p.codes[0] });
-  assert.equal(done.status, 204);
+  assert.equal(done.status, 200);
+  assert.match(done.body, /^{"key":"[0-9a-f]{64}"}$/);
   assert.match(String(done.headers["set-cookie"]), new RegExp(`^aigentrica_term_${p.port}=[0-9a-f]{64}; HttpOnly; SameSite=Strict; Path=/$`));
   await p.served.close();
 });
@@ -269,6 +273,7 @@ test("a paired page opens a shell in the registered project, writes, resizes, re
   assert.equal(shell!.file, "/bin/zsh");
   assert.equal(shell!.cwd, join(p.h, "project"));
   assert.equal(shell!.env.TERM, "xterm-256color");
+  assert.ok(shell!.inError, "an error of the keys' pipe is heard, so it does not end the panel (SEC-153-20)");
   assert.equal((await p.call("POST", "/api/terminal/input", { id, data: "ls\r" })).status, 204);
   assert.deepEqual(shell!.written, ["ls\r"]);
   assert.equal((await p.call("POST", "/api/terminal/input", { id, data: "x".repeat(4001) })).status, 400);
@@ -281,6 +286,31 @@ test("a paired page opens a shell in the registered project, writes, resizes, re
   assert.equal(shell!.killed, true);
   assert.equal((await p.call("POST", "/api/terminal/input", { id, data: "x" })).status, 404);
   stream.close();
+  await p.served.close();
+});
+
+test("openings sent together do not pass the limit of 8 terminals (SEC-153-10)", async () => {
+  const p = await panel();
+  await p.pairNow();
+  const stream = await p.openStream();
+  const all = await Promise.all(Array.from({ length: 12 }, () => p.call("POST", "/api/terminal/open", { stream: stream.id, project: p.id, shell: "zsh", cols: 80, rows: 24 })));
+  assert.deepEqual([201, 409].map((status) => all.filter((r) => r.status === status).length), [8, 4]);
+  stream.close();
+  await p.served.close();
+});
+
+test("both cookies without the page's key open nothing, and they do not give the key (SEC-153-18)", async () => {
+  const p = await panel();
+  const [, value] = (await p.pairNow()).split("=") as [string, string];
+  for (const key of ["", value, "0".repeat(64)]) {
+    const extra = { "x-aigentrica-terminal": key };
+    assert.equal(JSON.parse((await p.call("GET", "/api/terminal/status", undefined, extra)).body).paired, false);
+    assert.equal((await p.call("GET", "/api/terminal/shells", undefined, extra)).status, 403);
+    assert.equal((await p.call("GET", `/api/terminal/stream?key=${key}`)).status, 403);
+    assert.equal((await p.call("POST", "/api/terminal/open", { stream: "0".repeat(32), project: p.id, shell: "zsh", cols: 80, rows: 24 }, extra)).status, 403);
+  }
+  assert.equal((await p.call("GET", "/api/terminal/shells")).status, 200);
+  assert.equal(p.loads(), 0);
   await p.served.close();
 });
 
@@ -304,9 +334,14 @@ test("the page going away closes its terminals; closing the panel closes every o
   await p.call("POST", "/api/terminal/open", { stream: other.id, project: p.id, shell: "zsh", cols: 80, rows: 24 });
   assert.equal((await p.call("POST", "/api/panel/restart", { force: true })).status, 202);
   assert.equal(p.handovers.length, 1);
-  assert.equal(p.handovers[0]!.terminal, cookie.split("=")[1]);
   await p.served.closed;
   assert.equal(p.pty.spawned[1]!.killed, true);
+  // The restarted panel derives the same cookie and key from the secret, which is neither of them: the page stays paired.
+  assert.ok(p.handovers[0]!.terminal && !cookie.includes(p.handovers[0]!.terminal));
+  const again = (await servePanel(p.h, { updateCheck: false, handover: p.handovers[0]!, terminalOptions: { platform: "darwin", shells: [] } }))!;
+  assert.equal(again.info.port, p.port);
+  assert.equal(JSON.parse((await p.call("GET", "/api/terminal/status")).body).paired, true);
+  await again.close();
 });
 
 test("F153-08 (SEC-153-12, SEC-153-08): Restart answers 409 with the open terminals; only a paired page forces it", async () => {

@@ -24,7 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { t } from "@/lib/i18n";
 import { currentPrefs, setPrefs, usePrefs } from "@/lib/prefs";
-import { hasWebgl, inputQueue, isMac, MAX_TERMINALS, pairOutcome, pasteLines, termPost, termShells, termStatus, type TermShell, type TermStatus } from "@/lib/terminal";
+import { cleanPaste, hasWebgl, inputQueue, isMac, MAX_TERMINALS, pairOutcome, pasteLines, saveTermKey, termKey, termPost, termShells, termStatus, type TermShell, type TermStatus } from "@/lib/terminal";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -143,11 +143,14 @@ class Session {
     this.term.element!.addEventListener(
       "paste",
       (e) => {
-        const text = e.clipboardData?.getData("text/plain") ?? "";
-        const lines = pasteLines(text, this.term.modes.bracketedPasteMode);
-        if (!lines || this.phase !== "open") return;
+        const pasted = e.clipboardData?.getData("text/plain") ?? "";
+        // Without text (an image) the event goes on as it is.
+        if (!pasted || this.phase !== "open") return;
         e.preventDefault();
         e.stopImmediatePropagation();
+        const text = cleanPaste(pasted);
+        const lines = pasteLines(text, this.term.modes.bracketedPasteMode);
+        if (!lines) return this.term.paste(text);
         pasteAsk = { session: this, text, lines };
         changed();
       },
@@ -255,7 +258,7 @@ function openStream(): Promise<string> {
   if (source && streamId && source.readyState !== EventSource.CLOSED) return Promise.resolve(streamId);
   if (streamWait) return streamWait;
   streamWait = new Promise<string>((resolve, reject) => {
-    const es = new EventSource("/api/terminal/stream");
+    const es = new EventSource(`/api/terminal/stream?key=${termKey()}`);
     source = es;
     es.addEventListener("hello", (e) => {
       const id = (JSON.parse((e as MessageEvent<string>).data) as { stream: string }).stream;
@@ -378,7 +381,10 @@ async function confirmCode(code: string): Promise<void> {
   if (!pairing) return;
   pairing = { ...pairing, busy: true };
   changed();
-  const outcome = pairOutcome(await termPost("pair/confirm", { code }));
+  const reply = await termPost("pair/confirm", { code });
+  const outcome = pairOutcome(reply);
+  const key = (reply.json as { key?: unknown } | null)?.key;
+  if (outcome.ok && typeof key === "string") saveTermKey(key);
   if (!pairing) return;
   if (outcome.ok) {
     const { target } = pairing;

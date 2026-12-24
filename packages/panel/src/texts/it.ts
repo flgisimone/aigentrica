@@ -48,14 +48,14 @@ export const it: Texts = {
   term: {
     warn: {
       title: "Un terminale nel pannello",
-      intro: "Qui apri la shell del tuo computer nella cartella di un progetto, come nel terminale di VS Code. Quello che esegui, con i tuoi accessi e i loro costi, è tuo: il pannello non avvia comandi e non scrive nel terminale, e il testo non si salva e non esce dal computer.",
+      intro: "Qui apri la shell del tuo computer nella cartella di un progetto, come nel terminale di VS Code. Quello che esegui, con i tuoi accessi e i loro costi, è tuo: il pannello non avvia comandi, non scrive nel terminale, e non ne salva né invia il testo.",
       before: "Prima di continuare:",
       risks: [
-        ["Estensioni del browser.", "Un'estensione che può leggere e modificare tutti i siti può usare anche questo terminale. Con Chrome, Edge o Brave il pannello si apre in un profilo suo, senza estensioni; con un altro browser usa un profilo senza estensioni."],
+        ["Estensioni del browser.", "Un'estensione che può leggere e modificare tutti i siti può usare anche questo terminale. Dall'icona, con Chrome, Edge o Brave, il pannello si apre in un profilo suo, senza estensioni; in una scheda del browser o con un altro browser usa un profilo senza estensioni."],
         ["Codice di terzi.", "Il terminale usa node-pty, una libreria con parti compilate per ogni sistema, inclusa nel pacchetto e caricata solo quando apri un terminale."],
         ["Windows condiviso.", "Su un Windows con più utenti collegati insieme, il collegamento interno del terminale ha i permessi predefiniti del sistema."],
       ],
-      remove: "Per togliere il terminale: in Claude Code /mcp__aigentrica__configure, voce «Terminale», poi riavvia il pannello.",
+      remove: "Per togliere il terminale: in Claude Code /mcp__aigentrica__configure, voce «Terminale», poi riavvia il pannello. node-pty non si carica più; i suoi file restano nel pacchetto.",
       confirm: "Ho capito, continua",
       cancel: "Annulla",
     },

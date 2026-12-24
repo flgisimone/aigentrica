@@ -34,7 +34,7 @@ Per ogni tool, comando e pagina, se resta sul tuo computer o cosa esce, verso ch
 | `list_agents`, `agent`, `library` e i prompt degli agenti | niente: leggono `agents/` del pacchetto |
 | `check`, tool e comando | niente: leggono `plan/` e `audit/` della cartella del progetto; per un progetto registrato con `projects github`, richieste di sola lettura a `api.github.com` con il tuo token per il suo stato (milestone, issue, etichette, dipendenze, ultima esecuzione di Actions) |
 | `eval`, tool e comando | niente: copiano un caso di prova del pacchetto in una cartella temporanea e scrivono il risultato in `~/.aigentrica/eval/` |
-| `report`, `ask_user`, `open_panel` e il [pannello](#pannello-locale) | niente: una pagina su `127.0.0.1`, una per tutti i progetti, che legge `plan/`, `audit/`, `git status` e i conteggi di token di Claude Code dei progetti che hai registrato; da 1.16.0 chiamate, resoconti, domande e risposte vanno anche nello [storico delle sessioni](#storico-delle-sessioni) in `~/.aigentrica/history/`; dalla 2.8.0 domande e risposte passano da file in `~/.aigentrica/questions/`; per un progetto registrato con `projects github`, Piano, Roadmap, Backlog e Kanban leggono il suo stato da `api.github.com`, ogni 5 minuti o con «Aggiorna da GitHub»; dalla 2.11.0 le scritture che approvi nella sua pagina vanno al repository dello stato su `api.github.com` ([Scritture approvate su GitHub](#scritture-approvate-su-github)) |
+| `report`, `ask_user`, `open_panel` e il [pannello](#pannello-locale) | niente: una pagina su `127.0.0.1`, una per tutti i progetti, che legge `plan/`, `audit/`, `git status` e i conteggi di token di Claude Code dei progetti che hai registrato; da 1.16.0 chiamate, resoconti, domande e risposte vanno anche nello [storico delle sessioni](#storico-delle-sessioni) in `~/.aigentrica/history/`; dalla 2.8.0 domande e risposte passano da file in `~/.aigentrica/questions/`; per un progetto registrato con `projects github`, Piano, Roadmap, Backlog e Kanban leggono il suo stato da `api.github.com`, ogni 5 minuti o con «Aggiorna da GitHub»; dalla 2.11.0 le scritture che approvi nella sua pagina vanno al repository dello stato su `api.github.com` ([Scritture approvate su GitHub](#scritture-approvate-su-github)); dalla 2.15.1, senza portachiavi, «Aggiorna plan/» esegue `git pull --ff-only` nella cartella dello stato dopo la tua conferma: git contatta il remoto di quella cartella con le tue credenziali |
 | `design` (con il pannello) | niente: scrive `design/<progetto>/` della cartella del progetto (brief, HTML delle schermate, `design.json`) e chiede le tue approvazioni nel pannello. Stitch è un server MCP del tuo client: AIgentrica non lo chiama mai. Nel pannello l'anteprima di una schermata carica la CDN di Tailwind e Google Fonts, che le schermate di Stitch usano (vedi [Design Studio](#design-studio)) |
 | `history` | niente: mostra o cancella lo [storico delle sessioni](#storico-delle-sessioni) |
 | `projects` | niente: elenca, aggiunge o toglie progetti in `~/.aigentrica/projects.json`, il registro che il [pannello](#un-pannello-per-tutti-i-progetti) legge; `projects github` vi scrive i nomi dei due repository di GitHub |
@@ -58,7 +58,7 @@ Serve Node 22 o successivo, con npm. L'[aggiornamento automatico](#aggiornamento
 **Una volta per computer (consigliato)**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.15.0 install
+npx -y @aigentrica/mcp@2.15.1 install
 ```
 
 Dalla 2.13.0 installa il pacchetto con `npm install -g` (il comando `aigentrica-mcp` del terminale), mette un piccolo lanciatore in `~/.aigentrica/launcher/`, installa una prima versione verificata in `~/.aigentrica/versions/` e registra il lanciatore in Claude Code con ambito `user`: ogni progetto che apri ha già AIgentrica, e nei tuoi progetti non finisce niente dell'installazione di AIgentrica. Da lì AIgentrica [si aggiorna da sola](#aggiornamento-automatico), senza reinstallare, riconnettere né ricaricare la finestra. Riavvia Claude Code una volta e controlla con `claude mcp list`. Lanciato di nuovo, sostituisce la registrazione.
@@ -70,7 +70,7 @@ Le opzioni del server (`--lang`, `--agents`, `--no-panel`, `--no-update-check`, 
 **Senza installare nulla**, per Claude Code, senza aggiornamento automatico:
 
 ```sh
-npx -y @aigentrica/mcp@2.15.0 add
+npx -y @aigentrica/mcp@2.15.1 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache, con ambito `user`. La versione resta quella indicata: il server ti dice solo quando ne esce una nuova.
@@ -78,10 +78,10 @@ Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio
 **A mano in Claude Code**, senza `install` né `add` e senza aggiornamento automatico:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.15.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.15.1
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.15.0`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.15.1`.
 
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
@@ -90,7 +90,7 @@ Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.15.0"]
+      "args": ["-y", "@aigentrica/mcp@2.15.1"]
     }
   }
 }
@@ -103,7 +103,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.15.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.15.1"]
     }
   }
 }
@@ -112,7 +112,7 @@ Su Windows:
 **Permessi minimi.** Senza il lanciatore, quindi senza aggiornamento automatico: aggiorni a mano come prima. Installa il pacchetto in una cartella sua e avvialo con il permission model di Node: il server può solo leggere quella cartella, e Node blocca scritture su file, connessioni di rete e processi figli. Il server non ne ha bisogno, quindi funziona uguale; i permessi limitano i danni di un eventuale difetto futuro. Con questi permessi il controllo della versione non parte: aggiungi `--no-update-check` in fondo al comando. Il [pannello](#pannello-locale) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.15.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.15.1
 npm root -g
 ```
 
@@ -147,7 +147,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 **Squadra.** Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@2.15.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.15.1 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.
@@ -228,7 +228,7 @@ aigentrica-mcp backup --restore <cartella> [--force]
 - **`projects`** gestisce il registro del [pannello unico](#un-pannello-per-tutti-i-progetti): `list` mostra nome, id e cartella di ogni progetto (e segna una cartella che non c'è più), `add` registra la cartella in cui sei o quella che indichi, con `--name` per il nome mostrato, `remove` toglie un progetto dal registro per nome o id; con `--history` cancella anche il suo [storico delle sessioni](#storico-delle-sessioni) e le sue domande. `projects github <progetto> --state <owner/repo> --code <owner/repo>` fa leggere al progetto il suo stato da GitHub: le attività dalle issue del repository dello stato, che deve essere privato, e l'ultima esecuzione di Actions dal repository del codice (vedi «Stato su GitHub» in «Formato di `plan/` e `audit/`», sotto [Pannello locale](#pannello-locale)); `projects github <progetto> --remove` torna al solo `plan/`. Dalla 2.13.0 `lang` sceglie la lingua di un progetto (`none` la toglie: vale quella del server).
 - **`migrate`** toglie da un progetto ciò che vi hanno lasciato le versioni precedenti, dopo un'anteprima e la tua conferma: vedi [Progetti delle versioni precedenti](#progetti-delle-versioni-precedenti).
 - **`update`** controlla e installa subito una versione nuova, con gli stessi controlli dell'[aggiornamento automatico](#aggiornamento-automatico), senza l'attesa dopo la pubblicazione.
-- **`token`** tiene il token di GitHub con cui si legge lo stato: `token set github --expires <AAAA-MM-GG>` chiede un token a grana fine (`github_pat_…`) con permessi di sola lettura, Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice, li verifica sui repository del registro e lo salva nel portachiavi del sistema (macOS, Linux) con la scadenza che hai scelto su GitHub; `token status` dice se c'è e quando scade, `token remove github` lo cancella. Dalla 2.11.0 `token set github.write --expires <AAAA-MM-GG>` salva un secondo token, per le [scritture approvate](#scritture-approvate-su-github) del pannello: nessun comando lo rilegge, `token status` dice solo se c'è e quando scade, `token remove github.write` lo cancella. Senza token, o senza rete, lo stato si legge da `plan/` con un avviso.
+- **`token`** tiene il token di GitHub con cui si legge lo stato: `token set github --expires <AAAA-MM-GG>` chiede un token a grana fine (`github_pat_…`) con permessi di sola lettura, Metadata e Issues sul repository dello stato, Pull requests e Actions su quello del codice, li verifica sui repository del registro e lo salva nel portachiavi del sistema (macOS, Linux) con la scadenza che hai scelto su GitHub; `token status` dice se c'è e quando scade, `token remove github` lo cancella. Dalla 2.11.0 `token set github.write --expires <AAAA-MM-GG>` salva un secondo token, per le [scritture approvate](#scritture-approvate-su-github) del pannello: nessun comando lo rilegge, `token status` dice solo se c'è e quando scade, `token remove github.write` lo cancella. Senza token, o senza rete, lo stato si legge da `plan/` con un avviso. Dalla 2.15.1, su Windows e su Linux senza `secret-tool`, dove nessun portachiavi può tenere il token, l'avviso dice quanto è aggiornato `plan/` (dal tuo git locale) e propone «Aggiorna plan/», un `git pull --ff-only` in quella cartella dopo la tua conferma, oppure di togliere il collegamento a GitHub su questo computer.
 - **`backup`** copia i dati di AIgentrica, `~/.aigentrica/` (configurazione, dalla 2.8.0 il registro dei progetti, risultati di `eval`, storico delle sessioni), in `aigentrica-backup-<data>-<ora>/` nella cartella che indichi, di predefinito la tua cartella home, leggibile solo dal tuo utente (0700, file 0600); elenca cosa ha copiato. Si spostano solo i file di AIgentrica, mai i collegamenti, e la destinazione non può stare dentro `~/.aigentrica/`. `backup --restore <cartella>` li riporta; rifiuta se `~/.aigentrica/` ha già dati, salvo `--force`, che sovrascrive i file con lo stesso nome e lascia gli altri; una configurazione o un registro non validi restano fuori, e lo dice. La copia contiene ciò che hai scritto in compiti e note, e il registro i percorsi delle cartelle dei tuoi progetti: custodiscila come lo storico. Le sessioni aperte, le domande e l'indirizzo del pannello non si copiano: durano solo finché una sessione è aperta.
 
 ### Configurare lo stato su GitHub
@@ -383,7 +383,7 @@ Le conoscenze di un modello si fermano alla sua data di addestramento. Ogni repa
 Il server apre anche una pagina sul tuo computer da cui segui i tuoi progetti e prendi le scelte che l'agente ti chiede, invece di rispondere nel terminale. Dalla 2.8.0 è [una pagina sola per tutti i progetti](#un-pannello-per-tutti-i-progetti), condivisa da tutte le tue sessioni di Claude Code. Da 0.8.0 è acceso di predefinito: chiedi «apri il pannello di AIgentrica». Da 1.21.0 la pagina si apre nel browser alla prima chiamata di AIgentrica della sessione, una volta sola, se nessuno la sta guardando; prima, alla prima scelta da fare. Per spegnerlo scegli nel modulo della [configurazione](#configurazione) o aggiungi `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@2.15.0 install --no-panel
+npx -y @aigentrica/mcp@2.15.1 install --no-panel
 ```
 
 Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si apre nel browser. Dalla 1.8.0 è fatta con React e ha l'aspetto del sito. A sinistra una barra (sul telefono un menu in alto) con le viste in tre gruppi, Sessione, Cowork (dalla 1.19.0) e Progetto, che si aprono e si chiudono (dalla 1.18.0, ricordati nel browser), e che si comprime alle icone; un badge solo dove qualcosa aspetta te (domande, rilievi P0–P1); in fondo la fase in corso, le cartelle che il pannello legge con il branch e i file modificati di ciascuna (piano e codice, quando stanno in due cartelle) e lo stato del collegamento con l'ora dell'ultimo aggiornamento. Una barra in alto in ogni vista (dalla 1.13.0) ha dove ti trovi, lo stato del collegamento, **Cerca** (⌘K o Ctrl K: viste, canali della conversazione, agenti, fasi, rilievi e le azioni che funzionano nella sessione), la lingua (italiano o inglese), il tema (scuro o chiaro), Sistema, l'attenzione e, dalla 2.12.4, Consumo e Misure come icone (sul telefono sono nel menu). Lingua e tema sono preferenze del browser, tenute nella sua memoria e mai mandate al server. Una riga di un agente, una chiamata, una fase, un'attività o un rilievo apre l'**inspector**, un pannello laterale tenuto nell'indirizzo che si chiude con Esc o Indietro. Il pulsante **Serve la tua attenzione**, in ogni vista, apre un pannello laterale con le scelte da prendere, con le opzioni e le motivazioni, la cui risposta, con una nota facoltativa, torna all'agente; poi gli avvisi (versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni, con i punti `file:riga` da copiare). Le viste:
@@ -422,7 +422,7 @@ Se la pagina non è aperta, `ask_user` la apre. Il client aspetta la risposta fi
 
 Dalla 2.15.0 Progetto › Dev Room apre la shell del tuo computer nella cartella di un progetto registrato, come il terminale di VS Code: zsh o bash su macOS, PowerShell, cmd o Git Bash su Windows (una Git Bash installata per il solo tuo utente si trova con `CLAUDE_CODE_GIT_BASH_PATH`). Lì scrivi `claude`, o altro, con il tuo accesso e i suoi costi: il pannello non avvia comandi, non scrive nel terminale e non ne salva né invia il testo. Su Linux il terminale non è ancora disponibile.
 
-- **La vista.** Sopra lo Studio Design del progetto (barra, Livelli, tela) con accanto le domande degli agenti, a cui rispondi senza cambiare vista; una revisione in attesa si apre nello studio a tutta finestra, dove si approva. Sotto i terminali in schede, con una maniglia per l'altezza (trascinamento, ↑ ↓, doppio clic), ricordata nel browser. Sotto i 1024 px solo i terminali, con una barra per lo studio e le domande.
+- **La vista.** Sopra lo Studio Design del progetto (barra, Livelli, tela) con accanto le domande degli agenti, a cui rispondi senza cambiare vista; una revisione in attesa si apre nello studio a tutta finestra, dove si approva. Sotto i terminali in schede, con una maniglia per l'altezza (trascinamento, ↑ ↓, doppio clic), ricordata nel browser. Sotto i 1024 px solo i terminali, con una barra per lo studio e le domande. Dalla 2.15.1 Livelli parte da 320 px e Domande da 480 px (fino a 640); le larghezze trascinate si salvano per vista e si restringono in una finestra più stretta.
 - **Terminali.** «Nuovo terminale» con progetto e shell, fino a 8. Restano vivi cambiando vista e si chiudono con la pagina, dopo la conferma del browser. Un incolla su più righe, o con caratteri di controllo, chiede conferma prima di arrivare alla shell. Ctrl+Shift+E porta il fuoco ai terminali; la modalità lettore di schermo mostra il contenuto come testo.
 - **Abbinamento.** Il primo terminale di un browser chiede un codice di 6 cifre che il pannello mostra solo in una finestra del sistema (su Windows non finisce nel registro eventi). L'abbinamento dà alla pagina una chiave sua, tenuta nel browser: ogni richiesta del terminale la deve portare insieme al cookie del pannello, così il token letto dal disco, o il solo cookie, che il browser manda anche alle altre porte di `127.0.0.1`, non aprono una shell. Una volta per browser e per avvio del pannello.
 - **L'ambiente della shell.** Parte nella cartella del progetto, con `TERM=xterm-256color`, senza le variabili della sessione di Claude Code che ha avviato il pannello; quelle di accesso e di configurazione restano.
@@ -444,7 +444,7 @@ Da 1.30.0 AIBPD e AIWDA progettano le schermate di una funzione prima che AISA l
 - Approvare una revisione e autorizzare l'implementazione sono due domande distinte, che il server fa nel pannello: si registra la tua risposta.
 - Da 2.3.0 le schermate vengono dal piano: `screens` legge le tabelle «## Schermate» di `plan/` (rotta, fase, dispositivo facoltativo; l'id viene dalla rotta), le scrive in `design.json` e un prompt per schermata in `brief.md` › Schermate. `store` rifiuta un id fuori da quell'elenco salvo che `extra` ne dia il motivo, e prende l'HTML da un file con `path`, così non passa dal contesto del modello; la risposta ne dà byte e sha256. `import`, con `list_screens` di Stitch, ti chiede nel pannello dove va ogni schermata non ancora archiviata: una schermata del piano, fuori piano con un motivo, o scartata. `brief` con `section` cambia una sola sezione di `brief.md`. `check` avvisa delle schermate del piano senza revisioni e di quelle fuori piano senza motivo.
 - Da 2.7.0 prima il mobile: una riga del piano senza dispositivo è la versione mobile, e la versione tablet o desktop di una rotta si archivia solo dopo quella mobile; una schermata fuori piano si unisce alle versioni della sua rotta con `route`. La voce di Stitch scritta dal pannello ha `timeout: 600000`, perché Claude Code aspetta 60 s per richiesta un server HTTP e una generazione può durare minuti: se hai configurato Stitch prima della 2.7.0, aggiungi `"timeout": 600000` alla sua voce in `~/.claude.json`. Dopo un timeout non richiamare Stitch: la generazione prosegue da Google, controlla con `list_screens`.
-- Da 2.7.0 uno studio a schermo pieno (dalla 2.15.0 «Studio Design» sotto «Dev Room» nella barra laterale, e in alto nella [Dev Room](#dev-room-e-terminale)): Livelli con le rotte e le loro versioni per dispositivo, un'area di lavoro con la schermata alla dimensione reale del dispositivo (zoom, adatta, spostamento con tastiera o mouse) e i Dettagli con revisioni, confronto e brief; si aggiorna da sola quando cambia `design/`.
+- Da 2.7.0 uno studio a schermo pieno (dalla 2.15.0 «Studio Design» sotto «Dev Room» nella barra laterale, e in alto nella [Dev Room](#dev-room-e-terminale)): Livelli con le rotte e le loro versioni per dispositivo, un'area di lavoro con la schermata alla dimensione reale del dispositivo (zoom, adatta, spostamento con tastiera o mouse) e i Dettagli con revisioni, confronto e brief; si aggiorna da sola quando cambia `design/`. Dalla 2.15.1 il tasto sinistro trascina la tela, anche sopra la schermata, e «Interagisci» (I) dà i clic al prototipo; lo zoom va dal 25 % al 200 %, e nello studio Ctrl/⌘ + `+` `-` `0`, Ctrl/⌘ + rotellina e il pizzico ingrandiscono la tela, non la pagina.
 - Lo studio mostra progetti, schermate e revisioni, in sola lettura: le schermate del piano nel suo ordine, con «Da fare» per quelle senza revisioni, poi quelle archiviate fuori piano con il motivo, con l'anteprima e il confronto di due revisioni. L'anteprima gira in un riquadro isolato che non può leggere il pannello; carica gli stili da `cdn.tailwindcss.com` e i font da Google Fonts, come chiede l'HTML di Stitch: il tuo browser li contatta, senza il contenuto della schermata e senza referrer.
 
 #### Un pannello per tutti i progetti

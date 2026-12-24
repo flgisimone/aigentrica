@@ -2,6 +2,14 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.15.1 — 2026-12-24
+
+### Corretto
+- **GitHub senza portachiavi.** Su Windows, e su Linux senza `secret-tool`, il pannello non chiede più di salvare un token che lì non si può salvare: Piano e Sistema › GitHub dicono che lo stato viene da `plan/` e quanto è aggiornato, dal tuo git locale. «Aggiorna plan/» esegue `git pull --ff-only` in quella cartella dopo la tua conferma, con i tuoi accessi di git, e se non può dice perché (modifiche locali, non in avanti rapido, rete, credenziali) senza cambiare la cartella; «Collegamento GitHub…» ti fa tenere il collegamento o toglierlo su questo computer. «Aggiorna da GitHub» lì non compare. Lo stesso testo in `doctor` e nelle scritture. #69, F155.
+- **Colonne della Dev Room.** Livelli 320 px e Domande 480 px (fino a 640), lo studio a tutta finestra 320/320; una larghezza trascinata si salva per vista, e le larghezze salvate in una finestra più larga si restringono in una più stretta. Domande, percorsi e URL lunghi vanno a capo invece di scorrere di lato. #70, F155.
+- **Tela.** Il tasto sinistro trascina la tela in tutte le direzioni, anche sopra la schermata; «Interagisci» (I) dà invece i clic al prototipo. Zoom dal 25 % al 200 %; nello studio Ctrl/⌘ + `+` `-` `0`, Ctrl/⌘ + rotellina e il pizzico ingrandiscono la tela, anche sopra l'anteprima, mai la pagina del browser. #70, F155.
+- Rilievi: i chip di «Stato» restano dentro una colonna stretta, e gli stati lunghi vanno a capo nella tabella senza spingere «Fonte» fuori vista. #67, F155.
+
 ## 2.15.0 — 2026-12-24
 
 ### Nuovo

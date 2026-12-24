@@ -2,6 +2,17 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.17.0 — 2026-12-24
+
+### Nuovo
+- **Una sola pagina del pannello per tutte le sessioni.** Con una pagina del pannello già aperta, `open_panel` non ne apre un'altra: la pagina mostra «Una sessione chiede di aprire…» con «Vai al progetto», e il progetto cambia solo quando lo premi. I terminali della Dev Room restano vivi. Con la pagina in secondo piano e le notifiche permesse, una notifica di sistema ti ci porta. F158.
+
+### Cambiato
+- Se aprire il browser lo decide il pannello, non ogni sessione: le sessioni avviate insieme aprono una pagina sola, e un ricaricamento o «Riavvia» non ne aprono altre. L'icona e `aigentrica-mcp panel` ne aprono sempre una. F158.
+
+### Corretto
+- Con più pagine del pannello aperte, ognuna con un terminale, una pagina nuova poteva restare in attesa per sempre: il browser concede poche connessioni a uno stesso indirizzo. Ora tutte le pagine di un browser condividono le loro. F158.
+
 ## 2.16.0 — 2026-12-24
 
 ### Nuovo

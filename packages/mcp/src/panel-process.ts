@@ -26,6 +26,7 @@ import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
+import { OpenSchema, panelPages, SeenSchema, type Pages, type PageTimes } from "./panel-pages.ts";
 import { panelTerminal, type TerminalOptions } from "./terminal.ts";
 import { pullPlan } from "./plan-git.ts";
 import { lang, T } from "./texts/index.ts";
@@ -45,9 +46,6 @@ const START_WAIT_MS = 5_000;
 const EVENTS_MS = 2_000;
 const KEEPALIVE_MS = 25_000;
 const MAX_PANEL_FILE_BYTES = 10_000;
-/** F151-11 (S151-01): an opening code lasts a minute and opens once; a few wait at most, only in memory. */
-const CODE_MS = 60_000;
-const MAX_CODES = 8;
 /** F147-05: the registry checked again every 6 hours while the panel runs (the user's choice, 2026-12-21). */
 const UPDATE_MS = 6 * 3_600_000;
 /** F147-05: how long the panel started by «Restart» waits for the old one to release the lock. */
@@ -70,7 +68,7 @@ const PanelSchema = z.strictObject({
   port: z.number().int().min(1).max(65535),
   pid: z.number().int().positive(),
   startedAt: z.iso.datetime(),
-  /** F140-06: open pages; the servers read it instead of opening the browser at every question. */
+  /** F140-06: more than zero with a page open, or expected back for a moment (F158, panel-pages.ts). */
   viewers: z.number().int().min(0).max(1000),
 });
 export type PanelInfo = z.infer<typeof PanelSchema>;
@@ -240,8 +238,8 @@ interface ServeOptions {
   packageJson?: string | undefined;
   /** F147-05: how «Restart» starts the new panel; the tests give their own. */
   respawn?: (handover: Handover) => void;
-  /** F151-11: how long an opening code lasts; the tests give a short one. */
-  codeMs?: number;
+  /** F158: how long codes, openings and waits last; the tests give short ones. */
+  times?: PageTimes;
   /** F150-09: how the panel is installed; the tests and the screenshots give their own, by default from this file's path. */
   kind?: InstallKind;
   /** F153-05: config.json's «terminal» by default; the tests give their own and the terminal's pieces (window, node-pty). */
@@ -264,8 +262,8 @@ interface Routes {
   restart: (req: IncomingMessage, force: unknown) => { status: number; result?: unknown; text?: string };
   /** F154-04: the port this panel answers on, which the app's frame may never use (SEC-154-01). */
   port: () => number;
-  /** F151-11: a new opening code, undefined with too many waiting. */
-  newCode: () => string | undefined;
+  /** F158: the open pages, the opening codes and the decision to open another page. */
+  pages: Pages;
 }
 type Reply = { status: number; result: unknown };
 
@@ -299,8 +297,21 @@ async function readRoute(routes: Routes, url: URL, res: ServerResponse): Promise
   return true;
 }
 
+/** F158: POST /api/panel/open, for a registered project or one with a live session (SEC-158-02). */
+async function openPage(home: string, pages: Pages, body: unknown, res: ServerResponse): Promise<void> {
+  const parsed = OpenSchema.safeParse(body);
+  if (!parsed.success) return send(res, 400, T.panel.badRequest);
+  const { project, auto } = parsed.data;
+  if (!resolveProject(home, project) && !liveSessions(home).some((s) => s.project === project)) return send(res, 404, T.panel.unknownProject);
+  const gone = new AbortController();
+  res.once("close", () => gone.abort());
+  const reply = await pages.open(project, auto, gone.signal);
+  if (gone.signal.aborted) return;
+  return reply ? json(res, reply) : send(res, 429, T.panel.error);
+}
+
 /** Answers a POST: the only requests that write, each on the page's explicit action. */
-async function writeRoute({ home, ctx, writeCtx, restart, port, newCode }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function writeRoute({ home, ctx, writeCtx, restart, port, pages }: Routes, url: URL, req: IncomingMessage, res: ServerResponse): Promise<void> {
   let sent: {
     project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
     tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
@@ -324,8 +335,18 @@ async function writeRoute({ home, ctx, writeCtx, restart, port, newCode }: Route
   if (url.pathname === "/api/migrate") return reply(await migrateProject(ctx, body.project, body.fingerprint, body.tracked));
   // F151-11: no field read; the opening code for the browser that a local command opens (S151-01).
   if (url.pathname === "/api/panel/code") {
-    const code = newCode();
+    const code = pages.newCode();
     return code ? json(res, { code }) : send(res, 429, T.panel.error);
+  }
+  // F158: a session asks whether to open the browser; a page confirms the notice it shows.
+  if (url.pathname === "/api/panel/open") return openPage(home, pages, sent, res);
+  if (url.pathname === "/api/panel/seen") {
+    const seen = SeenSchema.safeParse(sent);
+    if (!seen.success) return send(res, 400, T.panel.badRequest);
+    if (!pages.seen(seen.data.id)) return send(res, 404, T.panel.notFound);
+    res.writeHead(204, SECURITY_HEADERS);
+    res.end();
+    return;
   }
   // F147-05: the panel starts the installed version and closes; F153-08: only `force`, a boolean, is read.
   if (url.pathname === "/api/panel/restart") return reply(restart(req, body.force));
@@ -410,7 +431,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   // F138-S3: a new token at every start, except after «Restart» (F147-05, AISA-09): the restarted panel keeps the old
   // one, which only this user's processes can pass (stdin of a child) or read (panel.json 0600, the page's cookie).
   const token = handover?.token ?? randomBytes(32).toString("hex");
-  const pages = pageFiles(join(import.meta.dirname, "page"));
+  const files = pageFiles(join(import.meta.dirname, "page"));
   let port = 0;
   const config = settings(home);
   const kind = panelKind(options);
@@ -462,25 +483,9 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     setTimeout(() => void close(), 200).unref();
     return { status: 202, result: { version: to } };
   };
-  const viewers = new Set<ServerResponse>();
-  // F151-11 (S151-01): the opening codes waiting, with the moment each expires; none survives a restart.
-  const codes = new Map<string, number>();
-  const newCode = () => {
-    const now = Date.now();
-    for (const [code, end] of codes) if (end <= now) codes.delete(code);
-    if (codes.size >= MAX_CODES) return undefined;
-    const code = randomBytes(32).toString("hex");
-    codes.set(code, now + (options.codeMs ?? CODE_MS));
-    return code;
-  };
-  /** True once for a code given and not expired; a code tried is gone, whatever the outcome. */
-  const useCode = (given: string | null) => {
-    const end = given === null ? undefined : codes.get(given);
-    if (given !== null) codes.delete(given);
-    return end !== undefined && end > Date.now();
-  };
+  const pages = panelPages(writeInfo, handover !== undefined, options.times);
   // SEC-153-08: `force` counts only from a paired page (terminal.ts), so the token on disk alone does not close the terminals.
-  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), port: () => port, newCode };
+  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), port: () => port, pages };
   // F153-05: with «terminal» off nothing of the terminal exists and its routes answer 404 like any unknown one.
   const terminal = serveTerminal(options, config.terminal, home, () => port);
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
@@ -502,7 +507,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     // F151-11: the one-time code of the commands' openings; the token in the address stays for the sessions of older
     // versions, which open panel.json's url.
     if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("c")) {
-      if (!useCode(url.searchParams.get("c"))) return void refuse(req, res, `${T.panel.usedCode} ${T.panel.openFromTool}`);
+      if (!pages.useCode(url.searchParams.get("c"))) return void refuse(req, res, `${T.panel.usedCode} ${T.panel.openFromTool}`);
       res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
       return void res.end();
     }
@@ -530,30 +535,24 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     page(req, res, url.pathname);
   }
   function page(req: IncomingMessage, res: ServerResponse, path: string): void {
-    const file = req.method === "GET" ? pages.get(path) : undefined;
+    const file = req.method === "GET" ? files.get(path) : undefined;
     if (file) {
       res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": file.type });
       res.end(file.body);
-    } else if (req.method === "GET" && path === "/" && !pages.has("/")) send(res, 503, T.panel.notBuilt);
+    } else if (req.method === "GET" && path === "/" && !files.has("/")) send(res, 503, T.panel.notBuilt);
     else send(res, 404, T.panel.notFound);
   }
   // The page's events: «change» when signature() moves, read only while a page is open; panel.json says how many.
   let seen = "";
   function events(req: IncomingMessage, res: ServerResponse): void {
     res.writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "text/event-stream; charset=utf-8", Connection: "keep-alive" });
-    res.write("retry: 3000\n\n");
-    viewers.add(res);
-    writeInfo();
-    req.on("close", () => {
-      viewers.delete(res);
-      writeInfo();
-    });
+    pages.connect(req, res);
   }
 
   let info: PanelInfo;
   try {
     port = await listenFixed(server, handover?.port ?? firstPort);
-    info = { version: 1, packageVersion: VERSION, contracts: { session: [...SESSION_VERSIONS], question: [...QUESTION_VERSIONS] }, url: `http://127.0.0.1:${port}/?t=${token}`, port, pid: process.pid, startedAt: new Date().toISOString(), viewers: 0 };
+    info = { version: 1, packageVersion: VERSION, contracts: { session: [...SESSION_VERSIONS], question: [...QUESTION_VERSIONS] }, url: `http://127.0.0.1:${port}/?t=${token}`, port, pid: process.pid, startedAt: new Date().toISOString(), viewers: pages.viewers() };
     writePrivate(dir, "panel.json", `${JSON.stringify(info)}\n`);
   } catch (error) {
     server.close();
@@ -575,8 +574,9 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   };
   // Written again only when the number of pages changes, and only while the file is this panel's.
   function writeInfo(): void {
-    if (info.viewers === viewers.size || closing || !ownsFile()) return;
-    info = { ...info, viewers: viewers.size };
+    const viewers = pages.viewers();
+    if (info.viewers === viewers || closing || !ownsFile()) return;
+    info = { ...info, viewers };
     try {
       writePrivate(dir, "panel.json", `${JSON.stringify(info)}\n`);
     } catch {
@@ -584,14 +584,14 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     }
   }
   const tick = setInterval(() => {
-    if (viewers.size === 0) return;
+    if (pages.count() === 0) return;
     const now = signature(home);
     if (now !== seen) {
       seen = now;
-      for (const viewer of viewers) viewer.write("event: change\ndata: {}\n\n");
+      pages.write("event: change\ndata: {}\n\n");
     }
   }, eventsMs);
-  const keepalive = setInterval(() => viewers.forEach((viewer) => viewer.write(": ping\n\n")), KEEPALIVE_MS);
+  const keepalive = setInterval(() => pages.write(": ping\n\n"), KEEPALIVE_MS);
   let busyAt = Date.now();
   let finish!: () => void;
   const closed = new Promise<void>((resolve) => (finish = resolve));
@@ -602,7 +602,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       clearInterval(updates);
       clearInterval(tick);
       clearInterval(keepalive);
-      for (const viewer of viewers) viewer.end();
+      pages.end();
       // F153-08: the lock goes only after every shell has ended, so no shell outlives the panel that started it.
       const shells = terminal.closeAll();
       server.closeAllConnections();
@@ -621,7 +621,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     const now = Date.now();
     // F151-05: a connected page counts as a live session; after the last one, the same idle time. F153-08: so does an
     // open terminal, whose page may have gone for a moment.
-    if (viewers.size > 0 || terminal.count() > 0 || liveSessions(home, now).length > 0 || pendingQuestions(home, now).length > 0) busyAt = now;
+    if (pages.count() > 0 || terminal.count() > 0 || liveSessions(home, now).length > 0 || pendingQuestions(home, now).length > 0) busyAt = now;
     else if (now - busyAt >= idleMs) void close();
   }, checkMs);
   return { info, closed, close };

@@ -13,7 +13,7 @@ import { randomUUID } from "node:crypto";
 import { newSessionId, projectKey } from "./history.ts";
 import { takeLock } from "./local-files.ts";
 import { ensurePanel, installedVersion, otherPanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel, type Handover } from "./panel-process.ts";
-import { openingAddress, renewPanel } from "./panel-open.ts";
+import { askToOpen, openingAddress, renewPanel } from "./panel-open.ts";
 import { VERSION } from "./prompt.ts";
 import { launcherPaths } from "./launcher/files.ts";
 import { dataDir } from "./projects.ts";
@@ -150,7 +150,7 @@ test("F151-05: a connected page keeps the panel open with no session; after the 
 
 test("F151-11 (S151-01): an opening code from a local request opens the panel once, within its time; few wait", async () => {
   const h = home();
-  const served = (await servePanel(h, { updateCheck: false, catalog: [], codeMs: 300, firstPort: await freePort() }))!;
+  const served = (await servePanel(h, { updateCheck: false, catalog: [], times: { codeMs: 300 }, firstPort: await freePort() }))!;
   const { port, url } = served.info;
   const token = url.slice(-64);
   const asked = (headers: Record<string, string>) => call(port, "POST", "/api/panel/code", headers, "{}");
@@ -367,7 +367,7 @@ test("F140-05: a session waiting on a question keeps the panel open; a panel who
 
 test("F140-06: panel.json counts the open pages, which the servers read; the events push «change» when a session starts", async () => {
   const h = home();
-  const served = (await servePanel(h, { updateCheck: false, eventsMs: 20, catalog: [], firstPort: await freePort() }))!;
+  const served = (await servePanel(h, { updateCheck: false, eventsMs: 20, catalog: [], times: { returnMs: 300 }, firstPort: await freePort() }))!;
   const { port, url } = served.info;
   const viewers = () => JSON.parse(readFileSync(panelJsonPath(h), "utf8")).viewers;
   const until = async (ok: () => boolean) => {
@@ -389,6 +389,9 @@ test("F140-06: panel.json counts the open pages, which the servers read; the eve
     await until(() => text.includes("event: change"));
     assert.match(text, /event: change/);
     req.destroy();
+    // F158: a page that went away is expected back for a moment, so a reload is not a closed page.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(viewers(), 1, "still counted while it may come back");
     await until(() => viewers() === 0);
     assert.equal(viewers(), 0);
   } finally {
@@ -405,7 +408,7 @@ test("F145-07: every route answers only after Host and cookie, every write only 
   const origin = `http://127.0.0.1:${port}`;
   const json = { cookie, origin, "content-type": "application/json" };
   // With every defence passed, an empty body and no project: what each route answers on its own.
-  const writes = { "/api/app/check": 400, "/api/panel/code": 200, "/api/client/stitch": 404, "/api/update/auto": 400, "/api/projects/lang": 400, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/plan/pull": 404, "/api/projects/add": 404, "/api/projects/check": 422, "/api/projects/register": 400, "/api/answer": 404, "/api/panel/restart": 409, "/api/nothing": 404 };
+  const writes = { "/api/app/check": 400, "/api/panel/code": 200, "/api/panel/open": 400, "/api/panel/seen": 400, "/api/client/stitch": 404, "/api/update/auto": 400, "/api/projects/lang": 400, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/plan/pull": 404, "/api/projects/add": 404, "/api/projects/check": 422, "/api/projects/register": 400, "/api/answer": 404, "/api/panel/restart": 409, "/api/nothing": 404 };
   const reads = { "/": 200, "/api/state": 200, "/api/workspace": 200, "/api/catalog": 200, "/api/github/token": 200, "/api/github/check": 404, "/api/update": 200, "/api/plan": 404, "/api/nothing": 404 };
   try {
     for (const [method, routes] of [["GET", reads], ["POST", writes]] as const) {
@@ -431,6 +434,122 @@ test("F145-07: every route answers only after Host and cookie, every write only 
     assert.equal((await call(port, "GET", `/api/state?t=${url.slice(-64)}`, {})).status, 403);
     assert.equal(existsSync(join(dataDir(h), "projects.json")), false, "nothing written");
   } finally {
+    await served.close();
+  }
+});
+
+/** A page connected to the panel's events: it gives the notices, and confirms them if `confirms`. */
+async function openPage(info: { port: number; url: string }, confirms: boolean) {
+  const cookie = `aigentrica_panel_${info.port}=${info.url.slice(-64)}`;
+  const notices: { id: string; project: string }[] = [];
+  const req = request({ agent: false, host: "127.0.0.1", port: info.port, path: "/api/events", headers: { host: `127.0.0.1:${info.port}`, cookie } });
+  await new Promise<void>((resolve) => {
+    req.on("response", (res) => {
+      res.once("data", () => resolve());
+      res.on("data", (chunk: Buffer) => {
+        for (const [, data] of chunk.toString().matchAll(/event: notice\ndata: (.*)\n\n/g)) {
+          const notice = JSON.parse(data!) as { id: string; project: string };
+          notices.push(notice);
+          if (confirms) void call(info.port, "POST", "/api/panel/seen", { cookie, origin: `http://127.0.0.1:${info.port}`, "content-type": "application/json" }, JSON.stringify({ id: notice.id }));
+        }
+      });
+      res.on("error", () => {});
+    });
+    req.on("error", () => {});
+    req.end();
+  });
+  return { notices, close: () => req.destroy() };
+}
+
+test("F158: four sessions on two projects leave one page; open_panel shows the notice there, and opens again once it is closed", async () => {
+  const h = home();
+  const roots = ["a", "b"].map((name) => join(temp, `pages${n}${name}`));
+  for (const root of roots) mkdirSync(root);
+  const [a, b] = roots.map(projectKey) as [string, string];
+  const stops = roots.map((root) => startSession(root, newSessionId(), h));
+  const served = (await servePanel(h, { updateCheck: false, catalog: [], times: { openingMs: 400, returnMs: 150, seenMs: 100 }, firstPort: await freePort() }))!;
+  const { info } = served;
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  try {
+    // Started together with no page: one code only.
+    const together = await Promise.all([askToOpen(info, a, true), askToOpen(info, b, true), askToOpen(info, a, true), askToOpen(info, b, false)]);
+    assert.equal(together.filter((r) => typeof r === "object" && r !== null).length, 1);
+    assert.equal(together.filter((r) => r === "opening").length, 3);
+    // The browser that never comes: after its time another opening is allowed.
+    await wait(420);
+    assert.equal(typeof (await askToOpen(info, a, true)), "object");
+
+    // open_panel while another session opens waits for that page and shows its notice there.
+    const asked = askToOpen(info, b, false);
+    await wait(30);
+    let page = await openPage(info, true);
+    assert.equal(await asked, "shown");
+    assert.deepEqual(page.notices.map((x) => [Object.keys(x).sort().join(), x.project]), [["id,project", b]], "only the ids (SEC-158-03)");
+    assert.equal(await askToOpen(info, a, true), "page", "an automatic opening shows nothing");
+    assert.equal(page.notices.length, 1);
+
+    // A reload: the request waits for the page that comes back.
+    page.close();
+    await wait(20);
+    const reloading = askToOpen(info, a, true);
+    await wait(30);
+    page = await openPage(info, true);
+    assert.equal(await reloading, "page");
+
+    // Closed for good: open_panel opens another one.
+    page.close();
+    await wait(20);
+    assert.equal(typeof (await askToOpen(info, a, false)), "object");
+    await wait(420);
+
+    // A page the browser has suspended does not confirm: two sessions ask, one notice each project, one new page.
+    page = await openPage(info, false);
+    const answers = await Promise.all([askToOpen(info, a, false), askToOpen(info, a, false)]);
+    assert.equal(page.notices.length, 1, "one notice waits per project (SEC-158-05)");
+    assert.deepEqual(answers.map((r) => typeof r).sort(), ["object", "string"]);
+    page.close();
+  } finally {
+    for (const stop of stops) stop?.();
+    await served.close();
+  }
+});
+
+test("F158: what /api/panel/open refuses, and a session that leaves gets no code (SEC-158-02, SEC-158-04, SEC-158-05)", async () => {
+  const h = home();
+  const root = join(temp, `refused${n}`);
+  mkdirSync(root);
+  const stop = startSession(root, newSessionId(), h);
+  const project = projectKey(root);
+  const served = (await servePanel(h, { updateCheck: false, catalog: [], times: { returnMs: 300, openingMs: 60_000 }, firstPort: await freePort() }))!;
+  const { port, url } = served.info;
+  const headers = { cookie: `aigentrica_panel_${port}=${url.slice(-64)}`, origin: `http://127.0.0.1:${port}`, "content-type": "application/json" };
+  const post = (path: string, body: object) => call(port, "POST", `/api/panel/${path}`, headers, JSON.stringify(body));
+  try {
+    for (const body of [{ project }, { project, auto: "true" }, { project: 5, auto: true }, { project, auto: true, url: "x" }, { project: "x".repeat(201), auto: true }]) assert.equal((await post("open", body)).status, 400, JSON.stringify(body).slice(0, 60));
+    const unknown = await post("open", { project: "nobody", auto: true });
+    assert.equal(unknown.status, 404);
+    assert.doesNotMatch(unknown.body, /nobody/);
+    assert.equal((await post("seen", { id: "x" })).status, 400);
+    assert.equal((await post("seen", { id: "0".repeat(32) })).status, 404, "nobody waits for it");
+
+    // The page closes: 17 requests wait for it to come back, the last is refused; those that leave get no code.
+    const page = await openPage(served.info, true);
+    page.close();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const left = Array.from({ length: 16 }, () => {
+      const req = request({ agent: false, host: "127.0.0.1", port, path: "/api/panel/open", method: "POST", headers: { host: `127.0.0.1:${port}`, ...headers } });
+      req.on("error", () => {});
+      req.end(JSON.stringify({ project, auto: true }));
+      return req;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal((await post("open", { project, auto: true })).status, 429);
+    for (const req of left) req.destroy();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const next = JSON.parse((await post("open", { project, auto: true })).body) as { open: string };
+    assert.equal(next.open, "browser", "no code was made for who left, so nothing is opening");
+  } finally {
+    stop?.();
     await served.close();
   }
 });
@@ -485,6 +604,7 @@ test("F147-05: «Restart» starts the installed version with the same port and t
       const state = await call(port, "GET", "/api/state", { cookie });
       assert.equal(state.status, 200, "the same cookie opens the new panel");
       assert.equal(JSON.parse(state.body).restart, null);
+      assert.equal(served.info.viewers, 1, "F158: the page that pressed «Restart» is expected back");
       assert.equal((await call(port, "POST", "/api/panel/restart", json, "{}")).status, 409);
     } finally {
       await served.close();
@@ -526,7 +646,7 @@ test("SEC-122-04: no GET route changes state; the only writes are the POSTs afte
   assert.equal(source.match(/\b(admit|readRoute|writeRoute)\(/g)!.length, 6, "each is declared once and called once, by handle");
   const reads = part("const READS = ", "/** Answers a POST");
   const writes = part('    if (req.method === "POST") {', "\n    return url;") + part("async function writeRoute(", "\n}\n");
-  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/app/check", "/api/client/stitch", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/migrate", "/api/panel/code", "/api/panel/restart", "/api/plan/pull", "/api/projects/add", "/api/projects/check", "/api/projects/lang", "/api/projects/register", "/api/update/auto"]);
+  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/app/check", "/api/client/stitch", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/migrate", "/api/panel/code", "/api/panel/open", "/api/panel/restart", "/api/panel/seen", "/api/plan/pull", "/api/projects/add", "/api/projects/check", "/api/projects/lang", "/api/projects/register", "/api/update/auto"]);
   assert.ok(writes!.indexOf("badOrigin") < writes!.indexOf("needJson") && writes!.indexOf("needJson") < writes!.indexOf("/api/client/stitch"));
   assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite|prepare\(|approve\(|tokenSave|githubLink|tokenRemove|migrateProject|setAutoUpdate|projectLang/);
   assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);

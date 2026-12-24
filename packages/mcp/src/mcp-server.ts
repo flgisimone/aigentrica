@@ -537,9 +537,9 @@ function registerPanelTools(panel: Panel) {
       // F151-11: the address, with a one-time code, only if the browser did not start (the user's choice, 2026-12-23).
       const opened = await panel.open();
       if (!opened) return { isError: true, content: [{ type: "text", text: panelMismatch() ?? T.server.openPanel.failed }] };
-      return remind({
-        content: [{ type: "text", text: opened === true ? T.server.openPanel.opened : T.server.openPanel.notOpened(opened) }],
-      });
+      const o = T.server.openPanel;
+      const text = typeof opened === "object" ? o.notOpened(opened.address) : opened === "opened" ? o.opened : opened === "opening" ? o.opening : o.shown;
+      return remind({ content: [{ type: "text", text }] });
     },
   );
 

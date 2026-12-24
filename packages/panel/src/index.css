@@ -285,6 +285,13 @@
 #content [data-slot="message"][data-flash] {
   animation: motion-pop var(--duration-enter) var(--ease-enter);
 }
+/* F158-05: the request of a session to open a project. */
+[data-slot="open-request"] {
+  animation: motion-item var(--duration-enter) var(--ease-enter) backwards;
+}
+[data-slot="open-request"][data-leaving] {
+  animation: motion-fade-out var(--duration-exit) var(--ease-exit) both;
+}
 #content [data-slot="graph-node"] {
   animation: motion-item var(--duration-enter) var(--ease-enter) calc(var(--i, 0) * var(--stagger) * 2) backwards;
 }

@@ -175,7 +175,8 @@ test("F151-11 (S151-01): an opening code from a local request opens the panel on
     assert.equal((await get(port, late.pathname + late.search)).status, 403, "expired");
     // At most eight waiting; the expired ones make room again.
     const waiting = await Promise.all(Array.from({ length: 9 }, () => openingAddress(served.info, "p1")));
-    assert.deepEqual([waiting.filter(Boolean).length, waiting.at(-1)], [8, null]);
+    // Sent together, they may arrive in any order: one of the nine is refused, not always the last.
+    assert.deepEqual([waiting.filter(Boolean).length, waiting.filter((w) => w === null).length], [8, 1]);
     assert.equal((await asked(json)).status, 429);
     await new Promise((resolve) => setTimeout(resolve, 350));
     assert.ok(await openingAddress(served.info, "p1"));

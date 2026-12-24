@@ -13,7 +13,8 @@ import { renewPanel } from "./panel-open.ts";
 import { panelJsonPath, servePanel, type Handover } from "./panel-process.ts";
 import { childEnv, findShells, type Pty, type PtyModule } from "./terminal.ts";
 
-const temp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-terminal-")));
+// The path as the disk spells it (D:\temp for a TEMP of D:\Temp): registerFolder refuses any other.
+const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-terminal-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
 let n = 0;
 const home = () => {

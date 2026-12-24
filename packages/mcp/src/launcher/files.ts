@@ -2,7 +2,7 @@
 // before starting one (SEC-150-12), update.json and launcher.log. The primitives shared with the panel (safeDir,
 // writePrivate, takeLock, pidAlive) live here since F150-06, because the launcher is copied alone; local-files.ts
 // re-exports them. Contract of the files: aigentrica-state docs/f140-pannello-per-progetto.md §2.2 and docs/f150-*.
-import { appendFileSync, chmodSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, closeSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { MAX_SLOW_STARTS, PACKAGE, SEMVER } from "./contract.ts";
 
@@ -373,12 +373,30 @@ function removeTree(path: string): void {
 }
 
 /**
+ * F153-10: Windows renames a folder even while its .node, .dll and .exe files are running, so a rename that succeeds does
+ * not say that a version is free; opening one of those files for writing does (EBUSY). ponytail: a panel without its mark
+ * and with no terminal opened yet has loaded none of them and is not seen here; the marks of `.in-use` cover it.
+ */
+function runsFrom(dir: string): boolean {
+  if (process.platform !== "win32") return false;
+  for (const name of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
+    if (!/\.(?:node|dll|exe)$/i.test(name)) continue;
+    try {
+      closeSync(openSync(join(dir, name), "r+"));
+    } catch {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * ADR D6: keeps the version in use, the previous one, `keepAlso` (the one just installed) and those live launchers run; removes the others and the staging
  * folders of dead processes. Returns what it removed.
  *
- * F153-08: an old version is first renamed to `.trash-<version>-<pid>`, then deleted. A rename that fails (a file in use
- * on Windows) leaves the version whole, tried again next time; a deletion that stops halfway leaves only a `.trash-`
- * folder, removed at the next round, never a broken version.
+ * F153-08: an old version is first renamed to `.trash-<version>-<pid>`, then deleted. A version running from its files
+ * (runsFrom) or whose rename fails (a file held open on Windows) stays whole, tried again next time; a deletion that
+ * stops halfway leaves only a `.trash-` folder, removed at the next round, never a broken version.
  */
 export function prune(paths: LauncherPaths, state: UpdateState, keepAlso: readonly string[] = [], alive = pidAlive): string[] {
   const keep = versionsInUse(paths, alive);
@@ -395,6 +413,7 @@ export function prune(paths: LauncherPaths, state: UpdateState, keepAlso: readon
     if (old) {
       const trash = join(paths.versions, `.trash-${name}-${process.pid}`);
       try {
+        if (runsFrom(join(paths.versions, name))) continue;
         renameSync(join(paths.versions, name), trash);
       } catch {
         continue;

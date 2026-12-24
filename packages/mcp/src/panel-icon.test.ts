@@ -126,7 +126,8 @@ test("F151-08: the Windows shortcut, minimised, to node.exe with start.mjs, valu
   const home = tempHome();
   try {
     const { calls, run } = recorder((_, args) => ({ status: 0, stdout: args.at(-1)?.endsWith("$l.TargetPath") ? "C:\\node\\node.exe\r\n" : "" }));
-    const e: IconEnv = { home, platform: "win32", env: { APPDATA: join(home, "Roaming"), SystemRoot: "D:\\Win" }, run };
+    // ProgramFiles without Node: on Windows the real one would be found.
+    const e: IconEnv = { home, platform: "win32", env: { APPDATA: join(home, "Roaming"), ProgramFiles: join(home, "Programs"), SystemRoot: "D:\\Win" }, run };
     const made = makeIcon(home, e);
     assert.ok("made" in made && made.unstable, "no stable Node on this computer: the one in use, said");
     // SEC-151-01: PowerShell by its full path, never looked up in the current folder.

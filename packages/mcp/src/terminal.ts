@@ -111,6 +111,9 @@ export function childEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): Rec
 /**
  * The window of the system with the pairing code: the code is the only variable, checked here, and the text is the
  * package's (SEC-153-11). Interpreters by absolute path; the window closes by itself after the code expires.
+ * F153-10, on Windows: a window of the process itself (icon 0x40, foreground 0x10000, topmost 0x40000), never MessageBox with
+ * DefaultDesktopOnly or ServiceNotification: Windows shows those itself, writes their text, the code, in the System event
+ * log that every signed-in user reads, and leaves them on the screen when the process ends.
  */
 export function showCodeWindow(code: string, platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env): void {
   if (!/^[0-9]{6}$/.test(code)) return;
@@ -122,7 +125,7 @@ export function showCodeWindow(code: string, platform: NodeJS.Platform = process
     child.stdin?.end(script);
   } else if (platform === "win32") {
     const root = env.SystemRoot ?? "C:\\Windows";
-    const script = "Add-Type -AssemblyName System.Windows.Forms\n[void][System.Windows.Forms.MessageBox]::Show($env:AIGENTRICA_TERMINAL_TEXT, 'AIgentrica', 'OK', 'Information', 'Button1', 'DefaultDesktopOnly')\n";
+    const script = `[void](New-Object -ComObject WScript.Shell).Popup($env:AIGENTRICA_TERMINAL_TEXT, ${CODE_MS / 1000}, 'AIgentrica', 0x50040)\n`;
     child = spawn(win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", "-"], {
       stdio: ["pipe", "ignore", "ignore"],
       env: { SystemRoot: root, AIGENTRICA_TERMINAL_TEXT: text },

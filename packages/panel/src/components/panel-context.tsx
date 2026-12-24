@@ -110,7 +110,8 @@ export function PanelProvider({ children }: { children: ReactNode }) {
       // F85-03: a new view enters with the view transition of index.css; a sub-view, a filter or the inspector does not.
       const changed = next.view !== view;
       view = next.view;
-      if (changed && document.startViewTransition && !motionReduced()) document.startViewTransition(() => flushSync(update));
+      // F153-10: a second change of view skips the first one's animation, whose «ready» then rejects: nothing to handle.
+      if (changed && document.startViewTransition && !motionReduced()) document.startViewTransition(() => flushSync(update)).ready.catch(() => {});
       else update();
     };
     window.addEventListener("hashchange", onHash);

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -173,6 +173,25 @@ test("F153-08: prune renames an old version before deleting it; a version it can
   assert.ok(state.installed["2.13.0"]);
   assert.deepEqual(prune(h.paths, state, [], () => false), ["2.13.0"]);
   assert.deepEqual(readdirSync(h.paths.versions).sort(), ["2.13.3"]);
+});
+
+test("F153-10: on Windows prune leaves whole an unmarked version with a program running from its folder, which a rename would not refuse", { skip: process.platform !== "win32" }, async () => {
+  using h = home();
+  for (const v of ["2.13.0", "2.13.3"]) fakeVersion(versionDir(h.paths, v), v);
+  const exe = join(versionDir(h.paths, "2.13.0"), "node_modules", "running.exe");
+  copyFileSync(join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe"), exe);
+  const child = spawn(exe, ["/d", "/k"], { cwd: tmpdir(), stdio: ["pipe", "ignore", "ignore"] });
+  const ended = new Promise((resolve) => child.once("exit", resolve));
+  await new Promise((resolve) => child.once("spawn", resolve));
+  const state = parseState(JSON.stringify({ version: 1, current: "2.13.3" }));
+  try {
+    assert.deepEqual(prune(h.paths, state, [], () => false), []);
+    assert.ok(existsSync(serverScript(versionDir(h.paths, "2.13.0"))) && existsSync(exe), "whole");
+  } finally {
+    child.kill();
+    await ended;
+  }
+  assert.deepEqual(prune(h.paths, state, [], () => false), ["2.13.0"]);
 });
 
 test("settings: autoUpdate and updateCheck from config.json and the flags; the wait only from 24 to 720 hours", () => {

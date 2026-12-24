@@ -4,6 +4,7 @@ import { CSPProvider } from "@base-ui/react/csp-provider";
 import { useEffect, useRef, type ReactNode } from "react";
 import { AddProjectDialog } from "@/components/add-project";
 import { InspectorSheet } from "@/components/inspector";
+import { OpenRequests } from "@/components/open-requests";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
 import { AttentionSheet } from "@/components/sheets";
@@ -138,6 +139,8 @@ export function App() {
     <CSPProvider disableStyleElements>
       <PanelProvider>
         <TooltipProvider>
+          {/* F158-05: before the page, so its buttons come first with Tab; outside the key, so a change of language keeps it. */}
+          <OpenRequests />
           {/* The key re-renders the page in the new language; the drafts of the forms live in PanelProvider and stay. */}
           <Sidebar key={prefs.lang}>
             <Page />

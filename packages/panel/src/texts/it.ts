@@ -133,7 +133,7 @@ export const it: Texts = {
     restarted: "Il pannello è stato riavviato: i terminali sono stati chiusi.",
     noAnswer: "Il pannello non risponde.",
     checking: "Controllo del terminale…",
-    retrying: "Riprovo da solo ogni pochi secondi. Se dura, chiudi qualche scheda del pannello: il browser ne serve poche alla volta.",
+    retrying: "Riprovo da solo ogni pochi secondi.",
     starting: "Apertura del terminale…",
     pair: {
       title: "Abbina questo browser",
@@ -397,6 +397,16 @@ export const it: Texts = {
   withdrawnNote: "La tua nota, da copiare:",
   newQuestion: (q) => `Nuova scelta da prendere: ${q}`,
   newAgent: (name) => `Nuovo agente al lavoro: ${name}`,
+  openRequest: {
+    asks: (name) => `Una sessione chiede di aprire ${name}.`,
+    asksNew: (name) => `Una sessione chiede di aprire ${name}, che non è ancora nel registro.`,
+    here: (name) => `Il pannello è già aperto su ${name}.`,
+    unnamed: "un altro progetto",
+    go: "Vai al progetto",
+    goWorkspace: "Vai al Workspace",
+    close: (name) => `Chiudi la richiesta per ${name}`,
+    region: "Richieste di apertura",
+  },
   alert: {
     update: "Versione nuova",
     agent: "plan/ è cambiato senza un agente di AIgentrica",

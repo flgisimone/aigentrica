@@ -140,9 +140,11 @@ export const it = {
 
     openPanel: {
       title: "Apri il pannello di AIgentrica",
-      description: "Apre nel browser il pannello locale su questo progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa) e ne restituisce l'URL.",
+      description: "Apre nel browser il pannello locale su questo progetto (fasi, backlog, rilievi, agenti in uso, scelte in attesa). Se una pagina è già aperta, mostra lì un avviso per passare a questo progetto.",
       failed: "Il pannello non si è avviato. `aigentrica-mcp doctor`, dal terminale del progetto, controlla l'installazione.",
       opened: "Pannello aperto nel browser. Se l'utente non lo vede, chiama di nuovo open_panel o esegui `aigentrica-mcp panel` nel terminale del progetto.",
+      shown: "Il pannello è già aperto nel browser: la pagina mostra un avviso per passare a questo progetto. Dillo all'utente. Se non trova la pagina, `aigentrica-mcp panel` nel terminale del progetto ne apre un'altra.",
+      opening: "Il pannello si sta già aprendo, per un'altra sessione. Se fra qualche secondo l'utente non lo vede, chiama di nuovo open_panel.",
       notOpened: (url: string) => `Il browser non si è aperto. L'utente può aprire questo indirizzo, solo su questo computer: funziona una volta, entro un minuto: ${url}`,
     },
 

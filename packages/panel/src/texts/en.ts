@@ -135,7 +135,7 @@ export const en = {
     restarted: "The panel restarted: the terminals were closed.",
     noAnswer: "The panel does not answer.",
     checking: "Checking the terminal…",
-    retrying: "Trying again by itself every few seconds. If it lasts, close some of the panel's tabs: the browser serves only a few at a time.",
+    retrying: "Trying again by itself every few seconds.",
     starting: "Opening the terminal…",
     pair: {
       title: "Pair this browser",
@@ -408,6 +408,17 @@ export const en = {
   withdrawnNote: "Your note, to copy:",
   newQuestion: (q: string) => `New choice to make: ${q}`,
   newAgent: (name: string) => `New agent at work: ${name}`,
+  // F158-05: a session asked for the panel while a page was open.
+  openRequest: {
+    asks: (name: string) => `A session asks to open ${name}.`,
+    asksNew: (name: string) => `A session asks to open ${name}, which is not in the registry yet.`,
+    here: (name: string) => `The panel is already open on ${name}.`,
+    unnamed: "another project",
+    go: "Go to the project",
+    goWorkspace: "Go to the Workspace",
+    close: (name: string) => `Close the request for ${name}`,
+    region: "Requests to open",
+  },
   // Notices
   alert: {
     update: "New version",

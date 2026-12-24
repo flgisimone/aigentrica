@@ -97,16 +97,20 @@ export function href(view: View, sub = "", params: Record<string, string> = {}):
   return `#/${[PATHS[view], sub].filter(Boolean).join("/")}${query ? `?${query}` : ""}`;
 }
 
-/** F153-09: the parameters of the Design Studio, which opens over the Dev Room with «studio=1». */
-export const STUDIO_PARAMS = ["studio", "design", "screen", "rev", "tab", "compare", "device", "zoom"] as const;
-
-/** The address of the Design Studio over the Dev Room, with its selection. */
+/** The address of the Design Studio over the Dev Room, at full window («studio=1»), with its selection. */
 export const studioHref = (params: Record<string, string> = {}): string => href("devroom", "", { studio: "1", ...params });
 
-/** The Dev Room's address with the studio closed: the other parameters stay. */
+/**
+ * F153-14: a link inside the studio keeps the studio where it is, at full window or inside the Dev Room; the selection
+ * (design, screen, rev…) is the same parameters in both.
+ */
+export const studioLink = (params: Record<string, string> = {}): string =>
+  href("devroom", "", { studio: new URLSearchParams(location.hash.split("?")[1] ?? "").get("studio") === "1" ? "1" : "", ...params });
+
+/** The Dev Room's address with the full-window studio closed: the selection stays, for the studio inside the Dev Room. */
 export function withoutStudio(route: Route): string {
   const params = Object.fromEntries(route.params);
-  for (const key of STUDIO_PARAMS) delete params[key];
+  delete params.studio;
   return href("devroom", route.sub, params);
 }
 

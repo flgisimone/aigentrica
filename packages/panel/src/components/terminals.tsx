@@ -4,12 +4,13 @@
 // it never writes in a terminal by itself (requirements of plan/153).
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
-import { ChevronDownIcon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { CopyButton } from "@/components/common";
-import { DevRoomStrip, StudioButton, StudioSheet } from "@/components/devroom";
+import { DevRoomAnnouncer, DevRoomStrip, EmbeddedStudio, StudioSheet } from "@/components/devroom";
 import { usePanelContext } from "@/components/panel-context";
-import { ViewHeader } from "@/components/shell";
+import { StudioButton } from "@/components/studio/bar";
+import { useWide } from "@/components/studio/columns";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -759,6 +760,57 @@ function State({ title, children }: { title: string; children?: ReactNode }) {
 
 const CONFIGURE = "/mcp__aigentrica__configure";
 
+/** F153-14: the terminals' height under the studio, in px; the studio keeps at least STUDIO_MIN. */
+const TERM_DEFAULT = 320;
+const TERM_MIN = 160;
+const STUDIO_MIN = 200;
+
+/**
+ * The handle between the studio and the terminals (WCAG 2.5.7, like the studio's columns): drag, arrows ±16, Shift ±64,
+ * double click for the default. The height is remembered in this browser.
+ */
+function SplitHandle({ height, setHeight, box }: { height: number; setHeight: (h: number) => void; box: RefObject<HTMLElement | null> }) {
+  const [start, setStart] = useState<{ y: number; height: number } | null>(null);
+  const max = () => Math.max(TERM_MIN, (box.current?.clientHeight ?? 0) - STUDIO_MIN);
+  const clampTo = (h: number) => Math.round(Math.min(Math.max(h, TERM_MIN), max()));
+  return (
+    <div
+      role="separator"
+      aria-orientation="horizontal"
+      aria-label={t.devroom.termResize}
+      aria-valuenow={height}
+      aria-valuemin={TERM_MIN}
+      aria-valuemax={max()}
+      tabIndex={0}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        setStart({ y: e.clientY, height });
+      }}
+      onPointerMove={(e) => start && setHeight(clampTo(start.height + start.y - e.clientY))}
+      onPointerUp={() => {
+        setStart(null);
+        setPrefs({ termHeight: height });
+      }}
+      onDoubleClick={() => {
+        setHeight(TERM_DEFAULT);
+        setPrefs({ termHeight: null });
+      }}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 64 : 16;
+        const delta = e.key === "ArrowUp" ? step : e.key === "ArrowDown" ? -step : 0;
+        if (!delta) return;
+        e.preventDefault();
+        const next = clampTo(height + delta);
+        setHeight(next);
+        setPrefs({ termHeight: next });
+      }}
+      className="group relative z-10 flex h-3 shrink-0 cursor-row-resize touch-none items-center justify-center border-t bg-sidebar outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      <span className="h-1 w-12 rounded-full bg-muted-foreground/40 transition-colors group-hover:bg-primary group-focus-visible:bg-ring" />
+    </div>
+  );
+}
+
 /**
  * The Dev Room (F153-07, F153-09): header with «Design Studio», the strip of questions and revisions, the terminals and
  * their states; the studio opens over it. It fills the height the page leaves (App.tsx), so a banner above shrinks the
@@ -767,13 +819,41 @@ const CONFIGURE = "/mcp__aigentrica__configure";
 export function DevRoom() {
   useTerms();
   const prefs = usePrefs();
-  const header = <ViewHeader view="devroom" actions={<StudioButton />} />;
+  const isWide = useWide();
+  const box = useRef<HTMLElement>(null);
+  const [height, setHeight] = useState(() => prefs.termHeight ?? TERM_DEFAULT);
+  // F153-14: the Dev Room fills the content area, without the view's header (the title stays for screen readers).
+  const header = (
+    <>
+      <h1 id="view-title" tabIndex={-1} className="sr-only">
+        {t.views.devroom}
+      </h1>
+      <DevRoomAnnouncer />
+    </>
+  );
   const studio = <StudioSheet />;
+  // From 1024 px the studio is inside the view, above the terminals, with «Design Studio» in its bar and the questions in
+  // its right column; below, or with the terminals maximised, a bar with «Design Studio» and the strip (§7).
+  const above = isWide && !prefs.termMax;
+  const top = (
+    <>
+      <div className="flex shrink-0 items-center justify-end gap-2 border-b px-3 py-1.5">
+        <StudioButton size="sm" />
+      </div>
+      <DevRoomStrip />
+    </>
+  );
   const state = (body: ReactNode) => (
     <>
       {header}
-      <DevRoomStrip className="mb-4 rounded-lg border" />
-      {body}
+      {isWide ? (
+        <div className="flex min-h-80 flex-1 flex-col overflow-hidden border-b">
+          <EmbeddedStudio />
+        </div>
+      ) : (
+        top
+      )}
+      <div className="p-4">{body}</div>
       {studio}
     </>
   );
@@ -792,47 +872,73 @@ export function DevRoom() {
     <>
       {header}
       {status.blocked && <State title={t.term.pair.blocked} />}
-      <section aria-label={t.views.devroom} className="flex min-h-80 flex-1 flex-col overflow-hidden rounded-lg border bg-card">
-        <DevRoomStrip />
-        <div className="flex items-center gap-2 border-b p-1.5">
-          <Tabs />
-          <NewTerminal disabled={status.blocked} />
-        </div>
-        <div className="relative min-h-0 flex-1 bg-[#0b0d14]">
-          {sessions.length === 0 && (
-            <div className="absolute inset-0 grid place-items-center p-6 text-center">
-              <div className="flex flex-col gap-1">
-                <p className="text-body-md text-neutral-200">{t.term.emptyTitle}</p>
-                <p className="text-body-sm text-neutral-400">{t.term.emptyText}</p>
+      <section ref={box} aria-label={t.views.devroom} className="flex min-h-80 flex-1 flex-col overflow-hidden bg-card">
+        {above && (
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <EmbeddedStudio />
+          </div>
+        )}
+        {!above && top}
+        {above && <SplitHandle height={height} setHeight={setHeight} box={box} />}
+        <div className={cn("flex min-h-0 flex-col", above ? "shrink-0" : "flex-1")} style={above ? { height } : undefined}>
+          <div className="flex items-center gap-2 border-b p-1.5">
+            <Tabs />
+            <NewTerminal disabled={status.blocked} />
+            {isWide && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={prefs.termMax ? t.devroom.termRestore : t.devroom.termMax}
+                      aria-pressed={prefs.termMax}
+                      onClick={() => setPrefs({ termMax: !prefs.termMax })}
+                    />
+                  }
+                >
+                  {prefs.termMax ? <Minimize2Icon aria-hidden /> : <Maximize2Icon aria-hidden />}
+                </TooltipTrigger>
+                <TooltipContent>{prefs.termMax ? t.devroom.termRestore : t.devroom.termMax}</TooltipContent>
+              </Tooltip>
+            )}
+          </div>
+          <div className="relative min-h-0 flex-1 bg-[#0b0d14]">
+            {sessions.length === 0 && (
+              <div className="absolute inset-0 grid place-items-center p-6 text-center">
+                <div className="flex flex-col gap-1">
+                  <p className="text-body-md text-neutral-200">{t.term.emptyTitle}</p>
+                  <p className="text-body-sm text-neutral-400">{t.term.emptyText}</p>
+                </div>
               </div>
-            </div>
-          )}
-          {sessions.map((s) => (
-            <div key={s.key} id={`term-panel-${s.key}`} role="tabpanel" aria-labelledby={`term-tab-${s.key}`} hidden={s.key !== active} className="absolute inset-0">
-              <Surface session={s} visible={s.key === active} />
-              {s.phase === "starting" && (
-                <p role="status" className="absolute top-2 right-3 z-10 flex items-center gap-2 text-body-sm text-neutral-400">
-                  <Spinner aria-hidden />
-                  {t.term.starting}
-                </p>
-              )}
-            </div>
-          ))}
-          {current?.phase === "closed" && (
-            <div className="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black/70 px-3 py-2 text-body-sm text-neutral-200">
-              <span role="status">{current.code !== null ? t.term.closed(current.code) : current.note}</span>
-              <Button size="sm" variant="secondary" disabled={opened() >= MAX_TERMINALS} onClick={() => reopen(current)}>
-                {t.term.reopen}
-              </Button>
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-1.5 text-body-sm text-muted-foreground">
-          <span>{t.term.leave}</span>
-          <Label className="flex items-center gap-2 font-normal">
-            <Switch checked={prefs.screenReader} onCheckedChange={(on) => setScreenReader(on)} />
-            {t.term.screenReader}
-          </Label>
+            )}
+            {sessions.map((s) => (
+              <div key={s.key} id={`term-panel-${s.key}`} role="tabpanel" aria-labelledby={`term-tab-${s.key}`} hidden={s.key !== active} className="absolute inset-0">
+                <Surface session={s} visible={s.key === active} />
+                {s.phase === "starting" && (
+                  <p role="status" className="absolute top-2 right-3 z-10 flex items-center gap-2 text-body-sm text-neutral-400">
+                    <Spinner aria-hidden />
+                    {t.term.starting}
+                  </p>
+                )}
+              </div>
+            ))}
+            {current?.phase === "closed" && (
+              <div className="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black/70 px-3 py-2 text-body-sm text-neutral-200">
+                <span role="status">{current.code !== null ? t.term.closed(current.code) : current.note}</span>
+                <Button size="sm" variant="secondary" disabled={opened() >= MAX_TERMINALS} onClick={() => reopen(current)}>
+                  {t.term.reopen}
+                </Button>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-1.5 text-body-sm text-muted-foreground">
+            <span>{t.term.leave}</span>
+            <Label className="flex items-center gap-2 font-normal">
+              <Switch checked={prefs.screenReader} onCheckedChange={(on) => setScreenReader(on)} />
+              {t.term.screenReader}
+            </Label>
+          </div>
         </div>
       </section>
       {studio}

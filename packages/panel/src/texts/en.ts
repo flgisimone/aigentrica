@@ -25,6 +25,12 @@ export const en = {
   devroom: {
     studio: "Design Studio",
     closeStudio: "Close the Design Studio",
+    questions: "Agents' questions",
+    noQuestions: "No open questions. When an agent asks something, answer from here.",
+    reviewIn: (n: number, name: string) => `Open revision ${n} of «${name}» in the Design Studio`,
+    termMax: "Maximise the terminals",
+    termRestore: "Restore the terminals",
+    termResize: "Height of the terminals",
     navOpen: (n: number) => `Dev Room, ${n} ${plural(n, "terminal", "terminals")} open`,
     strip: "Questions and revisions",
     asks: (header: string, project: string) => `${header || "An agent"} asks · ${project}`,

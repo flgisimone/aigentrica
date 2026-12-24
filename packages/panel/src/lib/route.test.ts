@@ -39,7 +39,7 @@ test("The Workspace item leads back to the last project still in the registry, e
 test("The Design Studio opens over the Dev Room; the old #/prototypes addresses lead there for ever (F153-09, F152-IA-04)", () => {
   setProject("a1b2");
   assert.equal(studioHref({ design: "catalogo" }), "#/devroom?project=a1b2&studio=1&design=catalogo");
-  assert.equal(withoutStudio(parseHash("#/devroom?project=a1b2&studio=1&design=catalogo&screen=home&rev=2&tab=compare&compare=1&device=mobile&zoom=75")), "#/devroom?project=a1b2", "closing drops every parameter of the studio");
+  assert.equal(withoutStudio(parseHash("#/devroom?project=a1b2&studio=1&design=catalogo&screen=home&rev=2&tab=compare&compare=1&device=mobile&zoom=75")), "#/devroom?project=a1b2&design=catalogo&screen=home&rev=2&tab=compare&compare=1&device=mobile&zoom=75", "closing the full window keeps the selection for the studio inside the Dev Room");
   assert.equal(studioAlias("#/prototypes?project=a1b2&design=catalogo&screen=home"), "#/devroom?studio=1&project=a1b2&design=catalogo&screen=home");
   assert.equal(studioAlias("#/prototypes"), "#/devroom?studio=1");
   assert.equal(studioAlias("#prototypes?studio=0"), "#/devroom?studio=1", "the old address without the slash too, and one studio parameter");

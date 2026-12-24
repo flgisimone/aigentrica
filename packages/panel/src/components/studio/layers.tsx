@@ -3,13 +3,29 @@ import { Fragment, useId, useState, type KeyboardEvent, type ReactNode } from "r
 import type { DesignView, RevisionState, RouteGroup } from "../../../../mcp/src/design.ts";
 import { deviceName, ICON, ProjectBadge, S, StateBadge } from "@/components/studio/common";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { LayoutTemplateIcon } from "lucide-react";
 import { t } from "@/lib/i18n";
-import { studioHref } from "@/lib/route";
+import { studioLink } from "@/lib/route";
 import { currentRevision, stateOf, type Device, type Version } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
 /** Projects, then the tree of routes and versions (F131-A11Y-01: role tree, arrows, Enter). */
-export function Layers({ list, project, selected, onPick }: { list: DesignView[]; project: DesignView | undefined; selected: Version | undefined; onPick: (v: Version) => void }) {
+export function Layers({
+  list,
+  project,
+  selected,
+  onPick,
+  onReview,
+}: {
+  list: DesignView[];
+  project: DesignView | undefined;
+  selected: Version | undefined;
+  onPick: (v: Version) => void;
+  /** F153-14: in the Dev Room a revision waiting opens the full-window studio on it. */
+  onReview?: ((v: Pick<Version, "id" | "device">, n: number) => void) | undefined;
+}) {
   const base = useId();
   const groups = project && "design" in project ? project.routes : [];
   const keyOf = (g: number, id?: string) => (id === undefined ? `${base}g${g}` : `${base}v${id}`);
@@ -91,7 +107,7 @@ export function Layers({ list, project, selected, onPick }: { list: DesignView[]
         {list.map((v) => (
           <a
             key={v.id}
-            href={studioHref({ design: v.id })}
+            href={studioLink({ design: v.id })}
             aria-current={v === project ? "true" : undefined}
             className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1 text-body-sm no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent aria-[current]:font-medium max-lg:min-h-10"
           >
@@ -124,7 +140,14 @@ export function Layers({ list, project, selected, onPick }: { list: DesignView[]
                     <li id={item.key} role="treeitem" aria-level={1} aria-selected={item.key === selectedKey} tabIndex={item === current ? 0 : -1} onFocus={() => setFocusKey(item.key)} className="outline-none [&:focus-visible>div]:ring-3 [&:focus-visible>div]:ring-ring/50">
                       {row(
                         item,
-                        <VersionRow device={v.device} name={screen?.name ?? v.id} n={screen && currentRevision(screen)?.n} state={stateOf(view, v.id)} extra={offPlanName} />,
+                        <VersionRow
+                          device={v.device}
+                          name={screen?.name ?? v.id}
+                          n={screen && currentRevision(screen)?.n}
+                          state={stateOf(view, v.id)}
+                          extra={offPlanName}
+                          onReview={onReview && ((n) => onReview(v, n))}
+                        />,
                         item.key === selectedKey,
                       )}
                     </li>
@@ -154,7 +177,18 @@ export function Layers({ list, project, selected, onPick }: { list: DesignView[]
                           const screen = view.design.screens[v.id];
                           return (
                             <li key={key} id={key} role="treeitem" aria-level={2} aria-selected={key === selectedKey} tabIndex={item === current ? 0 : -1} onFocus={(e) => (e.stopPropagation(), setFocusKey(key))} className="outline-none [&:focus-visible>div]:ring-3 [&:focus-visible>div]:ring-ring/50">
-                              {row(item, <VersionRow device={v.device} name={deviceName(v.device)} n={screen && currentRevision(screen)?.n} state={stateOf(view, v.id)} />, key === selectedKey)}
+                              {row(
+                                item,
+                                <VersionRow
+                                  device={v.device}
+                                  name={deviceName(v.device)}
+                                  label={`${screen?.name ?? v.id}, ${deviceName(v.device)}`}
+                                  n={screen && currentRevision(screen)?.n}
+                                  state={stateOf(view, v.id)}
+                                  onReview={onReview && ((n) => onReview(v, n))}
+                                />,
+                                key === selectedKey,
+                              )}
                             </li>
                           );
                         })}
@@ -172,7 +206,27 @@ export function Layers({ list, project, selected, onPick }: { list: DesignView[]
   );
 }
 
-function VersionRow({ device, name, n, state, extra }: { device: Device; name: string; n: number | undefined; state: RevisionState | "toDo"; extra?: ReactNode }) {
+/**
+ * `onReview` (F153-14): a revision in review gets a button to the full-window studio. Inside a tree item it is out of the
+ * Tab order: from the keyboard the row selects the same revision and the bar's «Design Studio» opens it.
+ */
+function VersionRow({
+  device,
+  name,
+  label = name,
+  n,
+  state,
+  extra,
+  onReview,
+}: {
+  device: Device;
+  name: string;
+  label?: string;
+  n: number | undefined;
+  state: RevisionState | "toDo";
+  extra?: ReactNode;
+  onReview?: ((n: number) => void) | undefined;
+}) {
   const Icon = ICON[device];
   return (
     <>
@@ -183,6 +237,27 @@ function VersionRow({ device, name, n, state, extra }: { device: Device; name: s
       </span>
       {n !== undefined && <span className="font-mono text-label-sm text-muted-foreground">R{n}</span>}
       <StateBadge state={state} />
+      {onReview && n !== undefined && state === "in_review" && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                tabIndex={-1}
+                aria-label={t.devroom.reviewIn(n, label)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onReview(n);
+                }}
+              />
+            }
+          >
+            <LayoutTemplateIcon aria-hidden className="text-warn" />
+          </TooltipTrigger>
+          <TooltipContent>{t.devroom.reviewIn(n, label)}</TooltipContent>
+        </Tooltip>
+      )}
     </>
   );
 }

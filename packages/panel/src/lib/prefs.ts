@@ -19,6 +19,9 @@ export interface Prefs {
   screenReader: boolean;
   /** F153-09: the notice of the first terminal has been read in this browser (f153-design.md §4). */
   termWarned: boolean;
+  /** F153-14: height of the terminals under the studio in the Dev Room, in px (null for the default); maximised. */
+  termHeight: number | null;
+  termMax: boolean;
 }
 
 const KEY = "aigentrica.panel.prefs";
@@ -36,9 +39,11 @@ function read(): Omit<Prefs, "lang"> {
       studioWidths: { layers: width(raw.studioWidths?.layers), inspector: width(raw.studioWidths?.inspector) },
       screenReader: raw.screenReader === true,
       termWarned: raw.termWarned === true,
+      termHeight: width(raw.termHeight),
+      termMax: raw.termMax === true,
     };
   } catch {
-    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: { layers: null, inspector: null }, screenReader: false, termWarned: false };
+    return { theme: "system", collapsed: false, reduceMotion: false, closedGroups: [], studioWidths: { layers: null, inspector: null }, screenReader: false, termWarned: false, termHeight: null, termMax: false };
   }
 }
 

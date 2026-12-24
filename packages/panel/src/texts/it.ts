@@ -25,6 +25,12 @@ export const it: Texts = {
   devroom: {
     studio: "Studio Design",
     closeStudio: "Chiudi lo Studio Design",
+    questions: "Domande degli agenti",
+    noQuestions: "Nessuna domanda aperta. Quando un agente chiede qualcosa, rispondi da qui.",
+    reviewIn: (n: number, name: string) => `Apri la revisione ${n} di «${name}» nello Studio Design`,
+    termMax: "Ingrandisci i terminali",
+    termRestore: "Riduci i terminali",
+    termResize: "Altezza dei terminali",
     navOpen: (n) => `Dev Room, ${n} ${plural(n, "terminale aperto", "terminali aperti")}`,
     strip: "Domande e revisioni",
     asks: (header, project) => `${header || "Un agente"} chiede · ${project}`,

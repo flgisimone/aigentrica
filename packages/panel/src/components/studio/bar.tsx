@@ -10,8 +10,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Resource } from "@/hooks/use-panel";
 import { t } from "@/lib/i18n";
+import { navigate, studioHref } from "@/lib/route";
 import { DEVICES, levelAbove, levelBelow, versionFor, type Column, type DesignProject, type Device, type Version } from "@/lib/studio";
-import { KeyboardIcon, MessageCircleQuestionIcon, MinusIcon, PanelLeftIcon, PanelRightIcon, PlusIcon, RefreshCwIcon, ScanIcon, XIcon, type LucideIcon } from "lucide-react";
+import { CloudIcon, KeyboardIcon, LayoutTemplateIcon, MessageCircleQuestionIcon, MinusIcon, PanelLeftIcon, PanelRightIcon, PlusIcon, RefreshCwIcon, ScanIcon, XIcon, type LucideIcon } from "lucide-react";
 
 function IconButton({ label, icon: Icon, onClick, disabled = false }: { label: string; icon: LucideIcon; onClick: () => void; disabled?: boolean }) {
   return (
@@ -20,6 +21,26 @@ function IconButton({ label, icon: Icon, onClick, disabled = false }: { label: s
         <Icon aria-hidden />
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * «Design Studio»: opens the studio at full window with the selection in the address. Secondary, with the cloud of
+ * F118-07 because the studio can use Stitch (1.4.1: said in words too). F153-14: in the bar of the studio inside the Dev
+ * Room, and above the terminals below 1024 px.
+ */
+export function StudioButton({ size = "default" }: { size?: "default" | "sm" }) {
+  const { route } = usePanelContext();
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Button variant="outline" size={size} onClick={() => navigate(studioHref(Object.fromEntries(route.params)))} />}>
+        <LayoutTemplateIcon aria-hidden data-icon="inline-start" />
+        {t.devroom.studio}
+        <span className="sr-only">, {t.studio.external}</span>
+        <CloudIcon aria-hidden className="size-3! text-studio" />
+      </TooltipTrigger>
+      <TooltipContent>{t.studio.external}</TooltipContent>
     </Tooltip>
   );
 }
@@ -45,6 +66,7 @@ function DeviceItem({ device, group }: { device: Device; group: RouteGroup | und
 
 export function StudioBar({
   onClose,
+  embedded,
   view,
   version,
   canvas,
@@ -55,6 +77,8 @@ export function StudioBar({
   onSheet,
 }: {
   onClose: () => void;
+  /** F153-14: inside the Dev Room the bar ends with «Design Studio» instead of ×; the questions are in the side column. */
+  embedded: boolean;
   view: DesignProject | undefined;
   version: Version | undefined;
   canvas: Canvas;
@@ -100,7 +124,7 @@ export function StudioBar({
         <span className="contents max-lg:hidden">
           <IconButton label={S.shortcuts} icon={KeyboardIcon} onClick={onHelp} />
         </span>
-        {waiting > 0 && (
+        {waiting > 0 && !embedded && (
           <Button variant="outline" size="sm" onClick={() => setAttentionOpen(true)} aria-label={S.questions(waiting)}>
             <MessageCircleQuestionIcon aria-hidden data-icon="inline-start" className="text-warn" />
             <span className="tabular-nums">{waiting}</span>
@@ -113,7 +137,7 @@ export function StudioBar({
           </>
         )}
         <Separator orientation="vertical" className="mx-1 h-5" />
-        <IconButton label={t.devroom.closeStudio} icon={XIcon} onClick={onClose} />
+        {embedded ? <StudioButton size="sm" /> : <IconButton label={t.devroom.closeStudio} icon={XIcon} onClick={onClose} />}
       </div>
     </header>
   );

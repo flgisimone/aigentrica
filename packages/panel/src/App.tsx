@@ -93,7 +93,7 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
     <SidebarInset className={cn("min-w-0", fill && "h-svh overflow-y-auto")}>
       <TopBar />
       {/* With the bottom Project bar (F118-05) the page ends above it. */}
-      <main id="content" className={cn("mx-auto w-full max-w-7xl px-4 py-6 min-[360px]:max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8", fill && "flex min-h-0 flex-1 flex-col")}>
+      <main id="content" className={cn("mx-auto w-full max-w-7xl px-4 py-6 min-[360px]:max-md:pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8", fill && "flex max-w-none min-h-0 flex-1 flex-col p-0 md:p-0")}>
         <SessionBanner />
         <VersionBanner />
         {current?.missing && WITHOUT_FOLDER.includes(view) && <FolderMissing name={current.name} denied={current.denied} />}

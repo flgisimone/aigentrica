@@ -2,6 +2,16 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.15.2 — 2026-12-24
+
+### Nuovo
+- **Biblioteca: credenziali nelle API HTTP** (RFC 10095, BCP 249): un'API risponde 403 a una credenziale arrivata su HTTP invece di reindirizzare a HTTPS, e la revoca. Per AISA-04, 06, 09, 10 e AICA-03, 05. F130.
+- **Biblioteca: Prisma ORM 8**, prima versione stabile: il nuovo file del contract, i comandi e il client, che cosa manca e come restare sulla 7. Per AISA-02, 04, 06, 07, 12. F130.
+
+### Cambiato
+- **Biblioteca: Node.js.** CVE-2026-143945, critica, nella 26.x prima della 26.15.1; versioni minime 26.15.1, 24.24.0 e 22.24.0; la scheda arriva ora anche ad AISA-09 e AICA-09. Se usi AIgentrica con Node.js 26, aggiorna anche Node.js. F130.
+- **Biblioteca: TypeScript 7.1**, stabile, con la nuova API e i content mapper. F130.
+
 ## 2.15.1 — 2026-12-24
 
 ### Corretto

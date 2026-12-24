@@ -219,12 +219,13 @@ test("libraryIndex (F125): only the role's cards, then «N other cards», expiry
   assert.match(intro!, /tool library \(id AISA-08/);
   const others = found.department.library.filter((c) => !c.roles.includes("AISA-08")).length;
   assert.ok(others > 0);
+  const card = found.department.library.find((c) => c.id === "typescript-7")!; // a study session changes title, version and date
   assert.deepEqual(list!.split("\n"), [
-    "- typescript-7: TypeScript 7.0 (7.0, 2026-11-19)",
+    `- typescript-7: ${card.title} (${card.version}, ${card.verified})`,
     `- ${others} altre schede: le elenca il tool library (id AISA-08) senza cards.`,
   ]);
   const later = libraryIndex(found, "2030-01-01")[2]!;
-  assert.match(later, /, 2026-11-19, da ricontrollare\)$/m);
+  assert.ok(later.includes(`, ${card.verified}, da ricontrollare)\n`));
   const text = agentText(found, "Rivedi i test.", { date: "2026-11-19" });
   assert.ok(text.indexOf("## Biblioteca del reparto") > text.indexOf("## Ruolo:"));
   assert.ok(text.indexOf("## Biblioteca del reparto") < text.indexOf("## Compito"));

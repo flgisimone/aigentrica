@@ -28,18 +28,20 @@ type Tab = (typeof TABS)[number];
 export const LABEL = 24; // the label above a frame, in screen px
 export const GAP = 48; // between the two frames of a comparison
 export const CANVAS_MIN = 360;
-/** F155-07: the Dev Room (questions on the right) and the full-window Design Studio (Inspector) keep their own column widths. */
+/** F155-07: the Dev Room (only the left column since F154) and the full-window Design Studio keep their own column widths. */
 export type StudioView = "devroom" | "studio";
 export interface ColumnWidths {
   layers: number | null;
   inspector: number | null;
 }
 type Range = { def: number; min: number; max: number };
-/** F155-07 (#70, the user's choice 2026-12-24): Layers 320 in both; the questions 480 up to 640, the Inspector 320. */
-const COLUMNS: Record<StudioView, Record<Column, Range>> = {
-  devroom: { layers: { def: 320, min: 200, max: 400 }, inspector: { def: 480, min: 260, max: 640 } },
+/** F155-07 (#70), F154-04 (CR-154-03, f154-design.md §1): the Dev Room has only «Environment» and «Projects» on the left. */
+const COLUMNS: Record<StudioView, { layers: Range; inspector?: Range }> = {
+  devroom: { layers: { def: 280, min: 240, max: 360 } },
   studio: { layers: { def: 320, min: 200, max: 400 }, inspector: { def: 320, min: 260, max: 480 } },
 };
+/** A column the view does not have takes no room. */
+const rangeOf = (view: StudioView, column: Column): Range => COLUMNS[view][column] ?? { def: 0, min: 0, max: 0 };
 const LEVELS = [25, 50, 75, 100, 150, 200];
 /** F155-08: the zoom's range, of the buttons, the wheel and the address; «Fit» may go below. */
 export const ZOOM_MIN = 25;
@@ -205,10 +207,16 @@ export function arrowPan(key: string, shift: boolean): Point | undefined {
 /* ---------------------------------------------------------------- Columns */
 
 /** The stored width of a column, clamped to its range: a hand-edited value cannot break the layout. */
-export const columnWidth = (view: StudioView, column: Column, stored: number | null) => clamp(stored ?? COLUMNS[view][column].def, COLUMNS[view][column].min, COLUMNS[view][column].max);
+export const columnWidth = (view: StudioView, column: Column, stored: number | null) => {
+  const { def, min, max } = rangeOf(view, column);
+  return clamp(stored ?? def, min, max);
+};
 
 /** The range of a column that leaves the canvas its minimum width next to the other column. */
-export const columnRange = (view: StudioView, column: Column, other: number, page: number) => ({ ...COLUMNS[view][column], max: Math.min(COLUMNS[view][column].max, page - other - CANVAS_MIN) });
+export const columnRange = (view: StudioView, column: Column, other: number, page: number) => {
+  const range = rangeOf(view, column);
+  return { ...range, max: Math.min(range.max, page - other - CANVAS_MIN) };
+};
 
 /**
  * F155-09: the widths shown in a room of `room` px (the view, not the window): the saved ones, narrowed when the canvas
@@ -216,8 +224,8 @@ export const columnRange = (view: StudioView, column: Column, other: number, pag
  */
 export function fitColumns(view: StudioView, widths: { layers: number; inspector: number }, room: number) {
   const over = (layers: number, inspector: number) => Math.max(0, layers + inspector + CANVAS_MIN - room);
-  const inspector = Math.max(COLUMNS[view].inspector.min, widths.inspector - over(widths.layers, widths.inspector));
-  return { layers: Math.max(COLUMNS[view].layers.min, widths.layers - over(widths.layers, inspector)), inspector };
+  const inspector = Math.max(rangeOf(view, "inspector").min, widths.inspector - over(widths.layers, widths.inspector));
+  return { layers: Math.max(rangeOf(view, "layers").min, widths.layers - over(widths.layers, inspector)), inspector };
 }
 
 const width = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);

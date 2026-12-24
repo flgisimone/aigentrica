@@ -31,7 +31,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/OWASP/ASVS/releases",
     "access": "free",
-    "checked": "2026-11-19",
+    "checked": "2026-12-24",
     "roles": [
       "AICA-03",
       "AICA-02",
@@ -71,7 +71,7 @@
     "update": "rss",
     "feed": "https://csrc.nist.gov/CSRC/media/feeds/pubs/drafts-open-for-comment.xml",
     "access": "free",
-    "checked": "2026-11-19",
+    "checked": "2026-12-24",
     "roles": [
       "AICA-10",
       "AICA-06",
@@ -126,7 +126,7 @@
     ],
     "update": "github",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AICA-07",
       "AICA-02",
@@ -429,7 +429,7 @@
     "update": "rss",
     "feed": "https://aws.amazon.com/security/security-bulletins/rss/feed/",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AICA-04"
     ]
@@ -594,7 +594,7 @@
     "update": "rss",
     "feed": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AICA-08",
       "AICA-09"
@@ -694,7 +694,7 @@
     "update": "github",
     "feed": "https://api.github.com/repos/sigstore/cosign/releases",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AICA-09",
       "AISA-10"

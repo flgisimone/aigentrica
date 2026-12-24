@@ -134,13 +134,14 @@ test("F120, F141, F142: the outbound requests are the npm version check (update.
   const sources = readdirSync(import.meta.dirname, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).map((f) => f.replaceAll("\\", "/"));
   const calling = sources.filter((f) => /\bfetch\b|node:https?["']|\bnet\.connect\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")));
   // panel.ts and panel-process.ts (F140-04) listen on 127.0.0.1 (node:http server), panel-api.ts (F140-06) answers its
-  // requests, update.ts asks the npm registry, credentials.ts (F141-03) and github.ts (F141-04) GitHub's API with the
+  // requests and (F154-04) asks the project's app on loopback whether it answers, update.ts asks the npm registry, credentials.ts (F141-03) and github.ts (F141-04) GitHub's API with the
   // user's read token, writes.ts (F142-04) the approved writes with github.write, launcher/updater.ts (F150-06) the npm
   // registry's packument for the automatic update (the download itself goes through npm, launcher/npm.ts), panel-open.ts
-  // (F151-11) the live panel on 127.0.0.1, for an opening code and «Restart»; terminal.ts (F153-05) answers the
+  // (F151-11) the live panel on 127.0.0.1, for an opening code and «Restart», panel-pages.ts (F158-04) keeps its open
+  // pages (node:http types only); terminal.ts (F153-05) answers the
   // panel's terminal routes (node:http types only); plan-git.ts (F155-05) runs git pull from the project's own remote,
   // only after the user's confirmation in the panel (the word «fetch» is git's, there is no fetch() in it).
-  assert.deepEqual(calling.sort(), ["credentials.ts", "github.ts", "launcher/updater.ts", "panel-api.ts", "panel-open.ts", "panel-process.ts", "panel.ts", "plan-git.ts", "terminal.ts", "update.ts", "writes.ts"]);
+  assert.deepEqual(calling.sort(), ["credentials.ts", "github.ts", "launcher/updater.ts", "panel-api.ts", "panel-open.ts", "panel-pages.ts", "panel-process.ts", "panel.ts", "plan-git.ts", "terminal.ts", "update.ts", "writes.ts"]);
   assert.ok(!/\bfetch\(|node:https?["']/.test(readFileSync(join(import.meta.dirname, "plan-git.ts"), "utf8")), "plan-git.ts: git does the pull, the module opens no connection");
   assert.deepEqual([...new Set(readFileSync(join(import.meta.dirname, "panel-open.ts"), "utf8").match(/https?:\/\/[^/:"'`\s]+/g))], ["http://127.0.0.1"], "panel-open.ts calls the local panel only");
   for (const f of ["credentials.ts", "github.ts"]) {
@@ -149,7 +150,11 @@ test("F120, F141, F142: the outbound requests are the npm version check (update.
     const code = source.replace(/^\s*(?:\/\/|\/\*\*|\*).*$/gm, "");
     assert.ok(!/\/user\b|\/collaborators|\/comments|\/reactions|\/check-runs|\/check-suites/.test(code), `${f}: never /user, collaborators, comments, reactions or the Checks API`);
   }
-  for (const f of ["panel.ts", "panel-process.ts", "panel-api.ts", "terminal.ts"]) assert.ok(!/\bfetch\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")), `${f}: the panel opens no connection`);
+  for (const f of ["panel.ts", "panel-pages.ts", "panel-process.ts", "panel-api.ts", "terminal.ts"]) assert.ok(!/\bfetch\(/.test(readFileSync(join(import.meta.dirname, f), "utf8")), `${f}: the panel opens no connection to the outside`);
+  // F154-04 (SEC-154-05): the one connection of the panel, to the project's app, goes to a loopback address by its type.
+  const api = readFileSync(join(import.meta.dirname, "panel-api.ts"), "utf8");
+  assert.equal(api.match(/\bhttps?Request\(/g)!.length, 2);
+  assert.match(api, /function askApp\(address: AppAddress, host: "127\.0\.0\.1" \| "::1", [^]*?https \? httpsRequest\(\{ \.\.\.options, [^]*? : httpRequest\(options\);/);
   for (const f of sources) assert.ok(!/https:\/\/aigentrica\.it\/api/.test(readFileSync(join(import.meta.dirname, f), "utf8")), f);
 });
 
@@ -204,7 +209,7 @@ test("library: the department cards with source and date, never URLs; clear erro
   const agent = text(await client.callTool({ name: "agent", arguments: { id: "AICA-03", full_rules: true } }));
   assert.match(agent, /## Biblioteca del reparto\n\n.*tool library \(id AICA-03/);
   assert.match(agent, /^- owasp-top-10-2025: OWASP Top 10:2025 \(2025, \d{4}-\d{2}-\d{2}/m);
-  assert.match(agent, /^- 1 altra scheda: la elenca il tool library \(id AICA-03\) senza cards\.$/m);
+  assert.match(agent, /^- (1 altra scheda: la elenca|\d+ altre schede: le elenca) il tool library \(id AICA-03\) senza cards\.$/m);
   const index = await client.callTool({ name: "library", arguments: { id: "AICA-03" } });
   assert.notEqual(index.isError, true);
   assert.match(text(index), /^- owasp-top-10-2025 \*: /m);
@@ -266,7 +271,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "panel-api.ts", "panel-open.ts", "panel-process.ts", "plan-git.ts", "project-lang.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "state.ts", "terminal.ts", "update.ts", "usage.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "app-frame.ts", "panel-api.ts", "panel-open.ts", "panel-pages.ts", "panel-process.ts", "plan-git.ts", "project-lang.ts", "questions.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "state.ts", "terminal.ts", "update.ts", "usage.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "launcher"));
     for (const file of ["contract.ts", "files.ts", "npm.ts", "versions.ts"]) copyFileSync(join(import.meta.dirname, "launcher", file), join(src, "launcher", file));
     mkdirSync(join(src, "texts"));

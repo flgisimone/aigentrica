@@ -137,9 +137,11 @@ export const en: Texts = {
 
     openPanel: {
       title: "Open the AIgentrica panel",
-      description: "Opens the local panel in the browser on this project (phases, backlog, findings, agents in use, pending choices) and returns its URL.",
+      description: "Opens the local panel in the browser on this project (phases, backlog, findings, agents in use, pending choices). If a page is already open, it shows a notice there to switch to this project.",
       failed: "The panel did not start. `aigentrica-mcp doctor`, from the project's terminal, checks the installation.",
       opened: "Panel opened in the browser. If the user does not see it, call open_panel again or run `aigentrica-mcp panel` in the project's terminal.",
+      shown: "The panel is already open in the browser: the page shows a notice to switch to this project. Tell the user. If they cannot find the page, `aigentrica-mcp panel` in the project's terminal opens another one.",
+      opening: "The panel is already opening, for another session. If the user does not see it in a few seconds, call open_panel again.",
       notOpened: (url: string) => `The browser did not open. The user can open this address, only on this computer: it works once, within a minute: ${url}`,
     },
 

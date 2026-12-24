@@ -18,6 +18,7 @@ export function Layers({
   selected,
   onPick,
   onReview,
+  section,
 }: {
   list: DesignView[];
   project: DesignView | undefined;
@@ -25,6 +26,8 @@ export function Layers({
   onPick: (v: Version) => void;
   /** F153-14: in the Dev Room a revision waiting opens the full-window studio on it. */
   onReview?: ((v: Pick<Version, "id" | "device">, n: number) => void) | undefined;
+  /** F154-04: in the Dev Room, under the «Projects» section's own title; choosing a project shows its prototypes. */
+  section?: boolean;
 }) {
   const base = useId();
   const groups = project && "design" in project ? project.routes : [];
@@ -101,13 +104,13 @@ export function Layers({
   return (
     <div className="flex flex-col gap-4 p-3">
       <nav aria-labelledby={`${base}projects`} className="flex flex-col gap-1">
-        <p id={`${base}projects`} className="eyebrow px-2">
+        <p id={`${base}projects`} className={cn("eyebrow px-2", section && "sr-only")}>
           {t.design.projects}
         </p>
         {list.map((v) => (
           <a
             key={v.id}
-            href={studioLink({ design: v.id })}
+            href={studioLink({ design: v.id, ...(section ? { canvas: "prototype" } : {}) })}
             aria-current={v === project ? "true" : undefined}
             className="flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1 text-body-sm no-underline outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent aria-[current]:font-medium max-lg:min-h-10"
           >

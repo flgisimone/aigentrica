@@ -33,10 +33,10 @@ export default defineConfig({
     emptyOutDir: true,
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
-    // ponytail: one chunk of about 835 kB (257 kB gzip), read from 127.0.0.1 once per opening: Operations is ready in
-    // 220 ms, about 1 s with a CPU four times slower. Loading the studio (34 kB) on demand saved 5 ms (F145-12); split
-    // only if the first load of the panel shows a visible wait beyond the loading states.
-    chunkSizeWarningLimit: 900,
+    // ponytail: one chunk of about 946 kB (291 kB gzip), read from 127.0.0.1 once per opening: without cache the title of
+    // Operations shows in 76 ms, 257 ms with a CPU four times slower (F154-06). Loading the studio (34 kB) on demand saved
+    // 5 ms (F145-12); split only if the first load of the panel shows a visible wait beyond the loading states.
+    chunkSizeWarningLimit: 1000,
   },
   server: panel
     ? {

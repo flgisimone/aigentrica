@@ -10,7 +10,7 @@
     "update": "rss",
     "feed": "https://www.istat.it/feed/",
     "access": "free",
-    "checked": "2026-11-19",
+    "checked": "2026-12-24",
     "roles": [
       "AIBPD-02",
       "AIBPD-01",
@@ -222,7 +222,7 @@
     "update": "rss",
     "feed": "https://www.ecb.europa.eu/rss/press.html",
     "access": "free",
-    "checked": "2026-12-16",
+    "checked": "2026-12-24",
     "roles": [
       "AIBPD-06"
     ]

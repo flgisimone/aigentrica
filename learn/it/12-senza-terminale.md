@@ -31,6 +31,8 @@ Dalla fase F151 il pannello si apre anche senza terminale. Lanci una volta `aige
 
 Dalla fase F153 il terminale può stare dentro il pannello. Nella Dev Room apri la shell del tuo computer nella cartella del progetto, scrivi `claude` e accedi come vuoi; sopra, nella stessa vista, ci sono lo Studio Design e le domande degli agenti. Il pannello offre solo il terminale: non avvia comandi, non scrive al tuo posto e non ne salva il testo. Il primo terminale di un browser chiede un codice che compare solo in una finestra del tuo sistema, perché chi controlla la pagina, per esempio un'estensione del browser, avrebbe una shell. Il codice è in [terminal.ts](../../packages/mcp/src/terminal.ts).
 
+Dalla fase F154 la Dev Room mostra anche l'app che stai costruendo. La avvii in quel terminale e scrivi la sua porta nel pannello: la vedi accanto al prototipo, e si aggiorna mentre Claude cambia il codice. Anche qui il pannello guarda soltanto: non avvia il server, non ne legge l'output e accetta solo indirizzi del tuo computer. Il codice è in [app-frame.ts](../../packages/mcp/src/app-frame.ts).
+
 Il pannello non diventa una chat: il lavoro resta in Claude Code, che ha il ciclo dell'agente, i permessi e il tuo login. Ne parla la lezione su [harness e metodo](11-harness.md).
 
 ## Prova

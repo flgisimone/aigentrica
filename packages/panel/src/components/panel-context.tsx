@@ -39,7 +39,7 @@ interface Ctx extends PanelData {
   setPaletteOpen: (open: boolean) => void;
   answers: Record<string, AnswerDraft>;
   setAnswer: (id: string, draft: AnswerDraft) => void;
-  sendAnswer: (question: PanelQuestion, choice?: string) => Promise<string | null>;
+  sendAnswer: (question: PanelQuestion) => Promise<string | null>;
   /** The project of the address (F140-06): "" in the Workspace and before the default one is chosen. */
   project: string;
   closed: Closed[];
@@ -166,10 +166,8 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [closed]);
 
-  const sendAnswer = async (question: PanelQuestion, choice?: string): Promise<string | null> => {
-    // F153-09: an option of the Dev Room's strip answers at once, with the note written in the attention Sheet, if any.
-    const saved = answers[question.id] ?? EMPTY_ANSWER;
-    const draft = choice === undefined ? saved : { ...saved, choices: [choice] };
+  const sendAnswer = async (question: PanelQuestion): Promise<string | null> => {
+    const draft = answers[question.id] ?? EMPTY_ANSWER;
     if (draft.choices.length === 0 && draft.note.trim() === "") return t.pickOrNote;
     // The question's own project and session (F140-05): the Sheet answers questions of any project.
     const reply = await post("/api/answer", { project: question.project, session: question.session, id: question.id, choices: draft.choices, note: draft.note });

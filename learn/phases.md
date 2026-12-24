@@ -105,6 +105,7 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F128 | senza-terminale |
 | F126 | senza-terminale |
 | F129 | no new concept |
+| F130 | no new concept |
 | F131 | no new concept |
 | F132 | no new concept |
 | F133 | models |
@@ -123,4 +124,6 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F151 | senza-terminale |
 | F152 | no new concept |
 | F153 | senza-terminale |
+| F154 | senza-terminale |
 | F155 | no new concept |
+| F158 | no new concept |

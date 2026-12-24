@@ -9,22 +9,28 @@
 // The parts are in components/studio, the choices behind them in lib/studio.ts (F145).
 // `ponytail:` «generating» and «failed» are not shown: no observed event ties a Stitch call to a screen yet (F108-UX-03
 // forbids guessing them); add them when one does.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { DesignView } from "../../../mcp/src/design.ts";
 import { usePanelContext } from "@/components/panel-context";
+import { AppNote } from "@/components/studio/app";
 import { StudioBar } from "@/components/studio/bar";
 import { StudioCanvas, useCanvas } from "@/components/studio/canvas";
 import { StudioColumns, useWide } from "@/components/studio/columns";
 import { missingText, S } from "@/components/studio/common";
+import { EnvironmentColumn } from "@/components/studio/environment";
 import { Inspector } from "@/components/studio/inspector";
 import { Layers } from "@/components/studio/layers";
 import { Shortcuts } from "@/components/studio/shortcuts";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
+import { useApp } from "@/hooks/use-app";
 import { useResource } from "@/hooks/use-panel";
+import { chooseCanvas, type CanvasMode } from "@/lib/app";
 import { t } from "@/lib/i18n";
+import { usePrefs } from "@/lib/prefs";
 import { navigate, studioHref, studioLink } from "@/lib/route";
-import { hold, select, versionFor, type Column, type CompareMode, type Device, type Held, type Version } from "@/lib/studio";
+import { hold, select, versionFor, type Column, type CompareMode, type Device, type Held, type Selection, type Version } from "@/lib/studio";
 import { XIcon } from "lucide-react";
 
 /**
@@ -82,12 +88,48 @@ function NewRevision({ notice, onShow, onClose }: { notice: { name: string; n: n
 }
 
 /**
- * `embedded` (F153-14): the studio inside the Dev Room, above the terminals; its links keep it there (studioLink), it
- * leaves the window title to the Dev Room, the bar ends with «Design Studio» instead of ×, `side` (the agents' questions)
- * takes the Inspector's place and a revision waiting in Layers has a button to the full-window studio on it.
+ * F154-04: in the Dev Room the canvas shows the prototype, the project's app or both, on one device. The app alone takes
+ * any device; beside the prototype it goes to the screen's route. At full window only the prototypes.
  */
-export function Prototypes({ onClose, embedded = false, side }: { onClose: () => void; embedded?: boolean; side?: ReactNode }) {
-  const { route, panel } = usePanelContext();
+function useDevRoomCanvas(embedded: boolean, params: Record<string, string>, selection: Selection, projects: number | null) {
+  const { project } = usePanelContext();
+  const hasApp = usePrefs().apps[project] !== undefined;
+  const { version, versions, comparing } = selection;
+  const choice = chooseCanvas(params, selection, projects, hasApp);
+  const shows = embedded ? choice.shows : "prototype";
+  const app = useApp(embedded ? project : "", shows === "compare" ? version?.group.route : undefined);
+  return {
+    choice,
+    shows,
+    device: embedded ? choice.device : (version?.device ?? "mobile"),
+    app,
+    /** The two frames of the canvas, if there are two: prototype and app are always side by side. */
+    comparison: (mode: CompareMode): CompareMode | null => (shows === "compare" ? "side" : shows === "prototype" && comparing ? mode : null),
+    /** A version chosen in Projects shows as a prototype, or on its side of the comparison. */
+    picked: (id: string): Record<string, string> => (embedded ? { canvas: shows === "compare" && versions.some((v) => v.id === id && !v.toDo) ? "compare" : "prototype" } : {}),
+  };
+}
+
+/** The window's title at full window, with the questions waiting. */
+function useStudioTitle(on: boolean) {
+  const { panel } = usePanelContext();
+  const waiting = panel?.questions.length ?? 0;
+  const projectName = panel?.current?.name ?? "";
+  useEffect(() => {
+    if (!on) return;
+    const where = [t.views.prototypes, projectName].filter(Boolean).join(" · ");
+    document.title = waiting ? `(${waiting}) ${where} · ${t.title}` : `${where} · ${t.title}`;
+  }, [waiting, projectName, on]);
+}
+
+/**
+ * `embedded` (F153-14): the studio inside the Dev Room, above the terminals; its links keep it there (studioLink), it
+ * leaves the window title to the Dev Room, the bar ends with «Design Studio» instead of ×, there is no Inspector (F154: the agents'
+ * questions have their own full-height column in the Dev Room), the left column is «Environment» over «Projects» with the
+ * project's app on the canvas (F154-04) and a revision waiting in Layers has a button to the full-window studio on it.
+ */
+export function Prototypes({ onClose, embedded = false, barSlot = null }: { onClose: () => void; embedded?: boolean; barSlot?: HTMLElement | null }) {
+  const { route } = usePanelContext();
   const designs = useDesigns();
   const isWide = useWide();
   const params = Object.fromEntries(route.params);
@@ -105,7 +147,9 @@ export function Prototypes({ onClose, embedded = false, side }: { onClose: () =>
   const [help, setHelp] = useState(false);
   const [hint, setHint] = useState<Device | null>(null);
   const setZoom = useCallback((percent: number | null) => replace({ zoom: percent === null ? "" : String(Math.round(percent)) }), [replace]);
-  const canvas = useCanvas({ device: version?.device ?? "mobile", comparison: selection.comparing ? mode : null, zoom: params.zoom, setZoom, onHelp: () => setHelp(true) });
+
+  const { choice, shows, device, app, comparison, picked } = useDevRoomCanvas(embedded, params, selection, designs.data && list.length);
+  const canvas = useCanvas({ device, comparison: comparison(mode), zoom: params.zoom, setZoom, onHelp: () => setHelp(true) });
 
   // A selection no longer valid (after a refresh) moves to the project's first, with a notice (F131-01 flows).
   useEffect(() => {
@@ -114,26 +158,43 @@ export function Prototypes({ onClose, embedded = false, side }: { onClose: () =>
     replace({ screen: "", rev: "", compare: "", device: "" });
   }, [gone, replace]);
 
-  const waiting = panel?.questions.length ?? 0;
-  const projectName = panel?.current?.name ?? "";
-  useEffect(() => {
-    if (embedded) return;
-    const where = [t.views.prototypes, projectName].filter(Boolean).join(" · ");
-    document.title = waiting ? `(${waiting}) ${where} · ${t.title}` : `${where} · ${t.title}`;
-  }, [waiting, projectName, embedded]);
+  useStudioTitle(!embedded);
 
   const choose = (v: Pick<Version, "id" | "device">) => {
     setSheet(null);
     setHint(null);
     if (v.device !== version?.device) canvas.centre();
-    go({ screen: v.id, device: v.device, rev: "", compare: "" });
+    go({ screen: v.id, device: v.device, rev: "", compare: "", ...picked(v.id) });
   };
   const chooseDevice = (d: Device) => {
+    if (shows === "app") {
+      canvas.centre();
+      return go({ device: d });
+    }
     const target = versionFor(version?.group, d);
     if (target) choose(target);
     else setHint(d);
   };
 
+  const chooseMode = (next: CanvasMode) => {
+    canvas.centre();
+    // The device chosen for the app stays if the route has it; only «Compare» may need the screen of another route.
+    const target = { app: undefined, prototype: versionFor(version?.group, choice.wanted) ?? version, compare: choice.beside }[next];
+    // The revision in view stays, unless the screen changes with the device.
+    go({ canvas: next, device: target?.device ?? device, ...(target && target.id !== version?.id ? { screen: target.id, rev: "", compare: "" } : {}) });
+  };
+
+  const layers = (
+    <Layers
+      list={list}
+      project={project}
+      selected={version}
+      onPick={choose}
+      onReview={embedded && project ? (v, n) => navigate(studioHref({ design: project.id, screen: v.id, device: v.device, rev: String(n), compare: "" })) : undefined}
+      section={embedded}
+    />
+  );
+  const bar = <StudioBar onClose={onClose} embedded={embedded} view={view} version={version} canvas={canvas} designs={designs} isWide={isWide} onDevice={chooseDevice} onHelp={() => setHelp(true)} onSheet={setSheet} />;
   return (
     <div data-studio className="flex h-full w-full flex-col overflow-hidden bg-background">
       {embedded ? (
@@ -143,7 +204,8 @@ export function Prototypes({ onClose, embedded = false, side }: { onClose: () =>
           {view ? `${t.views.prototypes}: ${view.design.name}` : t.views.prototypes}
         </h1>
       )}
-      <StudioBar onClose={onClose} embedded={embedded} view={view} version={version} canvas={canvas} designs={designs} isWide={isWide} onDevice={chooseDevice} onHelp={() => setHelp(true)} onSheet={setSheet} />
+      {/* F154: in the Dev Room the bar runs across the whole view, over the questions' column too (the user's choice, 2026-12-24). */}
+      {embedded ? barSlot && createPortal(bar, barSlot) : bar}
       {/* On touch there is no hover: below 1024 px the reason of a missing device is text under the bar. */}
       {!isWide && hint && (
         <p role="status" className="border-b bg-sidebar px-3 py-1.5 text-body-sm text-muted-foreground">
@@ -155,21 +217,22 @@ export function Prototypes({ onClose, embedded = false, side }: { onClose: () =>
         sheet={sheet}
         onCloseSheet={() => setSheet(null)}
         layers={
-          <Layers
-            list={list}
-            project={project}
-            selected={version}
-            onPick={choose}
-            onReview={embedded && project ? (v, n) => navigate(studioHref({ design: project.id, screen: v.id, device: v.device, rev: String(n), compare: "" })) : undefined}
-          />
+          embedded ? (
+            <EnvironmentColumn app={app} mode={shows} choice={choice} onMode={chooseMode} group={version?.group} onDevice={chooseDevice}>
+              {layers}
+            </EnvironmentColumn>
+          ) : (
+            layers
+          )
         }
-        inspector={side ?? <Inspector selection={selection} mode={mode} setMode={setMode} accepted={accepted} go={go} />}
-        inspectorLabel={side ? t.devroom.questions : undefined}
-        view={side ? "devroom" : "studio"}
+        inspector={embedded ? undefined : <Inspector selection={selection} mode={mode} setMode={setMode} accepted={accepted} go={go} />}
+        view={embedded ? "devroom" : "studio"}
+        {...(embedded && { label: t.app.title, resizeLabel: t.app.resize })}
       >
-        <StudioCanvas canvas={canvas} designs={designs} selection={selection} mode={mode} isWide={isWide}>
+        <StudioCanvas canvas={canvas} designs={designs} selection={selection} mode={mode} isWide={isWide} live={shows === "prototype" ? undefined : { app, beside: shows === "compare", device }}>
+          {shows !== "prototype" && <AppNote app={app} />}
           <NewRevision
-            notice={notice}
+            notice={shows === "app" ? null : notice}
             onShow={(n) => {
               dismiss();
               go({ rev: String(n), compare: "" });

@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { DesignView } from "../../../../mcp/src/design.ts";
 import { Empty, Failed } from "@/components/common";
+import { AppFrame, AppMessage } from "@/components/studio/app";
 import { deviceName, S } from "@/components/studio/common";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { App } from "@/hooks/use-app";
 import type { Resource } from "@/hooks/use-panel";
 import { withProject } from "@/lib/api";
 import { t } from "@/lib/i18n";
@@ -93,7 +95,11 @@ export function useCanvas({ device, comparison, zoom, setZoom, onHelp }: { devic
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       // F153-14: in the Dev Room the page has other controls next to the studio: only the studio's own or none focused.
-      const inStudio = e.target === document.body || (e.target instanceof Node && element?.closest("[data-studio]")?.contains(e.target) === true);
+      // F154: there the studio's bar is drawn in a row of its own above the columns ([data-studio-bar]).
+      const inStudio =
+        e.target === document.body ||
+        (e.target instanceof Node && element?.closest("[data-studio]")?.contains(e.target) === true) ||
+        (e.target instanceof Element && e.target.closest("[data-studio-bar]") !== null);
       const zoom = (e.ctrlKey || e.metaKey) && !e.altKey ? BROWSER_ZOOM[e.key] : undefined;
       if (zoom && inStudio && !inField(e.target)) {
         e.preventDefault();
@@ -116,7 +122,8 @@ export function useCanvas({ device, comparison, zoom, setZoom, onHelp }: { devic
     // PREVIEW_FORWARD). Only a frame of this canvas is listened to, and only these two shapes: a prototype that sends
     // them itself reaches the zoom and nothing else.
     const onMessage = (e: MessageEvent) => {
-      if (!element || ![...element.querySelectorAll("iframe")].some((frame) => frame.contentWindow === e.source)) return;
+      // SEC-154-04: the previews only (their sandbox gives them the origin «null»), never the project's app.
+      if (!element || e.origin !== "null" || ![...element.querySelectorAll<HTMLIFrameElement>("iframe[data-preview]")].some((frame) => frame.contentWindow === e.source)) return;
       const data = e.data as { aigentrica?: unknown; zoom?: unknown; key?: unknown } | null;
       if (data?.aigentrica !== 1) return;
       if (typeof data.zoom === "number" && Number.isFinite(data.zoom)) keys.current.wheel(data.zoom);
@@ -138,7 +145,7 @@ export function useCanvas({ device, comparison, zoom, setZoom, onHelp }: { devic
 }
 
 /** One frame: the preview of a revision at the device's real size, or why it cannot be shown (F131-UX-02). */
-function Frame({ project, screen, name, n, device, scale, interact }: { project: string; screen: string; name: string; n: number; device: Device; scale: number; interact: boolean }) {
+function Frame({ project, screen, name, n, device, scale, interact, label }: { project: string; screen: string; name: string; n: number; device: Device; scale: number; interact: boolean; label?: string | undefined }) {
   // F140-06: the design project goes in «design=», the panel's project in «project=» (withProject).
   const src = withProject(`/design/preview?${new URLSearchParams({ design: project, screen, n: String(n) })}`);
   const [check, setCheck] = useState<"loading" | "ok" | "missing">("loading");
@@ -161,7 +168,7 @@ function Frame({ project, screen, name, n, device, scale, interact }: { project:
     <figure className="relative" style={{ width: frame.w }}>
       {/* Above the frame, out of the stage's size, and the same size on screen at any zoom. */}
       <figcaption className="absolute bottom-full left-0 w-full truncate text-muted-foreground" style={{ fontSize: 13 / scale, lineHeight: 1.4, paddingBottom: 6 / scale }}>
-        {name} · {t.design.revision(n)} · {deviceName(device)}
+        {label ?? `${name} · ${t.design.revision(n)} · ${deviceName(device)}`}
       </figcaption>
       <div className="relative overflow-hidden border border-border bg-white shadow-xl" style={{ width: frame.w, height: frame.h, borderRadius: frame.r }}>
         {check === "missing" ? (
@@ -183,6 +190,7 @@ function Frame({ project, screen, name, n, device, scale, interact }: { project:
           <>
             {check === "ok" && (
               <iframe
+                data-preview
                 key={`${src}#${attempt}`}
                 src={src}
                 title={title}
@@ -204,13 +212,35 @@ function Frame({ project, screen, name, n, device, scale, interact }: { project:
   );
 }
 
+/** Above the layer that drags the view, so its buttons take the click. */
 function CanvasMessage({ children }: { children: ReactNode }) {
-  return <div className="absolute inset-0 flex items-center justify-center p-6 [&>*]:max-w-md [&>*]:bg-background">{children}</div>;
+  return <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center p-6 [&>*]:pointer-events-auto [&>*]:max-w-md [&>*]:bg-background">{children}</div>;
 }
 
-/** What the canvas shows: a state (F131-UX-02) or the frames. `still`: no transition, the pointer moves them. */
-function CanvasContent({ designs, selection, mode, canvas, still }: { designs: Resource<DesignView[]>; selection: Selection; mode: CompareMode; canvas: Canvas; still: boolean }) {
+/** The frames, moved and scaled together. `still`: no transition, the pointer moves them. */
+function Stage({ canvas: { pan, scale }, stack, still, children }: { canvas: Canvas; stack: boolean; still: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={cn("absolute top-1/2 left-1/2 flex origin-center", stack ? "flex-col" : "flex-row", !still && "transition-transform duration-[120ms] ease-out")}
+      style={{ gap: stack ? GAP + LABEL / scale : GAP, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px + ${LABEL / 2}px)) scale(${scale})` }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** F154-04: the project's app on the Dev Room's canvas, alone or beside the prototype. */
+export interface AppOnCanvas {
+  app: App;
+  beside: boolean;
+  device: Device;
+}
+
+/** What the canvas shows: a state (F131-UX-02) or the frames. */
+function CanvasContent({ designs, selection, mode, canvas, still, live }: { designs: Resource<DesignView[]>; selection: Selection; mode: CompareMode; canvas: Canvas; still: boolean; live: AppOnCanvas | undefined }) {
   const { project, version, screen, rev, compare, comparing } = selection;
+  const app = live && <AppFrame app={live.app} device={live.device} scale={canvas.scale} interact={canvas.interact} />;
+  if (live && !live.beside) return live.app.shown ? <Stage canvas={canvas} stack={false} still={still}>{app}</Stage> : <CanvasMessage><AppMessage app={live.app} /></CanvasMessage>;
   if (designs.loading && !designs.data) return <Skeleton aria-hidden className="absolute top-1/2 left-1/2 h-[70%] -translate-1/2 rounded-3xl" style={{ aspectRatio: "390 / 844" }} />;
   if (designs.failed && !designs.data) return <CanvasMessage><Failed text={t.design.failed} onRetry={designs.reload} /></CanvasMessage>;
   if (!project) return <CanvasMessage><Empty>{t.design.empty}</Empty></CanvasMessage>;
@@ -224,22 +254,21 @@ function CanvasContent({ designs, selection, mode, canvas, still }: { designs: R
     );
   if (!version) return <CanvasMessage><Empty>{t.design.onlyBrief}</Empty></CanvasMessage>;
   if (!screen || rev === undefined) return <CanvasMessage><Empty>{t.design.screenToDo}</Empty></CanvasMessage>;
-  const { pan, scale } = canvas;
-  const stack = mode === "stack";
-  const frame = { project: project.id, screen: version.id, name: screen.name, device: version.device, scale, interact: canvas.interact };
+  const frame = { project: project.id, screen: version.id, name: screen.name, device: version.device, scale: canvas.scale, interact: canvas.interact };
+  const state = screen.revisions.find((r) => r.n === rev)?.state;
+  // Beside the app a revision not approved says its state (f154-design.md §2).
+  const label = app && [t.app.prototypeLabel(screen.name, rev), ...(state && state !== "approved" ? [t.design.states[state]] : [])].join(" · ");
   return (
-    <div
-      className={cn("absolute top-1/2 left-1/2 flex origin-center", stack ? "flex-col" : "flex-row", !still && "transition-transform duration-[120ms] ease-out")}
-      style={{ gap: stack ? GAP + LABEL / scale : GAP, transform: `translate(calc(-50% + ${pan.x}px), calc(-50% + ${pan.y}px + ${LABEL / 2}px)) scale(${scale})` }}
-    >
-      {comparing && compare !== undefined && <Frame key={`c${compare}`} {...frame} n={compare} />}
-      <Frame key={`r${rev}`} {...frame} n={rev} />
-    </div>
+    <Stage canvas={canvas} stack={!app && mode === "stack"} still={still}>
+      {!app && comparing && compare !== undefined && <Frame key={`c${compare}`} {...frame} n={compare} />}
+      <Frame key={`r${rev}`} {...frame} n={rev} label={label} />
+      {app}
+    </Stage>
   );
 }
 
 /** The canvas itself, with the ways to move the view; `children` lies above the frames. */
-export function StudioCanvas({ canvas, designs, selection, mode, isWide, children }: { canvas: Canvas; designs: Resource<DesignView[]>; selection: Selection; mode: CompareMode; isWide: boolean; children: ReactNode }) {
+export function StudioCanvas({ canvas, designs, selection, mode, isWide, live, children }: { canvas: Canvas; designs: Resource<DesignView[]>; selection: Selection; mode: CompareMode; isWide: boolean; live?: AppOnCanvas | undefined; children: ReactNode }) {
   const { setElement, scale, pan, setPan, space, interact } = canvas;
   // F155-08 (#70): the left button drags the view anywhere, the frames included, under a layer that covers them; the
   // middle button and Space + drag in «Interact» too, where the layer goes and the clicks reach the prototype. The
@@ -261,6 +290,8 @@ export function StudioCanvas({ canvas, designs, selection, mode, isWide, childre
       onPointerDown={(e) => {
         if (e.button !== 0 && e.button !== 1) return;
         if (interact && !space && e.button !== 1) return;
+        // A captured pointer sends its click here: a button or a link above the frames keeps its own (F148-06, F154-04).
+        if ((e.target as Element).closest("button, a")) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
         setDrag({ x: e.clientX, y: e.clientY, pan });
@@ -276,7 +307,7 @@ export function StudioCanvas({ canvas, designs, selection, mode, isWide, childre
       <p id="studio-canvas-keys" className="sr-only">
         {`${S.keys.pan}: ← ↑ → ↓ · ${S.keys.fit}: 0 · ${S.keys.actual}: 1 · ${S.keys.interact}: I · ${S.shortcuts}: ?`}
       </p>
-      <CanvasContent designs={designs} selection={selection} mode={mode} canvas={canvas} still={drag !== null} />
+      <CanvasContent designs={designs} selection={selection} mode={mode} canvas={canvas} still={drag !== null} live={live} />
       {(!interact || space || drag) && <div aria-hidden className="absolute inset-0 z-10" />}
       {children}
     </section>

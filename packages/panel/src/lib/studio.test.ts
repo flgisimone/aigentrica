@@ -179,23 +179,23 @@ test("studio: the arrows move the view, not the page, four times as far with Shi
 });
 
 test("studio: a column keeps its range per view and leaves the canvas its minimum (F155-07)", () => {
-  assert.deepEqual([columnWidth("devroom", "layers", null), columnWidth("devroom", "inspector", null)], [320, 480]);
+  assert.deepEqual([columnWidth("devroom", "layers", null), columnWidth("devroom", "inspector", null)], [280, 0], "CR-154-03: only the left column");
   assert.deepEqual([columnWidth("studio", "layers", null), columnWidth("studio", "inspector", null)], [320, 320]);
   assert.equal(columnWidth("studio", "layers", 10), 200);
   assert.equal(columnWidth("studio", "inspector", 9999), 480);
-  assert.equal(columnWidth("devroom", "inspector", 9999), 640);
-  assert.equal(columnWidth("devroom", "layers", 300), 300);
-  assert.equal(1440 - 320 - 480 >= CANVAS_MIN, true, "at 1440 px the defaults leave the canvas its minimum");
-  assert.deepEqual(columnRange("devroom", "inspector", 320, 1440), { def: 480, min: 260, max: 640 });
+  assert.equal(columnWidth("devroom", "inspector", 600), 0, "a width saved by 2.15 for the questions");
+  assert.deepEqual([200, 300, 400].map((w) => columnWidth("devroom", "layers", w)), [240, 300, 360]);
+  assert.deepEqual(columnRange("devroom", "layers", 0, 660), { def: 280, min: 240, max: 660 - CANVAS_MIN });
   assert.deepEqual(columnRange("studio", "inspector", 320, 1024), { def: 320, min: 260, max: 344 }, "1024 − 320 − 360");
 });
 
 test("studio: saved widths narrow to the view's room, the right column first, and come back (F155-09)", () => {
-  assert.deepEqual(fitColumns("devroom", { layers: 320, inspector: 480 }, 1184), { layers: 320, inspector: 480 }, "1440 − the sidebar: room enough");
-  assert.deepEqual(fitColumns("devroom", { layers: 336, inspector: 640 }, 1184), { layers: 336, inspector: 488 }, "saved at 1920 px, shown at 1440 px");
-  assert.deepEqual(fitColumns("devroom", { layers: 400, inspector: 640 }, 900), { layers: 280, inspector: 260 }, "inspector at its minimum, then layers");
+  assert.deepEqual(fitColumns("studio", { layers: 320, inspector: 320 }, 1184), { layers: 320, inspector: 320 }, "1440 − the sidebar: room enough");
+  assert.deepEqual(fitColumns("studio", { layers: 336, inspector: 480 }, 1100), { layers: 336, inspector: 404 }, "saved at 1920 px, shown in a narrower room");
+  assert.deepEqual(fitColumns("studio", { layers: 400, inspector: 480 }, 900), { layers: 280, inspector: 260 }, "inspector at its minimum, then layers");
   assert.deepEqual(fitColumns("studio", { layers: 320, inspector: 320 }, 700), { layers: 200, inspector: 260 }, "both at their minimum: the canvas gets what is left");
-  assert.deepEqual(fitColumns("devroom", { layers: 336, inspector: 640 }, 1664), { layers: 336, inspector: 640 }, "a wider room gives them back");
+  assert.deepEqual(fitColumns("studio", { layers: 336, inspector: 480 }, 1664), { layers: 336, inspector: 480 }, "a wider room gives them back");
+  assert.deepEqual(fitColumns("devroom", { layers: 360, inspector: 0 }, 680), { layers: 320, inspector: 0 }, "the Dev Room has only the left column");
 });
 
 test("studio: saved widths per view; the pair of 2.15.0 stays the full-window studio's (F155-07)", () => {

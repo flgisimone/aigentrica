@@ -1,9 +1,11 @@
 // One state for the whole page (F66-03): /api/state read at the start, when the project of the address changes, at every
-// /api/events «change», every 10 s while the page is in view and when it comes back into view. Components read it and
-// keep their own form state, so an update never closes a Sheet, a Dialog or a half-filled form.
+// «change» of the shared connection (F158-09, lib/hub.ts), every 10 s while the page is in view and when it comes back
+// into view. Components read it and keep their own form state, so an update never closes a Sheet, a Dialog or a
+// half-filled form.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/toaster";
 import { getJson, withProject } from "@/lib/api";
+import { onHub } from "@/lib/hub-client";
 import { t } from "@/lib/i18n";
 import { callKey, projectState, type CatalogEntry, type FindingDetail, type PanelGlobal, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
 import { currentProject } from "@/lib/route";
@@ -49,7 +51,6 @@ export function usePanel(project: string): PanelData {
     wanted.current = project;
   }, [project]);
 
-  // A new project makes a new callback: the events below open again and their «open» reads the state of that project.
   const refresh = useCallback(async (github = false) => {
     const next = await getJson<PanelGlobal>(`/api/state?${new URLSearchParams({ project, ...(github ? { refresh: "1" } : {}) })}`);
     if (project !== wanted.current) return;
@@ -64,16 +65,15 @@ export function usePanel(project: string): PanelData {
     setLink("live");
   }, [project]);
 
+  // A new project makes a new callback and reads its state; the connection does not depend on the project (F158).
   useEffect(() => {
-    const events = new EventSource("/api/events");
-    events.onopen = () => void refresh();
-    events.addEventListener("change", () => void refresh());
-    events.onerror = () => setLink("lost");
+    queueMicrotask(() => void refresh());
+    const stop = [onHub("change", () => void refresh()), onHub("link", ({ up }) => (up ? void refresh() : setLink("lost")))];
     const timer = setInterval(() => document.visibilityState === "visible" && void refresh(), REFRESH_MS);
     const onVisible = () => document.visibilityState === "visible" && void refresh();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      events.close();
+      for (const off of stop) off();
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };

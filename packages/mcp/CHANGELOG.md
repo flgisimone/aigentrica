@@ -2,6 +2,42 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.17.0 — 2026-12-24
+
+### Added
+- **One panel page for every session.** With a page of the panel already open, `open_panel` no longer opens another: the page shows «A session asks to open…» with «Go to the project», and the project changes only when you press it. The terminals of the Dev Room stay alive. With the page in the background and notifications allowed, a system notification takes you there. F158.
+
+### Changed
+- The panel decides whether to open the browser, not each session: sessions started together open one page, and a reload or «Restart» opens no other. The icon and `aigentrica-mcp panel` always open one. F158.
+
+### Fixed
+- With several pages of the panel open, each with a terminal, a new page could wait for ever: the browser grants few connections to one address. Now all the pages of a browser share theirs. F158.
+
+## 2.16.0 — 2026-12-24
+
+### Added
+- **Your project's app in the Dev Room.** Start it in the terminal, write its port in «Environment» (`3000`, or `localhost:5173/app`) and the canvas shows it at the size of the chosen device, hot reload included, or beside the prototype with «Compare», on the route of the screen. The panel does not start or stop your server and does not read its output: it only asks the port whether it answers, every 5 seconds until it does. The address is saved per project in the browser. Only `localhost`, never the panel's port. F154.
+- When the app forbids being shown inside another page, or asks to sign in, the panel says why and offers «Open in the browser»: in the frame the sign-in may not work, because the browser does not send `SameSite` Lax or Strict cookies there. F154.
+
+### Changed
+- **Dev Room in two columns** (from 1024 px): on the left the studio with the terminals below, on the right the agents' questions at full height; «Environment» above «Projects» (the former Layers), the studio's bar over both columns, the panel's sidebar collapsed unless you open it there. F154.
+- **Questions as a list** in the Dev Room: the options one below the other, «Other» to write an answer of your own or a note, then «Send»; choosing an option no longer answers at once. F154.
+- The panel's Content-Security-Policy allows frames from `localhost`, for the app; the app stays in a sandboxed frame of another origin, which reaches neither the panel nor the terminal. F154.
+
+### Fixed
+- The Dev Room sometimes opened without its terminal until the page was reloaded: now it says that the panel does not answer and tries again by itself. F154.
+- «Show» on a new revision, on the canvas, did not lead to it. F154.
+
+## 2.15.2 — 2026-12-24
+
+### Added
+- **Library: credentials in HTTP APIs** (RFC 10095, BCP 249): an API answers 403 to a credential received over HTTP instead of redirecting to HTTPS, and revokes it. For AISA-04, 06, 09, 10 and AICA-03, 05. F130.
+- **Library: Prisma ORM 8**, first stable release: the new contract file, commands and client, what is missing, and how to stay on 7. For AISA-02, 04, 06, 07, 12. F130.
+
+### Changed
+- **Library: Node.js.** CVE-2026-143945, critical, in 26.x before 26.15.1; minimum versions 26.15.1, 24.24.0 and 22.24.0; the card now also reaches AISA-09 and AICA-09. If you run AIgentrica on Node.js 26, update Node.js too. F130.
+- **Library: TypeScript 7.1**, stable, with its new API and content mappers. F130.
+
 ## 2.15.1 — 2026-12-24
 
 ### Fixed

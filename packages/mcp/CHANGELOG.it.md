@@ -2,6 +2,42 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.17.0 — 2026-12-24
+
+### Nuovo
+- **Una sola pagina del pannello per tutte le sessioni.** Con una pagina del pannello già aperta, `open_panel` non ne apre un'altra: la pagina mostra «Una sessione chiede di aprire…» con «Vai al progetto», e il progetto cambia solo quando lo premi. I terminali della Dev Room restano vivi. Con la pagina in secondo piano e le notifiche permesse, una notifica di sistema ti ci porta. F158.
+
+### Cambiato
+- Se aprire il browser lo decide il pannello, non ogni sessione: le sessioni avviate insieme aprono una pagina sola, e un ricaricamento o «Riavvia» non ne aprono altre. L'icona e `aigentrica-mcp panel` ne aprono sempre una. F158.
+
+### Corretto
+- Con più pagine del pannello aperte, ognuna con un terminale, una pagina nuova poteva restare in attesa per sempre: il browser concede poche connessioni a uno stesso indirizzo. Ora tutte le pagine di un browser condividono le loro. F158.
+
+## 2.16.0 — 2026-12-24
+
+### Nuovo
+- **L'app del tuo progetto nella Dev Room.** Avviala nel terminale, scrivi la sua porta in «Ambiente» (`3000`, o `localhost:5173/app`) e la tela la mostra alla dimensione del dispositivo scelto, con l'aggiornamento a caldo, o accanto al prototipo con «Confronto», sul percorso della schermata. Il pannello non avvia né ferma il tuo server e non ne legge l'output: chiede solo alla porta se risponde, ogni 5 secondi finché non lo fa. L'indirizzo si salva per progetto nel browser. Solo `localhost`, mai la porta del pannello. F154.
+- Quando l'app vieta di essere mostrata dentro un'altra pagina, o chiede il login, il pannello dice perché e offre «Apri nel browser»: nella cornice il login può non funzionare, perché lì il browser non manda i cookie `SameSite` Lax o Strict. F154.
+
+### Cambiato
+- **Dev Room a due colonne** (da 1024 px): a sinistra lo studio con i terminali sotto, a destra le domande degli agenti a tutta altezza; «Ambiente» sopra «Progetti» (i Livelli di prima), la barra dello studio sopra le due colonne, la barra laterale del pannello ridotta finché non la apri lì. F154.
+- **Domande come elenco** nella Dev Room: le opzioni una sotto l'altra, «Altro» per scrivere una risposta tua o una nota, poi «Invia»; scegliere un'opzione non risponde più subito. F154.
+- La Content-Security-Policy del pannello ammette le cornici da `localhost`, per l'app; l'app resta in una cornice isolata di un'altra origine, che non raggiunge né il pannello né il terminale. F154.
+
+### Corretto
+- A volte la Dev Room si apriva senza il terminale finché non ricaricavi la pagina: ora dice che il pannello non risponde e riprova da sola. F154.
+- «Mostra» su una revisione nuova, sulla tela, non ci portava. F154.
+
+## 2.15.2 — 2026-12-24
+
+### Nuovo
+- **Biblioteca: credenziali nelle API HTTP** (RFC 10095, BCP 249): un'API risponde 403 a una credenziale arrivata su HTTP invece di reindirizzare a HTTPS, e la revoca. Per AISA-04, 06, 09, 10 e AICA-03, 05. F130.
+- **Biblioteca: Prisma ORM 8**, prima versione stabile: il nuovo file del contract, i comandi e il client, che cosa manca e come restare sulla 7. Per AISA-02, 04, 06, 07, 12. F130.
+
+### Cambiato
+- **Biblioteca: Node.js.** CVE-2026-143945, critica, nella 26.x prima della 26.15.1; versioni minime 26.15.1, 24.24.0 e 22.24.0; la scheda arriva ora anche ad AISA-09 e AICA-09. Se usi AIgentrica con Node.js 26, aggiorna anche Node.js. F130.
+- **Biblioteca: TypeScript 7.1**, stabile, con la nuova API e i content mapper. F130.
+
 ## 2.15.1 — 2026-12-24
 
 ### Corretto

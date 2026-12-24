@@ -36,7 +36,7 @@ For each tool, command and page: whether it stays on your computer or what leave
 | `list_agents`, `agent`, `library` and the agent prompts | nothing: they read the package's `agents/` |
 | `check`, tool and command | nothing: they read `plan/` and `audit/` of the project folder; for a project registered with `projects github`, read-only requests to `api.github.com` with your token for its state (milestones, issues, labels, dependencies, last Actions run) |
 | `eval`, tool and command | nothing: they copy a test case of the package into a temporary folder and write the result in `~/.aigentrica/eval/` |
-| `report`, `ask_user`, `open_panel` and the [panel](#local-panel) | nothing: a page on `127.0.0.1`, one for every project, which reads `plan/`, `audit/`, `git status` and Claude Code's token counts of the projects you registered; from 1.16.0 calls, reports, questions and answers also go to the [session history](#session-history) in `~/.aigentrica/history/`; from 2.8.0 questions and answers pass through files in `~/.aigentrica/questions/`; for a project registered with `projects github`, Plan, Roadmap, Backlog and Kanban read its state from `api.github.com`, every 5 minutes or with «Refresh from GitHub»; from 2.11.0 the writes you approve in its page go to the state repository on `api.github.com` ([Approved writes on GitHub](#approved-writes-on-github)); from 2.15.1, without a keychain, «Update plan/» runs `git pull --ff-only` in the state folder after your confirmation: git contacts that folder's remote with your own credentials |
+| `report`, `ask_user`, `open_panel` and the [panel](#local-panel) | nothing: a page on `127.0.0.1`, one for every project, which reads `plan/`, `audit/`, `git status` and Claude Code's token counts of the projects you registered; from 1.16.0 calls, reports, questions and answers also go to the [session history](#session-history) in `~/.aigentrica/history/`; from 2.8.0 questions and answers pass through files in `~/.aigentrica/questions/`; for a project registered with `projects github`, Plan, Roadmap, Backlog and Kanban read its state from `api.github.com`, every 5 minutes or with «Refresh from GitHub»; from 2.11.0 the writes you approve in its page go to the state repository on `api.github.com` ([Approved writes on GitHub](#approved-writes-on-github)); from 2.15.1, without a keychain, «Update plan/» runs `git pull --ff-only` in the state folder after your confirmation: git contacts that folder's remote with your own credentials; from 2.16.0 the [Dev Room](#dev-room-and-terminal) asks the port of your app, on this computer, whether it answers |
 | `design` (with the panel) | nothing: it writes `design/<project>/` of the project folder (brief, screens' HTML, `design.json`) and asks your approvals in the panel. Stitch is an MCP server of your client: AIgentrica never calls it. In the panel the preview of a screen loads Tailwind's CDN and Google Fonts, which the screens of Stitch use (see [Design Studio](#design-studio)) |
 | `history` | nothing: it shows or deletes the [session history](#session-history) |
 | `projects` | nothing: it lists, adds or removes projects in `~/.aigentrica/projects.json`, the registry the [panel](#one-panel-for-every-project) reads; `projects github` writes there the names of the two GitHub repositories |
@@ -60,7 +60,7 @@ You need Node 22 or later, with npm. The [automatic update](#automatic-update) n
 **Once per computer (recommended)**, for Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.15.1 install
+npx -y @aigentrica/mcp@2.17.0 install
 ```
 
 From 2.13.0 it installs the package with `npm install -g` (the `aigentrica-mcp` command of your terminal), places a small launcher in `~/.aigentrica/launcher/`, installs a first verified version in `~/.aigentrica/versions/` and registers the launcher in Claude Code with `user` scope: every project you open already has AIgentrica, and nothing of AIgentrica's installation goes into your projects. From then on AIgentrica [updates by itself](#automatic-update), without reinstalling, reconnecting or reloading the window. Restart Claude Code once and check with `claude mcp list`. Run again, it replaces the registration.
@@ -72,7 +72,7 @@ The server options (`--lang`, `--agents`, `--no-panel`, `--no-update-check`, `--
 **Without installing anything**, for Claude Code, without the automatic update:
 
 ```sh
-npx -y @aigentrica/mcp@2.15.1 add
+npx -y @aigentrica/mcp@2.17.0 add
 ```
 
 It registers the server started with npx (on Windows `cmd /c npx`), which downloads the package to its cache on first start, with `user` scope. The version stays the one you set: the server only tells you when a new one is out.
@@ -80,10 +80,10 @@ It registers the server started with npx (on Windows `cmd /c npx`), which downlo
 **By hand in Claude Code**, without `install` or `add` and without the automatic update:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.15.1
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.17.0
 ```
 
-On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.15.1`.
+On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.17.0`.
 
 **Other MCP clients**: add the server to the client configuration, usually a JSON file like this:
 
@@ -92,7 +92,7 @@ On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.15.1"]
+      "args": ["-y", "@aigentrica/mcp@2.17.0"]
     }
   }
 }
@@ -105,7 +105,7 @@ On Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.15.1"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.17.0"]
     }
   }
 }
@@ -114,7 +114,7 @@ On Windows:
 **Least privilege.** Without the launcher, so without the automatic update: you update by hand as before. Install the package in its own folder and start it with Node's permission model: the server can only read that folder, and Node blocks file writes, network connections and child processes. The server needs none of them, so it works the same; the permissions limit the damage of any future defect. With these permissions the version check does not run: add `--no-update-check` at the end of the command. The [panel](#local-panel) does not start with these permissions. The `check` tool cannot read `plan/` and `audit/` and says so, instead of answering «no format problems»: to use it add another `--allow-fs-read` with the project folder.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.15.1
+npm install -g --ignore-scripts @aigentrica/mcp@2.17.0
 npm root -g
 ```
 
@@ -149,7 +149,7 @@ Put the task in quotes: Claude Code splits arguments on spaces.
 **Squad.** With `--agents` the server loads only the agents you list: agent ids and department codes, comma-separated, case-insensitive. For example the whole software department plus the accessibility agent:
 
 ```sh
-npx -y @aigentrica/mcp@2.15.1 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.17.0 install --agents aisa,aiwda-08
 ```
 
 The command menu shows only the squad's prompts, and `list_agents` and `agent` see only those agents too. Without `--agents` all the agents are available. An unknown id or code stops the server with a message naming it, in the client's logs. In Claude Code prompts do not enter the model's context (we checked with `/context`): a squad makes the menu shorter, it does not save tokens.
@@ -385,7 +385,7 @@ A model's knowledge stops at its training date. Each department has a library of
 The server also opens a page on your computer where you follow your projects and make the choices the agent asks you for, instead of answering in the terminal. From 2.8.0 it is [one page for every project](#one-panel-for-every-project), shared by all your Claude Code sessions. From 0.8.0 it is on by default: ask "open the AIgentrica panel". From 1.21.0 the page opens in the browser at AIgentrica's first call of the session, once, if nobody is watching it; before, at the first choice to make. To turn it off, choose so in the [configuration](#configuration) form or add `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@2.15.1 install --no-panel
+npx -y @aigentrica/mcp@2.17.0 install --no-panel
 ```
 
 Then ask the agent to open the panel (`open_panel` tool): the page opens in your browser. From 1.8.0 it is built with React and has the look of the site. On the left a sidebar (on a phone a menu at the top) with the views in three groups, Session, Cowork (from 1.19.0) and Project, that open and close (from 1.18.0, remembered in the browser) and collapse to icons; a badge only where something needs you (questions, P0–P1 findings); at the bottom the phase in progress, the folders the panel reads with the branch and changed files of each (plan and code, when they are in two folders), and the connection state with the time of the last update. A top bar on every view (from 1.13.0) has where you are, the connection state, **Search** (⌘K or Ctrl K: views, conversation channels, agents, phases, findings and the actions that work in the session), the language (Italian or English), the theme (dark or light), System, attention and, from 2.12.4, Usage and Measurements as icons (on a phone they are in the menu). Language and theme are preferences of the browser, kept in its storage and never sent to the server. A row of an agent, a call, a phase, a task or a finding opens the **inspector**, a side panel kept in the address that closes with Esc or Back. The **Needs you** button, on every view, opens a side panel with the pending choices, with options and reasons, whose answer, with an optional note, goes back to the agent; then the notices (new version, `plan/` changed without agents, plan to create, format errors and contradictions, with the `file:line` places to copy). The views:
@@ -398,7 +398,7 @@ Then ask the agent to open the panel (`open_panel` tool): the page opens in your
 - **Plan**: the phase in progress with goal, tasks done out of the total, its open findings (each opens in the inspector), backlog with the outcome of each task and acceptance criteria; from 2.7.0 **Resume in Claude Code**, the resume message from the plan in a `claude-cli://open` link for the project folder (Claude Code asks to confirm the folder and sends nothing without Enter), or to copy; the agents called in the session, by department; all phases with the current one marked;
 - **Roadmap** (from 1.18.0): every phase of the plan with its status, the tasks done out of the total (cancelled ones left out), the issue and the phase in progress marked, in three sections (in progress, to do and on hold, completed), with a search by phase id and title from 1.22.0; no dates, the plan has none;
 - **Backlog** (from 1.18.0): every task of every phase in one table, with phase, state, department and priority, a search and filters kept in the address; a task opens in the inspector with its state, the phase's criteria and findings, the findings it cites by id and the calls made for it with `task_id`, from every session of the [session history](#session-history) (with the history off, from this session), each with its report and the questions asked meanwhile;
-- **Dev Room** (from 2.15.0): the project's Design Studio and a terminal in the project folder, in one view: see [Dev Room and terminal](#dev-room-and-terminal);
+- **Dev Room** (from 2.15.0): the project's Design Studio, from 2.16.0 its app running on `localhost`, and a terminal in the project folder, in one view: see [Dev Room and terminal](#dev-room-and-terminal);
 - **Kanban** (from 1.18.0): the tasks by state, of the phase in progress, of one phase or of the whole project, in lanes by phase or department if you want; read-only, like the whole panel: the state changes in the plan file;
 - **Findings**: open findings from phases and audits, one table per priority, with search and filters for department, priority and status kept in the address, each option with its count; the source opens its phase or gives the audit path to copy. From 1.15.0 a finding opens in the inspector with what its audit file says (description, evidence, rationale, recommendation, where, issue, challenges), read only when it opens through a read-only route that accepts only the files and ids the server lists itself;
 - **Measurements** (named Ratings until 2.1.0): a summary (saved measurements, the last one; no score out of 100), from 2.12.0 the comparison with and without AIgentrica (cases won, tied and lost, extra tokens; the commands to start one while there is none), the history of the `eval` measurements by case and agent with the last against the one before, and the measurements, which stay on your computer; a measurement opens in the inspector;
@@ -411,7 +411,7 @@ With the panel the model has four more tools:
 
 | Tool | Input | What it does |
 |---|---|---|
-| `open_panel` | none | opens the page in the browser; from 2.14.0 it returns an address, with a one-time code, only if the browser does not start |
+| `open_panel` | none | opens the page in the browser; with a page already open, it shows a notice there with «Go to the project» instead of opening another; from 2.14.0 it returns an address, with a one-time code, only if the browser does not start |
 | `ask_user` | `question`, 2–4 `options` (`label`, `description`), optional `header` and `multiple` | shows the choice in the page and returns the answer |
 | `report` | agent `id`, `summary` (at most 4000 characters) | saves in the panel the report of what the agent did; each agent's text asks to send it at the end of the task. From 0.15.0, if the handover lacks an outcome, findings or open questions, it saves it anyway and tells the model |
 | `design` | `action` (`brief`, `screens`, `notice`, `store`, `review`, `authorise`, `import`), `project` and the fields of the action | the [Design Studio](#design-studio): saves briefs and screens in `design/`, reads the screens of the plan, asks the notice, the reviews, the authorisation and the imports from Stitch in the page |
@@ -454,7 +454,9 @@ From the project's terminal, or in Claude Code with `!aigentrica-mcp panel` (the
 
 From 2.15.0 Project › Dev Room opens your computer's shell in a registered project's folder, as in the VS Code terminal: zsh or bash on macOS, PowerShell, cmd or Git Bash on Windows (a Git Bash installed for your user only is found with `CLAUDE_CODE_GIT_BASH_PATH`). There you write `claude`, or anything else, with your own access and its costs: the panel starts no commands, never writes in the terminal, and neither saves nor sends its text. On Linux the terminal is not available yet.
 
-- **The view.** At the top the project's Design Studio (bar, Layers, canvas) with the agents' questions beside it, answered without leaving the view; a revision waiting opens in the full-window studio, where it is approved. Below, the terminals in tabs, with a handle for their height (drag, ↑ ↓, double click), remembered in the browser. Below 1024 px only the terminals, with a bar for the studio and the questions. From 2.15.1 Layers start at 320 px and Questions at 480 px (up to 640); widths you drag are saved per view and shrink to fit a narrower window.
+- **The view.** From 2.16.0, from 1024 px up, two columns under the studio's bar. On the left, two thirds of the width: «Environment» and «Projects» (the studio's Layers) beside the canvas, and below them the terminals in tabs, with a handle for their height (drag, ↑ ↓, double click), remembered in the browser. On the right the agents' questions at full height, answered without leaving the view: the options as a list, «Other» for an answer of your own or a note, then «Send». The panel's sidebar is collapsed there unless you open it. A revision waiting opens in the full-window studio, where it is approved. Below 1024 px only the terminals, with a bar for the studio, the app and the questions.
+- **Your app.** From 2.16.0 the canvas also shows the project's app. Start it yourself in the terminal, then write its port in «Environment» (`3000`, or an address such as `localhost:5173/app`) and press «Connect»: the panel does not start or stop the server and does not read its output, it only asks the port whether it answers, every 5 seconds until it does. «View» chooses Prototype, App or Compare, where the app opens on the route of the screen beside it; the device applies to both. The address is saved per project in the browser, only `localhost` and never the panel's port. If the app forbids being shown inside another page (`X-Frame-Options`, `frame-ancestors`) the panel says so and offers «Open in the browser»; use it also to sign in, because the browser does not send the app's `SameSite` Lax (the default) or Strict cookies in the frame.
+- **The app's frame.** The app runs in a sandboxed frame of another origin, which reaches neither the panel nor the terminal. After you click in it, though, its code can take the keyboard focus: the terminal takes it back when the pointer is elsewhere in the page, but the first keys, or all of them if the pointer stays over the studio or outside the window, may reach the app. Connect only apps whose code you trust.
 - **Terminals.** «New terminal» with project and shell, up to 8. They stay alive while you move between views and close with the page, after the browser's confirmation. A paste of several lines, or with control characters, asks to confirm before reaching the shell. Ctrl+Shift+E brings the focus to the terminals; a screen reader mode shows the buffer as text.
 - **Pairing.** The first terminal of a browser asks for a 6-digit code that the panel shows only in a window of your system (on Windows it does not end up in the event log). The pairing gives the page a key of its own, kept in the browser: every terminal request needs it together with the panel's cookie, so the token read from disk, or the cookie alone, which the browser also sends to the other ports of `127.0.0.1`, does not open a shell. Once per browser and per panel start.
 - **The shell's environment.** It starts in the project folder, with `TERM=xterm-256color`, without the variables of the Claude Code session that started the panel; those of access and configuration stay.

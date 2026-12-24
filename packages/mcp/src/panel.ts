@@ -10,7 +10,7 @@ import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, relative, sep } from "node:path";
 import type { History } from "./history.ts";
-import { openingAddress } from "./panel-open.ts";
+import { askToOpen, openingAddress } from "./panel-open.ts";
 import { panelViewers, type PanelInfo } from "./panel-process.ts";
 import { askThroughFile, type QuestionKind } from "./questions.ts";
 import { lang, T } from "./texts/index.ts";
@@ -76,14 +76,20 @@ export interface CatalogEntry {
   team: boolean;
 }
 
+/**
+ * F158: what became of an opening: the browser started, or the address to show because it did not; a page is already open
+ * and nothing was asked of it («page») or it shows the notice («shown»); another session is opening the panel; null if
+ * the panel does not start.
+ */
+export type Opened = "opened" | { address: string } | "page" | "shown" | "opening" | null;
+
 /** F140-06: the session's side of the panel: its calls go to the history, its questions to files. */
 export interface Panel {
   /**
-   * F151-11: opens the single panel on this project with a one-time code, starting the panel if it is not running. True
-   * once the browser started, the address to show if it did not, null if the panel does not start; with `ifNoPage`,
-   * false when a page of it is already open.
+   * F151-11, F158: asks the single panel to open on this project, starting it if it is not running; the panel decides
+   * whether the browser opens. `auto` for the openings nobody asked for, which show no notice in an open page.
    */
-  open(ifNoPage?: boolean): Promise<boolean | string | null>;
+  open(auto?: boolean): Promise<Opened>;
   /** Writes the question for the single panel and waits for its answer; with `signal` aborted the question goes. */
   ask(question: QuestionInput, signal: AbortSignal, options?: AskOptions): Promise<Answer>;
   record(activity: Omit<Activity, "time" | "report" | "reportedAt">): void;
@@ -109,8 +115,10 @@ export interface QuestionFiles {
 }
 
 const MAX_BODY_BYTES = 16_000;
+// F154-04 (SEC-154-02): the project's app in the Dev Room is the only frame of another origin. ponytail: any port of
+// localhost, because it changes with the project without loading the page again; app-frame.ts decides which (SEC-154-01).
 export const SECURITY_HEADERS = {
-  "Content-Security-Policy": "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'self'; frame-src 'self' http://localhost:* https://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
@@ -295,10 +303,18 @@ export function sessionPanel(
   const loaded = new Set<string>();
   let viewed = false;
   return {
-    async open(ifNoPage = false) {
+    async open(auto = false) {
       const info = await panel();
       if (!info) return null;
-      return ifNoPage && viewers() > 0 ? false : openOn(info, files.project, browser);
+      let reply = await askToOpen(info, files.project, auto);
+      // F158 §7: a panel older than this session does not know the request: the session decides, as before F158.
+      if (reply === undefined) {
+        if (auto && viewers() > 0) return "page";
+        const address = await openingAddress(info, files.project);
+        reply = address ? { address } : null;
+      }
+      if (reply === null || typeof reply === "string") return reply;
+      return (await browser(reply.address)) ? "opened" : reply;
     },
     ask(input, signal, { kind = "ask_user", expiresAt = new Date(Date.now() + 60 * 60_000) } = {}) {
       const question = { ...input, id: randomUUID(), askedAt: new Date().toISOString() };

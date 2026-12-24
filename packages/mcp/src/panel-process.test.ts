@@ -15,6 +15,7 @@ import { takeLock } from "./local-files.ts";
 import { ensurePanel, installedVersion, otherPanel, PANEL_PORT, PANEL_PORTS, panelJsonPath, panelViewers, readLivePanel, servePanel, type Handover } from "./panel-process.ts";
 import { openingAddress, renewPanel } from "./panel-open.ts";
 import { VERSION } from "./prompt.ts";
+import { launcherPaths } from "./launcher/files.ts";
 import { dataDir } from "./projects.ts";
 import { askThroughFile } from "./questions.ts";
 import { startSession } from "./sessions.ts";
@@ -122,6 +123,15 @@ test("with no live session the panel closes by itself after the idle time; a liv
   assert.equal(existsSync(join(dataDir(h), "panel.lock")), false);
 });
 
+test("F153-08: under the launcher the panel marks its version as in use while it runs, so prune keeps it", async () => {
+  const h = home();
+  const served = (await servePanel(h, { updateCheck: false, catalog: [], kind: "launcher", firstPort: await freePort() }))!;
+  const mark = join(launcherPaths(h).inUse, String(process.pid));
+  assert.equal(readFileSync(mark, "utf8"), VERSION);
+  await served.close();
+  assert.equal(existsSync(mark), false);
+});
+
 test("F151-05: a connected page keeps the panel open with no session; after the last one, the idle time", async () => {
   const h = home();
   const served = (await servePanel(h, { updateCheck: false, catalog: [], idleMs: 60, checkMs: 20, firstPort: await freePort() }))!;
@@ -165,7 +175,8 @@ test("F151-11 (S151-01): an opening code from a local request opens the panel on
     assert.equal((await get(port, late.pathname + late.search)).status, 403, "expired");
     // At most eight waiting; the expired ones make room again.
     const waiting = await Promise.all(Array.from({ length: 9 }, () => openingAddress(served.info, "p1")));
-    assert.deepEqual([waiting.filter(Boolean).length, waiting.at(-1)], [8, null]);
+    // Sent together, they may arrive in any order: one of the nine is refused, not always the last.
+    assert.deepEqual([waiting.filter(Boolean).length, waiting.filter((w) => w === null).length], [8, 1]);
     assert.equal((await asked(json)).status, 429);
     await new Promise((resolve) => setTimeout(resolve, 350));
     assert.ok(await openingAddress(served.info, "p1"));
@@ -463,7 +474,9 @@ test("F147-05: «Restart» starts the installed version with the same port and t
     const answer = await call(port, "POST", "/api/panel/restart", json, "{}");
     assert.equal(answer.status, 202);
     assert.deepEqual(JSON.parse(answer.body), { version: "999.0.0" });
-    assert.deepEqual(passed, { port, token: url.slice(-64) });
+    // F153-05: and the terminal's secret, so a paired page stays paired.
+    assert.deepEqual(passed, { port, token: url.slice(-64), terminal: passed!.terminal });
+    assert.match(passed!.terminal!, /^[0-9a-f]{64}$/);
     await old.closed;
     const served = (await next)!;
     try {

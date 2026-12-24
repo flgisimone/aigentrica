@@ -11,7 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { date, t } from "@/lib/i18n";
-import { href } from "@/lib/route";
+import { studioLink } from "@/lib/route";
 import { TABS, type CompareMode, type Selection } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +56,7 @@ export function Inspector({ selection, mode, setMode, accepted, go }: { selectio
                 <Item
                   size="xs"
                   variant={r.n === rev ? "muted" : "default"}
-                  render={<a href={href("prototypes", "", { ...Object.fromEntries(params), rev: String(r.n), compare: "" })} aria-current={r.n === rev ? "true" : undefined} />}
+                  render={<a href={studioLink({ ...Object.fromEntries(params), rev: String(r.n), compare: "" })} aria-current={r.n === rev ? "true" : undefined} />}
                   className={cn(r.n === rev && "bg-accent")}
                 >
                   <ItemContent>

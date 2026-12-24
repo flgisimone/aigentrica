@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { bundleProblems, lockOf, lockProblem, MAX_TARBALL, packInfo, releaseManifest, resolveIn, type Lock } from "./release-lib.ts";
+import { bundleProblems, lockOf, lockProblem, MAX_TARBALL, packInfo, prunedFromPty, ptyManifest, ptyMode, ptyProblems, releaseManifest, resolveIn, type Lock, type PtyFiles } from "./release-lib.ts";
 
 const repo = join(import.meta.dirname, "..");
 const R = "https://registry.npmjs.org/";
@@ -73,8 +73,10 @@ test("SEC-150-09: the repository's lock gives @aigentrica/mcp a lock of producti
     assert.ok(entry.resolved?.startsWith(R), path);
     assert.equal(entry.dev, undefined, path);
     // The bundle is built on Linux and runs everywhere, installed with --ignore-scripts: a package bound to a platform
-    // or needing an install script would need a decision first (ADR D5, F150-07).
-    assert.equal(entry.os ?? entry.cpu ?? entry.hasInstallScript, undefined, path);
+    // or needing an install script would need a decision first (ADR D5, F150-07). F153-04 decided node-pty: its compiled
+    // files for every system are in its own tarball; release-pack takes out its install scripts (F153-06).
+    if (path.endsWith("node_modules/node-pty")) assert.equal(entry.os ?? entry.cpu, undefined, path);
+    else assert.equal(entry.os ?? entry.cpu ?? entry.hasInstallScript, undefined, path);
   }
   // npm 12 neither reads nor publishes npm-shrinkwrap.json; the bundle is made only in the release copy, never in the
   // workspace, where the dependencies are hoisted to the root.
@@ -111,4 +113,43 @@ test("SEC-150-09: bundleProblems passes only a bundle that is exactly the lock",
   assert.match(bundleProblems({ ...facts, files: [...files, "node_modules/@s/z/package.json"] })[0]!, /node_modules\/@s\/z bundled but not in the lock/);
   assert.match(bundleProblems({ ...facts, links: ["node_modules/a/x"] })[0]!, /is a link/);
   assert.match(bundleProblems({ ...facts, size: MAX_TARBALL + 1 })[0]!, /over/);
+});
+
+test("F153-06: node-pty keeps lib, typings and the compiled files of macOS and Windows, without debug symbols", () => {
+  for (const kept of ["package.json", "LICENSE", "lib/index.js", "typings/node-pty.d.ts", "prebuilds/darwin-arm64/spawn-helper", "prebuilds/win32-x64/conpty/conpty.dll"]) assert.equal(prunedFromPty(kept), false, kept);
+  for (const gone of ["binding.gyp", "scripts/prebuild.js", "src/unix/pty.cc", "deps/winpty/README.md", "third_party/conpty/x.dll", "prebuilds/win32-x64/pty.pdb", "prebuilds/linux-x64/pty.node", "build/Release/pty.node"]) assert.equal(prunedFromPty(gone), true, gone);
+  assert.equal(ptyMode("prebuilds/darwin-x64/spawn-helper"), 0o755);
+  assert.equal(ptyMode("prebuilds/win32-x64/winpty-agent.exe"), 0o644);
+  const manifest = JSON.parse(ptyManifest({ name: "node-pty", version: "1.1.0", scripts: { install: "node scripts/prebuild.js || node-gyp rebuild", postinstall: "x" } }));
+  assert.deepEqual(manifest, { name: "node-pty", version: "1.1.0", gypfile: false });
+});
+
+test("SEC-152-09: a node-pty file added, removed or changed, or another version, stops the release", () => {
+  const expected: PtyFiles = { version: "1.1.0", files: { "lib/index.js": "aa", "package.json": "bb" } };
+  assert.deepEqual(ptyProblems(expected, "1.1.0", { "lib/index.js": "aa", "package.json": "bb" }), []);
+  assert.match(ptyProblems(expected, "1.1.0", { ...expected.files, "lib/new.js": "cc" })[0]!, /lib\/new.js not in the list/);
+  assert.match(ptyProblems(expected, "1.1.0", { "package.json": "bb" })[0]!, /lib\/index.js missing/);
+  assert.match(ptyProblems(expected, "1.1.0", { ...expected.files, "lib/index.js": "zz" })[0]!, /another sha256/);
+  assert.match(ptyProblems(expected, "1.2.0", expected.files)[0]!, /node-pty 1.2.0, the list is for 1.1.0/);
+});
+
+test("F153-06: the tarball holds exactly node-pty's listed files", () => {
+  const lock = { packages: { "": { name: "@x/app" }, "node_modules/node-pty": pkg("node-pty", "1.1.0") } };
+  const files = ["package.json", "node_modules/node-pty/package.json", "node_modules/node-pty/lib/index.js"];
+  const facts = { lock, installed: structuredClone(lock), files, links: [], size: 1, pty: ["package.json", "lib/index.js"] };
+  assert.deepEqual(bundleProblems(facts), []);
+  assert.match(bundleProblems({ ...facts, files: [...files, "node_modules/node-pty/binding.gyp"] })[0]!, /binding.gyp in the tarball but not in the list/);
+  assert.match(bundleProblems({ ...facts, files: files.slice(0, 2) })[0]!, /lib\/index.js not in the tarball/);
+});
+
+test("F153-06: node-pty at the exact version of scripts/node-pty-files.json, every file with a sha256", () => {
+  const list = JSON.parse(readFileSync(join(repo, "scripts", "node-pty-files.json"), "utf8")) as PtyFiles;
+  const manifest = JSON.parse(readFileSync(join(repo, "packages", "mcp", "package.json"), "utf8")) as { dependencies: Record<string, string> };
+  assert.equal(manifest.dependencies["node-pty"], list.version);
+  assert.match(list.version, /^\d+\.\d+\.\d+$/);
+  for (const [path, sha] of Object.entries(list.files)) {
+    assert.equal(prunedFromPty(path), false, path);
+    assert.match(sha, /^[0-9a-f]{64}$/, path);
+  }
+  assert.ok(list.files["prebuilds/darwin-arm64/spawn-helper"] && list.files["prebuilds/win32-x64/conpty/conpty.dll"]);
 });

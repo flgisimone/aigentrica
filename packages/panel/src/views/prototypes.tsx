@@ -1,4 +1,5 @@
-// Prototypes (F108-02, F131-05): the Design Studio of design/, read only, full screen outside the shell. A bar (back to
+// Prototypes (F108-02, F131-05): the Design Studio of design/, read only. Since F153-09 it opens over the Dev Room, in a
+// panel that covers the window (components/devroom.tsx), at «#/devroom?studio=1&…». A bar (back to
 // the panel, project, device, zoom), three columns: Layers (projects, then the routes with their device versions, mobile
 // first), the canvas (the screen in a frame of its device's real size, zoom and pan) and the Inspector (revisions,
 // comparison, brief). Spec in aigentrica-state plan/131-studio-prototipi.md, «Specifica dello studio (F131-01)». The
@@ -8,7 +9,7 @@
 // The parts are in components/studio, the choices behind them in lib/studio.ts (F145).
 // `ponytail:` «generating» and «failed» are not shown: no observed event ties a Stitch call to a screen yet (F108-UX-03
 // forbids guessing them); add them when one does.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { DesignView } from "../../../mcp/src/design.ts";
 import { usePanelContext } from "@/components/panel-context";
 import { StudioBar } from "@/components/studio/bar";
@@ -22,7 +23,7 @@ import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { useResource } from "@/hooks/use-panel";
 import { t } from "@/lib/i18n";
-import { href, navigate } from "@/lib/route";
+import { navigate, studioHref, studioLink } from "@/lib/route";
 import { hold, select, versionFor, type Column, type CompareMode, type Device, type Held, type Version } from "@/lib/studio";
 import { XIcon } from "lucide-react";
 
@@ -30,7 +31,7 @@ import { XIcon } from "lucide-react";
  * The design projects. F131-06: when design/ changes (the state is read at every server change and every 10 s in view)
  * they are read again; selection, zoom and pan live in the address and in memory, so they stay.
  */
-function useDesigns() {
+export function useDesigns() {
   const { state } = usePanelContext();
   const designs = useResource<DesignView[]>("/api/design", true);
   const { reload } = designs;
@@ -80,12 +81,17 @@ function NewRevision({ notice, onShow, onClose }: { notice: { name: string; n: n
   );
 }
 
-export function Prototypes({ back }: { back: string }) {
+/**
+ * `embedded` (F153-14): the studio inside the Dev Room, above the terminals; its links keep it there (studioLink), it
+ * leaves the window title to the Dev Room, the bar ends with «Design Studio» instead of ×, `side` (the agents' questions)
+ * takes the Inspector's place and a revision waiting in Layers has a button to the full-window studio on it.
+ */
+export function Prototypes({ onClose, embedded = false, side }: { onClose: () => void; embedded?: boolean; side?: ReactNode }) {
   const { route, panel } = usePanelContext();
   const designs = useDesigns();
   const isWide = useWide();
   const params = Object.fromEntries(route.params);
-  const address = useCallback((changes: Record<string, string>) => href("prototypes", "", { ...Object.fromEntries(route.params), ...changes }), [route.params]);
+  const address = useCallback((changes: Record<string, string>) => studioLink({ ...Object.fromEntries(route.params), ...changes }), [route.params]);
   const go = (changes: Record<string, string>) => navigate(address(changes));
   const replace = useCallback((changes: Record<string, string>) => location.replace(address(changes)), [address]);
 
@@ -111,9 +117,10 @@ export function Prototypes({ back }: { back: string }) {
   const waiting = panel?.questions.length ?? 0;
   const projectName = panel?.current?.name ?? "";
   useEffect(() => {
+    if (embedded) return;
     const where = [t.views.prototypes, projectName].filter(Boolean).join(" · ");
     document.title = waiting ? `(${waiting}) ${where} · ${t.title}` : `${where} · ${t.title}`;
-  }, [waiting, projectName]);
+  }, [waiting, projectName, embedded]);
 
   const choose = (v: Pick<Version, "id" | "device">) => {
     setSheet(null);
@@ -128,9 +135,15 @@ export function Prototypes({ back }: { back: string }) {
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-background">
-      <h1 className="sr-only">{view ? `${t.views.prototypes}: ${view.design.name}` : t.views.prototypes}</h1>
-      <StudioBar back={back} view={view} version={version} canvas={canvas} designs={designs} isWide={isWide} onDevice={chooseDevice} onHelp={() => setHelp(true)} onSheet={setSheet} />
+    <div data-studio className="flex h-full w-full flex-col overflow-hidden bg-background">
+      {embedded ? (
+        <h2 className="sr-only">{view ? `${t.views.prototypes}: ${view.design.name}` : t.views.prototypes}</h2>
+      ) : (
+        <h1 id="studio-title" tabIndex={-1} className="sr-only">
+          {view ? `${t.views.prototypes}: ${view.design.name}` : t.views.prototypes}
+        </h1>
+      )}
+      <StudioBar onClose={onClose} embedded={embedded} view={view} version={version} canvas={canvas} designs={designs} isWide={isWide} onDevice={chooseDevice} onHelp={() => setHelp(true)} onSheet={setSheet} />
       {/* On touch there is no hover: below 1024 px the reason of a missing device is text under the bar. */}
       {!isWide && hint && (
         <p role="status" className="border-b bg-sidebar px-3 py-1.5 text-body-sm text-muted-foreground">
@@ -141,8 +154,17 @@ export function Prototypes({ back }: { back: string }) {
         isWide={isWide}
         sheet={sheet}
         onCloseSheet={() => setSheet(null)}
-        layers={<Layers list={list} project={project} selected={version} onPick={choose} />}
-        inspector={<Inspector selection={selection} mode={mode} setMode={setMode} accepted={accepted} go={go} />}
+        layers={
+          <Layers
+            list={list}
+            project={project}
+            selected={version}
+            onPick={choose}
+            onReview={embedded && project ? (v, n) => navigate(studioHref({ design: project.id, screen: v.id, device: v.device, rev: String(n), compare: "" })) : undefined}
+          />
+        }
+        inspector={side ?? <Inspector selection={selection} mode={mode} setMode={setMode} accepted={accepted} go={go} />}
+        inspectorLabel={side ? t.devroom.questions : undefined}
       >
         <StudioCanvas canvas={canvas} designs={designs} selection={selection} mode={mode} isWide={isWide}>
           <NewRevision

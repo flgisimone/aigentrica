@@ -18,7 +18,7 @@ import { clientWriter, runAsync } from "./client-config.ts";
 import { configPath, DEFAULTS, readConfig } from "./config.ts";
 import { readResults } from "./eval.ts";
 import { canUseHistory } from "./history.ts";
-import { launcherPaths, serverScript, versionDir } from "./launcher/files.ts";
+import { launcherPaths, markInUse, serverScript, unmarkInUse, versionDir } from "./launcher/files.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
 import { checkFolder, clientWrite, directory, migrateProject, migrations, panelState, projectLang, projectRoute, registerFolder, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
@@ -26,6 +26,7 @@ import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
+import { panelTerminal, type TerminalOptions } from "./terminal.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, launcherCurrent, launcherLatest, registryUrl, updateMessage, type InstallKind } from "./update.ts";
 import { approve, githubCheck, githubLink, prepare, tokenRemove, tokenSave, tokenStatus, type WriteContext } from "./writes.ts";
@@ -51,7 +52,8 @@ const UPDATE_MS = 6 * 3_600_000;
 /** F147-05: how long the panel started by «Restart» waits for the old one to release the lock. */
 const HANDOVER_WAIT_MS = 10_000;
 /** F147-05: what the old panel passes on stdin to the one it starts, so the page's cookie still opens it. */
-export const HandoverSchema = z.strictObject({ port: z.number().int().min(1).max(65535), token: z.string().regex(/^[0-9a-f]{64}$/) });
+// F153-05: and the terminal's secret, so a page paired with the old panel stays paired with the new one.
+export const HandoverSchema = z.strictObject({ port: z.number().int().min(1).max(65535), token: z.string().regex(/^[0-9a-f]{64}$/), terminal: z.string().regex(/^[0-9a-f]{64}$/).optional() });
 export type Handover = z.infer<typeof HandoverSchema>;
 
 export const panelJsonPath = (home = homedir()) => join(dataDir(home), "panel.json");
@@ -241,10 +243,13 @@ interface ServeOptions {
   codeMs?: number;
   /** F150-09: how the panel is installed; the tests and the screenshots give their own, by default from this file's path. */
   kind?: InstallKind;
+  /** F153-05: config.json's «terminal» by default; the tests give their own and the terminal's pieces (window, node-pty). */
+  terminal?: boolean;
+  terminalOptions?: Partial<TerminalOptions>;
 }
 
 /** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
-function settings(home: string): { history: boolean; updateCheck: boolean } {
+function settings(home: string): { history: boolean; updateCheck: boolean; terminal: boolean } {
   const read = readConfig(configPath(home));
   return "config" in read ? { ...DEFAULTS, ...read.config } : DEFAULTS;
 }
@@ -254,8 +259,8 @@ interface Routes {
   home: string;
   ctx: ApiContext;
   writeCtx: WriteContext;
-  /** F147-05: «Restart with vX.Y.Z». */
-  restart: () => { status: number; result?: unknown; text?: string };
+  /** F147-05: «Restart with vX.Y.Z»; F153-08: `force` closes the open terminals, only from a paired page. */
+  restart: (req: IncomingMessage, force: unknown) => { status: number; result?: unknown; text?: string };
   /** F151-11: a new opening code, undefined with too many waiting. */
   newCode: () => string | undefined;
 }
@@ -296,7 +301,7 @@ async function writeRoute({ home, ctx, writeCtx, restart, newCode }: Routes, url
   let sent: {
     project?: unknown; session?: unknown; id?: unknown; key?: unknown; operation?: unknown; approval?: unknown; fingerprint?: unknown;
     tool?: unknown; token?: unknown; expires?: unknown; replace?: unknown; state?: unknown; code?: unknown; remove?: unknown;
-    tracked?: unknown; on?: unknown; lang?: unknown; path?: unknown; root?: unknown;
+    tracked?: unknown; on?: unknown; lang?: unknown; path?: unknown; root?: unknown; force?: unknown;
   } | null;
   try {
     sent = JSON.parse(await readBody(req));
@@ -319,8 +324,8 @@ async function writeRoute({ home, ctx, writeCtx, restart, newCode }: Routes, url
     const code = newCode();
     return code ? json(res, { code }) : send(res, 429, T.panel.error);
   }
-  // F147-05: no field read; the panel starts the installed version and closes.
-  if (url.pathname === "/api/panel/restart") return reply(restart());
+  // F147-05: the panel starts the installed version and closes; F153-08: only `force`, a boolean, is read.
+  if (url.pathname === "/api/panel/restart") return reply(restart(req, body.force));
   // F142-04: the approved writes on GitHub. Only the page reaches them (cookie, Origin, JSON); the second gesture is
   // macOS's keychain dialog at approve (T1, T3). Answer files are never read here (T2).
   if (url.pathname === "/api/github/prepare") return reply(await prepare(writeCtx, body.project, body.operation));
@@ -352,8 +357,29 @@ async function writeRoute({ home, ctx, writeCtx, restart, newCode }: Routes, url
   return send(res, 404, T.panel.notFound);
 }
 
+/** F153-05: the panel's terminal, from the options or config.json, with the secret of a restarted panel (outside servePanel). */
+const serveTerminal = (options: ServeOptions, configured: boolean, home: string, port: () => number) =>
+  panelTerminal(options.terminal ?? configured, { home, port, secret: options.handover?.terminal, ...options.terminalOptions });
+
 /** F150-09: the tests' kind of installation, or this file's (outside servePanel, which is at its complexity limit). */
 const panelKind = (options: ServeOptions): InstallKind => options.kind ?? installKind(import.meta.filename);
+
+/**
+ * F153-08: under the launcher the panel marks its version as in use, like a launcher, so prune keeps its files (node-pty's
+ * spawn-helper among them) while it runs. Gives what removes the mark (outside servePanel, at its complexity limit).
+ */
+function markPanelInUse(kind: InstallKind, home: string): () => void {
+  if (kind !== "launcher") return () => {};
+  const paths = launcherPaths(home);
+  try {
+    markInUse(paths, VERSION);
+  } catch {
+    // A mark not written (a full disk) does not stop the panel: at worst prune removes its version, if neither the
+    // current nor the previous one.
+    return () => {};
+  }
+  return () => unmarkInUse(paths);
+}
 
 export async function servePanel(home = homedir(), options: ServeOptions = {}): Promise<ServedPanel | null> {
   const { idleMs = IDLE_MS, checkMs = CHECK_MS, eventsMs = EVENTS_MS, firstPort = PANEL_PORT } = options;
@@ -416,11 +442,15 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
    * panel. ponytail: a session that looks for the panel in the moment between the two can start one with a new token;
    * the page then says it did not come back and to open it again from Claude Code.
    */
-  const restart = () => {
+  const restart = (force: boolean) => {
     const to = installed();
     if (!to || restarting) return { status: 409, text: restarting ? T.panel.restarting : T.panel.noRestart };
+    // F153-08 (SEC-153-12): open terminals close only after the page's warning; renewPanel never forces, so a command
+    // that opens the panel leaves an older one with terminals as it is.
+    const open = terminal.count();
+    if (open > 0 && !force) return { status: 409, result: { terminals: open } };
     restarting = true;
-    (options.respawn ?? respawnPanel)({ port, token }, kind === "launcher" ? serverScript(versionDir(launcherPaths(home), to)) : undefined);
+    (options.respawn ?? respawnPanel)({ port, token, ...terminal.handover() }, kind === "launcher" ? serverScript(versionDir(launcherPaths(home), to)) : undefined);
     // ponytail: 200 ms let the answer leave before close() cuts every connection.
     setTimeout(() => void close(), 200).unref();
     return { status: 202, result: { version: to } };
@@ -442,7 +472,10 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     if (given !== null) codes.delete(given);
     return end !== undefined && end > Date.now();
   };
-  const routes: Routes = { home, ctx, writeCtx, restart, newCode };
+  // SEC-153-08: `force` counts only from a paired page (terminal.ts), so the token on disk alone does not close the terminals.
+  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), newCode };
+  // F153-05: with «terminal» off nothing of the terminal exists and its routes answer 404 like any unknown one.
+  const terminal = serveTerminal(options, config.terminal, home, () => port);
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.
   const server = createServer((req, res) => {
     // F140-S-05: an error in a request (a malformed URL makes new URL throw) must not stop the panel of every session.
@@ -483,6 +516,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = admit(req, res);
     if (!url) return;
+    if (url.pathname.startsWith("/api/terminal/")) return terminal.route(req, res, url);
     if (req.method === "POST") return writeRoute(routes, url, req, res);
     if (req.method === "GET" && url.pathname === "/api/events") return events(req, res);
     if (req.method === "GET" && (await readRoute(routes, url, res))) return;
@@ -521,6 +555,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   }
   // F138-P6, F140-09: the files of ended sessions are deleted when the panel starts.
   clearEnded(home);
+  const unmark = markPanelInUse(kind, home);
 
   // F140-S-06: only a missing file or another pid count as «not this panel's»; a read that fails for another reason
   // (too many open files, a file being written) does not close the panel of every session.
@@ -561,11 +596,14 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       clearInterval(tick);
       clearInterval(keepalive);
       for (const viewer of viewers) viewer.end();
+      // F153-08: the lock goes only after every shell has ended, so no shell outlives the panel that started it.
+      const shells = terminal.closeAll();
       server.closeAllConnections();
-      server.close(() => resolve());
+      server.close(() => void shells.then(() => resolve()));
     }).then(() => {
       // Only this panel's file: a panel started after a crash of this one has already written its own.
       if (ownsFile()) rmSync(panelJsonPath(home), { force: true });
+      unmark();
       release();
       finish();
     }));
@@ -574,8 +612,9 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
     // longer find this panel, which closes instead of holding the port.
     if (!ownsFile()) return void close();
     const now = Date.now();
-    // F151-05: a connected page counts as a live session; after the last one, the same idle time.
-    if (viewers.size > 0 || liveSessions(home, now).length > 0 || pendingQuestions(home, now).length > 0) busyAt = now;
+    // F151-05: a connected page counts as a live session; after the last one, the same idle time. F153-08: so does an
+    // open terminal, whose page may have gone for a moment.
+    if (viewers.size > 0 || terminal.count() > 0 || liveSessions(home, now).length > 0 || pendingQuestions(home, now).length > 0) busyAt = now;
     else if (now - busyAt >= idleMs) void close();
   }, checkMs);
   return { info, closed, close };

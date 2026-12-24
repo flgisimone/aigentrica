@@ -58,7 +58,7 @@ Serve Node 22 o successivo, con npm. L'[aggiornamento automatico](#aggiornamento
 **Una volta per computer (consigliato)**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.14.0 install
+npx -y @aigentrica/mcp@2.15.0 install
 ```
 
 Dalla 2.13.0 installa il pacchetto con `npm install -g` (il comando `aigentrica-mcp` del terminale), mette un piccolo lanciatore in `~/.aigentrica/launcher/`, installa una prima versione verificata in `~/.aigentrica/versions/` e registra il lanciatore in Claude Code con ambito `user`: ogni progetto che apri ha già AIgentrica, e nei tuoi progetti non finisce niente dell'installazione di AIgentrica. Da lì AIgentrica [si aggiorna da sola](#aggiornamento-automatico), senza reinstallare, riconnettere né ricaricare la finestra. Riavvia Claude Code una volta e controlla con `claude mcp list`. Lanciato di nuovo, sostituisce la registrazione.
@@ -70,7 +70,7 @@ Le opzioni del server (`--lang`, `--agents`, `--no-panel`, `--no-update-check`, 
 **Senza installare nulla**, per Claude Code, senza aggiornamento automatico:
 
 ```sh
-npx -y @aigentrica/mcp@2.14.0 add
+npx -y @aigentrica/mcp@2.15.0 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache, con ambito `user`. La versione resta quella indicata: il server ti dice solo quando ne esce una nuova.
@@ -78,10 +78,10 @@ Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio
 **A mano in Claude Code**, senza `install` né `add` e senza aggiornamento automatico:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.14.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.15.0
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.14.0`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.15.0`.
 
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
@@ -90,7 +90,7 @@ Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.14.0"]
+      "args": ["-y", "@aigentrica/mcp@2.15.0"]
     }
   }
 }
@@ -103,7 +103,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.14.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.15.0"]
     }
   }
 }
@@ -112,7 +112,7 @@ Su Windows:
 **Permessi minimi.** Senza il lanciatore, quindi senza aggiornamento automatico: aggiorni a mano come prima. Installa il pacchetto in una cartella sua e avvialo con il permission model di Node: il server può solo leggere quella cartella, e Node blocca scritture su file, connessioni di rete e processi figli. Il server non ne ha bisogno, quindi funziona uguale; i permessi limitano i danni di un eventuale difetto futuro. Con questi permessi il controllo della versione non parte: aggiungi `--no-update-check` in fondo al comando. Il [pannello](#pannello-locale) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.14.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.15.0
 npm root -g
 ```
 
@@ -147,7 +147,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 **Squadra.** Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@2.14.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.15.0 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.
@@ -274,7 +274,7 @@ I titoli vanno su GitHub: niente nomi di persone né @menzioni nelle attività e
 
 ## Configurazione
 
-Lingua, squadra, pannello, avviso di versione, dalla 2.13.0 l'[aggiornamento automatico](#aggiornamento-automatico) e la sua attesa e, da 1.16.0, lo [storico delle sessioni](#storico-delle-sessioni) si scelgono con un modulo, senza rilanciare `add` o `install`.
+Lingua, squadra, pannello, avviso di versione, dalla 2.15.0 il [terminale](#dev-room-e-terminale), dalla 2.13.0 l'[aggiornamento automatico](#aggiornamento-automatico) e la sua attesa e, da 1.16.0, lo [storico delle sessioni](#storico-delle-sessioni) si scelgono con un modulo, senza rilanciare `add` o `install`.
 
 - **Quando.** Se il client mostra moduli (elicitation MCP, come Claude Code), il modulo compare alla prima chiamata ad AIgentrica di una sessione, finché non c'è una configurazione salvata. Dopo lo riapri con `/mcp__aigentrica__configure`. Se chiudi il primo modulo senza scegliere, si salvano i valori predefiniti e non ricompare.
 - **Dove.** Le scelte si salvano sul tuo computer in `~/.aigentrica/config.json` (su Windows `C:\Users\<nome>\.aigentrica\config.json`), leggibile solo dal tuo utente, e valgono dalla sessione successiva in tutti i progetti. Contiene solo queste scelte, per esempio `{"version": 1, "lang": "it", "agents": "aisa,aiwda-08", "panel": false, "updateCheck": true, "autoUpdate": true, "updateWaitHours": 24, "history": true}` (`lang` vuota: la lingua del sistema, rimasta solo dalle configurazioni salvate prima di 1.21.0; il modulo offre italiano o inglese); niente percorsi, progetti o date. Ad AIgentrica non arriva nulla.
@@ -383,7 +383,7 @@ Le conoscenze di un modello si fermano alla sua data di addestramento. Ogni repa
 Il server apre anche una pagina sul tuo computer da cui segui i tuoi progetti e prendi le scelte che l'agente ti chiede, invece di rispondere nel terminale. Dalla 2.8.0 è [una pagina sola per tutti i progetti](#un-pannello-per-tutti-i-progetti), condivisa da tutte le tue sessioni di Claude Code. Da 0.8.0 è acceso di predefinito: chiedi «apri il pannello di AIgentrica». Da 1.21.0 la pagina si apre nel browser alla prima chiamata di AIgentrica della sessione, una volta sola, se nessuno la sta guardando; prima, alla prima scelta da fare. Per spegnerlo scegli nel modulo della [configurazione](#configurazione) o aggiungi `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@2.14.0 install --no-panel
+npx -y @aigentrica/mcp@2.15.0 install --no-panel
 ```
 
 Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si apre nel browser. Dalla 1.8.0 è fatta con React e ha l'aspetto del sito. A sinistra una barra (sul telefono un menu in alto) con le viste in tre gruppi, Sessione, Cowork (dalla 1.19.0) e Progetto, che si aprono e si chiudono (dalla 1.18.0, ricordati nel browser), e che si comprime alle icone; un badge solo dove qualcosa aspetta te (domande, rilievi P0–P1); in fondo la fase in corso, le cartelle che il pannello legge con il branch e i file modificati di ciascuna (piano e codice, quando stanno in due cartelle) e lo stato del collegamento con l'ora dell'ultimo aggiornamento. Una barra in alto in ogni vista (dalla 1.13.0) ha dove ti trovi, lo stato del collegamento, **Cerca** (⌘K o Ctrl K: viste, canali della conversazione, agenti, fasi, rilievi e le azioni che funzionano nella sessione), la lingua (italiano o inglese), il tema (scuro o chiaro), Sistema, l'attenzione e, dalla 2.12.4, Consumo e Misure come icone (sul telefono sono nel menu). Lingua e tema sono preferenze del browser, tenute nella sua memoria e mai mandate al server. Una riga di un agente, una chiamata, una fase, un'attività o un rilievo apre l'**inspector**, un pannello laterale tenuto nell'indirizzo che si chiude con Esc o Indietro. Il pulsante **Serve la tua attenzione**, in ogni vista, apre un pannello laterale con le scelte da prendere, con le opzioni e le motivazioni, la cui risposta, con una nota facoltativa, torna all'agente; poi gli avvisi (versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni, con i punti `file:riga` da copiare). Le viste:
@@ -396,6 +396,7 @@ Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si ap
 - **Piano**: la fase in corso con obiettivo, attività fatte sul totale, i suoi rilievi aperti (ognuno si apre nell'inspector), backlog con l'esito di ogni attività e criteri di accettazione; dalla 2.7.0 **Riprendi in Claude Code**, il messaggio di ripresa dal piano in un link `claude-cli://open` per la cartella del progetto (Claude Code chiede di confermare la cartella e non invia nulla senza Invio), oppure da copiare; gli agenti chiamati nella sessione, per reparto; tutte le fasi con quella in corso segnata;
 - **Roadmap** (dalla 1.18.0): tutte le fasi del piano con il loro stato, le attività fatte sul totale (senza le annullate), l'issue e la fase in corso in evidenza, in tre sezioni (in corso, da fare e sospese, completate), con la ricerca per id e titolo della fase dalla 1.22.0; nessuna data, il piano non ne ha;
 - **Backlog** (dalla 1.18.0): tutte le attività di tutte le fasi in una tabella, con fase, stato, reparto e priorità, ricerca e filtri tenuti nell'indirizzo; un'attività si apre nell'inspector con il suo stato, i criteri e i rilievi della fase, i rilievi che cita per id e le chiamate fatte per lei con `task_id`, da tutte le sessioni dello [storico](#storico-delle-sessioni) (con lo storico spento, da questa sessione), ognuna con il resoconto e le domande poste nel frattempo;
+- **Dev Room** (dalla 2.15.0): lo Studio Design del progetto e un terminale nella cartella del progetto, in una vista sola: vedi [Dev Room e terminale](#dev-room-e-terminale);
 - **Kanban** (dalla 1.18.0): le attività per stato, della fase in corso, di una fase o di tutto il progetto, a corsie per fase o per reparto se vuoi; in sola lettura, come tutto il pannello: lo stato si cambia nel file del piano;
 - **Rilievi**: i rilievi aperti delle fasi e degli audit, una tabella per priorità, con ricerca e filtri per reparto, priorità e stato tenuti nell'indirizzo, ogni opzione con il suo conteggio; la fonte apre la sua fase o dà il percorso dell'audit da copiare. Dalla 1.15.0 un rilievo si apre nell'inspector con ciò che dice il suo file d'audit (descrizione, evidenza, motivazione, raccomandazione, luogo, issue, contestazioni), letto solo all'apertura da una rotta di sola lettura che accetta solo i file e gli id che il server elenca da sé;
 - **Misure** (Valutazioni fino alla 2.1.0): una sintesi (misure salvate, l'ultima; nessun punteggio su 100), dalla 2.12.0 il confronto con e senza AIgentrica (casi vinti, pari e persi, token in più; i comandi per avviarne uno finché non ce n'è), lo storico delle misure di `eval` per caso e agente con l'ultima contro la precedente, e le misure, che restano sul tuo computer; una misura si apre nell'inspector;
@@ -417,6 +418,24 @@ Se la pagina non è aperta, `ask_user` la apre. Il client aspetta la risposta fi
 
 **Cosa fa il pannello.** Dalla 2.8.0 il pannello è un processo a sé, avviato dalla prima sessione che ne ha bisogno e condiviso da tutte; apre una porta solo su `127.0.0.1`. Per ogni progetto [registrato](#un-pannello-per-tutti-i-progetti) legge `plan/`, `audit/`, `design/` e lo stato di git (`git status`) della sua cartella e, quando apri Operazioni o «Consumo», i file che Claude Code salva per quel progetto (`~/.claude/projects/<progetto>/`), da cui prende solo conteggi dei token, modello e giorno, mai i testi delle conversazioni; dei transcript dei subagent legge solo l'ora della prima riga e dei loro `.meta.json` solo tipo, descrizione e stato. Il contenuto dei `.meta.json` non è documentato da Claude Code: se cambia, il subagent compare lo stesso, con «formato non riconosciuto». Chiamate, resoconti e domande vengono dallo [storico delle sessioni](#storico-delle-sessioni) e dai file delle sessioni aperte; un progetto non registrato mostra solo le sue domande, finché non lo aggiungi. Il pannello scrive solo il suo indirizzo in `~/.aigentrica/panel.json` e le tue risposte accanto alle loro domande, fuori dai progetti; non manda dati fuori dal computer, salvo le letture dello stato da `api.github.com` per un progetto registrato con [`projects github`](#diagnostica-e-copia-di-sicurezza) e, dalla 2.11.0, le [scritture che approvi](#scritture-approvate-su-github) nella sua pagina. La pagina si apre solo con il token casuale contenuto nell'URL, scambiato con un cookie; dalla 2.14.0 il browser riceve invece un codice monouso (`/?c=`, valido 60 secondi e una volta sola), così il token non finisce più nella cronologia del browser né nella sua riga di comando; le richieste da altri siti, con un altro `Host` o, per le scritture, con un altro `Origin` sono rifiutate. Il pannello ha bisogno della rete locale e di `git`: con il permission model di Node consigliato sopra non parte, e il server funziona senza (con `--panel` esplicito, invece, si ferma con un messaggio).
 
+#### Dev Room e terminale
+
+Dalla 2.15.0 Progetto › Dev Room apre la shell del tuo computer nella cartella di un progetto registrato, come il terminale di VS Code: zsh o bash su macOS, PowerShell, cmd o Git Bash su Windows (una Git Bash installata per il solo tuo utente si trova con `CLAUDE_CODE_GIT_BASH_PATH`). Lì scrivi `claude`, o altro, con il tuo accesso e i suoi costi: il pannello non avvia comandi, non scrive nel terminale e non ne salva né invia il testo. Su Linux il terminale non è ancora disponibile.
+
+- **La vista.** Sopra lo Studio Design del progetto (barra, Livelli, tela) con accanto le domande degli agenti, a cui rispondi senza cambiare vista; una revisione in attesa si apre nello studio a tutta finestra, dove si approva. Sotto i terminali in schede, con una maniglia per l'altezza (trascinamento, ↑ ↓, doppio clic), ricordata nel browser. Sotto i 1024 px solo i terminali, con una barra per lo studio e le domande.
+- **Terminali.** «Nuovo terminale» con progetto e shell, fino a 8. Restano vivi cambiando vista e si chiudono con la pagina, dopo la conferma del browser. Un incolla su più righe, o con caratteri di controllo, chiede conferma prima di arrivare alla shell. Ctrl+Shift+E porta il fuoco ai terminali; la modalità lettore di schermo mostra il contenuto come testo.
+- **Abbinamento.** Il primo terminale di un browser chiede un codice di 6 cifre che il pannello mostra solo in una finestra del sistema (su Windows non finisce nel registro eventi). L'abbinamento dà alla pagina una chiave sua, tenuta nel browser: ogni richiesta del terminale la deve portare insieme al cookie del pannello, così il token letto dal disco, o il solo cookie, che il browser manda anche alle altre porte di `127.0.0.1`, non aprono una shell. Una volta per browser e per avvio del pannello.
+- **L'ambiente della shell.** Parte nella cartella del progetto, con `TERM=xterm-256color`, senza le variabili della sessione di Claude Code che ha avviato il pannello; quelle di accesso e di configurazione restano.
+- **Durata.** Un terminale aperto conta come attività: il pannello non si chiude per inattività. «Riavvia» con terminali aperti dice quanti sono e chiede conferma, perché li chiude. Quando il pannello si ferma, o viene ucciso, non resta nessuna shell: su macOS le shell ricevono SIGHUP e, dopo 3 secondi, SIGKILL; su Windows si chiude la loro pseudo-console.
+- **node-pty.** Il pacchetto contiene [node-pty](https://github.com/microsoft/node-pty) 1.1.0 (MIT), con i suoi file compilati per macOS e Windows, sfoltito e controllato file per file su un elenco a ogni rilascio; è caricato solo quando apri il primo terminale.
+- **Toglierlo.** In Claude Code `/mcp__aigentrica__configure` › «Terminale nel pannello», o `"terminal": false` nella [configurazione](#configurazione), poi riavvia il pannello: le rotte del terminale rispondono 404 e node-pty non è mai caricato; i suoi file restano nel pacchetto.
+
+**Rischi residui**, accettati per questa versione e ripetuti nell'avviso prima del primo terminale:
+
+- **Estensioni del browser.** Un'estensione che può leggere e cambiare ogni sito può usare anche il terminale. Dall'[icona](#aprire-il-pannello), con Chrome, Edge o Brave, il pannello si apre in un profilo suo in `~/.aigentrica/browser/<browser>`, senza estensioni né sincronizzazione; in una scheda del tuo browser di sempre, o con un altro browser, usa un profilo senza estensioni.
+- **Codice di terzi.** node-pty non ha una provenance sua: i suoi file compilati sono quelli del pacchetto npm della versione sopra, controllati con le loro impronte, dentro il pacchetto di AIgentrica, che la provenance ce l'ha.
+- **Computer Windows condivisi.** Con più utenti collegati insieme, la connessione interna del terminale (la pipe di ConPTY) ha i permessi predefiniti del sistema.
+
 #### Design Studio
 
 Da 1.30.0 AIBPD e AIWDA progettano le schermate di una funzione prima che AISA la realizzi, in `design/<progetto>/` della cartella del progetto, accanto a `plan/`, versionato in git: `brief.md` (Product Brief e Design Brief), `screens/<schermata>/<n>.html` (un file per revisione, mai sovrascritto) e `design.json` (schema chiuso: stati, avviso, approvazioni). Le schermate possono venire da [Google Stitch](https://stitch.google.com/), configurato come server MCP del tuo client accanto ad AIgentrica, oppure scriverle il modello: Stitch è facoltativo.
@@ -425,8 +444,8 @@ Da 1.30.0 AIBPD e AIWDA progettano le schermate di una funzione prima che AISA l
 - Approvare una revisione e autorizzare l'implementazione sono due domande distinte, che il server fa nel pannello: si registra la tua risposta.
 - Da 2.3.0 le schermate vengono dal piano: `screens` legge le tabelle «## Schermate» di `plan/` (rotta, fase, dispositivo facoltativo; l'id viene dalla rotta), le scrive in `design.json` e un prompt per schermata in `brief.md` › Schermate. `store` rifiuta un id fuori da quell'elenco salvo che `extra` ne dia il motivo, e prende l'HTML da un file con `path`, così non passa dal contesto del modello; la risposta ne dà byte e sha256. `import`, con `list_screens` di Stitch, ti chiede nel pannello dove va ogni schermata non ancora archiviata: una schermata del piano, fuori piano con un motivo, o scartata. `brief` con `section` cambia una sola sezione di `brief.md`. `check` avvisa delle schermate del piano senza revisioni e di quelle fuori piano senza motivo.
 - Da 2.7.0 prima il mobile: una riga del piano senza dispositivo è la versione mobile, e la versione tablet o desktop di una rotta si archivia solo dopo quella mobile; una schermata fuori piano si unisce alle versioni della sua rotta con `route`. La voce di Stitch scritta dal pannello ha `timeout: 600000`, perché Claude Code aspetta 60 s per richiesta un server HTTP e una generazione può durare minuti: se hai configurato Stitch prima della 2.7.0, aggiungi `"timeout": 600000` alla sua voce in `~/.claude.json`. Dopo un timeout non richiamare Stitch: la generazione prosegue da Google, controlla con `list_screens`.
-- Da 2.7.0 Progetto › Prototipi apre uno studio a schermo pieno: Livelli con le rotte e le loro versioni per dispositivo, un'area di lavoro con la schermata alla dimensione reale del dispositivo (zoom, adatta, spostamento con tastiera o mouse) e i Dettagli con revisioni, confronto e brief; si aggiorna da sola quando cambia `design/`.
-- Progetto › Studio Design nel pannello mostra progetti, schermate e revisioni, in sola lettura: le schermate del piano nel suo ordine, con «Da fare» per quelle senza revisioni, poi quelle archiviate fuori piano con il motivo, con l'anteprima e il confronto di due revisioni. L'anteprima gira in un riquadro isolato che non può leggere il pannello; carica gli stili da `cdn.tailwindcss.com` e i font da Google Fonts, come chiede l'HTML di Stitch: il tuo browser li contatta, senza il contenuto della schermata e senza referrer.
+- Da 2.7.0 uno studio a schermo pieno (dalla 2.15.0 «Studio Design» sotto «Dev Room» nella barra laterale, e in alto nella [Dev Room](#dev-room-e-terminale)): Livelli con le rotte e le loro versioni per dispositivo, un'area di lavoro con la schermata alla dimensione reale del dispositivo (zoom, adatta, spostamento con tastiera o mouse) e i Dettagli con revisioni, confronto e brief; si aggiorna da sola quando cambia `design/`.
+- Lo studio mostra progetti, schermate e revisioni, in sola lettura: le schermate del piano nel suo ordine, con «Da fare» per quelle senza revisioni, poi quelle archiviate fuori piano con il motivo, con l'anteprima e il confronto di due revisioni. L'anteprima gira in un riquadro isolato che non può leggere il pannello; carica gli stili da `cdn.tailwindcss.com` e i font da Google Fonts, come chiede l'HTML di Stitch: il tuo browser li contatta, senza il contenuto della schermata e senza referrer.
 
 #### Un pannello per tutti i progetti
 
@@ -454,7 +473,7 @@ Dal terminale del progetto, o in Claude Code con `!aigentrica-mcp panel` (il `!`
 - **Dov'è l'indirizzo.** In `~/.aigentrica/panel.json`, con la porta, la versione e il processo del pannello, leggibile solo dal tuo utente (cartella 0700, file 0600), cancellato quando il pannello si chiude. Fino alla 2.7.0 ogni sessione scriveva il suo in `~/.aigentrica/panels/`.
 - **Sottoprogetti.** Il comando prende la cartella registrata più vicina, risalendo: da un sottoprogetto non registrato apre il progetto della cartella superiore; se nessuna cartella sopra è registrata, la cartella in cui sei, che mostra solo le sue domande finché non la aggiungi.
 - **Porta.** Dalla 2.8.0 sempre la 29990, o una delle nove successive se è occupata, così un segnalibro continua a funzionare. Il token cambia ogni volta che il pannello parte: una pagina di un pannello che si è chiuso o è ripartito lo dice e dà il comando.
-- **Icona.** Dalla 2.14.0 `aigentrica-mcp panel --icon` crea un'icona che avvia il pannello e lo apre, senza terminale e senza una sessione di Claude Code. Su macOS è l'app `AIgentrica` in `~/Applications` (Launchpad, Spotlight, il Dock): a ogni clic cerca Node 22 o successivo (anche con nvm) e avvisa se manca. Su Windows è un collegamento in Start › AIgentrica, che puoi aggiungere alla barra delle applicazioni. Se il browser predefinito è Chrome, Edge, Brave o Chromium il pannello si apre in una finestra sua, altrimenti in una scheda. L'icona esegue la versione installata dal [lanciatore](#aggiornamento-automatico). Su macOS, la prima volta che il pannello legge un progetto in Documenti, Scrivania o Download, il sistema chiede di consentire AIgentrica: se rifiuti, il pannello lo dice e spiega dove consentirlo di nuovo (Impostazioni di Sistema › Privacy e sicurezza › File e cartelle). `aigentrica-mcp panel --no-icon` toglie l'icona e, su macOS, quel permesso.
+- **Icona.** Dalla 2.14.0 `aigentrica-mcp panel --icon` crea un'icona che avvia il pannello e lo apre, senza terminale e senza una sessione di Claude Code. Su macOS è l'app `AIgentrica` in `~/Applications` (Launchpad, Spotlight, il Dock): a ogni clic cerca Node 22 o successivo (anche con nvm) e avvisa se manca. Su Windows è un collegamento in Start › AIgentrica, che puoi aggiungere alla barra delle applicazioni. Se il browser predefinito è Chrome, Edge, Brave o Chromium il pannello si apre in una finestra sua, altrimenti in una scheda; dalla 2.15.0, con Chrome, Edge o Brave, in un profilo del browser suo in `~/.aigentrica/browser/`, senza estensioni né sincronizzazione, per via del [terminale](#dev-room-e-terminale). L'icona esegue la versione installata dal [lanciatore](#aggiornamento-automatico). Su macOS, la prima volta che il pannello legge un progetto in Documenti, Scrivania o Download, il sistema chiede di consentire AIgentrica: se rifiuti, il pannello lo dice e spiega dove consentirlo di nuovo (Impostazioni di Sistema › Privacy e sicurezza › File e cartelle). `aigentrica-mcp panel --no-icon` toglie l'icona e, su macOS, quel permesso.
 - **Come app.** In Chrome ed Edge, menu del browser › Installa AIgentrica: il pannello si apre in una finestra sua con l'icona nel Dock o nella barra delle applicazioni, e funziona finché è aperta una sessione di Claude Code con AIgentrica. Non in Safari, le cui web app hanno cookie separati e si aprirebbero sempre sulla pagina di rifiuto. Nessun service worker: nel browser non resta nulla quando la sessione finisce.
 - **Sessione nuova.** Senza sessioni aperte, Operazioni mostra l'ora dell'ultima sessione del progetto dallo [storico delle sessioni](#storico-delle-sessioni) e la sua conversazione; con lo storico spento parte vuoto.
 

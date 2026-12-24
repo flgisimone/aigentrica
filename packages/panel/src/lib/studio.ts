@@ -54,6 +54,26 @@ export function stateOf(view: DesignProject, id: string): RevisionState | "toDo"
   return (screen && currentRevision(screen)?.state) ?? "toDo";
 }
 
+/** F153-09: a screen whose last revision waits for the user's review, for the Dev Room's strip. */
+export interface Review {
+  design: string;
+  screen: string;
+  name: string;
+  n: number;
+}
+
+/** The screens of every readable design project whose last revision is «in_review», in the order of design.json. */
+export function pendingReviews(list: readonly DesignView[]): Review[] {
+  return list.flatMap((v) =>
+    "design" in v
+      ? Object.entries(v.design.screens).flatMap(([screen, s]) => {
+          const last = s.revisions.at(-1);
+          return last?.state === "in_review" ? [{ design: v.id, screen, name: s.name, n: last.n }] : [];
+        })
+      : [],
+  );
+}
+
 /* ---------------------------------------------------------------- Selection */
 
 /** The revision in view of a screen, with the latest one known when it was chosen. */

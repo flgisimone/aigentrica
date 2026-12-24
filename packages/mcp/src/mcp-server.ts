@@ -25,7 +25,7 @@ import { checkProject, checkText, missingHandoff } from "./check.ts";
 import { ARMS, EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
 import { resolveState } from "./github.ts";
 import { AGENTS_DIR, loadCatalog, type Department, type DepartmentCode } from "./catalog.ts";
-import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, parseConfigForm, readConfig, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
+import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, parseConfigForm, readConfig, savedForm, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -374,7 +374,7 @@ const said = (title: string, text: string) => ({ description: title, messages: [
   server.registerPrompt("configure", { title: t.title, description: t.description(shownPath) }, async () => {
     if (!configUsable) return said(t.title, t.noPermission(shownPath));
     if (fixed.size === KEYS.length) return said(t.title, t.allFixed(shownPath));
-    if (!canAsk()) return said(t.title, t.noForms(JSON.stringify({ version: 1, ...DEFAULTS, ...saved }), shownPath, t.flagsNote));
+    if (!canAsk()) return said(t.title, t.noForms(JSON.stringify(savedForm({ ...DEFAULTS, ...saved })), shownPath, t.flagsNote));
     try {
       return said(t.title, await askConfig(false));
     } catch {

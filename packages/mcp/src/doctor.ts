@@ -518,7 +518,7 @@ export async function runPanel(
   if (icon !== undefined) return runIcon(icon, home, print);
   // F151-08: the icon's click (`--window`) has no terminal: a window of its own, and its errors shown (F151-ARC-02).
   if (window) {
-    open = windowOpener(open);
+    open = windowOpener(home, open);
     const said = print;
     print = (line, error = false) => (error && alertWindow(line.replaceAll("`", "")), said(line, error));
   }

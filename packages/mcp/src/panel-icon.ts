@@ -214,16 +214,29 @@ export function chromiumDefault(e: Pick<IconEnv, "platform" | "run"> & { env?: N
 }
 
 /**
+ * SEC-152-01 (F153-04): the icon's window has a browser profile of its own, without extensions or sync, because an extension
+ * that reads every site could use the terminal. One folder per browser: a profile does not pass from one to another. It
+ * goes away with ~/.aigentrica (PRIV-153-03).
+ */
+export function windowCommand(browser: string, url: string, home: string, platform: NodeJS.Platform): { command: string; args: string[]; profile: string } {
+  const name = (platform === "win32" ? win32.basename(browser, ".exe") : posix.basename(browser, ".app")).toLowerCase().replace(/\W+/g, "-");
+  const profile = join(home, ".aigentrica", "browser", name);
+  const args = [`--app=${url}`, `--user-data-dir=${profile}`, "--disable-extensions", "--disable-sync", "--no-first-run", "--no-default-browser-check"];
+  return platform === "darwin" ? { command: "open", args: ["-na", browser, "--args", ...args], profile } : { command: browser, args, profile };
+}
+
+/**
  * The icon's opener: a window of its own (`--app`) with a Chromium default browser, otherwise `fallback` (the tab of
  * today, Safari too). True once the browser started.
  */
-export function windowOpener(fallback: (url: string) => Promise<boolean>, e: Pick<IconEnv, "platform" | "run"> & { env?: NodeJS.ProcessEnv } = { platform: process.platform, run }) {
+export function windowOpener(home: string, fallback: (url: string) => Promise<boolean>, e: Pick<IconEnv, "platform" | "run"> & { env?: NodeJS.ProcessEnv } = { platform: process.platform, run }) {
   return (url: string): Promise<boolean> => {
     const browser = chromiumDefault(e);
     if (!browser) return fallback(url);
-    const [command, args] = e.platform === "darwin" ? ["open", ["-na", browser, "--args", `--app=${url}`]] : [browser, [`--app=${url}`]];
+    const { command, args, profile } = windowCommand(browser, url, home, e.platform);
     return new Promise((resolve) => {
       try {
+        mkdirSync(profile, { recursive: true, mode: 0o700 });
         const child = spawn(command, args, { stdio: "ignore", detached: true });
         child.once("error", () => resolve(false));
         child.once("spawn", () => resolve(true));

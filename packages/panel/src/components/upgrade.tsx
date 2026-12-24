@@ -3,8 +3,9 @@
 // something stopped the automatic update, a signal that leads to System, where AutoUpdateCard shows update.json and the
 // switch. Without the launcher «Update to vX.Y.Z» only gives the install command: the page writes no configuration.
 import { AlertTriangleIcon, ArrowUpCircleIcon, CheckIcon, CopyIcon, LoaderIcon, RotateCwIcon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePanelContext } from "@/components/panel-context";
+import { panelRestarted } from "@/components/terminals";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { getJson, post } from "@/lib/api";
+import { termHeaders } from "@/lib/terminal";
 import { date, t, time } from "@/lib/i18n";
 import { href } from "@/lib/route";
 
@@ -95,17 +97,28 @@ const RESTART_WAIT_MS = 20_000;
 
 /**
  * «Restart with vX.Y.Z» (F147-05): the panel starts the installed version with the same port and token and closes; the
- * page waits until the panel answers with that version, then reloads. No confirmation: nothing is lost, it takes seconds.
+ * page waits until the panel answers with that version, then reloads. No confirmation while nothing is lost; F153-08:
+ * with open terminals the panel answers 409 with how many, and the page asks before restarting with `force`.
  */
 export function RestartButton({ version }: { version: string }) {
   const [step, setStep] = useState<"idle" | "restarting" | "lost">("idle");
-  const restart = async () => {
+  const [ask, setAsk] = useState<number | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const restart = async (force: boolean) => {
+    setAsk(null);
     setStep("restarting");
-    const reply = await post("/api/panel/restart", {});
+    const reply = await post("/api/panel/restart", force ? { force: true } : {}, termHeaders());
+    const open = (reply.json as { terminals?: unknown } | null)?.terminals;
+    if (reply.status === 409 && typeof open === "number") {
+      setStep("idle");
+      // Forced and refused again: the terminals are another browser's, which this page cannot close (SEC-153-08).
+      return force ? toast(t.restart.refused(t.restart.elsewhere)) : setAsk(open);
+    }
     if (reply.status !== 202) {
       setStep("idle");
       return toast(t.restart.refused(reply.text || t.noResponse));
     }
+    if (force) panelRestarted();
     for (const end = Date.now() + RESTART_WAIT_MS; Date.now() < end; ) {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       if ((await getJson<{ version: string }>("/api/state"))?.version === version) return location.reload();
@@ -120,17 +133,35 @@ export function RestartButton({ version }: { version: string }) {
     );
   const busy = step === "restarting";
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      title={t.restart.hint}
-      disabled={busy}
-      className="h-7 justify-start gap-1.5 border-warn/50 text-warn hover:text-warn group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
-      onClick={() => void restart()}
-    >
-      {busy ? <LoaderIcon aria-hidden className="animate-spin" /> : <RotateCwIcon aria-hidden />}
-      <span className="group-data-[collapsible=icon]:sr-only">{busy ? t.restart.restarting : t.restart.label(version)}</span>
-    </Button>
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        title={t.restart.hint}
+        disabled={busy}
+        className="h-7 justify-start gap-1.5 border-warn/50 text-warn hover:text-warn group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
+        onClick={() => void restart(false)}
+      >
+        {busy ? <LoaderIcon aria-hidden className="animate-spin" /> : <RotateCwIcon aria-hidden />}
+        <span className="group-data-[collapsible=icon]:sr-only">{busy ? t.restart.restarting : t.restart.label(version)}</span>
+      </Button>
+      <Dialog open={ask !== null} onOpenChange={(open) => !open && setAsk(null)}>
+        <DialogContent initialFocus={cancel}>
+          <DialogHeader>
+            <DialogTitle>{t.restart.askTitle}</DialogTitle>
+            <DialogDescription>{ask !== null ? t.restart.askText(ask) : ""}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button ref={cancel} variant="outline" onClick={() => setAsk(null)}>
+              {t.restart.askCancel}
+            </Button>
+            <Button variant="destructive" onClick={() => void restart(true)}>
+              {t.restart.askConfirm}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

@@ -59,7 +59,24 @@ function Handle({ label, value, range, dir, onChange, onCommit }: { label: strin
 }
 
 /** `sheet`: the column open in the Sheet, below 1024 px; `children` is the canvas. */
-export function StudioColumns({ isWide, sheet, onCloseSheet, layers, inspector, children }: { isWide: boolean; sheet: Column | null; onCloseSheet: () => void; layers: ReactNode; inspector: ReactNode; children: ReactNode }) {
+export function StudioColumns({
+  isWide,
+  sheet,
+  onCloseSheet,
+  layers,
+  inspector,
+  inspectorLabel,
+  children,
+}: {
+  isWide: boolean;
+  sheet: Column | null;
+  onCloseSheet: () => void;
+  layers: ReactNode;
+  inspector: ReactNode;
+  /** F153-14: in the Dev Room the right column holds the agents' questions. */
+  inspectorLabel?: string | undefined;
+  children: ReactNode;
+}) {
   const { studioWidths } = usePrefs();
   const [widths, setWidths] = useState(() => ({ layers: columnWidth("layers", studioWidths.layers), inspector: columnWidth("inspector", studioWidths.inspector) }));
   const commit = (column: Column) => (v: number | null) => setPrefs({ studioWidths: { ...studioWidths, [column]: v } });
@@ -92,7 +109,7 @@ export function StudioColumns({ isWide, sheet, onCloseSheet, layers, inspector, 
               onChange={(v) => setWidths({ ...widths, inspector: v })}
               onCommit={commit("inspector")}
             />
-            <aside aria-label={S.inspector} className="flex min-h-0 shrink-0 flex-col border-l bg-sidebar" style={{ width: widths.inspector }}>
+            <aside aria-label={inspectorLabel ?? S.inspector} className="flex min-h-0 shrink-0 flex-col border-l bg-sidebar" style={{ width: widths.inspector }}>
               {inspector}
             </aside>
           </>

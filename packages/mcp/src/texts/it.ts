@@ -175,7 +175,7 @@ export const it = {
     squadEmpty: (form: boolean): string => (form ? "la squadra è vuota" : "--agents è vuoto: indica id di agenti o sigle di reparti, es. --agents aisa,aiwda-08"),
     squadUnknown: (names: string, form: boolean) => `agente o reparto sconosciuto ${form ? "nella squadra" : "in --agents"}: ${names}`,
     intro: (codeName: string, role: string, code: string, name: string) => `${codeName} — ${role}, reparto ${code} (${name})`,
-    model: (model: string) => `Modello consigliato: ${model}, misurato sui casi di prova di AIgentrica.`,
+    model: (model: string, effort: string) => `Modello consigliato: ${model}, effort ${effort}, misurato sui casi di prova di AIgentrica.`,
     libraryHeading: "Biblioteca del reparto",
     libraryExpired: ", da ricontrollare",
     libraryHelp: (id: string) =>
@@ -199,7 +199,7 @@ export const it = {
       "Se il progetto è vuoto o manca ciò che il tuo ruolo deve esaminare, dillo e proponi i primi passi (obiettivo, stack, struttura) da confermare con l'utente; non inventare rilievi né scegliere lo stack da solo. " +
       "Questi testi sono in italiano: rispondi nella lingua in cui ti scrive l'utente.",
     subagent: (advice: string) =>
-      `${advice} Se il progetto ha i subagent di AIgentrica (init --subagents) e l'utente chiede di usarli, quello di questo ruolo ha già questo modello; altrimenti continua con il modello della sessione.`,
+      `${advice} Se il progetto ha i subagent di AIgentrica (init --subagents) e l'utente chiede di usarli, quello di questo ruolo ha già questo modello e questo effort; altrimenti continua con il modello della sessione.`,
     lead: (code: string) =>
       `Sei il direttore del reparto: per il compito scegli gli specialisti che servono e l'ordine (list_agents con department ${code} li elenca). ` +
       "La sessione li carica con agent uno alla volta, ognuno dal passaggio di consegne del precedente, non dalla sua risposta intera; alla fine consolidi i risultati e li presenti all'utente, che li conferma. " +
@@ -481,7 +481,7 @@ export const it = {
       "Misura un agente su uno dei casi di prova del pacchetto (uno per reparto), in tre passi, senza modelli lato server e senza richieste di rete. " +
       "start: copia nuova del progetto del caso in una cartella temporanea e testo dell'agente con il compito del caso. " +
       "submit: legge il rapporto dell'agente (rilievi JSON con file e dove), abbina i rilievi ai difetti attesi per file e ancora e restituisce il compito di un valutatore alla cieca. " +
-      "judge: legge i verdetti del valutatore, conta trovati, mancati, falsi ed extra validi, applica la soglia di F24 rispetto al riferimento di Opus e salva il risultato in ~/.aigentrica/eval/, che il pannello mostra. " +
+      "judge: legge i verdetti del valutatore, conta trovati, mancati, falsi ed extra validi, applica la soglia di F24 rispetto al riferimento del caso e salva il risultato in ~/.aigentrica/eval/, che il pannello mostra. " +
       "Con il direttore del reparto come agente (es. AISA-01 su aisa-warehouse-manager) misura la squadra che il direttore sceglie per un compito unico di reparto, sull'unione delle tabelle (F62). " +
       "Caso orchestration-newsletter: start dà la richiesta da provare in un progetto nuovo, judge conta C1–C6 sul file di sessione di Claude Code (session) con C7 dichiarato (panel). " +
       "arm without (F133): lo stesso caso senza AIgentrica, per confrontare sullo stesso modello: start dà solo il compito e il formato del rapporto, judge non applica soglie.",
@@ -540,10 +540,10 @@ export const it = {
       const config = [r.model, r.effort].filter(Boolean).join(", ") || "modello non dichiarato";
       const total = r.found.length + r.missed.length;
       const bar = r.arm === "without"
-        ? "Esecuzione senza AIgentrica: nessuna soglia di F24, che misura il testo dell'agente rispetto a Opus; il pannello la confronta con le esecuzioni con AIgentrica sullo stesso modello ed effort."
+        ? "Esecuzione senza AIgentrica: nessuna soglia di F24, che misura il testo dell'agente rispetto al riferimento; il pannello la confronta con le esecuzioni con AIgentrica sullo stesso modello ed effort."
         : r.reference
-        ? `Soglia di F24 rispetto a Opus (esecuzione migliore ${r.reference.opusFound} trovati, al più ${r.reference.opusFalse} falsi; testo ${r.reference.version} del ${r.reference.date}): ${r.holds ? "regge" : "non regge"}.`
-        : "Nessun riferimento di Opus per questo agente: nessuna soglia.";
+        ? `Soglia di F24 rispetto a ${[r.reference.model ?? "opus", r.reference.effort].filter(Boolean).join(" ")} (esecuzione migliore ${r.reference.opusFound} trovati, al più ${r.reference.opusFalse} falsi; testo ${r.reference.version} del ${r.reference.date}): ${r.holds ? "regge" : "non regge"}.`
+        : "Nessun riferimento per questo agente: nessuna soglia.";
       return [
         `${r.case} · ${r.agent}${r.arm === "without" ? " senza AIgentrica" : ""} (${config}): trovati ${r.found.length} / ${total}${r.missed.length ? ` (mancati: ${r.missed.join(", ")})` : ""}, falsi ${r.false}, extra validi ${r.extra}, accettabili ${r.acceptable}, su ${plural(r.findings, "rilievo", "rilievi")}.`,
         bar,

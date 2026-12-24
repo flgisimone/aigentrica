@@ -4,7 +4,7 @@ import { isExpired, type Agent, type Card, type Department, type Section } from 
 import { T } from "./texts/index.ts";
 
 /** Server version, equal to the one in package.json (prompt.test.ts checks it). */
-export const VERSION = "2.17.0";
+export const VERSION = "2.18.0";
 
 /**
  * A department of the --agents team. It has no `director`: with a filtered department the director may be outside the
@@ -73,15 +73,15 @@ export function introLine({ department, agent }: Found): string {
   return T.prompt.intro(codeName(agent), agent.role, department.code, department.name);
 }
 
-const MODEL_NAMES = { opus: "Opus", sonnet: "Sonnet", haiku: "Haiku" } as const;
+const MODEL_NAMES = { fable: "Fable", opus: "Opus", sonnet: "Sonnet", haiku: "Haiku" } as const;
 
 /**
- * The model recommended by the catalogue (F24), in one sentence; nothing for unmeasured roles («inherit»). The choice
- * stays with the user: the server neither sees nor chooses the client's model.
+ * The model and effort recommended by the catalogue (F24, F144), in one sentence; nothing for unmeasured roles
+ * («inherit»). The choice stays with the user: the server neither sees nor chooses the client's model.
  */
 export function modelAdvice(agent: Agent): string | undefined {
-  if (agent.model === "inherit") return undefined;
-  return T.prompt.model(MODEL_NAMES[agent.model]);
+  if (agent.model === "inherit" || !agent.effort) return undefined;
+  return T.prompt.model(MODEL_NAMES[agent.model], agent.effort);
 }
 
 /** Today (YYYY-MM-DD, local time): used to flag the cards to recheck. */

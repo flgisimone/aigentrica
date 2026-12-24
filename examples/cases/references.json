@@ -4,224 +4,304 @@
       "date": "2026-12-01",
       "version": "1.4.0",
       "defects": 66,
+      "reference": { "model": "fable", "effort": "high", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": null, "found": 62, "false": 0, "extra": 0 },
-        { "model": "opus", "effort": null, "found": 62, "false": 0, "extra": 0 }
+        { "model": "opus", "effort": null, "found": 62, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "fable", "effort": "high", "found": 65, "false": 0, "extra": 8 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "fable", "effort": "high", "found": 65, "false": 0, "extra": 10 }
       ]
     },
     "AIBPD-02": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 6 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 5 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 4 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 2 }
       ]
     },
     "AIBPD-03": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 6,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 1, "extra": 7 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 1, "extra": 8 },
         { "model": "sonnet", "effort": null, "found": 6, "false": 1, "extra": 6 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 1, "extra": 5 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 1, "extra": 5 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 5 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 4 }
       ]
     },
     "AIBPD-04": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 6,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 5 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 1, "extra": 5 },
         { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 6 },
-        { "model": "sonnet", "effort": null, "found": 5, "false": 1, "extra": 4 }
+        { "model": "sonnet", "effort": null, "found": 5, "false": 1, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 6, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 6, "false": 0, "extra": 4 }
       ]
     },
     "AIBPD-06": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 7,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 5 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 5 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 6 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 4 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 7, "false": 0, "extra": 2 }
       ]
     },
     "AIBPD-07": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 6,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 8 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 9 },
         { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 4 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 6 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 6 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 3 }
       ]
     },
     "AIBPD-08": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 4 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 3 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 1 }
       ]
     },
     "AIBPD-09": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 6,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 2 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 2 },
         { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 1 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 1 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 1 }
       ]
     },
     "AIBPD-10": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 6 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 7 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 7 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 10 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 10 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 1 }
       ]
     },
     "AIBPD-11": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 7,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 2 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 3 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 1 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 7, "false": 0, "extra": 2 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 7, "false": 0, "extra": 3 }
       ]
     },
     "AIBPD-12": {
       "date": "2026-11-27",
       "version": "0.17.1",
       "defects": 7,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 6 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 4 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 5 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 4 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 7, "false": 0, "extra": 7 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 7, "false": 0, "extra": 7 }
       ]
     }
   },
   "aica-order-portal": {
+    "AICA-01": {
+      "date": "2026-12-24",
+      "version": "2.15.1",
+      "defects": 33,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
+      "runs": [
+        { "model": "sonnet", "effort": "medium", "found": 33, "false": 0, "extra": 4 },
+        { "model": "sonnet", "effort": "medium", "found": 33, "false": 0, "extra": 2 }
+      ]
+    },
     "AICA-03": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 7 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 6 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 5 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 5 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 5 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 6 }
       ]
     },
     "AICA-05": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 5,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 5, "false": 0, "extra": 2 },
         { "model": "opus", "effort": "medium", "found": 5, "false": 0, "extra": 1 },
         { "model": "sonnet", "effort": null, "found": 5, "false": 0, "extra": 2 },
-        { "model": "sonnet", "effort": null, "found": 5, "false": 0, "extra": 2 }
+        { "model": "sonnet", "effort": null, "found": 5, "false": 0, "extra": 2 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 5, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 5, "false": 0, "extra": 0 }
       ]
     },
     "AICA-06": {
       "date": "2026-11-27",
       "version": "0.19.0",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 1 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 1 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 1 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 0 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 2 }
       ]
     },
     "AICA-07": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 3 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 0 }
       ]
     },
     "AICA-09": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 0 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 0 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 0 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 0 },
         { "model": "haiku", "effort": null, "found": 7, "false": 0, "extra": 1 },
-        { "model": "haiku", "effort": null, "found": 7, "false": 0, "extra": 0 }
+        { "model": "haiku", "effort": null, "found": 7, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 1 }
       ]
     }
   },
   "aipca-language-school": {
+    "AIPCA-01": {
+      "date": "2026-12-24",
+      "version": "2.15.1",
+      "defects": 24,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
+      "runs": [
+        { "model": "sonnet", "effort": "medium", "found": 24, "false": 0, "extra": 0 },
+        { "model": "sonnet", "effort": "medium", "found": 24, "false": 0, "extra": 1 }
+      ]
+    },
     "AIPCA-05": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 5,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 5, "false": 0, "extra": 6 },
         { "model": "opus", "effort": "medium", "found": 5, "false": 0, "extra": 8 },
         { "model": "sonnet", "effort": null, "found": 5, "false": 0, "extra": 5 },
-        { "model": "sonnet", "effort": null, "found": 5, "false": 0, "extra": 5 }
+        { "model": "sonnet", "effort": null, "found": 5, "false": 0, "extra": 5 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 5, "false": 0, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 5, "false": 0, "extra": 3 }
       ]
     },
     "AIPCA-06": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 6,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 4 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 1, "extra": 4 },
         { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 3 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 1, "extra": 3 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 1, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 2 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 2 }
       ]
     },
     "AIPCA-07": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 6,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 1 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 1 },
         { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 1 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 1 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 1 }
       ]
     },
     "AIPCA-08": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 6 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 4 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 3 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 2 }
       ]
     }
   },
@@ -230,9 +310,12 @@
       "date": "2026-12-01",
       "version": "1.4.0",
       "defects": 33,
+      "reference": { "model": "fable", "effort": "high", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": null, "found": 31, "false": 0, "extra": 11 },
-        { "model": "opus", "effort": null, "found": 31, "false": 0, "extra": 11 }
+        { "model": "opus", "effort": null, "found": 31, "false": 0, "extra": 11 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "fable", "effort": "high", "found": 33, "false": 0, "extra": 9 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "fable", "effort": "high", "found": 33, "false": 0, "extra": 7 }
       ]
     },
     "AISA-04": {
@@ -250,48 +333,70 @@
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 6,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 1, "extra": 7 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 2, "extra": 7 },
         { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 7 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 4 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 6, "false": 0, "extra": 2 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 6, "false": 0, "extra": 3 }
       ]
     },
     "AISA-07": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 8,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 8, "false": 0, "extra": 6 },
         { "model": "opus", "effort": "medium", "found": 8, "false": 0, "extra": 5 },
         { "model": "sonnet", "effort": null, "found": 8, "false": 0, "extra": 7 },
-        { "model": "sonnet", "effort": null, "found": 8, "false": 0, "extra": 7 }
+        { "model": "sonnet", "effort": null, "found": 8, "false": 0, "extra": 7 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 8, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 8, "false": 0, "extra": 2 }
       ]
     },
     "AISA-10": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 6,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 7 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 8 },
         { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 7 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 7 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 7 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 6, "false": 0, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 6, "false": 0, "extra": 5 }
       ]
     },
     "AISA-11": {
       "date": "2026-11-23",
       "version": "0.11.1",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 4 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 0 }
       ]
     }
   },
   "aiwda-turnio-dashboard": {
+    "AIWDA-01": {
+      "date": "2026-12-24",
+      "version": "2.15.1",
+      "defects": 61,
+      "reference": { "model": "fable", "effort": "high", "date": "2026-12-24" },
+      "runs": [
+        { "model": "fable", "effort": "high", "found": 61, "false": 1, "extra": 10 },
+        { "model": "fable", "effort": "high", "found": 61, "false": 0, "extra": 9 }
+      ]
+    },
     "AIWDA-02": {
       "date": "2026-11-27",
       "version": "0.18.0",
@@ -318,50 +423,65 @@
       "date": "2026-11-27",
       "version": "0.18.0",
       "defects": 6,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 1 },
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 2 },
-        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 0 }
+        { "model": "sonnet", "effort": null, "found": 6, "false": 0, "extra": 0 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 6, "false": 0, "extra": 1 }
       ]
     },
     "AIWDA-05": {
       "date": "2026-11-27",
       "version": "0.18.0",
       "defects": 6,
+      "reference": { "model": "opus", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 5 },
-        { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 6 }
+        { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 6 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 4 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 7 }
       ]
     },
     "AIWDA-06": {
       "date": "2026-11-27",
       "version": "0.18.0",
       "defects": 6,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 5 },
-        { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 6 }
+        { "model": "opus", "effort": "medium", "found": 6, "false": 0, "extra": 6 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 6, "false": 0, "extra": 2 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 6, "false": 0, "extra": 3 }
       ]
     },
     "AIWDA-07": {
       "date": "2026-11-27",
       "version": "0.18.0",
       "defects": 7,
+      "reference": { "model": "haiku", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 3 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 2 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 3 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "haiku", "effort": "medium", "found": 7, "false": 0, "extra": 0 }
       ]
     },
     "AIWDA-08": {
       "date": "2026-11-27",
       "version": "0.18.0",
       "defects": 9,
+      "reference": { "model": "sonnet", "effort": "medium", "date": "2026-12-24" },
       "runs": [
         { "model": "opus", "effort": "medium", "found": 9, "false": 0, "extra": 4 },
         { "model": "opus", "effort": "medium", "found": 9, "false": 0, "extra": 4 },
         { "model": "sonnet", "effort": null, "found": 9, "false": 0, "extra": 4 },
-        { "model": "sonnet", "effort": null, "found": 9, "false": 0, "extra": 3 }
+        { "model": "sonnet", "effort": null, "found": 9, "false": 0, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 9, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "sonnet", "effort": "medium", "found": 9, "false": 0, "extra": 1 }
       ]
     },
     "AIWDA-09": {
@@ -379,13 +499,16 @@
       "date": "2026-11-27",
       "version": "0.18.0",
       "defects": 7,
+      "reference": { "model": "opus", "effort": "low", "date": "2026-12-24" },
       "runs": [
         { "model": "haiku", "effort": null, "found": 7, "false": 1, "extra": 4 },
         { "model": "haiku", "effort": null, "found": 7, "false": 0, "extra": 5 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 4 },
         { "model": "opus", "effort": "medium", "found": 7, "false": 0, "extra": 6 },
         { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 2 },
-        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 1 }
+        { "model": "sonnet", "effort": null, "found": 7, "false": 0, "extra": 1 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "opus", "effort": "low", "found": 7, "false": 0, "extra": 3 },
+        { "date": "2026-12-24", "version": "2.15.1", "model": "opus", "effort": "low", "found": 7, "false": 0, "extra": 2 }
       ]
     }
   }

@@ -154,11 +154,13 @@ export interface ReferenceRun {
   false: number;
   extra: number;
 }
-/** The runs measured by the maintainers (F37, F49–F51) for a case and an agent. */
+/** The runs measured by the maintainers (F37, F49–F51, F144) for a case and an agent. */
 export interface Reference {
   date: string;
   version: string;
   defects: number;
+  /** F144: the configuration the threshold compares with; the date tells its runs from others of the same family (Opus 5.5 and 5.6). Without it, every Opus run. */
+  reference?: { model: string; effort: string; date: string };
   runs: ReferenceRun[];
 }
 export type References = Partial<Record<CaseName, Record<string, Reference>>>;
@@ -168,19 +170,37 @@ export const loadReferences = (root = EXAMPLES_DIR): References => JSON.parse(re
 
 export interface Threshold {
   holds: boolean;
-  /** The best Opus run found that many defects, the worst had that many false findings. */
+  /** The reference's best run found that many defects, the worst had that many false findings. Saved results have these names since the reference was always Opus. */
   opusFound: number;
   opusFalse: number;
+  /** The configuration of the reference (F144); effort absent when its runs do not agree on one. */
+  model: string;
+  effort?: string;
+  version: string;
+  date: string;
 }
 
 /** The arm of a reference run: «with» when it does not say. */
 const armOf = (run: Pick<ReferenceRun, "arm">): Arm => run.arm ?? "with";
 
-/** The F24 threshold: at least Opus's defects minus one, no false finding more than Opus, on the «with» Opus runs. Without one, undefined. */
+/** The F24 threshold: at least the reference's defects minus one, no false finding more, on its «with» runs. Without one, undefined. */
 export function threshold(reference: Reference | undefined, found: number, falseFindings: number): Threshold | undefined {
-  const opus = reference?.runs.filter((r) => r.model === "opus" && armOf(r) === "with") ?? [];
-  if (opus.length === 0) return undefined;
-  const opusFound = Math.max(...opus.map((r) => r.found));
-  const opusFalse = Math.max(...opus.map((r) => r.false));
-  return { holds: found >= opusFound - 1 && falseFindings <= opusFalse, opusFound, opusFalse };
+  if (!reference) return undefined;
+  const chosen = reference.reference;
+  const runs = reference.runs.filter(
+    (r) => armOf(r) === "with" && r.model === (chosen?.model ?? "opus") && (!chosen || (r.effort === chosen.effort && (r.date ?? reference.date) === chosen.date)),
+  );
+  const [first] = runs;
+  if (!first) return undefined;
+  const opusFound = Math.max(...runs.map((r) => r.found));
+  const opusFalse = Math.max(...runs.map((r) => r.false));
+  return {
+    holds: found >= opusFound - 1 && falseFindings <= opusFalse,
+    opusFound,
+    opusFalse,
+    model: first.model,
+    ...(first.effort && runs.every((r) => r.effort === first.effort) && { effort: first.effort }),
+    version: first.version ?? reference.version,
+    date: first.date ?? reference.date,
+  };
 }

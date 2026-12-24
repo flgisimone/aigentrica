@@ -84,7 +84,7 @@ function CatalogFields({ entry, catalog, status }: { entry: CatalogEntry; catalo
   return (
     <dl className="flex flex-col gap-3">
       {status && <Field label={t.statusLabel}>{status}</Field>}
-      <Field label={t.modelLabel}>{t.models[entry.model] ?? entry.model}</Field>
+      <Field label={t.modelLabel}>{[t.models[entry.model] ?? entry.model, entry.effort].filter(Boolean).join(" · ")}</Field>
       {catalog.some((a) => !a.team) && <Field label={t.teamLabel}>{entry.team ? t.inTeam : t.notInTeam}</Field>}
     </dl>
   );
@@ -588,7 +588,7 @@ function EvalBody({ id }: { id: string }) {
       <Field label={t.evalHead[6]!}>{isWithout(r) ? t.evalNoThreshold : r.holds === null ? t.evalNoReference : r.holds ? t.evalHolds : t.evalFails}</Field>
       <Field label={t.configLabel}>{[r.client, r.model, r.effort].filter(Boolean).join(" · ") || t.evalNotDeclared}</Field>
       <Field label={t.tokensLabel}>{r.tokens === null ? t.evalNotAvailable : tokens(r.tokens)}</Field>
-      {r.reference && <Field label={t.referenceLabel}>{t.reference(r.reference.opusFound, r.reference.opusFalse, r.reference.version, r.reference.date)}</Field>}
+      {r.reference && <Field label={t.referenceLabel}>{t.reference([r.reference.model ?? "opus", r.reference.effort].filter(Boolean).join(" · "), r.reference.opusFound, r.reference.opusFalse, r.reference.version, r.reference.date)}</Field>}
       <Field label={t.versionLabel}>{r.version}</Field>
       {r.byAgent && (
         <Field label={t.byAgentLabel}>

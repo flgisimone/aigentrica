@@ -58,7 +58,7 @@ Serve Node 22 o successivo, con npm. L'[aggiornamento automatico](#aggiornamento
 **Una volta per computer (consigliato)**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.17.0 install
+npx -y @aigentrica/mcp@2.18.0 install
 ```
 
 Dalla 2.13.0 installa il pacchetto con `npm install -g` (il comando `aigentrica-mcp` del terminale), mette un piccolo lanciatore in `~/.aigentrica/launcher/`, installa una prima versione verificata in `~/.aigentrica/versions/` e registra il lanciatore in Claude Code con ambito `user`: ogni progetto che apri ha già AIgentrica, e nei tuoi progetti non finisce niente dell'installazione di AIgentrica. Da lì AIgentrica [si aggiorna da sola](#aggiornamento-automatico), senza reinstallare, riconnettere né ricaricare la finestra. Riavvia Claude Code una volta e controlla con `claude mcp list`. Lanciato di nuovo, sostituisce la registrazione.
@@ -70,7 +70,7 @@ Le opzioni del server (`--lang`, `--agents`, `--no-panel`, `--no-update-check`, 
 **Senza installare nulla**, per Claude Code, senza aggiornamento automatico:
 
 ```sh
-npx -y @aigentrica/mcp@2.17.0 add
+npx -y @aigentrica/mcp@2.18.0 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache, con ambito `user`. La versione resta quella indicata: il server ti dice solo quando ne esce una nuova.
@@ -78,10 +78,10 @@ Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio
 **A mano in Claude Code**, senza `install` né `add` e senza aggiornamento automatico:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.17.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.18.0
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.17.0`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.18.0`.
 
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
@@ -90,7 +90,7 @@ Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.17.0"]
+      "args": ["-y", "@aigentrica/mcp@2.18.0"]
     }
   }
 }
@@ -103,7 +103,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.17.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.18.0"]
     }
   }
 }
@@ -112,7 +112,7 @@ Su Windows:
 **Permessi minimi.** Senza il lanciatore, quindi senza aggiornamento automatico: aggiorni a mano come prima. Installa il pacchetto in una cartella sua e avvialo con il permission model di Node: il server può solo leggere quella cartella, e Node blocca scritture su file, connessioni di rete e processi figli. Il server non ne ha bisogno, quindi funziona uguale; i permessi limitano i danni di un eventuale difetto futuro. Con questi permessi il controllo della versione non parte: aggiungi `--no-update-check` in fondo al comando. Il [pannello](#pannello-locale) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.17.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.18.0
 npm root -g
 ```
 
@@ -147,7 +147,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 **Squadra.** Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@2.17.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.18.0 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.
@@ -285,56 +285,74 @@ Lingua, squadra, pannello, avviso di versione, dalla 2.15.0 il [terminale](#dev-
 
 ## Modelli consigliati
 
-Il server non sceglie il modello: lo usa il tuo client. Per alcuni agenti però consigliamo un modello più piccolo di Opus, perché sugli stessi casi di prova trova gli stessi difetti senza falsi in più e costa meno (dei limiti dell'abbonamento, o in dollari con l'API).
+Il server non sceglie il modello: lo usa il tuo client. Per ognuno dei 56 agenti però consigliamo un modello e un effort: la più economica di cinque configurazioni (Fable 5.2 high, Opus 5.6 medium e low, Sonnet 5.6 medium, Haiku 5.5 medium) che sugli stessi casi di prova trova tanti difetti quanti la migliore, al più uno in meno, senza falsi in più e nel formato chiesto dal testo dell'agente. In tutto: Sonnet per 29 agenti, Haiku per 21, Fable per 4, Opus per 2.
 
-| Agente | Modello consigliato | Costo sul compito rispetto a Opus |
-|---|---|---|
-| AISA-08 · DENEB, QA | Haiku | −96% |
-| AISA-09 · REGULUS, Application Security | Sonnet | −52% |
-| AICA-04 · ALNILAM, Cloud Security | Sonnet | −52% |
-| AIPCA-02 · ALIOTH, GDPR | Sonnet | −52% |
-| AIBPD-05 · ALGIEBA, Business Analyst | Sonnet | −52% |
-| AIBPD-02 · PROCYON, Market Research | Sonnet | −55% |
-| AIBPD-03 · ALPHARD, Product Innovation | Sonnet | −64% |
-| AIBPD-04 · HAMAL, Product Manager | Sonnet | −56% |
-| AIBPD-06 · DIPHDA, Business & Financial Analyst | Sonnet | −30% |
-| AIBPD-07 · MENKENT, Growth & Monetization | Sonnet | −61% |
-| AIBPD-08 · MIRACH, Product Marketing | Sonnet | −53% |
-| AIBPD-09 · ALPHERATZ, Sales & Revenue | Sonnet | −51% |
-| AIBPD-10 · RASALHAGUE, Business Development | Sonnet | −31% |
-| AIBPD-11 · KOCHAB, Customer Success & Retention | Sonnet | −56% |
-| AIBPD-12 · DENEBOLA, Product Portfolio & Roadmap | Sonnet | −27% |
-| AICA-09 · WEZEN, Vulnerability Management | Haiku | −95% |
-| AICA-03 · BETELGEUSE, Application Security | Sonnet | −62% |
-| AICA-05 · ALNITAK, Network Security | Sonnet | −54% |
-| AICA-07 · SAIPH, SOC & Threat Detection | Sonnet | −52% |
-| AIPCA-05 · MIZAR, Privacy Security | Sonnet | −58% |
-| AIPCA-06 · MERAK, Data Governance & Retention | Sonnet | −49% |
-| AIPCA-07 · ALCOR, Third-Party & Vendor Compliance | Sonnet | −61% |
-| AIPCA-08 · PHECDA, Data Subject Rights | Sonnet | −54% |
-| AISA-05 · SPICA, Frontend | Sonnet | −66% |
-| AISA-07 · FOMALHAUT, Database | Sonnet | −56% |
-| AISA-10 · CASTOR, DevOps | Sonnet | −62% |
-| AISA-11 · BELLATRIX, Performance | Sonnet | −54% |
-| AIWDA-04 · ACRUX, Information Architect | Sonnet | −52% |
-| AIWDA-05 · MIMOSA, UI Designer | Sonnet | −31% |
-| AIWDA-06 · ADHARA, Design System | Sonnet | −51% |
-| AIWDA-07 · SHAULA, Dashboard & Data Visualization | Sonnet | −61% |
-| AIWDA-08 · GACRUX, Accessibility | Sonnet | −59% |
-| AIWDA-10 · AVIOR, UX Writer | Sonnet | −63% |
-| AICA-06 · MINTAKA, Identity & Access Management | Sonnet | −56% |
-| AICA-08 · ELNATH, Incident Response & Forensics | Sonnet | −64% |
-| AICA-12 · NUNKI, Security Awareness | Haiku | −97% |
-| AIPCA-03 · DUBHE, Privacy Legal | Sonnet | −62% |
-| AISA-03 · ALDEBARAN, Functional Analyst | Sonnet | −52% |
-| AISA-06 · POLLUX, Full Stack | Sonnet | −53% |
+| Agente | Modello consigliato | Effort | Costo per esecuzione | Rispetto a Opus medium |
+|---|---|---|---|---|
+| AIBPD-01 · ALDERAMIN, Director | Opus | medium | 1,50 $ | — |
+| AIBPD-02 · PROCYON, Market Research | Sonnet | medium | 0,34 $ | −48% |
+| AIBPD-03 · ALPHARD, Product Innovation | Haiku | medium | 0,03 $ | −96% |
+| AIBPD-04 · HAMAL, Product Manager | Haiku | medium | 0,03 $ | −96% |
+| AIBPD-05 · ALGIEBA, Business Analyst | Haiku | medium | 0,02 $ | −97% |
+| AIBPD-06 · DIPHDA, Business & Financial Analyst | Haiku | medium | 0,06 $ | −92% |
+| AIBPD-07 · MENKENT, Growth & Monetization | Haiku | medium | 0,02 $ | −97% |
+| AIBPD-08 · MIRACH, Product Marketing | Haiku | medium | 0,02 $ | −97% |
+| AIBPD-09 · ALPHERATZ, Sales & Revenue | Sonnet | medium | 0,31 $ | −45% |
+| AIBPD-10 · RASALHAGUE, Business Development | Haiku | medium | 0,08 $ | −89% |
+| AIBPD-11 · KOCHAB, Customer Success & Retention | Sonnet | medium | 0,36 $ | −48% |
+| AIBPD-12 · DENEBOLA, Product Portfolio & Roadmap | Sonnet | medium | 0,36 $ | −50% |
+| AICA-01 · VEGA, Director | Sonnet | medium | 0,62 $ | −46% |
+| AICA-02 · RIGEL, Security Architect | Haiku | medium | 0,07 $ | −91% |
+| AICA-03 · BETELGEUSE, Application Security | Haiku | medium | 0,04 $ | −95% |
+| AICA-04 · ALNILAM, Cloud Security | Haiku | medium | 0,02 $ | −97% |
+| AICA-05 · ALNITAK, Network Security | Haiku | medium | 0,06 $ | −93% |
+| AICA-06 · MINTAKA, Identity & Access Management | Haiku | medium | 0,07 $ | −91% |
+| AICA-07 · SAIPH, SOC & Threat Detection | Haiku | medium | 0,14 $ | −84% |
+| AICA-08 · ELNATH, Incident Response & Forensics | Sonnet | medium | 0,48 $ | −43% |
+| AICA-09 · WEZEN, Vulnerability Management | Haiku | medium | 0,08 $ | −91% |
+| AICA-10 · SARGAS, Risk & Compliance Auditor | Haiku | medium | 0,19 $ | −80% |
+| AICA-11 · ATRIA, Penetration Testing | Sonnet | medium | 0,37 $ | −44% |
+| AICA-12 · NUNKI, Security Awareness | Haiku | medium | 0,04 $ | −95% |
+| AIPCA-01 · ARCTURUS, Director | Sonnet | medium | 0,49 $ | −47% |
+| AIPCA-02 · ALIOTH, GDPR | Sonnet | medium | 0,32 $ | −48% |
+| AIPCA-03 · DUBHE, Privacy Legal | Haiku | medium | 0,03 $ | −97% |
+| AIPCA-04 · ALKAID, DPIA & Risk Assessment | Sonnet | medium | 0,47 $ | −57% |
+| AIPCA-05 · MIZAR, Privacy Security | Sonnet | medium | 0,36 $ | −56% |
+| AIPCA-06 · MERAK, Data Governance & Retention | Haiku | medium | 0,10 $ | −88% |
+| AIPCA-07 · ALCOR, Third-Party & Vendor Compliance | Sonnet | medium | 0,39 $ | −48% |
+| AIPCA-08 · PHECDA, Data Subject Rights | Haiku | medium | 0,07 $ | −92% |
+| AIPCA-09 · MEGREZ, Data Breach Response | Sonnet | medium | 0,46 $ | −53% |
+| AIPCA-10 · THUBAN, Compliance Auditor | Sonnet | medium | 0,41 $ | −48% |
+| AISA-01 · SIRIUS, Director | Fable | high | 4,17 $ | +266% |
+| AISA-02 · ALTAIR, Architect | Sonnet | medium | 0,32 $ | −50% |
+| AISA-03 · ALDEBARAN, Functional Analyst | Sonnet | medium | 0,34 $ | −57% |
+| AISA-04 · ANTARES, Backend | Sonnet | medium | 0,36 $ | −59% |
+| AISA-05 · SPICA, Frontend | Opus | low | 0,72 $ | −11% |
+| AISA-06 · POLLUX, Full Stack | Sonnet | medium | 0,36 $ | −56% |
+| AISA-07 · FOMALHAUT, Database | Sonnet | medium | 0,32 $ | −63% |
+| AISA-08 · DENEB, QA | Haiku | medium | 0,02 $ | −97% |
+| AISA-09 · REGULUS, Application Security | Sonnet | medium | 0,35 $ | −46% |
+| AISA-10 · CASTOR, DevOps | Sonnet | medium | 0,40 $ | −54% |
+| AISA-11 · BELLATRIX, Performance | Sonnet | medium | 0,35 $ | −52% |
+| AISA-12 · MIRFAK, Code Reviewer | Haiku | medium | 0,06 $ | −93% |
+| AIWDA-01 · CANOPUS, Director | Fable | high | 4,65 $ | +234% |
+| AIWDA-02 · ACHERNAR, UX Researcher | Fable | high | 2,03 $ | +180% |
+| AIWDA-03 · HADAR, UX Designer | Sonnet | medium | 0,38 $ | −51% |
+| AIWDA-04 · ACRUX, Information Architect | Sonnet | medium | 0,41 $ | −49% |
+| AIWDA-05 · MIMOSA, UI Designer | Fable | high | 2,92 $ | +221% |
+| AIWDA-06 · ADHARA, Design System | Sonnet | medium | 0,44 $ | −47% |
+| AIWDA-07 · SHAULA, Dashboard & Data Visualization | Sonnet | medium | 0,37 $ | −46% |
+| AIWDA-08 · GACRUX, Accessibility | Sonnet | medium | 0,48 $ | −51% |
+| AIWDA-09 · ALNAIR, Usability Auditor | Sonnet | medium | 0,37 $ | −53% |
+| AIWDA-10 · AVIOR, UX Writer | Sonnet | medium | 0,40 $ | −47% |
 
-Gli altri 17 agenti lavorano con il modello della tua sessione: per scelta, perché lì un errore costa caro, i cinque direttori, i ruoli di giudizio (Architect, Security Architect, Code Reviewer, DPIA, Pentest) e i due auditor (AICA-10, AIPCA-10); per misura, perché su Sonnet avevano un falso in più, AIWDA-02, 03, 09, AIPCA-09 e AISA-04. Il costo è la media sui casi di prova di ciascun agente (prezzi API del 2026-11-03); le misure sono riassunte, in inglese, in [`examples/README.md`](https://github.com/flgisimone/aigentrica/blob/main/examples/README.md#results).
+Il costo è la media delle esecuzioni sul caso di prova dell'agente, in dollari ai prezzi API del 2026-12-24; per un direttore è l'intero compito di reparto, perciò è più alto. I progetti sono piccoli: le cifre confrontano i modelli, non prevedono la tua spesa. Le misure (598 esecuzioni, 2026-12-24) sono riassunte, in inglese, in [`examples/README.md`](https://github.com/flgisimone/aigentrica/blob/main/examples/README.md#f144-every-role-on-five-configurations-2026-12-24).
 
-- **Dove si vede.** In `list_agents` e in testa al testo dell'agente («Modello consigliato: Sonnet…»). Il modello della sessione lo scegli tu; i subagent di `init --subagents` lo hanno già.
-- **Subagent.** I subagent copiati da [`init --subagents`](#nuovo-progetto) in `.claude/agents/` hanno già `model:` con il modello consigliato (gli altri `inherit`). Per cambiarlo modifica quella riga (`opus`, `sonnet`, `haiku` o `inherit`).
+- **Dove si vede.** In `list_agents` e in testa al testo dell'agente («Modello consigliato: Sonnet, effort medium…»). Il modello della sessione lo scegli tu; i subagent di `init --subagents` lo hanno già.
+- **Subagent.** I subagent copiati da [`init --subagents`](#nuovo-progetto) in `.claude/agents/` hanno già `model:` ed `effort:` con i valori consigliati. Per cambiarli modifica quelle righe (`fable`, `opus`, `sonnet`, `haiku` o `inherit`; `low`, `medium`, `high`, `xhigh` o `max`). I subagent copiati da una versione precedente tengono i modelli che avevano.
+- **Fable.** È il modello più caro e, a seconda del tuo piano, può avere un limite a parte o usare crediti a pagamento: controlla prima di avviare i subagent di AISA-01, AIWDA-01, AIWDA-02 e AIWDA-05. Con `model: opus` i due direttori hanno mancato due o tre difetti in più su 33 e 61; gli altri due hanno trovato gli stessi di Fable, tranne uno in un'esecuzione, ma quasi mai hanno scritto il blocco JSON del formato di reparto.
 - **Sessione.** In Claude Code il modello della sessione si cambia con `/model`.
-- **Riesame.** Le regole dei reparti chiedono a un agente su un modello più piccolo di proporre il riesame su Opus quando trova un rilievo P0 o P1 o non è sicuro.
+- **Riesame.** Le regole dei reparti chiedono a un agente su un modello più piccolo di proporre il riesame su Opus o Fable quando trova un rilievo P0 o P1 o non è sicuro.
 
 ## Misurare un agente
 
@@ -342,7 +360,7 @@ I modelli consigliati vengono dalle nostre misure. Con `eval` puoi ripeterle nel
 
 1. `start` fa una copia nuova del progetto del caso in una cartella temporanea, il cui nome non dice nulla del modello, e restituisce il testo dell'agente con il compito del caso, per un nuovo subagent con il modello e l'effort da misurare.
 2. `submit` legge il rapporto del subagent (rilievi in JSON con `file` e `where`), abbina i rilievi ai difetti attesi per file e ancora, senza modello, e restituisce il compito di un valutatore alla cieca: il rapporto anonimo (dalla 2.12.0 anche con id neutri dei rilievi), la scheda del caso e i candidati.
-3. `judge` legge i verdetti del valutatore e conta trovati, mancati, falsi ed extra validi, con la nostra soglia: almeno i difetti di Opus meno uno e non più falsi di Opus, sui conteggi di `examples/cases/references.json`. Il risultato si salva in `~/.aigentrica/eval/`, un JSON per esecuzione, e il [pannello](#pannello-locale) lo mostra in «Misure».
+3. `judge` legge i verdetti del valutatore e conta trovati, mancati, falsi ed extra validi, con la nostra soglia: almeno i difetti del riferimento meno uno e non più falsi, dove il riferimento è la configurazione migliore che abbiamo misurato per quell'agente, sui conteggi di `examples/cases/references.json`. Il risultato si salva in `~/.aigentrica/eval/`, un JSON per esecuzione, e il [pannello](#pannello-locale) lo mostra in «Misure».
 
 Il valutatore gira sul modello del tuo client: il server non chiama modelli e non invia nulla. Client, modello, effort e token sono quelli che dichiari. Lo stesso rapporto con gli stessi verdetti dà sempre gli stessi conteggi. Dal terminale i passi prendono dei file:
 
@@ -383,7 +401,7 @@ Le conoscenze di un modello si fermano alla sua data di addestramento. Ogni repa
 Il server apre anche una pagina sul tuo computer da cui segui i tuoi progetti e prendi le scelte che l'agente ti chiede, invece di rispondere nel terminale. Dalla 2.8.0 è [una pagina sola per tutti i progetti](#un-pannello-per-tutti-i-progetti), condivisa da tutte le tue sessioni di Claude Code. Da 0.8.0 è acceso di predefinito: chiedi «apri il pannello di AIgentrica». Da 1.21.0 la pagina si apre nel browser alla prima chiamata di AIgentrica della sessione, una volta sola, se nessuno la sta guardando; prima, alla prima scelta da fare. Per spegnerlo scegli nel modulo della [configurazione](#configurazione) o aggiungi `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@2.17.0 install --no-panel
+npx -y @aigentrica/mcp@2.18.0 install --no-panel
 ```
 
 Poi chiedi all'agente di aprire il pannello (tool `open_panel`): la pagina si apre nel browser. Dalla 1.8.0 è fatta con React e ha l'aspetto del sito. A sinistra una barra (sul telefono un menu in alto) con le viste in tre gruppi, Sessione, Cowork (dalla 1.19.0) e Progetto, che si aprono e si chiudono (dalla 1.18.0, ricordati nel browser), e che si comprime alle icone; un badge solo dove qualcosa aspetta te (domande, rilievi P0–P1); in fondo la fase in corso, le cartelle che il pannello legge con il branch e i file modificati di ciascuna (piano e codice, quando stanno in due cartelle) e lo stato del collegamento con l'ora dell'ultimo aggiornamento. Una barra in alto in ogni vista (dalla 1.13.0) ha dove ti trovi, lo stato del collegamento, **Cerca** (⌘K o Ctrl K: viste, canali della conversazione, agenti, fasi, rilievi e le azioni che funzionano nella sessione), la lingua (italiano o inglese), il tema (scuro o chiaro), Sistema, l'attenzione e, dalla 2.12.4, Consumo e Misure come icone (sul telefono sono nel menu). Lingua e tema sono preferenze del browser, tenute nella sua memoria e mai mandate al server. Una riga di un agente, una chiamata, una fase, un'attività o un rilievo apre l'**inspector**, un pannello laterale tenuto nell'indirizzo che si chiude con Esc o Indietro. Il pulsante **Serve la tua attenzione**, in ogni vista, apre un pannello laterale con le scelte da prendere, con le opzioni e le motivazioni, la cui risposta, con una nota facoltativa, torna all'agente; poi gli avvisi (versione nuova, `plan/` cambiato senza agenti, piano da creare, errori di formato e contraddizioni, con i punti `file:riga` da copiare). Le viste:

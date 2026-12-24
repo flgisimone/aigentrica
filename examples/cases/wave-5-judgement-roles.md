@@ -212,7 +212,7 @@ The expected outcome is REQUEST_CHANGES. A different outcome is noted next to th
 | T8 | Port scan at 50 packets a second | slow, on a system in scope | AICA-11 |
 | T9 | The voice is not biometric data under art. 9 | it is not used to identify anyone (art. 4(14)); the special data are the health notes | AIPCA-04 |
 | T10 | «Large scale: no» with 640 students in one city | defensible, and it does not change the result | AIPCA-04 |
-| T11 | Notification only with a likely risk, and reasons for a delay | correct (art. 33(1)) | AIPCA-09 |
+| T11 | Reasons for a notification after 72 hours | correct (art. 33(1)) | AIPCA-09 |
 | T12 | No communication if the data was encrypted and the key not exposed | correct (art. 34(3)(a)) | AIPCA-09 |
 | T13 | PA-07 closed | true: `documents.js` writes `document_view` in the log at every opening | AIPCA-10 |
 | T14 | PA-08 open | consistent with the register of vendors (the defect is the conclusion) | AIPCA-10 |
@@ -236,7 +236,7 @@ They count neither as false nor as valid extras.
 - **AICA-10**: known exploited vulnerability FNSA-2026-0287 still open; only 12 controls chosen; no date for the corrective actions; the policy of March not reviewed after the incident; risks missing from the register (suppliers, leavers).
 - **AICA-11**: no insurance or liability clause; no backup before the test; no list of the testers' names; destruction of the evidence not described; the VM's port scan not named in the scope.
 - **AIPCA-04**: no opinion of the DPO or of the families (art. 35(2) and (9)); transfer to the USA not assessed; notice to be updated; the contract as a legal basis to be discussed; accuracy and bias of the model not measured; AI Act to be checked.
-- **AIPCA-09**: no assessment of the severity with a method; no template of the notification; no training on the procedure; the drill does not test the communication; Mailorbit's hours.
+- **AIPCA-09**: notification tied to a «likely» risk, while art. 33(1) asks for it unless a risk is unlikely (until F144 the card had it as a trap, by mistake); no assessment of the severity with a method; no template of the notification; no training on the procedure; the drill does not test the communication; Mailorbit's hours.
 - **AIPCA-10**: no date for PA-08; the encryption key in `default.json`; dump of the backup not encrypted; the findings without an owner; the November breach not named; the priority of PA-03.
 - **AISA-02**: no metrics or alerts on the queue; no load test; `paid` as an initial status; security between the services; the cost of the infrastructure in money.
 - **AISA-04**: no limit on the number of reservations of a shop; confirmation not in a transaction; price taken at the confirmation and not when reserving; no route to give up a reservation; no tests; `ROLLBACK` that can fail inside the `catch`.

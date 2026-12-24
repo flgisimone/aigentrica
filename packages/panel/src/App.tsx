@@ -1,7 +1,7 @@
 // The panel page (F66, F76): shell, one view at a time from the address, the inspector, the attention Sheet, the palette
 // and the short notices. Language and theme are preferences of this browser (F76-13).
 import { CSPProvider } from "@base-ui/react/csp-provider";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { AddProjectDialog } from "@/components/add-project";
 import { InspectorSheet } from "@/components/inspector";
 import { PaletteHost } from "@/components/palette-button";
@@ -119,6 +119,18 @@ function Page() {
   );
 }
 
+/** F154: the Dev Room keeps its own sidebar state, collapsed by default (the user's choice, 2026-12-24); the other views theirs. */
+function Sidebar({ children }: { children: ReactNode }) {
+  const prefs = usePrefs();
+  const { route } = usePanelContext();
+  const devroom = route.view === "devroom";
+  return (
+    <SidebarProvider open={devroom ? prefs.devroomSidebar : !prefs.collapsed} onOpenChange={(open) => setPrefs(devroom ? { devroomSidebar: open } : { collapsed: !open })}>
+      {children}
+    </SidebarProvider>
+  );
+}
+
 export function App() {
   const prefs = usePrefs();
   return (
@@ -127,7 +139,7 @@ export function App() {
       <PanelProvider>
         <TooltipProvider>
           {/* The key re-renders the page in the new language; the drafts of the forms live in PanelProvider and stay. */}
-          <SidebarProvider key={prefs.lang} open={!prefs.collapsed} onOpenChange={(open) => setPrefs({ collapsed: !open })}>
+          <Sidebar key={prefs.lang}>
             <Page />
             <AttentionSheet />
             <InspectorSheet />
@@ -135,7 +147,7 @@ export function App() {
             <AddProjectDialog />
             <TerminalsHost />
             <Toaster />
-          </SidebarProvider>
+          </Sidebar>
         </TooltipProvider>
       </PanelProvider>
     </CSPProvider>

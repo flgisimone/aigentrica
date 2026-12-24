@@ -124,4 +124,5 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F151 | senza-terminale |
 | F152 | no new concept |
 | F153 | senza-terminale |
+| F154 | senza-terminale |
 | F155 | no new concept |

@@ -2,6 +2,21 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.16.0 — 2026-12-24
+
+### Nuovo
+- **L'app del tuo progetto nella Dev Room.** Avviala nel terminale, scrivi la sua porta in «Ambiente» (`3000`, o `localhost:5173/app`) e la tela la mostra alla dimensione del dispositivo scelto, con l'aggiornamento a caldo, o accanto al prototipo con «Confronto», sul percorso della schermata. Il pannello non avvia né ferma il tuo server e non ne legge l'output: chiede solo alla porta se risponde, ogni 5 secondi finché non lo fa. L'indirizzo si salva per progetto nel browser. Solo `localhost`, mai la porta del pannello. F154.
+- Quando l'app vieta di essere mostrata dentro un'altra pagina, o chiede il login, il pannello dice perché e offre «Apri nel browser»: nella cornice il login può non funzionare, perché lì il browser non manda i cookie `SameSite` Lax o Strict. F154.
+
+### Cambiato
+- **Dev Room a due colonne** (da 1024 px): a sinistra lo studio con i terminali sotto, a destra le domande degli agenti a tutta altezza; «Ambiente» sopra «Progetti» (i Livelli di prima), la barra dello studio sopra le due colonne, la barra laterale del pannello ridotta finché non la apri lì. F154.
+- **Domande come elenco** nella Dev Room: le opzioni una sotto l'altra, «Altro» per scrivere una risposta tua o una nota, poi «Invia»; scegliere un'opzione non risponde più subito. F154.
+- La Content-Security-Policy del pannello ammette le cornici da `localhost`, per l'app; l'app resta in una cornice isolata di un'altra origine, che non raggiunge né il pannello né il terminale. F154.
+
+### Corretto
+- A volte la Dev Room si apriva senza il terminale finché non ricaricavi la pagina: ora dice che il pannello non risponde e riprova da sola. F154.
+- «Mostra» su una revisione nuova, sulla tela, non ci portava. F154.
+
 ## 2.15.2 — 2026-12-24
 
 ### Nuovo

@@ -20,6 +20,21 @@ const ToggleGroupContext = React.createContext<
   orientation: "horizontal",
 })
 
+/**
+ * Base UI's arrows skip an aria-disabled item, but here one that cannot be used stays reachable and says why (A11Y-154-05,
+ * F131-UX-01): with one in the group the arrows, Home and End go through all of them. The focus moves Base UI's tab stop.
+ */
+function reachAll(event: Parameters<NonNullable<ToggleGroupPrimitive.Props["onKeyDown"]>>[0]) {
+  const items = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not(:disabled)")]
+  const at = items.indexOf(event.target as HTMLElement)
+  const next = { ArrowRight: (at + 1) % items.length, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key]
+  if (at < 0 || next === undefined || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+  if (!items.some((item) => item.ariaDisabled === "true")) return
+  event.preventDefault()
+  event.preventBaseUIHandler()
+  items.at(next)?.focus()
+}
+
 function ToggleGroup({
   className,
   variant,
@@ -45,6 +60,7 @@ function ToggleGroup({
         "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] rounded-lg data-[size=sm]:rounded-[min(var(--radius-md),10px)] data-vertical:flex-col data-vertical:items-stretch",
         className
       )}
+      onKeyDown={reachAll}
       {...props}
     >
       <ToggleGroupContext.Provider

@@ -115,6 +115,7 @@ Every completed phase of the AIgentrica plan with the lessons that use it as an 
 | F141 | no new concept |
 | F142 | no new concept |
 | F143 | no new concept |
+| F144 | models |
 | F145 | no new concept |
 | F146 | no new concept |
 | F147 | no new concept |

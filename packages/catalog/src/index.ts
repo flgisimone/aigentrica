@@ -1,11 +1,11 @@
 // AIgentrica's catalogue: departments and agents read from the files in agents/.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { DEPARTMENTS, type DepartmentCode, type DepartmentInfo, type Lang, type Model } from "./departments.ts";
+import { DEPARTMENTS, type DepartmentCode, type DepartmentInfo, type Effort, type Lang, type Model } from "./departments.ts";
 import { parseCard, parseSources, type Card, type Source } from "./library.ts";
 import { parseRole, type Section } from "./markdown.ts";
 
-export { DEPARTMENTS, LANGS, type DepartmentCode, type DepartmentInfo, type Lang, type Model } from "./departments.ts";
+export { DEPARTMENTS, LANGS, type DepartmentCode, type DepartmentInfo, type Effort, type Lang, type Model } from "./departments.ts";
 export { isExpired, type Card, type Source, type SourceLevel } from "./library.ts";
 export type { Section } from "./markdown.ts";
 
@@ -27,6 +27,8 @@ export interface Agent {
   source: string;
   /** Recommended model (F24); «inherit» if the role has not been measured. */
   model: Model;
+  /** Effort measured with the model (F144); absent only with «inherit». */
+  effort?: Effort;
 }
 
 export interface Department extends Omit<DepartmentInfo, "stars" | "models" | "summary"> {
@@ -164,6 +166,7 @@ function loadDepartment(agentsDir: string, info: DepartmentInfo, lang: Lang): De
     const number = Number(match[1]);
     if (number !== index + 1) throw new Error(`${info.code}: file numbering not continuous at ${match[0]}`);
     const { title, intro, sections } = parseRole(readFileSync(join(folder, match[0]), "utf8"));
+    const measured = info.models?.[number];
     return {
       id: `${info.code}-${match[1]}`,
       star: info.stars[index]!,
@@ -174,7 +177,8 @@ function loadDepartment(agentsDir: string, info: DepartmentInfo, lang: Lang): De
       intro,
       sections,
       source: `agents/${base}/${match[0]}`,
-      model: info.models?.[number] ?? "inherit",
+      model: measured?.[0] ?? "inherit",
+      ...(measured && { effort: measured[1] }),
     };
   });
 

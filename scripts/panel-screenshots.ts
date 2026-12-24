@@ -223,12 +223,12 @@ function writeMeasures(home: string) {
     const found = ids.slice(0, ids.length - run.missed);
     const reference = loadReferences()[run.case]![run.agent];
     const arm = "arm" in run ? run.arm : "with";
-    const bar = arm === "with" ? threshold(reference, found.length, 0) : undefined;
+    const { holds, ...bar } = (arm === "with" && threshold(reference, found.length, 0)) || { holds: null };
     const result = {
       date: run.date, version: "1.6.0", case: run.case, agent: run.agent, arm, client: "claude-code", model: run.model, effort: null, tokens: run.tokens,
       found, missed: ids.slice(found.length), false: 0, extra: 1, acceptable: 0, findings: found.length + 1,
-      holds: bar?.holds ?? null,
-      reference: bar && reference ? { opusFound: bar.opusFound, opusFalse: bar.opusFalse, version: reference.version, date: reference.date } : null,
+      holds,
+      reference: "opusFound" in bar ? bar : null,
     };
     writeFileSync(join(dir, `${run.date.replace(/[:.]/g, "-")}-${run.case}-${run.agent.toLowerCase()}.json`), `${JSON.stringify(result, null, 2)}\n`);
   }

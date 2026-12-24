@@ -172,7 +172,7 @@ export const en: Texts = {
     squadEmpty: (form: boolean) => (form ? "the squad is empty" : "--agents is empty: give agent ids or department codes, e.g. --agents aisa,aiwda-08"),
     squadUnknown: (names: string, form: boolean) => `unknown agent or department ${form ? "in the squad" : "in --agents"}: ${names}`,
     intro: (codeName: string, role: string, code: string, name: string) => `${codeName} — ${role}, ${code} department (${name})`,
-    model: (model: string) => `Recommended model: ${model}, measured on AIgentrica's test cases.`,
+    model: (model: string, effort: string) => `Recommended model: ${model}, ${effort} effort, measured on AIgentrica's test cases.`,
     libraryHeading: "Department library",
     libraryExpired: ", to recheck",
     libraryHelp: (id: string) =>
@@ -196,7 +196,7 @@ export const en: Texts = {
       "If the project is empty or lacks what your role must examine, say so and propose the first steps (goal, stack, structure) to confirm with the user; do not invent findings or choose the stack on your own. " +
       "These texts are in English: reply in the language the user writes in.",
     subagent: (advice: string) =>
-      `${advice} If the project has AIgentrica's subagents (init --subagents) and the user asks to use them, the one for this role already has this model; otherwise continue with the session model.`,
+      `${advice} If the project has AIgentrica's subagents (init --subagents) and the user asks to use them, the one for this role already has this model and effort; otherwise continue with the session model.`,
     lead: (code: string) =>
       `You are the director of the department: for the task choose the specialists needed and the order (list_agents with department ${code} lists them). ` +
       "The session loads them with agent one at a time, each from the previous one's handover, not their whole answer; at the end you consolidate the results and present them to the user, who confirms them. " +
@@ -476,7 +476,7 @@ export const en: Texts = {
       "Measures an agent on one of the test cases of the package (one per department), in three steps, without models on the server side and without network requests. " +
       "start: fresh copy of the case project in a temporary folder and the agent text with the task of the case. " +
       "submit: reads the agent's report (JSON findings with file and where), matches the findings to the expected defects by file and anchor and returns the task of a blind evaluator. " +
-      "judge: reads the evaluator's verdicts, counts found, missed, false and valid extras, applies the F24 threshold against the Opus reference and saves the result in ~/.aigentrica/eval/, which the panel shows. " +
+      "judge: reads the evaluator's verdicts, counts found, missed, false and valid extras, applies the F24 threshold against the reference of the case and saves the result in ~/.aigentrica/eval/, which the panel shows. " +
       "With the department's director as agent (e.g. AISA-01 on aisa-warehouse-manager) it measures the team the director chooses for a single department task, on the union of the tables (F62). " +
       "Case orchestration-newsletter: start gives the request to try in a new project, judge counts C1–C6 on the Claude Code session file (session) with C7 declared (panel). " +
       "arm without (F133): the same case without AIgentrica, to compare on the same model: start gives only the task and the report format, judge applies no threshold.",
@@ -535,10 +535,10 @@ export const en: Texts = {
       const config = [r.model, r.effort].filter(Boolean).join(", ") || "model not declared";
       const total = r.found.length + r.missed.length;
       const bar = r.arm === "without"
-        ? "Run without AIgentrica: no F24 threshold, which measures the agent text against Opus; the panel compares it with the runs with AIgentrica on the same model and effort."
+        ? "Run without AIgentrica: no F24 threshold, which measures the agent text against the reference; the panel compares it with the runs with AIgentrica on the same model and effort."
         : r.reference
-        ? `F24 threshold against Opus (best run ${r.reference.opusFound} found, at most ${r.reference.opusFalse} false; text ${r.reference.version} of ${r.reference.date}): ${r.holds ? "holds" : "does not hold"}.`
-        : "No Opus reference for this agent: no threshold.";
+        ? `F24 threshold against ${[r.reference.model ?? "opus", r.reference.effort].filter(Boolean).join(" ")} (best run ${r.reference.opusFound} found, at most ${r.reference.opusFalse} false; text ${r.reference.version} of ${r.reference.date}): ${r.holds ? "holds" : "does not hold"}.`
+        : "No reference for this agent: no threshold.";
       return [
         `${r.case} · ${r.agent}${r.arm === "without" ? " without AIgentrica" : ""} (${config}): found ${r.found.length} / ${total}${r.missed.length ? ` (missed: ${r.missed.join(", ")})` : ""}, false ${r.false}, valid extras ${r.extra}, acceptable ${r.acceptable}, over ${plural(r.findings, "finding", "findings")}.`,
         bar,

@@ -73,6 +73,8 @@ export interface CatalogEntry {
   department: string;
   director: boolean;
   model: string;
+  /** Absent with «inherit» (F144). */
+  effort?: string;
   team: boolean;
 }
 

@@ -77,14 +77,14 @@ F144 measures all 56 roles again, including those never measured, with the steps
 | Configuration | `model` | `effort` | Model expected in the subagent's file |
 |---|---|---|---|
 | Fable 5.2, high | `fable` | `high` | `claude-fable-5-2` |
-| Opus 5.5, medium | `opus` | `medium` | `claude-opus-5-5` |
-| Opus 5.5, low | `opus` | `low` | `claude-opus-5-5` |
-| Sonnet 5.5, medium | `sonnet` | `medium` | `claude-sonnet-5-5` |
+| Opus 5.6, medium | `opus` | `medium` | `claude-opus-5-6` |
+| Opus 5.6, low | `opus` | `low` | `claude-opus-5-6` |
+| Sonnet 5.6, medium | `sonnet` | `medium` | `claude-sonnet-5-6` |
 | Haiku 5.5, medium | `haiku` | `medium` | `claude-haiku-5-5` |
 
 **Before a wave**
 
-- Claude Code 2.1.321 or later, the same version for the whole wave if possible; the version and the commit of the agent text are written in the result.
+- Claude Code 2.1.354 or later (before it, `opus` and `sonnet` are the 5.5 models), the same version for the whole wave if possible; the version and the commit of the agent text are written in the result.
 - `CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1`, so no second model helps the one being measured, and `CLAUDE_CODE_EFFORT_LEVEL` not set, because it overrides the effort of every run.
 - No `ANTHROPIC_API_KEY`, and usage credits turned off in the account: the runs stay within the subscription.
 - The list of runs (`runs.tsv`: role, configuration, run number, name of the copy, state, subagent id), with every run of the wave «to do».
@@ -102,24 +102,24 @@ F144 measures all 56 roles again, including those never measured, with the steps
 **Choice**
 
 1. **Reference**: the configuration with the most defects found in its first two runs together; if equal, the one with fewer false findings, then the cheaper one. Its line is the highest number of defects and the highest number of false findings among those two runs.
-2. **A run passes** if it finds at least the defects of the line minus one, has no more false findings than the line and keeps the format of the findings.
+2. **A run passes** if it finds at least the defects of the line minus one, has no more false findings than the line and keeps the format: priorities P0–P3, the place of each finding, the signature with the code name and, in AIWDA, a readable JSON block of the observations. A report without the signature or, in AIWDA, without the JSON does not pass (the user's decision of 2026-12-24).
 3. **A configuration holds** if both its runs pass. If only one does, there is a third run and two out of three decide. If neither does, it does not hold.
 4. **The role gets** the cheapest configuration that holds, by average cost of its counted runs; if none does, the reference.
 5. The result gives the minimum and maximum of defects and false findings of each configuration, never an average alone. It marks the roles where a run that decided the choice was one defect from the threshold.
 
-The `holds` of `eval judge` is not used here: it still compares with the Opus runs of November.
+The `holds` of `eval judge` compares with the reference of this measurement where the case is the same ([references.json](cases/references.json), `reference`); it does not check the format.
 
-**Cost.** Dollars equivalent to the API prices, per request, from the tokens in the subagents' files. The assessor is counted apart. Prices per million tokens on 2026-12-21 ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)), to be read again if a wave starts after a price change:
+**Cost.** Dollars equivalent to the API prices, per request, from the tokens in the subagents' files. The assessor is counted apart. Prices per million tokens on 2026-12-24 ([Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing)), to be read again if a wave starts after a price change:
 
 | Model | Input | Cache write, 5 min | Cache write, 1 hour | Cache read | Output |
 |---|---|---|---|---|---|
 | Fable 5.2 | $8 | $10 | $16 | $0.20 | $40 |
-| Opus 5.5 | $4 | $5 | $8 | $0.20 | $20 |
-| Sonnet 5.5 | $2 | $2.50 | $4 | $0.10 | $10 |
+| Opus 5.6 | $4 | $5 | $8 | $0.20 | $20 |
+| Sonnet 5.6 | $2 | $2.50 | $4 | $0.10 | $10 |
 | Haiku 5.5, request up to 100,000 input tokens | $0.10 | $0.125 | $0.20 | $0.01 | $0.50 |
 | Haiku 5.5, request over 100,000 input tokens | $0.50 | $0.625 | $1 | $0.05 | $2.50 |
 
-The input tokens of a request include cache reads and writes. The dollars of the earlier waves count every cache read at 10% of the input price, so they are compared with these only after recomputing them from their tokens.
+The input tokens of a request include cache reads and writes. The dollars of the earlier waves count every cache read at 10% of the input price, so they are compared with these only after recomputing them from their tokens. Those waves measured Opus 5.5 and Sonnet 5.5: a difference from November can come from the model version as well as from the method.
 
 ### With and without AIgentrica (F133)
 
@@ -132,7 +132,7 @@ The rules of the comparison:
 
 - Same case, model, effort and language in both arms, at least two runs per arm, a fresh copy for every run.
 - The assessor is not told the arm. The copy's name does not say it, and the ids of the findings are replaced with neutral ones, because an id such as `DENEB-01` would give it away. Known limit: ids quoted inside a title or the evidence stay as written, so whoever runs the test checks the reports for them.
-- The F24 threshold does not apply to the «without» arm: it measures the agent's text against Opus with the same text.
+- The F24 threshold does not apply to the «without» arm: it measures the agent's text against the reference with the same text.
 - A case is **won** if every run with the text finds more defects than every run without it or, with as many, has fewer false findings; **lost** if the opposite; **tied** otherwise. The result is given as cases won, tied and lost, with the minimum and maximum of each arm and the extra tokens, never as an average alone.
 
 `eval` runs both arms ([below](#measuring-with-eval)). No comparison has been measured yet: the runs will be listed under [Results](#results).
@@ -143,7 +143,7 @@ Since F60 the steps above are automated by the `eval` tool and command of the MC
 
 - **start** copies the project into a new temporary folder, without the model in its name and without the folders the card lists as «Left out of the copy», and returns the agent text with the task of the card and the report format: findings in JSON with `file` and `where`. With the arm `without` (F133) it returns only the task and the report format.
 - **submit** reads the report with the schema of the `check` tool and matches each finding to the defects of the agent's table: a finding is a candidate for a defect if it names one of its files (the paths in backticks of the «Where» column) and cites one of its anchors (symbols, routes, «headings», plain references such as R3). It returns the task of a blind evaluator: the report without the agent and the model names and with neutral finding ids (`F1`, `F2`…, since F133), the card without the tasks and the other agents' tables, and the candidates.
-- **judge** reads the evaluator's verdicts (`defect` with the defect ids, `false`, `extra` or `acceptable`, one per finding), counts with the rules [below](#how-to-count) and applies the threshold against the Opus runs of [references.json](cases/references.json): the counts per run of our measurements (F37, F49–F51), with date and version of the agent text. The result goes to `~/.aigentrica/eval/` of whoever runs it, with the arm and the match between neutral and original ids.
+- **judge** reads the evaluator's verdicts (`defect` with the defect ids, `false`, `extra` or `acceptable`, one per finding), counts with the rules [below](#how-to-count) and applies the threshold against the reference in [references.json](cases/references.json): the counts per run of our measurements (F37, F49–F51, F144), with date and version of the agent text. An entry with `reference` (model, effort and date) compares only with those runs; without it, with every Opus run. AISA-04, AIWDA-02, 03 and 09 keep the Opus runs of November, because F144 measured them on another card. The result goes to `~/.aigentrica/eval/` of whoever runs it, with the arm and the match between neutral and original ids.
 
 The arm is the `arm` parameter of the tool or `--arm with|without` in the terminal, the same in the three steps; without it the arm is `with`. For the arm `without`, `judge` applies no threshold and says so. In `references.json` a run may have its own `arm`, `date` and `version`; when they are missing the arm is `with`, and date and version are those of the entry. The panel compares the two arms under «Measurements».
 
@@ -165,7 +165,7 @@ Missed and false findings become proposed changes to the agent's role file, to b
 
 ## Results
 
-A summary of each measurement. The full reports, the assessors' counts and the token tables are kept in the maintainers' private repository. Costs are API-equivalent dollars at the prices of 2026-11-03; «tokens» is the sum of full-price input, cache read and written, and output, per finished task.
+A summary of each measurement. The full reports, the assessors' counts and the token tables are kept in the maintainers' private repository. Costs are API-equivalent dollars at the prices of 2026-11-03, for F144 at those of 2026-12-24; «tokens» is the sum of full-price input, cache read and written, and output, per finished task.
 
 ### F24: model comparison (2026-11-19)
 
@@ -272,3 +272,23 @@ The department task of [aisa-warehouse-manager](cases/aisa-warehouse-manager.md)
 | turnio (66 defects) | 62, 62 | 0, 0 | 0, 0 | 112k, 112k | the ten AIBPD specialists of the case, not AIBPD-05 |
 
 In turnio every specialist finds 5 to 8 defects of its own table; in warehouse only AISA-03 and AISA-08, outside the case's roles, find none (AISA-03 finds real problems in the returns feature the tables do not cover), while AISA-09 covers four defects of other roles. The base shows no specialist that is not needed, so a team proposed by the server with fixed rules was not built. These runs are the department references in `references.json`.
+
+### F144: every role on five configurations (2026-12-24)
+
+All 56 roles, with the rules of [Five configurations](#five-configurations-f144): the department task for the five directors, the cards of the earlier waves and [wave-5-judgement-roles](cases/wave-5-judgement-roles.md) for the specialists. Agent text of 2.15.1 in Italian, Claude Code 2.1.355, one assessor per role on Fable 5.2 high: 598 runs, 38 of them third runs.
+
+| Configuration | Holds in | One pass over the 56 roles | Reports without signature | False findings |
+|---|---|---|---|---|
+| Fable 5.2, high | 54 of 56 | $119.52–134.24 | 0 of 116 | 12 |
+| Opus 5.6, medium | 45 of 56 | $44.57–47.90 | 0 of 114 | 5 |
+| Opus 5.6, low | 44 of 56 | $42.22–44.82 | 0 of 113 | 5 |
+| Sonnet 5.6, medium | 49 of 56 | $21.67–23.51 | 0 of 118 | 11 |
+| Haiku 5.5, medium | 21 of 56 | $3.11–4.48 | 41 of 137 | 47 |
+| **Chosen, role by role** | 56 of 56 | $27.30–29.98 | – | – |
+
+The choice: Sonnet medium for 29 roles, Haiku medium for 21, Fable high for AISA-01, AIWDA-01, 02 and 05, Opus medium for AIBPD-01, Opus low for AISA-05; the table is in the [package README](../packages/mcp/README.md#recommended-models). No role is left without a measurement.
+
+- **The cards saturate.** In 52 roles out of 56 Fable, Opus and Sonnet find every expected defect in every run: there the cost decides, and the measurement tells only Haiku apart.
+- **The format weighs.** Only Haiku forgets the signature: with the signature only noted it would hold in 38 roles. In AIWDA Opus leaves out the JSON in 36 reports out of 41: that, with one false finding of Sonnet, is why AIWDA-02 and 05 go to Fable.
+- **Close calls.** In AISA-01 Sonnet is out by one defect, the trigram index for the search by name, which several reports advise against on 12,000 products; in AIWDA-01 Opus medium is out by one defect; in AIWDA-05 the outcome depends on how one contrast finding is judged.
+- **Limits.** Two or three runs per configuration, on small projects. The rules on signature and JSON were written while the runs were under way and confirmed afterwards. Opus and Sonnet are the 5.6 models, those of November the 5.5. AISA-09 was measured only on [invoices](cases/aisa-09-invoices-api.md). Trap T11 of the wave 5 card was wrong and has been corrected; the choice does not change.

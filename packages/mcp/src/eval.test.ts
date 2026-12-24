@@ -57,7 +57,7 @@ test("places: project paths and globs are files, the rest anchors", () => {
   assert.deepEqual(places("`ci.yml`, `build` job; B «Risks»", ["ci.yml"]), { files: ["ci.yml"], anchors: ["build", "Risks"] });
 });
 
-test("the five cases: one per department, every agent with task, defects, places and an Opus reference of the same size", () => {
+test("the five cases: one per department, every agent with task, defects, places and a reference of the same size", () => {
   assert.deepEqual(EVAL_CASES.map((name) => name.split("-")[0]), ["aibpd", "aica", "aipca", "aisa", "aiwda"]);
   for (const name of EVAL_CASES) {
     const c = loadCase(name);
@@ -68,8 +68,11 @@ test("the five cases: one per department, every agent with task, defects, places
       for (const d of agent.defects) assert.ok(d.files.length + d.anchors.length > 0, `${name} ${d.id}: no place`);
       const reference = loadReference(name, agent.id);
       assert.equal(reference?.defects, agent.defects.length, `${name} ${agent.id}: reference`);
-      assert.ok(reference.runs.some((r) => r.model === "opus"), `${name} ${agent.id}: Opus reference`);
+      assert.ok(threshold(reference, 0, 0), `${name} ${agent.id}: runs of the reference`);
     }
+    const department = loadReference(name, c.department!.id);
+    assert.equal(department?.defects, c.agents.flatMap((a) => a.defects).length, `${name}: department reference`);
+    assert.ok(threshold(department, 0, 0), `${name}: runs of the department reference`);
   }
 });
 
@@ -129,6 +132,18 @@ test("threshold: Opus's best minus one, no false finding more than Opus's worst"
   assert.equal(threshold({ ...reference, runs: without.runs.slice(2) }, 6, 0), undefined);
 });
 
+test("threshold (F144-15): only the runs of the declared configuration, told from the same family by the date", () => {
+  const old = { model: "opus", effort: "medium", found: 6, false: 2, extra: 0 };
+  const runs = [old, { ...old, date: "d2", version: "v2", found: 5, false: 0 }, { ...old, date: "d2", version: "v2", effort: "low", found: 6 }, { ...old, model: "haiku", date: "d2", version: "v2", found: 4 }];
+  const reference = { date: "d", version: "v", defects: 6, reference: { model: "opus", effort: "medium", date: "d2" }, runs };
+  assert.deepEqual(threshold(reference, 4, 0), { holds: true, opusFound: 5, opusFalse: 0, model: "opus", effort: "medium", version: "v2", date: "d2" });
+  assert.equal(threshold(reference, 6, 1)?.holds, false);
+  assert.equal(threshold({ ...reference, reference: { model: "fable", effort: "high", date: "d2" } }, 6, 0), undefined);
+  // Without a declared configuration, every Opus run as before: the efforts differ, so none is named.
+  const { reference: _, ...plain } = reference;
+  assert.deepEqual(threshold(plain, 5, 2), { holds: true, opusFound: 6, opusFalse: 2, model: "opus", version: "v", date: "d" });
+});
+
 test("references.json (F133): a run's arm, date and version are optional and valid when present", () => {
   const runs = Object.values(JSON.parse(readFileSync(join(EXAMPLES_DIR, "cases", "references.json"), "utf8")) as Record<string, { runs: Record<string, unknown>[] }>[]).flatMap((byAgent) => Object.values(byAgent).flatMap((r) => r.runs));
   for (const run of runs) {
@@ -155,7 +170,7 @@ test("judge: the result in ~/.aigentrica/eval/, read back by readResults, with t
   const { result, path } = judgeRun(warehouse, "AISA-04", REPORT, VERDICTS, { client: "Claude Code", model: "sonnet", tokens: 1200 }, home, new Date("2026-12-01T10:00:00Z"));
   assert.ok(path.startsWith(join(home, ".aigentrica", "eval")));
   assert.equal(result.holds, false);
-  assert.deepEqual(result.reference, { opusFound: 6, opusFalse: 0, version: "0.19.0", date: "2026-11-27" });
+  assert.deepEqual(result.reference, { opusFound: 6, opusFalse: 0, model: "opus", effort: "medium", version: "0.19.0", date: "2026-11-27" });
   assert.equal(result.effort, null);
   assert.equal(result.arm, "with");
   // F148 (#49): the result records the language of the run; one saved before F148 reads it as null.
@@ -283,9 +298,9 @@ test("department judge: union counts, team and the counts of each agent; no shar
     "AISA-04": { findings: 1, found: ["B1"], false: 0 },
     "AISA-07": { findings: 2, found: ["D1"], false: 1 },
   });
-  // The F62-03 base is the department's reference: the team's coverage minus one, no false finding more.
+  // The F144 runs of the director are the department's reference: the team's coverage minus one, no false finding more.
   assert.equal(result.holds, false);
-  assert.deepEqual(result.reference, { opusFound: 31, opusFalse: 0, version: "1.4.0", date: "2026-12-01" });
+  assert.deepEqual(result.reference, { opusFound: 33, opusFalse: 0, model: "fable", effort: "high", version: "2.15.1", date: "2026-12-24" });
   assert.deepEqual(readResults(home), [result]);
 });
 

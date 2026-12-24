@@ -62,7 +62,7 @@ export const it = {
       "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
-      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, l'aggiornamento automatico (controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello. " + TOKEN_RULE +
+      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, l'aggiornamento automatico (controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello; e «Aggiorna plan/», un git pull dal remoto del progetto che l'utente conferma nella pagina del pannello. " + TOKEN_RULE +
       (o.panel
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte. Quando un agente finisce il suo compito, manda il suo resoconto con report."
         : "") +
@@ -755,7 +755,7 @@ export const it = {
       "Token di scrittura di GitHub salvato nel portachiavi del sistema, senza app autorizzate a leggerlo. Lo legge solo il pannello, dopo che approvi una scrittura nella sua pagina: allora macOS ti chiede la password del portachiavi. Inseriscila e scegli Consenti, mai Sempre (permetterebbe a qualunque programma di leggerlo senza chiedere). Una richiesta del portachiavi che non segue un tuo clic nel pannello: Rifiuta.",
     noSecondGesture: "Su questo sistema il portachiavi non chiede nulla prima di ogni lettura: qualunque programma che avvii può leggere il token di scrittura. Tieni breve la sua scadenza e toglilo quando non serve (token remove github.write).",
     failed: "Il salvataggio nel portachiavi del sistema non è riuscito. Non è stato salvato nulla.",
-    noKeychain: "Qui non c'è un portachiavi del sistema utilizzabile (Windows, o Linux senza secret-tool): AIgentrica legge lo stato del progetto da plan/.",
+    noKeychain: "Su questo computer non c'è un portachiavi utilizzabile (Windows, o Linux senza secret-tool): il token GitHub non si può salvare e lo stato del progetto si legge da plan/.",
     notStored: "Nessun token di GitHub nel portachiavi del sistema.",
     removeFailed: "Il portachiavi del sistema non ha tolto il token: è ancora lì. Riprova, o toglilo dall'app del portachiavi.",
     removed:

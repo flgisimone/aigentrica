@@ -297,7 +297,9 @@ export async function resolveState(root: string, sources: Sources = {}): Promise
   if (!repos) return readState(root);
   const fallback = (notice: string): State => ({ ...readState(root), notice, github: true });
   const chain = "chain" in sources ? sources.chain : keychain();
-  const secret = chain ? await token(chain) : undefined;
+  // F155-05 (#69): no keychain is not «no token»: nothing to save here, so the notice does not ask for it.
+  if (!chain) return { ...fallback(T.token.noKeychain), keychain: false };
+  const secret = await token(chain);
   if (!secret) return fallback(T.github.noToken);
   try {
     return await readGitHubState(root, repos, secret, sources.get);

@@ -14,6 +14,7 @@ import { AttentionButton } from "@/components/sheets";
 import { useOpenTerminals } from "@/components/terminals";
 import { RestartButton, UpdateSignal } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { NoKeychain } from "@/components/no-keychain";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge, badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -559,7 +560,8 @@ export function StateSource() {
               {runText}
             </Badge>
           ))}
-        {source.repo && (
+        {/* F155-09: without a keychain GitHub cannot be read here; «Update plan/» in the notice is the one way to refresh. */}
+        {source.repo && !source.noKeychain && (
           <Button
             variant="ghost"
             size="sm"
@@ -574,7 +576,9 @@ export function StateSource() {
           </Button>
         )}
       </div>
-      {source.notice && (
+      {/* F155-06 (#69): without a keychain no warning that asks for a token, but the notice with «Update plan/». */}
+      <NoKeychain />
+      {source.notice && !source.noKeychain && (
         <Alert className="border-warn/50 motion-safe:animate-in motion-safe:fade-in-0">
           <TriangleAlertIcon aria-hidden className="text-warn" />
           <AlertTitle>{t.stateSource.fallback}</AlertTitle>

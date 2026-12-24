@@ -125,4 +125,6 @@ export interface State {
   problems?: Issue[];
   /** F141-05: the registry gives the project GitHub repositories, read or not: its phase files then need no backlog. */
   github?: boolean;
+  /** F155-05 (#69): false when GitHub is configured but this computer has no keychain (Windows, Linux without secret-tool). */
+  keychain?: false;
 }

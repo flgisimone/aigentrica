@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.15.0 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.15.1 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -141,7 +141,8 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F140 | Un solo pannello organizzato per progetto: registro dei progetti, selettore e Workspace, sessioni e domande attraverso file in `~/.aigentrica/`, avviso fra sessione e pannello di versioni diverse | completata (2.8.0) |
 | F150 | Installazione una volta per computer e aggiornamento automatico: lanciatore in `~/.aigentrica/` che scarica, verifica (firme e provenance) e attiva la versione nuova senza riconnettere il server, `migrate` per i progetti delle versioni precedenti, `init` senza `.mcp.json` | completata (2.13.0) |
 | F151 | Pannello come applicazione: icona che lo apre senza terminale (`panel --icon`, app in `~/Applications` su macOS, collegamento nel menu Start su Windows), codice di apertura monouso al posto del token, «Aggiungi progetto» e «Nuova sessione», pannello acceso finché una pagina è aperta | completata (2.14.0) |
-| F153 | Terminale nel pannello: Dev Room con lo Studio Design e la shell del computer nella cartella del progetto (macOS e Windows), abbinamento con un codice nella finestra del sistema e chiave della pagina, `node-pty` nel pacchetto caricato al primo terminale, profilo del browser senza estensioni per la finestra dell'icona, «Studio Design» sotto «Dev Room» | in corso (2.15.0) |
+| F153 | Terminale nel pannello: Dev Room con lo Studio Design e la shell del computer nella cartella del progetto (macOS e Windows), abbinamento con un codice nella finestra del sistema e chiave della pagina, `node-pty` nel pacchetto caricato al primo terminale, profilo del browser senza estensioni per la finestra dell'icona, «Studio Design» sotto «Dev Room» | completata (2.15.0) |
+| F155 | Patch 2.15.1: GitHub senza portachiavi su Windows e Linux (avviso, «Aggiorna plan/» con conferma, scelta sul collegamento), colonne della Dev Room e dello studio per vista, domande che vanno a capo, tela trascinabile con il tasto sinistro e «Interagisci», zoom 25–200 % mai del browser nello studio | in corso (2.15.1) |
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
 | F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 

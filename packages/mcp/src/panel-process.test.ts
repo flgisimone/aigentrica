@@ -405,7 +405,7 @@ test("F145-07: every route answers only after Host and cookie, every write only 
   const origin = `http://127.0.0.1:${port}`;
   const json = { cookie, origin, "content-type": "application/json" };
   // With every defence passed, an empty body and no project: what each route answers on its own.
-  const writes = { "/api/panel/code": 200, "/api/client/stitch": 404, "/api/update/auto": 400, "/api/projects/lang": 400, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/projects/add": 404, "/api/projects/check": 422, "/api/projects/register": 400, "/api/answer": 404, "/api/panel/restart": 409, "/api/nothing": 404 };
+  const writes = { "/api/panel/code": 200, "/api/client/stitch": 404, "/api/update/auto": 400, "/api/projects/lang": 400, "/api/github/prepare": 404, "/api/github/approve": 409, "/api/github/token": 400, "/api/github/link": 400, "/api/github/token/remove": 400, "/api/plan/pull": 404, "/api/projects/add": 404, "/api/projects/check": 422, "/api/projects/register": 400, "/api/answer": 404, "/api/panel/restart": 409, "/api/nothing": 404 };
   const reads = { "/": 200, "/api/state": 200, "/api/workspace": 200, "/api/catalog": 200, "/api/github/token": 200, "/api/github/check": 404, "/api/update": 200, "/api/plan": 404, "/api/nothing": 404 };
   try {
     for (const [method, routes] of [["GET", reads], ["POST", writes]] as const) {
@@ -526,7 +526,7 @@ test("SEC-122-04: no GET route changes state; the only writes are the POSTs afte
   assert.equal(source.match(/\b(admit|readRoute|writeRoute)\(/g)!.length, 6, "each is declared once and called once, by handle");
   const reads = part("const READS = ", "/** Answers a POST");
   const writes = part('    if (req.method === "POST") {', "\n    return url;") + part("async function writeRoute(", "\n}\n");
-  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/client/stitch", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/migrate", "/api/panel/code", "/api/panel/restart", "/api/projects/add", "/api/projects/check", "/api/projects/lang", "/api/projects/register", "/api/update/auto"]);
+  assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/github\/[a-z/]+)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/client/stitch", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/migrate", "/api/panel/code", "/api/panel/restart", "/api/plan/pull", "/api/projects/add", "/api/projects/check", "/api/projects/lang", "/api/projects/register", "/api/update/auto"]);
   assert.ok(writes!.indexOf("badOrigin") < writes!.indexOf("needJson") && writes!.indexOf("needJson") < writes!.indexOf("/api/client/stitch"));
   assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite|prepare\(|approve\(|tokenSave|githubLink|tokenRemove|migrateProject|setAutoUpdate|projectLang/);
   assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);

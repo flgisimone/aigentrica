@@ -12,8 +12,9 @@ import { stitchScope, type clientWriter, type ConfigResult, type Run } from "./c
 import type { Department } from "./catalog.ts";
 import { listDesigns, readRevision } from "./design.ts";
 import { configured, localState, resolveState } from "./github.ts";
+import { planFreshness } from "./plan-git.ts";
 import { historyDir, lastTaskId, projectKey, MAX_DAYS, MAX_SESSIONS, projectHistory, shownHistoryPath, type PastQuestion } from "./history.ts";
-import { changedAt, PREVIEW_HEADERS, send, type Activity, type CatalogEntry } from "./panel.ts";
+import { changedAt, PREVIEW_HEADERS, send, withForward, type Activity, type CatalogEntry } from "./panel.ts";
 import { isClosedFinding, readAuditFinding, readDecisions, readFullPlan, readPlan, readProject, type State } from "./project.ts";
 import { addProject, defaultName, readRegistry, rootProblem, setProjectLang, type Project } from "./projects.ts";
 import { codeName, VERSION } from "./prompt.ts";
@@ -187,6 +188,13 @@ export async function panelState(ctx: ApiContext, id: string | null, refresh = f
   };
 }
 
+/**
+ * F155-05 (#69): GitHub configured on a computer without a keychain, with how fresh plan/ is, so the page offers
+ * «Update plan/» and the choice on the link instead of asking for a token.
+ */
+// ponytail: three local git reads at every /api/state of such a project, about 10 ms; a cache if a project ever has many.
+const keychainless = async (root: string, state: State) => (state.keychain === false ? { noKeychain: true, fresh: await planFreshness(root) } : { noKeychain: false, fresh: null });
+
 async function projectState(ctx: ApiContext, p: Resolved, live: SessionFile[], refresh: boolean) {
   const history = projectHistory(p.id, ctx.home);
   const sessions = live
@@ -203,7 +211,7 @@ async function projectState(ctx: ApiContext, p: Resolved, live: SessionFile[], r
   const issues = checkProject(p.root, state);
   const list = (kind: string) => issues.filter((i) => i.kind === kind).map(formatIssue);
   // F141-06: where the state comes from, shown in the Project views; the notice is the reason for a GitHub fallback.
-  const source = { kind: state.source, repo: configured(p.root, ctx.home)?.state ?? null, notice: state.github ? state.notice : null, run: state.run ?? null, readAt: cached.readAt };
+  const source = { kind: state.source, repo: configured(p.root, ctx.home)?.state ?? null, notice: state.github ? state.notice : null, run: state.run ?? null, readAt: cached.readAt, ...(await keychainless(p.root, state)) };
   // The Projects views read /api/plan again when plan/ changes or GitHub is read again (F80-02, F141-06).
   const planAt = Math.max(cached.planAt, cached.github ? cached.readAt : 0);
   // F39-02: plan/ changed while sessions run and none of them loaded an agent.
@@ -286,7 +294,7 @@ export async function projectRoute(ctx: ApiContext, path: string, q: URLSearchPa
     const html = readRevision(p.root, q.get("design") ?? "", q.get("screen") ?? "", Number(q.get("n")));
     if (html === null) return send(res, 404, T.panel.notFound), true;
     res.writeHead(200, { ...PREVIEW_HEADERS, "Content-Type": "text/html; charset=utf-8" });
-    res.end(html);
+    res.end(withForward(html));
     return true;
   }
   // F118-04: Stitch in Claude Code's configuration for this folder; scopes only (SEC-CFG-06). F150-09: no more version.

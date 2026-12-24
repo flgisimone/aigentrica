@@ -12,7 +12,7 @@ import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { lastTaskId, newSessionId, openHistory, projectHistory, projectKey, savedSessions } from "./history.ts";
-import { pageFiles, parseAnswer, sessionPanel } from "./panel.ts";
+import { pageFiles, parseAnswer, PREVIEW_FORWARD, sessionPanel, withForward } from "./panel.ts";
 import { pendingQuestions, writeAnswer } from "./questions.ts";
 import { startSession } from "./sessions.ts";
 import { VERSION } from "./prompt.ts";
@@ -523,4 +523,16 @@ test("F140-07: a panel of a format this session cannot read: notice once, ask_us
     await client.close();
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("F155-08: the preview's forwarding script goes first in <head>, never before the doctype", () => {
+  const page = "<!DOCTYPE html><html lang=\"en\"><head><title>x</title></head><body></body></html>";
+  assert.equal(withForward(page), `<!DOCTYPE html><html lang="en"><head>${PREVIEW_FORWARD}<title>x</title></head><body></body></html>`);
+  assert.equal(withForward("<!doctype html><html><body>b</body></html>"), `<!doctype html><html>${PREVIEW_FORWARD}<body>b</body></html>`);
+  assert.equal(withForward("<!doctype html>\n<p>b</p>"), `<!doctype html>${PREVIEW_FORWARD}\n<p>b</p>`);
+  assert.equal(withForward("<p>b</p>"), `${PREVIEW_FORWARD}<p>b</p>`);
+  assert.equal(withForward('<html><header>h</header><head data-x="1"></head></html>'), `<html><header>h</header><head data-x="1">${PREVIEW_FORWARD}</head></html>`, "<header> is not <head>");
+  // Only a number or one of the zoom keys leaves the frame, to «*» because the sandbox's origin is opaque.
+  assert.match(PREVIEW_FORWARD, /postMessage\(Object\.assign\(\{aigentrica:1\},m\),"\*"\)/);
+  assert.doesNotMatch(PREVIEW_FORWARD, /cookie|location|fetch|innerHTML/);
 });

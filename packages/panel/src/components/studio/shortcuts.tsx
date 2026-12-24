@@ -1,4 +1,5 @@
 // The keys of the Prototypes studio, in a Dialog.
+import { MousePointer2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { S } from "@/components/studio/common";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -31,7 +32,9 @@ export function Shortcuts({ open, setOpen }: { open: boolean; setOpen: (open: bo
       </span>,
       S.keys.pan,
     ],
+    [<MousePointer2Icon key="d" aria-hidden className="size-4" />, S.keys.drag],
     [<Kbd key="s">Space</Kbd>, S.keys.panDrag],
+    [<Kbd key="i">I</Kbd>, S.keys.interact],
     [<Kbd key="q">?</Kbd>, S.keys.help],
   ];
   return (
@@ -39,7 +42,9 @@ export function Shortcuts({ open, setOpen }: { open: boolean; setOpen: (open: bo
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{S.shortcuts}</DialogTitle>
-          <DialogDescription>{S.shortcutsOff}</DialogDescription>
+          <DialogDescription>
+            {S.shortcutsOff} {S.keys.browserZoom}
+          </DialogDescription>
         </DialogHeader>
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2">
           {rows.map(([keys, text]) => (

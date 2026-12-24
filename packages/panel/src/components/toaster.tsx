@@ -27,7 +27,11 @@ export function toast(text: string, notifyInBackground = false) {
   emit();
   setTimeout(() => dismiss(id), 6000);
   if (notifyInBackground && document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
-    new Notification(t.title, { body: text });
+    const notification = new Notification(t.title, { body: text });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
   }
 }
 

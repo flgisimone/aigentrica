@@ -1,6 +1,7 @@
 // F153-07: the terminals of the page (f153-design.md §2, §4, §5, §6; f153-architettura.md §3). The sessions live in this
 // module, not in a view: changing view keeps them running and their screen as it was; closing or reloading the page closes
-// them (the server ends a page's terminals 5 s after its stream drops). The page carries keys and text and nothing else:
+// them (the shared connection ends those of a page that is gone, F158-09; the server all of them, 5 s after the last page).
+// The page carries keys and text and nothing else:
 // it never writes in a terminal by itself (requirements of plan/153).
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
@@ -23,6 +24,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { onHub, openTerm } from "@/lib/hub-client";
 import { t } from "@/lib/i18n";
 import { currentPrefs, setPrefs, usePrefs } from "@/lib/prefs";
 import { cleanPaste, hasWebgl, inputQueue, isMac, MAX_TERMINALS, pairOutcome, pasteLines, saveTermKey, termKey, termPost, termShells, termStatus, type TermShell, type TermStatus } from "@/lib/terminal";
@@ -68,15 +70,6 @@ let pasteAsk: PasteAsk | null = null;
 /** F153-09: the terminal asked for before the notice of the first terminal was read (f153-design.md §4). */
 let warning: Target | null = null;
 const webgl = hasWebgl();
-
-/** The output stream (SEC-153-01): one for every terminal of the page, opened at the first terminal. */
-let source: EventSource | null = null;
-let streamId: string | null = null;
-let streamWait: Promise<string> | null = null;
-/** Output that arrives before the answer to «open» has given the session its id. */
-const early = new Map<string, { data: string[]; exit?: number }>();
-/** Ids of terminals the user closed: what the stream still says about them is dropped, not kept in `early`. */
-const gone = new Set<string>();
 
 type Xterm = typeof import("@/lib/xterm");
 let xterm: Xterm | null = null;
@@ -172,28 +165,21 @@ class Session {
   private async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
-    const stream = await openStream().catch(() => null);
-    if (!stream) return this.fail(t.term.noAnswer);
-    const reply = await termPost("open", { stream, project: this.target.project, shell: this.shell.id, cols: this.term.cols, rows: this.term.rows });
-    const id = (reply.json as { id?: unknown } | null)?.id;
-    if (reply.status !== 201 || typeof id !== "string") {
+    listen();
+    const reply = await openTerm(termKey(), { project: this.target.project, shell: this.shell.id, cols: this.term.cols, rows: this.term.rows });
+    const { id } = reply;
+    if (!id) {
       if (reply.status === 403) void refreshStatus();
       return this.fail(reply.text || t.term.noAnswer);
     }
     if (!sessions.includes(this)) {
       // closed by the user while it was starting
-      gone.add(id);
-      early.delete(id);
       void termPost("close", { id });
       return;
     }
     this.id = id;
     this.phase = "open";
-    const waiting = early.get(id);
-    early.delete(id);
-    for (const data of waiting?.data ?? []) this.term.write(data);
-    if (waiting?.exit !== undefined) this.ended(waiting.exit);
-    else if (this.size && (this.size.cols !== this.term.cols || this.size.rows !== this.term.rows)) this.resize(this.size);
+    if (this.size && (this.size.cols !== this.term.cols || this.size.rows !== this.term.rows)) this.resize(this.size);
     changed();
   }
 
@@ -255,43 +241,18 @@ class Session {
   }
 }
 
-function openStream(): Promise<string> {
-  if (source && streamId && source.readyState !== EventSource.CLOSED) return Promise.resolve(streamId);
-  if (streamWait) return streamWait;
-  streamWait = new Promise<string>((resolve, reject) => {
-    const es = new EventSource(`/api/terminal/stream?key=${termKey()}`);
-    source = es;
-    es.addEventListener("hello", (e) => {
-      const id = (JSON.parse((e as MessageEvent<string>).data) as { stream: string }).stream;
-      // A new stream after a drop or a restart of the panel: the terminals of the old one have been closed by the server.
-      if (streamId && streamId !== id) for (const s of sessions) if (s.phase !== "closed") s.fail(t.term.restarted);
-      streamId = id;
-      streamWait = null;
-      resolve(id);
-    });
-    es.addEventListener("term", (e) => {
-      const { id, data } = JSON.parse((e as MessageEvent<string>).data) as { id: string; data: string };
-      const s = byId(id);
-      if (s) s.term.write(data);
-      else if (!gone.has(id)) early.set(id, { data: [...(early.get(id)?.data ?? []), data] });
-    });
-    es.addEventListener("exit", (e) => {
-      const { id, code } = JSON.parse((e as MessageEvent<string>).data) as { id: string; code: number };
-      const s = byId(id);
-      if (s) s.ended(code);
-      else if (gone.delete(id)) early.delete(id);
-      else early.set(id, { data: early.get(id)?.data ?? [], exit: code });
-    });
-    es.addEventListener("error", () => {
-      // A refused stream (403) does not come back; a dropped one retries by itself and says hello again.
-      if (es.readyState !== EventSource.CLOSED) return;
-      if (source === es) source = null;
-      streamId = null;
-      streamWait = null;
-      reject(new Error("stream"));
-    });
-  });
-  return streamWait;
+let listening = false;
+/**
+ * The output of this page's terminals, from the connection shared by every page (F158-09), which gives it only after the
+ * answer to «open»: the session has its id by then.
+ */
+function listen(): void {
+  if (listening) return;
+  listening = true;
+  onHub("term", ({ id, data }) => byId(id)?.term.write(data));
+  onHub("exit", ({ id, code }) => byId(id)?.ended(code));
+  // Another stream after a drop or a restart of the panel: the server has closed the terminals of the old one.
+  onHub("dropped", () => sessions.forEach((s) => s.phase !== "closed" && s.fail(t.term.restarted)));
 }
 
 /** How long before asking again a status that did not come: the panel restarting, or its connections all taken. */
@@ -349,13 +310,7 @@ function select(key: number): void {
 function closeSession(session: Session): void {
   const at = sessions.indexOf(session);
   if (at < 0) return;
-  if (session.id) {
-    if (session.phase === "open") {
-      gone.add(session.id);
-      void termPost("close", { id: session.id });
-    }
-    early.delete(session.id);
-  }
+  if (session.id && session.phase === "open") void termPost("close", { id: session.id });
   session.phase = "closed";
   sessions.splice(at, 1);
   session.dispose();

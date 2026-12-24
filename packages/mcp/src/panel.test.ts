@@ -128,19 +128,35 @@ test("F140-06 sessionPanel: calls and reports in the history, questions only thr
   const opened: string[] = [];
   let started = true;
   const panel = sessionPanel({ home, project, session }, history, async () => live, () => viewers, async (url) => (opened.push(url), started));
-  const served = (await servePanel(home, { updateCheck: false, catalog: [], firstPort: await freePort() }))!;
+  const served = (await servePanel(home, { updateCheck: false, catalog: [], times: { openingMs: 1, returnMs: 1 }, firstPort: await freePort() }))!;
   try {
     assert.equal(await panel.open(), null, "no panel: nothing opened");
     live = served.info;
     // F151-11: the browser gets a one-time code, never the token; the address comes back only if it did not start.
-    assert.equal(await panel.open(), true);
+    assert.equal(await panel.open(), "opened");
+    await new Promise((resolve) => setTimeout(resolve, 5));
     assert.match(opened.pop()!, new RegExp(`^http://127\\.0\\.0\\.1:${live.port}/\\?c=[0-9a-f]{64}#/\\?project=${project}$`));
     started = false;
-    assert.match(String(await panel.open()), /\?c=[0-9a-f]{64}#/);
-    viewers = 1;
-    assert.equal(await panel.open(true), false, "a page already open: nothing opened");
+    assert.match(((await panel.open()) as { address: string }).address, /\?c=[0-9a-f]{64}#/);
     assert.equal(opened.length, 1);
+
+    // F158 §7: a panel older than this session answers 404 to the request: the session decides from viewers, as before.
+    const code = "a".repeat(64);
+    const older = createServer((req, res) => {
+      const known = req.url === "/api/panel/code";
+      res.writeHead(known ? 200 : 404, { "content-type": known ? "application/json" : "text/plain" }).end(known ? JSON.stringify({ code }) : "");
+    });
+    await new Promise<void>((resolve) => older.listen(0, "127.0.0.1", resolve));
+    live = { ...served.info, port: (older.address() as AddressInfo).port };
+    started = true;
+    viewers = 1;
+    assert.equal(await panel.open(true), "page", "a page already open: nothing opened");
+    assert.equal(opened.length, 1);
+    assert.equal(await panel.open(), "opened", "open_panel always opened it");
+    assert.match(opened[1]!, new RegExp(`:${live.port}/\\?c=${code}#`));
     viewers = 0;
+    live = served.info;
+    await new Promise((resolve) => older.close(resolve));
 
     assert.equal(panel.report("AISA-02", "Esito: fatto."), false, "an agent not loaded in this session");
     panel.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false, task: "Rivedi", taskId: "F99-01" });
@@ -230,19 +246,20 @@ test("with --panel: open_panel on the single panel, ask_user answered through th
       const [first] = await waitOpened(1);
       assert.match(first!, address);
     }
-    // F151-11: with the browser started, no address in the answer (the user's choice, 2026-12-23). On Windows the PATH
-    // has no cmd, so no browser starts: the answer gives the address with a one-time code, never the token.
+    // F158: the first call's opening is in progress (the fake browser never connects), so open_panel opens nothing else.
+    // On Windows nothing was opened above, and the PATH has no cmd: the answer gives the address with a one-time code
+    // (F151-11), never the token.
     const answer = texts(await client.callTool({ name: "open_panel" }))[0]!;
     if (process.platform === "win32") {
       assert.match(answer, /\?c=[0-9a-f]{64}/);
       assert.doesNotMatch(answer, /\?t=/);
-    } else assert.doesNotMatch(answer, /http:|\?t=|\?c=/);
+    } else assert.equal(answer, T.server.openPanel.opening);
     const url = JSON.parse(readFileSync(join(home, ".aigentrica", "panel.json"), "utf8")).url as string;
     if (process.platform !== "win32") {
-      const second = (await waitOpened(2))[1]!;
-      assert.match(second, address, "open_panel always opens it");
-      await login(second.split("#")[0]!);
-      assert.equal((await call(second.split("#")[0]!)).status, 403, "the code opens once");
+      const [first, ...others] = opened();
+      assert.deepEqual(others, [], "one page only");
+      await login(first!.split("#")[0]!);
+      assert.equal((await call(first!.split("#")[0]!)).status, 403, "the code opens once");
     }
 
     await client.getPrompt({ name: "aisa-02-software", arguments: { task: "Rivedi   i confini\ndel modulo." } });

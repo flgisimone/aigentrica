@@ -764,6 +764,7 @@ const CONFIGURE = "/mcp__aigentrica__configure";
 const TERM_DEFAULT = 320;
 const TERM_MIN = 160;
 const STUDIO_MIN = 200;
+const HANDLE = 12;
 
 /**
  * The handle between the studio and the terminals (WCAG 2.5.7, like the studio's columns): drag, arrows ±16, Shift ±64,
@@ -771,20 +772,29 @@ const STUDIO_MIN = 200;
  */
 function SplitHandle({ height, setHeight, box }: { height: number; setHeight: (h: number) => void; box: RefObject<HTMLElement | null> }) {
   const [start, setStart] = useState<{ y: number; height: number } | null>(null);
-  const max = () => Math.max(TERM_MIN, (box.current?.clientHeight ?? 0) - STUDIO_MIN);
-  const clampTo = (h: number) => Math.round(Math.min(Math.max(h, TERM_MIN), max()));
+  // The view's height, followed: a lower window shrinks a saved height (the style in DevRoom), the value said here too.
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => setRoom(el.clientHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [box]);
+  const max = room ? Math.max(TERM_MIN, room - STUDIO_MIN - HANDLE) : Infinity;
+  const clampTo = (h: number) => Math.round(Math.min(Math.max(h, TERM_MIN), max));
   return (
     <div
       role="separator"
       aria-orientation="horizontal"
       aria-label={t.devroom.termResize}
-      aria-valuenow={height}
+      aria-valuenow={clampTo(height)}
       aria-valuemin={TERM_MIN}
-      aria-valuemax={max()}
+      aria-valuemax={max === Infinity ? undefined : max}
       tabIndex={0}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
-        setStart({ y: e.clientY, height });
+        setStart({ y: e.clientY, height: clampTo(height) });
       }}
       onPointerMove={(e) => start && setHeight(clampTo(start.height + start.y - e.clientY))}
       onPointerUp={() => {
@@ -869,7 +879,11 @@ export function DevRoom() {
   return (
     <>
       {header}
-      {status.blocked && <State title={t.term.pair.blocked} />}
+      {status.blocked && (
+        <div className="p-3">
+          <State title={t.term.pair.blocked} />
+        </div>
+      )}
       <section ref={box} aria-label={t.views.devroom} className="flex min-h-80 flex-1 flex-col overflow-hidden bg-card">
         {above && (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -878,7 +892,7 @@ export function DevRoom() {
         )}
         {!above && top}
         {above && <SplitHandle height={height} setHeight={setHeight} box={box} />}
-        <div className={cn("flex min-h-0 flex-col", above ? "shrink-0" : "flex-1")} style={above ? { height } : undefined}>
+        <div className={cn("flex min-h-0 flex-col", above ? "shrink-0" : "flex-1")} style={above ? /* a lower window shrinks a saved height: the studio keeps STUDIO_MIN above the handle */ { height, minHeight: TERM_MIN, maxHeight: `calc(100% - ${STUDIO_MIN + HANDLE}px)` } : undefined}>
           <div className="flex items-center gap-2 border-b p-1.5">
             <Tabs />
             <NewTerminal disabled={status.blocked} />

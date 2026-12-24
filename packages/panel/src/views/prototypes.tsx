@@ -135,7 +135,7 @@ export function Prototypes({ onClose, embedded = false, side }: { onClose: () =>
   };
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-background">
+    <div data-studio className="flex h-full w-full flex-col overflow-hidden bg-background">
       {embedded ? (
         <h2 className="sr-only">{view ? `${t.views.prototypes}: ${view.design.name}` : t.views.prototypes}</h2>
       ) : (

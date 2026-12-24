@@ -82,6 +82,8 @@
   --warn: #fbbf24;
   /* The Design Studio (F118-07): 10.62:1 on --sidebar, 7.89:1 on --secondary; never alone, always with the cloud. */
   --studio: #f9a8d4;
+  /* The Dev Room in the sidebar (F153-15): 8.51:1 on --sidebar, 6.32:1 on --secondary. */
+  --devroom: #fb923c;
   /* The studio's canvas (F131-05): lower than --background, the frames stand out on it. */
   --canvas: #0b0d14;
 
@@ -122,6 +124,7 @@
   --ok: #11703a;
   --warn: #985400;
   --studio: #a3195b;
+  --devroom: #b43c0a;
   --canvas: #e9e8f3;
 
   --aibpd: #985400;
@@ -168,6 +171,7 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-studio: var(--studio);
+  --color-devroom: var(--devroom);
   --color-canvas: var(--canvas);
   --color-dept: var(--dept);
   --color-aibpd: var(--aibpd);

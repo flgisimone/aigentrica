@@ -5,7 +5,7 @@
 // views are also in a bar at the bottom (F118-05).
 // A banner when the session is closed (F66-UX-05).
 import { ActivityIcon, ArrowLeftIcon, BarChart3Icon, ClipboardListIcon, CloudIcon, FileTextIcon, PlayIcon, RefreshCwIcon, GaugeIcon, KanbanIcon, LayoutDashboardIcon, LayoutGridIcon, LayoutTemplateIcon, ListChecksIcon, ListTodoIcon, LoaderIcon, MessagesSquareIcon, MilestoneIcon, MoonIcon, ScaleIcon, Settings2Icon, SquareTerminalIcon, SunIcon, TriangleAlertIcon, UsersIcon, WifiIcon, WifiOffIcon, type LucideIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { BrandMark, Inline, Wordmark } from "@/components/common";
 import { PaletteButton } from "@/components/palette-button";
 import { ProjectSelector } from "@/components/project-selector";
@@ -36,7 +36,7 @@ import { currentLang, date, t, time } from "@/lib/i18n";
 import { countByPriority, type PanelState } from "@/lib/model";
 import { resolvedTheme, setPrefs, usePrefs } from "@/lib/prefs";
 import type { GitState } from "../../../mcp/src/project.ts";
-import { backProject, GROUPS, groupOf, href, PROJECT_VIEWS, TOP_VIEWS, WORKSPACE_TABS, type View } from "@/lib/route";
+import { backProject, GROUPS, groupOf, href, PROJECT_VIEWS, studioHref, TOP_VIEWS, WORKSPACE_TABS, type View } from "@/lib/route";
 
 const ICONS: Record<View, LucideIcon> = {
   workspace: LayoutGridIcon,
@@ -142,6 +142,7 @@ function NavItems({ views }: { views: readonly View[] }) {
   const { route, state } = usePanelContext();
   const { setOpenMobile } = useSidebar();
   const terminals = useOpenTerminals();
+  const studio = route.view === "devroom" && route.params.get("studio") === "1";
   return (
     <SidebarMenu>
       {views.map((view) => {
@@ -149,24 +150,47 @@ function NavItems({ views }: { views: readonly View[] }) {
         // F153-09: the Dev Room counts its open terminals, in a neutral badge: they ask for no attention.
         const n = view === "devroom" ? terminals : badge(view, state);
         const name = itemName(view, n);
+        const active = route.view === view && !studio;
         return (
-          <SidebarMenuItem key={view}>
-            <SidebarMenuButton
-              isActive={route.view === view}
-              className="data-active:text-brand"
-              tooltip={name}
-              render={<a href={href(view)} aria-current={route.view === view ? "page" : undefined} aria-label={n > 0 ? name : undefined} />}
-              onClick={() => setOpenMobile(false)}
-            >
-              <Icon aria-hidden />
-              <span>{t.views[view]}</span>
-            </SidebarMenuButton>
-            {n > 0 && (
-              <SidebarMenuBadge aria-hidden className={`rounded-full font-mono ${view === "devroom" ? "bg-muted text-muted-foreground" : "bg-warn/15 text-warn"}`}>
-                {n}
-              </SidebarMenuBadge>
+          <Fragment key={view}>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive={active}
+                className={view === "devroom" ? "text-devroom hover:text-devroom! data-active:text-devroom" : "data-active:text-brand"}
+                tooltip={name}
+                render={<a href={href(view)} aria-current={active ? "page" : undefined} aria-label={n > 0 ? name : undefined} />}
+                onClick={() => setOpenMobile(false)}
+              >
+                <Icon aria-hidden />
+                <span>{t.views[view]}</span>
+              </SidebarMenuButton>
+              {n > 0 && (
+                <SidebarMenuBadge aria-hidden className={`rounded-full font-mono ${view === "devroom" ? "bg-muted text-muted-foreground" : "bg-warn/15 text-warn"}`}>
+                  {n}
+                </SidebarMenuBadge>
+              )}
+            </SidebarMenuItem>
+            {/* The Design Studio at full window, under the Dev Room it lives in (the user's choice, 2026-12-24, F153-15); the Dev Room in orange, the studio in its pink. */}
+            {view === "devroom" && (
+              <SidebarMenuItem>
+                {/* F118-07: its own colour and a cloud for «external service» (1.4.1: never the colour alone), said in the name. */}
+                <SidebarMenuButton
+                  isActive={studio}
+                  className="text-studio hover:text-studio! data-active:text-studio"
+                  tooltip={t.studio.external}
+                  render={<a href={studioHref()} aria-current={studio ? "page" : undefined} />}
+                  onClick={() => setOpenMobile(false)}
+                >
+                  <LayoutTemplateIcon aria-hidden />
+                  <span>
+                    {t.views.prototypes}
+                    <span className="sr-only">, {t.studio.external}</span>
+                  </span>
+                  <CloudIcon aria-hidden className="size-3!" />
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             )}
-          </SidebarMenuItem>
+          </Fragment>
         );
       })}
     </SidebarMenu>

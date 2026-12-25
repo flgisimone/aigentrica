@@ -96,7 +96,8 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
   const [closed, setClosed] = useState<Closed[]>([]);
   const [known, setKnown] = useState<PanelQuestion[] | null>(null);
-  const [adding, setAdding] = useState<{ from: HTMLElement | null } | null>(null);
+  // `from` stays after the closing: the Dialog asks where the focus goes back once it is already closed.
+  const [adding, setAdding] = useState<{ open: boolean; from: HTMLElement | null }>({ open: false, from: null });
 
   useEffect(() => {
     let view = parseHash(location.hash).view;
@@ -200,10 +201,10 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     closed,
     project,
     offline: data.link !== "live",
-    addingProject: adding !== null,
-    openAddProject: (from) => setAdding({ from }),
-    closeAddProject: () => setAdding(null),
-    addFrom: adding?.from ?? null,
+    addingProject: adding.open,
+    openAddProject: (from) => setAdding({ open: true, from }),
+    closeAddProject: () => setAdding((a) => ({ ...a, open: false })),
+    addFrom: adding.from,
   };
   return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>;
 }

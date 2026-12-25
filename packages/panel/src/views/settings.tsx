@@ -4,6 +4,7 @@
 import { LockIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Failed, Inline } from "@/components/common";
+import { Choices, FieldError, HINT, ids, OFF, Reveal } from "@/components/form-parts";
 import { CONTROL } from "@/components/forms";
 import { RestartButton } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -13,7 +14,6 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -28,12 +28,8 @@ const WHEN: Record<ConfigKey, "session" | "both" | "check" | "restart"> = {
   lang: "both", agents: "session", updateCheck: "both", autoUpdate: "check", updateWaitHours: "check", panel: "session", history: "both", terminal: "restart",
 };
 const SHOWN_ERRORS = 5;
-const HINT = "text-body-sm text-muted-foreground";
-/** A button that keeps the focus while it is off: «Save» after a save. */
-const OFF = "data-disabled:cursor-not-allowed data-disabled:opacity-50";
 
 const fieldId = (id: SectionId, key: Key) => `settings-${id}-${key}`;
-const ids = (...list: (string | false | undefined)[]) => list.filter(Boolean).join(" ") || undefined;
 const focusSave = (id: SectionId) => document.getElementById(`settings-${id}-save`)?.focus();
 
 function labelOf(id: SectionId, key: Key): string {
@@ -50,16 +46,6 @@ function valueText(id: SectionId, key: Key, value: Value): string {
   return value || (key === "agents" && value === "" ? s.allAgents : "—");
 }
 
-/** A text that appears under an entry opens in height (F85); it is there from the start for who reads it. */
-function Reveal({ children }: { children: ReactNode }) {
-  return (
-    <div className="col-span-full grid grid-rows-[1fr] transition-[grid-template-rows] duration-(--duration-enter) ease-(--ease-enter) starting:grid-rows-[0fr]">
-      {/* The padding leaves room for the focus ring, which overflow-hidden would cut. */}
-      <div className="-mx-1 min-w-0 overflow-hidden px-1 pb-1">{children}</div>
-    </div>
-  );
-}
-
 function Note({ id, warn = false, children }: { id?: string; warn?: boolean; children: ReactNode }) {
   return (
     <p id={id} className={cn("rounded-lg border px-3 py-2 text-body-sm", warn && "border-warn/50")}>
@@ -68,33 +54,10 @@ function Note({ id, warn = false, children }: { id?: string; warn?: boolean; chi
   );
 }
 
-function FieldError({ id, text }: { id: string; text: string | undefined }) {
-  return text ? (
-    <p id={id} className="text-body-sm text-destructive">
-      {text}
-    </p>
-  ) : null;
-}
-
 interface EntryProps {
   id: SectionId;
   section: Section;
   outcome: Outcome;
-}
-
-function Choices({ base, value, options, labelledBy, describedBy, onChange }: { base: string; value: string; options: readonly (readonly [string, string])[]; labelledBy: string; describedBy?: string | undefined; onChange: (value: string) => void }) {
-  return (
-    <RadioGroup value={value} onValueChange={(v) => onChange(String(v))} aria-labelledby={labelledBy} aria-describedby={describedBy} className="flex w-auto flex-wrap gap-x-5 gap-y-1">
-      {options.map(([v, label]) => (
-        <span key={v} className="flex min-h-6 items-center gap-2">
-          <RadioGroupItem id={`${base}-${v || "none"}`} value={v} className={CONTROL} />
-          <FieldLabel htmlFor={`${base}-${v || "none"}`} className="font-normal">
-            {label}
-          </FieldLabel>
-        </span>
-      ))}
-    </RadioGroup>
-  );
 }
 
 /** Why an entry of config.json is only read here; undefined if it can be changed. */

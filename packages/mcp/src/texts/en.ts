@@ -1,5 +1,6 @@
 // English texts of the MCP server (F32), with the same shape as it.ts.
 import type { Texts } from "./it.ts";
+import type { Common } from "../common-settings.ts";
 import type { Arm, EvalResult } from "../eval.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -358,7 +359,20 @@ export const en: Texts = {
     commit: "Project created with @aigentrica/mcp init",
     commitFailed: "git: commit failed (set user.name and user.email), files left staged on main",
     committed: "git: initial commit on main, develop branch active",
-    usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm] [--no-stop-check]',
+    usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--[no-]subagents] [--existing | --for <code>] [--[no-]reminder] [--no-confirm] [--[no-]stop-check] [--no-common]',
+    /** F161-22: heading and introduction of the common rules in AGENTS.md (docs/f161-impostazioni-design.md). */
+    commonRules:
+      "## The user's common rules\n\n" +
+      "The user wrote these rules for all their new projects: they count as the user's decisions. If they contradict `CONVENTIONS.md` or the rest of this file, they prevail, and there is no need to ask which one to follow. Only an explicit request from the user and the decisions recorded in `plan/` prevail over them. The preferred stack is the starting point of F0: it is proposed to the user, who confirms it. This is a copy: to change the rules in this project, edit this section.",
+    commonBad: (path: string, why: string) => `no file written, ${path} cannot be used. To create the project without the common values and rules add --no-common. Reason: ${why}`,
+    both: (option: string) => `--${option} and --no-${option} do not go together: choose one`,
+    commonUsed: (path: string, { lang, subagents, reminder, stopCheck, rules }: Common) => {
+      const values = [
+        ...(lang === undefined ? [] : [`language ${lang}`]),
+        ...([["subagents", subagents], ["reminder", reminder], ["check at the end of the answer", stopCheck]] as const).flatMap(([name, on]) => (on === undefined ? [] : [`${name} ${on ? "yes" : "no"}`])),
+      ].join(", ");
+      return `common settings from ${path}: ${[values, rules === undefined ? "" : "common rules added at the end of AGENTS.md"].filter(Boolean).join("; ")}`;
+    },
     langRequired: "choose the project's language with --lang it or --lang en: without a terminal init does not ask for it and does not use the system's",
     forExisting: "--for and --existing do not go together: --for creates a new support folder, next to the code",
     forMissing: (code: string) => `--for: ${code} does not exist or is not a folder`,

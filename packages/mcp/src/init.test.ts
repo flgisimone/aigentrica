@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, join, relative, sep } from "node:path";
 import { after, test } from "node:test";
 import { AGENTS_DIR, subagentsDir } from "./catalog.ts";
 import { CONFIRM_RULES, DENY_RULES, existingFiles, projectFiles, reminderCommand, STOP_COMMAND, subagentProject, tokensaveNext } from "./init.ts";
@@ -454,4 +454,120 @@ test("F159: with --for the line names the folder of the code; only tokensave --v
   assert.equal(result.status, 0, result.stderr);
   assert.ok(result.stdout.trimEnd().endsWith(TEXTS.it.init.tokensaveIndex(realpathSync(join(tmp, "codice-tokensave")))), result.stdout);
   assert.equal(readFileSync(join(home, "log"), "utf8"), "--version\n");
+});
+
+// F161-22: a home with its own common settings, and init run in it without an implicit --lang.
+let commonHomes = 0;
+function withCommon(content: unknown) {
+  const home = join(tmp, `casa-comune-${++commonHomes}`);
+  mkdirSync(join(home, ".aigentrica"), { recursive: true, mode: 0o700 });
+  if (content !== undefined) writeFileSync(join(home, ".aigentrica", "new-projects.json"), typeof content === "string" ? content : JSON.stringify(content), { mode: 0o600 });
+  const run = (...args: string[]) => spawnSync(process.execPath, [server, "init", ...args], { cwd: tmp, encoding: "utf8", input: "", env: { ...process.env, ...identity, HOME: home, USERPROFILE: home } });
+  return { home, run };
+}
+/** The project as init wrote it, without the git objects, which hold the time of the commit. */
+const written = (dir: string) => tree(dir).filter(([path]) => !relative(dir, path!).split(sep).includes(".git"));
+
+test("F161-22: saved values and rules in a new project, in both languages; the user's text stays identical", () => {
+  const rules = "Stack: {{PROJECT_NAME}} con `@types/node`\n\n- niente $& né $1\n{{DATE}}";
+  for (const [lang, heading, line] of [
+    ["it", "## Regole comuni dell'utente", /impostazioni comuni di ~\/\.aigentrica\/new-projects\.json: lingua it, subagent sì, promemoria no, check a fine risposta no; regole comuni aggiunte in fondo ad AGENTS\.md/],
+    ["en", "## The user's common rules", /common settings from ~\/\.aigentrica\/new-projects\.json: language en, subagents yes, reminder no, check at the end of the answer no; common rules added at the end of AGENTS\.md/],
+  ] as const) {
+    const { run } = withCommon({ version: 1, lang, subagents: true, reminder: false, stopCheck: false, rules });
+    const result = run(`comune-${lang}`);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, line);
+    const dir = join(tmp, `comune-${lang}`);
+    const agents = readFileSync(join(dir, "AGENTS.md"), "utf8");
+    const [before, section] = agents.split(/\n(?=<!-- aigentrica:common-rules \d{4}-\d{2}-\d{2} -->\n)/);
+    assert.ok(section!.includes(`\n${heading}\n\n`));
+    assert.ok(section!.endsWith(`\n\n${rules}\n<!-- /aigentrica:common-rules -->\n`));
+    const date = /common-rules (\S+)/.exec(section!)![1]!;
+    assert.equal(before, projectFiles({ name: `comune-${lang}`, path: realpathSync(dir), date, lang }).get("AGENTS.md"), "the rest is today's file");
+    assert.deepEqual(Object.keys(JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8"))), ["permissions"]);
+    assert.ok(existsSync(join(dir, ".claude", "agents", "software", "sw-cto.md")));
+    assert.deepEqual(checkProject(realpathSync(dir)), []);
+  }
+});
+
+test("F161-22: an option wins over the saved value; opposite options are an error", () => {
+  const { run } = withCommon({ version: 1, lang: "it", subagents: true, reminder: false, stopCheck: false });
+  const result = run("opzioni", "--lang", "en", "--no-subagents", "--reminder", "--stop-check");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Project «opzioni» created/);
+  assert.doesNotMatch(result.stdout, /common settings/, "no saved value used");
+  const settings = JSON.parse(readFileSync(join(tmp, "opzioni", ".claude", "settings.json"), "utf8"));
+  assert.deepEqual(Object.keys(settings.hooks), ["UserPromptSubmit", "Stop"]);
+  assert.ok(!existsSync(join(tmp, "opzioni", ".claude", "agents")));
+  for (const option of ["subagents", "reminder", "stop-check"]) {
+    const both = run("contrarie", `--${option}`, `--no-${option}`);
+    assert.equal(both.status, 1, option);
+    assert.ok(both.stderr.includes(`--${option} `) && both.stderr.includes(`--no-${option} `), both.stderr);
+  }
+  assert.ok(!existsSync(join(tmp, "contrarie")));
+});
+
+test("F161-22: no file, only the form's values or --no-common give today's project; the saved language too is left out", () => {
+  const plain = withCommon(undefined).run("uguale", "--lang", "it");
+  assert.equal(plain.status, 0, plain.stderr);
+  const expected = written(join(tmp, "uguale"));
+  assert.ok(expected.length > 100);
+  for (const [content, ...options] of [
+    [{ version: 1, parent: "/not/here", owner: "anna", stateRepo: true }],
+    [{ version: 1, lang: "en", subagents: true, reminder: false, rules: "x" }, "--no-common"],
+    ["not json", "--no-common"],
+  ] as [unknown, ...string[]][]) {
+    rmSync(join(tmp, "uguale"), { recursive: true });
+    const result = withCommon(content).run("uguale", "--lang", "it", ...options);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout, plain.stdout);
+    assert.deepEqual(written(join(tmp, "uguale")), expected);
+  }
+  const noLang = withCommon({ version: 1, lang: "en" }).run("senza-lingua", "--no-common");
+  assert.equal(noLang.status, 1);
+  assert.match(noLang.stderr, /--lang it (o|or) --lang en/);
+});
+
+test("F161-22: a file that cannot be used stops init before it writes, without repeating its content", () => {
+  const token = `ghp_${"a".repeat(36)}`;
+  for (const content of ["not json", { version: 2 }, { version: 1, extra: 1 }, { version: 1, rules: `secret plan ${token}` }, { version: 1, rules: "see @.env" }]) {
+    const { home, run } = withCommon(content);
+    for (const [lang, words] of [["it", "nessun file scritto"], ["en", "no file written"]] as const) {
+      const result = run("fermo", "--lang", lang);
+      assert.equal(result.status, 1);
+      assert.ok([words, "~/.aigentrica/new-projects.json", "--no-common"].every((text) => result.stderr.includes(text)), result.stderr);
+      assert.doesNotMatch(result.stderr, /secret plan|ghp_/);
+    }
+    assert.ok(!existsSync(join(tmp, "fermo")));
+    assert.ok(!existsSync(join(home, ".aigentrica", "projects.json")), "not registered either");
+  }
+});
+
+test("F161-22: a folder open to others stops init too", { skip: process.platform === "win32" }, () => {
+  const { home, run } = withCommon({ version: 1, lang: "it" });
+  chmodSync(join(home, ".aigentrica"), 0o755);
+  const result = run("aperta");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--no-common/);
+  assert.ok(!existsSync(join(tmp, "aperta")));
+});
+
+test("F161-22: --existing and --for never read the file, not even for the language", () => {
+  mkdirSync(join(tmp, "codice-comune"));
+  for (const [dir, ...options] of [["esistente-comune", "--existing"], ["appoggio-comune", "--for", "../codice-comune"]] as [string, ...string[]][]) {
+    const noLang = withCommon({ version: 1, lang: "it" }).run(dir, ...options);
+    assert.equal(noLang.status, 1);
+    assert.match(noLang.stderr, /--lang it (o|or) --lang en/);
+    const plain = withCommon(undefined).run(dir, "--lang", "it", ...options);
+    assert.equal(plain.status, 0, plain.stderr);
+    const expected = written(join(tmp, dir));
+    for (const content of ["not json", { version: 1, lang: "en", subagents: true, reminder: false, stopCheck: false, rules: "x" }]) {
+      rmSync(join(tmp, dir), { recursive: true });
+      const result = withCommon(content).run(dir, "--lang", "it", ...options);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, plain.stdout);
+      assert.deepEqual(written(join(tmp, dir)), expected);
+    }
+  }
 });

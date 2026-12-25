@@ -11,7 +11,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { win32 } from "node:path";
-import { cmdLine, type RunResult, type Scope } from "./setup.ts";
+import { cmdLine, missingOnWindows, type RunResult, type Scope } from "./setup.ts";
 
 export const STITCH_URL = "https://stitch.googleapis.com/mcp";
 /** F131-04: ten minutes, the per-server `timeout` field of Claude Code (code.claude.com/docs/en/mcp, checked 2026-12-16). */
@@ -94,7 +94,7 @@ export function runAsync(platform: NodeJS.Platform = process.platform, cwd?: str
     const line = cmdLine(command, args);
     if (!line) return { status: null, stdout: "", stderr: "", missing: true };
     const viaCmd = await once("cmd.exe", ["/d", "/s", "/c", line], true);
-    return { ...viaCmd, missing: viaCmd.status === 9009 };
+    return { ...viaCmd, missing: missingOnWindows(command, viaCmd.status) };
   };
 }
 

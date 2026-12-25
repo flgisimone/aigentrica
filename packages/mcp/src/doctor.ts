@@ -34,6 +34,7 @@ import { probeNode } from "./launcher-install.ts";
 import { findItems, itemsLang, pinnedVersion, type Item } from "./migrate.ts";
 import { registeredLang } from "./project-lang.ts";
 import { clientServers, registeredScopes } from "./setup.ts";
+import { connectCommand, localState, type TokensaveState } from "./tokensave.ts";
 import { startScript } from "./via-launcher.ts";
 import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, launcherLatest, updateHow } from "./update.ts";
@@ -69,6 +70,8 @@ export interface DoctorDeps {
   tracked?: (root: string, file: string) => boolean;
   /** This Node's npm if too old for the automatic update (SEC-150-13), for the tests. */
   old?: string | undefined;
+  /** F159: tokensave on this computer; undefined leaves the line out. */
+  tokensave?: TokensaveState | undefined;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -220,6 +223,14 @@ export function launcherChecks(entry: unknown, { home, probe = (node) => probeNo
   return out;
 }
 
+/** F159: tokensave is optional, so its line is always ok, with the command to run in the text. */
+function tokensaveText(state: TokensaveState): string {
+  const d = T.doctor;
+  if (state.kind === "connected") return d.tokensaveOk(state.version);
+  if (state.kind === "unconnected") return d.tokensaveUnconnected(state.version, connectCommand);
+  return state.kind === "silent" ? d.tokensaveSilent : d.tokensaveAbsent;
+}
+
 /** Every check, in order; nothing is written. */
 export function diagnose(deps: DoctorDeps): Check[] {
   const d = T.doctor;
@@ -247,6 +258,8 @@ export function diagnose(deps: DoctorDeps): Check[] {
   const items = findItems(deps.root, { home: deps.home, ...(deps.tracked ? { tracked: deps.tracked } : {}) });
   installChecks(items, deps.folder ? ` "${deps.folder}"` : "", command, out);
   for (const scope of legacy) out.push({ level: "warn", text: d.legacy(T.setup.scope[scope]), fix: `claude mcp remove agentrica --scope ${scope}` });
+
+  if (deps.tokensave) out.push({ level: "ok", text: tokensaveText(deps.tokensave) });
 
   const path = configPath(deps.home);
   const read = readConfig(path);
@@ -380,6 +393,7 @@ export async function runDoctor(args: string[], home = homedir(), latest: (on: b
     folder,
     panel: (await readLivePanel(home))?.port ?? null,
     otherPanel: otherPanel(home),
+    tokensave: localState(home, root),
   });
   checks.push(...(await githubChecks(root, home)));
   process.stdout.write(`${doctorText(checks)}\n`);

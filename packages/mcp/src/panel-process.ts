@@ -22,6 +22,7 @@ import { launcherPaths, markInUse, serverScript, unmarkInUse, versionDir } from 
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
 import { checkApp, checkFolder, clientWrite, directory, migrateProject, migrations, panelState, projectLang, projectRoute, registerFolder, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
+import { newProject } from "./new-project.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
@@ -364,6 +365,8 @@ async function writeRoute({ home, ctx, writeCtx, restart, port, pages }: Routes,
   if (setup) return reply(await setup(writeCtx, body));
   // F151-06: «Add project» in two steps, only the path written and then the real path confirmed (S151-02..05).
   if (url.pathname === "/api/projects/check") return reply(checkFolder(home, body.path));
+  // F161-04: writes nothing; a POST for its defences, because the form's values carry paths.
+  if (url.pathname === "/api/new-project") return reply(await newProject(home, sent));
   if (url.pathname === "/api/projects/register") {
     const { status, text, id } = registerFolder(home, body.root);
     return id ? json(res, { id }, status) : send(res, status, text);

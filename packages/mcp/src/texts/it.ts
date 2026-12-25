@@ -402,6 +402,26 @@ export const it = {
     tokensaveAbsent: "tokensave (facoltativo) riduce i token quando Claude legge il codice: lo propone aigentrica-mcp install",
   },
 
+  /** F161-04: «New project» in the panel (docs/f161-design.md §6). */
+  newProject: {
+    posix: "zsh o bash",
+    nameEmpty: "Scrivi il nome del progetto.",
+    nameCharacter: (character: string) => `Il nome non può contenere ${character}. Usa lettere, cifre, spazi e _ - . , ' ( ) +`,
+    nameInvisible: "Il nome contiene un carattere invisibile: riscrivilo a mano.",
+    nameLong: (max: number) => `Il nome può avere al massimo ${max} caratteri.`,
+    nameDots: "Questo nome indica una cartella che esiste già: scegline un altro.",
+    nameReserved: (name: string) => `Windows riserva il nome ${name}: scegline un altro.`,
+    nameEnd: "Su Windows il nome non può finire con un punto o uno spazio.",
+    reserved: "Questa cartella è riservata ad AIgentrica: scegline un'altra.",
+    folderInvisible: "Il percorso contiene un carattere invisibile: scegli un'altra cartella.",
+    owner: "Scrivi un nome utente o un'organizzazione di GitHub, senza spazi.",
+    repo: "Usa solo lettere senza accenti, cifre e . _ -",
+    repoGit: "Il nome del repository non può finire con .git.",
+    sameRepo: "I due repository devono avere nomi diversi.",
+    pathCharacter: (character: string, shell: string) => `Il percorso contiene ${character}, che ${shell} interpreta. Scegli un'altra shell.`,
+    tooLong: "Il comando è troppo lungo per cmd. Scegli un'altra shell.",
+  },
+
   terminal: {
     cmd: "Prompt dei comandi",
     window: (code: string) => `Codice per il terminale del pannello: ${code}\n\nScrivilo nella pagina del pannello. Se non hai chiesto tu di aprire un terminale, chiudi questa finestra.`,

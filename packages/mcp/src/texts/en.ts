@@ -396,6 +396,26 @@ export const en: Texts = {
     tokensaveAbsent: "tokensave (optional) reduces the tokens when Claude reads the code: aigentrica-mcp install offers it",
   },
 
+  /** F161-04: «New project» in the panel (docs/f161-design.md §6). */
+  newProject: {
+    posix: "zsh or bash",
+    nameEmpty: "Type the project name.",
+    nameCharacter: (character: string) => `The name cannot contain ${character}. Use letters, digits, spaces and _ - . , ' ( ) +`,
+    nameInvisible: "The name contains an invisible character: type it again by hand.",
+    nameLong: (max: number) => `The name can have at most ${max} characters.`,
+    nameDots: "This name points to an existing folder: choose another one.",
+    nameReserved: (name: string) => `Windows reserves the name ${name}: choose another one.`,
+    nameEnd: "On Windows the name cannot end with a dot or a space.",
+    reserved: "This folder is reserved for AIgentrica: choose another one.",
+    folderInvisible: "The path contains an invisible character: choose another folder.",
+    owner: "Type a GitHub username or organisation, without spaces.",
+    repo: "Use only unaccented letters, digits and . _ -",
+    repoGit: "The repository name cannot end with .git.",
+    sameRepo: "The two repositories must have different names.",
+    pathCharacter: (character: string, shell: string) => `The path contains ${character}, which ${shell} interprets. Choose another shell.`,
+    tooLong: "The command is too long for cmd. Choose another shell.",
+  },
+
   terminal: {
     cmd: "Command Prompt",
     window: (code: string) => `Code for the panel's terminal: ${code}\n\nType it in the panel's page. If you did not ask to open a terminal, close this window.`,

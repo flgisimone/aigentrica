@@ -9,6 +9,7 @@ import { z } from "zod";
 import { projectKey, realRoot } from "./history.ts";
 import { NETWORK, writtenPath } from "./panel-api.ts";
 import { isRepo, MAX_NAME, readRegistry, rootProblem } from "./projects.ts";
+import { GIT_PLACE } from "./terminal.ts";
 import { T } from "./texts/index.ts";
 import { launcherStart } from "./via-launcher.ts";
 
@@ -135,8 +136,6 @@ function destination(parent: string, name: string): { root: string; place: Place
 }
 
 const GIT_MS = 2_000;
-/** SEC-161-03: inherited, these win over the folder git is started in. */
-const GIT_PLACE = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
 
 /**
  * A local read of git: its output, null when it answers no, "noGit" without a git that works (exit codes other than 128
@@ -144,7 +143,7 @@ const GIT_PLACE = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"];
  */
 function readGit(cwd: string, args: string[]): Promise<string | null | "noGit"> {
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" };
-  for (const name of GIT_PLACE) delete env[name];
+  for (const name of Object.keys(env)) if (GIT_PLACE.test(name)) delete env[name];
   return new Promise((resolve, reject) => {
     execFile("git", args, { cwd, timeout: GIT_MS, windowsHide: true, env }, (error, stdout) => {
       if (!error) return resolve(stdout.replace(/\r?\n$/, ""));

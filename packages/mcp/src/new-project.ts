@@ -35,11 +35,18 @@ const BARE = /^[A-Za-z/-][A-Za-z0-9_./:-]*$/;
 const MAX_CMD = 8000;
 
 /**
+ * F161-QA-01: what bash, zsh or PowerShell read between double quotes. A value with an apostrophe and none of these goes
+ * there: '\'' of a Git Bash command, pasted in PowerShell by mistake, ends the string and runs the «(…)» of the name.
+ * ponytail: with one of these in the path too, '\'' stays; the page says which shell the command is for.
+ */
+const READ_IN_DOUBLE = /["$`!\u201C-\u201E]|\\(?:\\|$)/;
+
+/**
  * How each shell takes a value, and the characters it would read even between quotes. PowerShell takes the typographic
  * apostrophes for «'»; cmd's $ and ` are refused for a command pasted in another shell by mistake (SEC-161-07).
  */
 const QUOTING: Record<Quoting, { refused: RegExp; quote: (value: string) => string; call: string }> = {
-  posix: { refused: INVISIBLE, quote: (v) => `'${v.replaceAll("'", "'\\''")}'`, call: "" },
+  posix: { refused: INVISIBLE, quote: (v) => (v.includes("'") && !READ_IN_DOUBLE.test(v) ? `"${v}"` : `'${v.replaceAll("'", "'\\''")}'`), call: "" },
   powershell: { refused: /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}"\u2018-\u201B]/u, quote: (v) => `'${v.replaceAll("'", "''")}'`, call: "& " },
   cmd: { refused: /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}"%!$`]/u, quote: (v) => `"${v}"`, call: "" },
 };

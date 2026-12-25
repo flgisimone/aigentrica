@@ -39,7 +39,7 @@ async function errors(home: string, sent: unknown) {
 }
 
 /** Values with what a shell reads: spaces, quotes, variables, substitutions, history, globs, accents in both forms. */
-const VALUES = ["a b", "d'autore", "''", 'say "hi"', "a$HOME b", "$(id)", "a`id`b", "a!!b", "%PATH%", "perché", "perche\u0301", "a;b&c|d>e", "(a)[b]{c}", "a^b", "#x", "~", "*", "-x", "C:\\Utenti\\Anna\\", "l’apostrofo", "1e5", ""];
+const VALUES = ["a b", "d'autore", "x' (id) 'y", "C:\\d'a (1)\\b", "d'a\\", "d'a$HOME", "d'a!!b", "d'a”b", "''", 'say "hi"', "a$HOME b", "$(id)", "a`id`b", "a!!b", "%PATH%", "perché", "perche\u0301", "a;b&c|d>e", "(a)[b]{c}", "a^b", "#x", "~", "*", "-x", "C:\\Utenti\\Anna\\", "l’apostrofo", "1e5", ""];
 
 test("commandLine: every accepted value reaches the program identical, in the shells of this computer", () => {
   const helper = join(temp, "argv.mjs");
@@ -68,7 +68,10 @@ test("commandLine: every accepted value reaches the program identical, in the sh
 
 test("commandLine: how each shell is quoted, and what it refuses", () => {
   const node = "C:\\Program Files\\nodejs\\node.exe";
-  assert.deepEqual(commandLine("posix", ["/usr/bin/node", "d'x", "--lang"]), { line: "/usr/bin/node 'd'\\''x' --lang" });
+  assert.deepEqual(commandLine("posix", ["/usr/bin/node", "d'$x", "--lang"]), { line: "/usr/bin/node 'd'\\''$x' --lang" });
+  // F161-QA-01: no '\'' where double quotes read nothing, so that PowerShell does not run the «(…)» of a name.
+  assert.deepEqual(commandLine("posix", ["git", "-C", "C:\\L\\x' (calc) 'y"]), { line: `git -C "C:\\L\\x' (calc) 'y"` });
+  for (const value of ['d\'"', "d'$", "d'`", "d'!", "d'\u201D", "d'\\\\x", "d'\\"]) assert.match((commandLine("posix", ["git", value]) as { line: string }).line, /'\\''/, value);
   assert.deepEqual(commandLine("powershell", [node, "D:\\d'x", "init"]), { line: `& '${node}' 'D:\\d''x' init` });
   assert.deepEqual(commandLine("powershell", ["git", "-C", "D:\\a b"]), { line: "git -C 'D:\\a b'" }, "no & for a bare name");
   assert.deepEqual(commandLine("cmd", [node, "D:\\d'x & y", "init"]), { line: `"${node}" "D:\\d'x & y" init` });
@@ -215,7 +218,7 @@ test("UX-161-02: the command shown creates the project; then the same form gives
   assert.equal(run.status, 0, run.stderr);
   const made = await answer(home, sent);
   const root = join(parent, name);
-  const quoted = `'${root.replaceAll("'", "'\\''")}'`;
+  const quoted = `"${root}"`;
   assert.deepEqual([made.id, made.root, made.state, made.repo], [before.id, root, "registered", "ready"]);
   const { link, ...rest } = made.commands;
   assert.deepEqual(rest, {

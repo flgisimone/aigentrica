@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { CopyButton, Empty, Failed, LoadingRows, PriorityBadge } from "@/components/common";
 import { AddProjectButton } from "@/components/add-project";
 import { usePanelContext } from "@/components/panel-context";
+import { ResumeNewProject } from "@/components/resume-new-project";
 import { toast } from "@/components/toaster";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -328,6 +329,7 @@ export function Workspace() {
   return (
     <>
       <Header title={tab === "" ? t.views.workspace : t.ws.tabs[tab]} intro={tab === "settings" ? t.settings.intro : t.intro.workspace} action={action} />
+      <ResumeNewProject className="mb-6 rounded-lg border px-3 py-2" />
       {tab === "" ? <Overview unknown={unknown} /> : tab === "activity" ? <WorkspaceActivity /> : tab === "usage" ? <WorkspaceUsage /> : <Settings />}
     </>
   );

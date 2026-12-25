@@ -98,6 +98,10 @@ export function href(view: View, sub = "", params: Record<string, string> = {}):
   return `#/${[PATHS[view], sub].filter(Boolean).join("/")}${query ? `?${query}` : ""}`;
 }
 
+/** The Dev Room of «New project» (F161-07), the only view of a project without one: its steps beside the terminals. */
+export const isNewProject = ({ view, params }: Route): boolean => view === "devroom" && params.get("new") === "1" && !params.get("project");
+export const newProjectHref = (): string => href("devroom", "", { new: "1", project: "" });
+
 /** The address of the Design Studio over the Dev Room, at full window («studio=1»), with its selection. */
 export const studioHref = (params: Record<string, string> = {}): string => href("devroom", "", { studio: "1", ...params });
 

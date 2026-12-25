@@ -1,7 +1,7 @@
 // F140-IA-03: every internal link keeps the project of the address, in one point (href); the Workspace ignores it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activityTab, backProject, href, parseHash, setProject, studioAlias, studioHref, withInspect, withoutStudio } from "./route.ts";
+import { activityTab, backProject, href, isNewProject, newProjectHref, parseHash, setProject, studioAlias, studioHref, withInspect, withoutStudio } from "./route.ts";
 
 test("href keeps the current project, unless the link changes it or leads to the Workspace (F140-IA-03)", () => {
   setProject("");
@@ -18,6 +18,14 @@ test("href keeps the current project, unless the link changes it or leads to the
   assert.equal(withInspect(route, { kind: "finding", id: "x~F1" }), "#/findings?project=a1b2&prio=P1&inspect=finding%3Ax%7EF1");
   assert.equal(parseHash("#/workspace/usage").view, "workspace");
   setProject("");
+});
+
+test("«New project» is the Dev Room without a project, whatever the current one (UX-161-01)", () => {
+  setProject("a1b2");
+  assert.equal(newProjectHref(), "#/devroom?new=1");
+  setProject("");
+  assert.equal(isNewProject(parseHash("#/devroom?new=1")), true);
+  for (const other of ["#/devroom", "#/devroom?project=a1b2&new=1", "#/plan?new=1"]) assert.equal(isNewProject(parseHash(other)), false);
 });
 
 test("Activity opens «Earlier sessions» at #/activity/past and for a project whose folder is gone (F148-02, #147)", () => {

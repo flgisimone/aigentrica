@@ -1,7 +1,7 @@
-// Pure logic of «New project» (F161-06): the values of the form, the request to POST /api/new-project and the preparation
-// kept in this window. Only the form's values are kept (sessionStorage): path and commands are asked of the server each
-// time. Contract and design: aigentrica-state docs/f161-architettura.md §2 and §5, docs/f161-design.md §2.
+// Pure logic of «New project» (F161-06, F161-07): the values of the form, the request to POST /api/new-project and the
+// steps with their commands, which the page only shows. What is kept in this window: preparation.ts. Contract and design: aigentrica-state docs/f161-architettura.md §2 and §5, docs/f161-design.md §2.
 import type { Common } from "../../../mcp/src/common-settings.ts";
+import type { NewProject } from "../../../mcp/src/new-project.ts";
 
 export interface NewProjectForm {
   name: string;
@@ -71,26 +71,28 @@ export function parseForm(text: string | null): NewProjectForm | null {
   return { name, folder, lang, github, owner, repo, visibility, stateRepo, state };
 }
 
-const KEY = "aigentrica.panel.new-project";
-// Also in memory: without storage (private mode) the preparation lasts until the page is reloaded.
-let kept: NewProjectForm | null | undefined;
-export function preparation(): NewProjectForm | null {
-  if (kept === undefined) {
-    try {
-      kept = parseForm(sessionStorage.getItem(KEY));
-    } catch {
-      kept = null;
+/** The commands of the steps, in their order: the project, its code on GitHub, its plan and findings on GitHub. */
+export type CommandKey = keyof NewProject["commands"];
+export const STEPS: readonly (readonly CommandKey[])[] = [["create"], ["repo", "main", "develop"], ["state", "link"]];
+export const stepsOf = ({ github, stateRepo }: NewProjectForm): readonly (readonly CommandKey[])[] => STEPS.slice(0, !github ? 1 : stateRepo ? 3 : 2);
+
+/**
+ * A command in its arguments, so it wraps between them and not inside an option; joined with a space they are the command
+ * again. Quotes as the server writes them (commandLine): '…' with '\'' or '', "…" for cmd.
+ */
+export function commandParts(line: string): string[] {
+  const parts = [""];
+  let quote = "";
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]!;
+    if (!quote && c === " ") {
+      parts.push("");
+      continue;
     }
+    parts[parts.length - 1] += c;
+    if (quote) quote = c === quote ? "" : quote;
+    else if (c === "\\" && line[i + 1] === "'") parts[parts.length - 1] += line[++i]!;
+    else if (c === "'" || c === '"') quote = c;
   }
-  return kept;
-}
-/** Starts a preparation, in place of the one open; null ends it. */
-export function prepare(form: NewProjectForm | null): void {
-  kept = form;
-  try {
-    if (form) sessionStorage.setItem(KEY, JSON.stringify(form));
-    else sessionStorage.removeItem(KEY);
-  } catch {
-    // Kept in memory only.
-  }
+  return parts;
 }

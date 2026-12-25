@@ -17,7 +17,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { getJson, post } from "@/lib/api";
 import { currentLang, t } from "@/lib/i18n";
-import { codeRepo, FIELDS, preparation, prepare, previewPath, requestOf, startForm, stateRepoName, type NewProjectField, type NewProjectForm } from "@/lib/new-project";
+import { codeRepo, FIELDS, previewPath, requestOf, startForm, stateRepoName, type NewProjectField, type NewProjectForm } from "@/lib/new-project";
+import { preparation, prepare } from "@/lib/preparation";
 import { cn } from "@/lib/utils";
 
 const fieldId = (key: string) => `new-project-${key}`;

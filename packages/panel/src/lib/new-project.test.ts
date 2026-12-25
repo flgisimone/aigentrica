@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { commandLine } from "../../../mcp/src/new-project.ts";
 import { isRepo } from "../../../mcp/src/projects.ts";
-import { codeRepo, parseForm, previewPath, repoName, requestOf, startForm, stateRepoName } from "./new-project.ts";
+import { codeRepo, commandParts, parseForm, previewPath, repoName, requestOf, startForm, stateRepoName, stepsOf } from "./new-project.ts";
 
 const start = startForm(null, "it");
 
@@ -42,4 +43,21 @@ test("new project: only a whole form is taken back, without anything else kept b
   const form = { ...start, name: "gym", folder: "/a" };
   assert.deepEqual(parseForm(JSON.stringify({ ...form, command: "rm" })), form);
   for (const bad of [null, "", "{", "3", "null", JSON.stringify({ name: "gym" }), JSON.stringify({ ...form, visibility: "open" })]) assert.equal(parseForm(bad), null);
+});
+
+test("new project: a command is split in its arguments, for every way of quoting, and joined it is the same", () => {
+  const args = ["/usr/bin/node", "/Users/anna/L'Aquila  due/start.mjs", "init", "C:\\Dati\\d'arte (1)", "--lang", "it"];
+  for (const shell of ["posix", "powershell", "cmd"] as const) {
+    const made = commandLine(shell, args);
+    assert.ok("line" in made);
+    const parts = commandParts(made.line);
+    assert.equal(parts.length, args.length, `${shell}: ${parts.join("|")}`);
+    assert.equal(parts.join(" "), made.line);
+  }
+});
+
+test("new project: the steps are those chosen in the form", () => {
+  assert.deepEqual(stepsOf({ ...start, stateRepo: true }), [["create"]], "without GitHub, one");
+  assert.equal(stepsOf({ ...start, github: true }).flat().length, 3 + 1);
+  assert.deepEqual(stepsOf({ ...start, github: true, stateRepo: true }).flat(), ["create", "repo", "main", "develop", "state", "link"]);
 });

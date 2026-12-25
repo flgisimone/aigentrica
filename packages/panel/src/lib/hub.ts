@@ -3,12 +3,8 @@
 // SharedWorker (hub-worker.ts), or in the page where there is none (hub-client.ts), and keeps /api/events and, from the
 // first terminal, /api/terminal/stream. Contract: aigentrica-state docs/f158-architettura.md §5; SEC-158-06..09.
 
-export interface OpenTerminal {
-  project: string;
-  shell: string;
-  cols: number;
-  rows: number;
-}
+/** In a registered project, or in the user's home for «New project» (F161-05): never a folder. */
+export type OpenTerminal = ({ project: string } | { newProject: true }) & { shell: string; cols: number; rows: number };
 
 /** From the page. `hello` names the Web Lock the page already holds: the hub gets it only when the page is gone. */
 export type ToHub = { t: "hello"; lock: string } | { t: "open"; n: number; key: string; body: OpenTerminal } | { t: "taken"; project: string };

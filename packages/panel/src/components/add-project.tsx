@@ -14,8 +14,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { post } from "@/lib/api";
 import { t } from "@/lib/i18n";
-import { preparation, prepare } from "@/lib/new-project";
-import { href, navigate } from "@/lib/route";
+import { preparation, prepare } from "@/lib/preparation";
+import { href, navigate, newProjectHref } from "@/lib/route";
 
 interface Found {
   id: string;
@@ -143,7 +143,7 @@ function ExistingFolder({ input, path, setPath, found, error, busy, offline, onC
 }
 
 export function AddProjectDialog() {
-  const { addingProject, addFrom, closeAddProject, refresh, offline, project, panel } = usePanelContext();
+  const { addingProject, addFrom, addFolder, closeAddProject, refresh, offline, project, panel } = usePanelContext();
   const [tab, setTab] = useState<"existing" | "new">("existing");
   const [path, setPath] = useState("");
   const [found, setFound] = useState<Found | null>(null);
@@ -161,8 +161,8 @@ export function AddProjectDialog() {
     setWasOpen(addingProject);
     if (addingProject) {
       // With no project yet, most likely there is no folder either (F161-03 §2).
-      setTab(panel?.projects.length === 0 ? "new" : "existing");
-      setPath("");
+      setTab(panel?.projects.length === 0 && !addFolder ? "new" : "existing");
+      setPath(addFolder);
       setFound(null);
       setError("");
       setBusy("");
@@ -175,8 +175,8 @@ export function AddProjectDialog() {
     toSteps: () => {
       leaving.current = "view";
       closeAddProject();
-      focusViewTitle();
-      navigate(href("devroom", "", { new: "1", project: "" }));
+      // The room moves the focus to its title and opens the terminal (new-project-room.tsx).
+      navigate(newProjectHref());
     },
   });
 

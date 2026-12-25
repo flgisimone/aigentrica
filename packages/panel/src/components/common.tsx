@@ -156,21 +156,31 @@ export function Failed({ text, onRetry }: { text: string; onRetry: () => void })
   );
 }
 
+/** False if the browser refused, or has no clipboard (a page not in a secure context). */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Copies a text (a code, file:line places, a note); «Copied» for two seconds. */
 export function CopyButton({ text, label = t.copy }: { text: string; label?: string }) {
-  const [done, setDone] = useState(false);
+  const [result, setResult] = useState<"" | "done" | "failed">("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const copy = async () => {
-    await navigator.clipboard.writeText(text).catch(() => {});
-    setDone(true);
+    // SEC-161-08: «Copied» only if it was; the clipboard still has what it had before.
+    setResult((await copyText(text)) ? "done" : "failed");
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setDone(false), 2000);
+    timer.current = setTimeout(() => setResult(""), 2000);
   };
   return (
     <Button variant="outline" size="sm" onClick={() => void copy()}>
-      {done ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
-      <span aria-live="polite">{done ? t.copied : label}</span>
+      {result === "done" ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+      <span aria-live="polite">{result === "done" ? t.copied : result === "failed" ? t.copyFailed : label}</span>
     </Button>
   );
 }

@@ -271,7 +271,8 @@ export const en: Texts = {
       local: "local scope: this project only, for you only",
     },
     noProjectScope: "since 2.13.0 AIgentrica is registered only for your user, in all your projects: --project and --local are gone. `aigentrica-mcp doctor` shows the registrations left in a project and `aigentrica-mcp migrate` removes them",
-    onlyInstall: "--from and --no-auto-update only apply to install",
+    onlyInstall: "--from, --no-auto-update, --tokensave and --no-tokensave only apply to install",
+    tokensaveBoth: "choose --tokensave or --no-tokensave, not both",
     sourceKept: (mode: string) =>
       `aigentrica ${mode}: AIgentrica is registered from a clone of its code (user scope), which does not update by itself. I left it as it is; to replace it run the command again with --force.`,
     launcherFailed: (reason: string) => `Launcher not installed in ~/.aigentrica (${reason}): I register the server of npm's global folder, without automatic update.`,
@@ -304,6 +305,42 @@ export const en: Texts = {
       `Warning: AIgentrica is also registered with ${scope}, with a command that may differ. Claude Code uses the registration closest to the project (local, then project, then user). If you do not need it, remove it with: claude mcp remove ${name} --scope ${other}`,
     legacyRemoved: (scope: string) => `Removed the old «agentrica» registration (${scope}): AIgentrica is the new name of Agentrica.`,
     restart: "Restart Claude Code (or use /mcp) and check with: claude mcp list",
+  },
+
+  tokensave: {
+    about: "tokensave (optional): a free program by other authors that indexes the code on your computer, so Claude reads only the parts it needs.",
+    runIfYes: "If you say yes I run:",
+    runNow: "With --tokensave I run:",
+    details: (link: string) =>
+      [
+        "Before you choose:",
+        "- Claude Code: it adds to all your projects an MCP server, tools that are already allowed, hooks, and rules that change how Claude searches the code.",
+        "- Files: it can read every file of the project without asking, .env included, even if a deny rule of yours blocks Read. What Claude reads goes to the model provider, as always.",
+        "- Index: every git repository you open with Claude Code is indexed in .tokensave/, including keys written in the code. Git ignores the folder, backups and copies do not. Turn it off with auto_init = false in ~/.tokensave/config.toml.",
+        "- Network: I turn off the upload of saved tokens to its worldwide counter. tokensave still contacts api.github.com for the version and, with tokensave status, the counter's service: both see your IP address.",
+        `Details and how to remove it: ${link}`,
+      ].join("\n"),
+    question: "Install tokensave? [y/N]",
+    done: (version: string) =>
+      `tokensave ${version} installed and connected to Claude Code, with the worldwide counter off. To turn it back on: tokensave enable-upload-counter`,
+    no: "tokensave not installed: AIgentrica works without it. To get it later run install again.",
+    notAsked: (link: string) =>
+      `tokensave (optional) not installed: I cannot ask you to confirm here. Read ${link} first, then run install again with --tokensave or run by hand:`,
+    noChannel: (link: string, release: string) =>
+      `tokensave (optional): on this computer I cannot install it from Homebrew or Scoop with a ready-made binary. Read ${link} first, then download it from ${release} or build it with Cargo, which can take a while:`,
+    present: (version: string) =>
+      `tokensave ${version} is already installed and connected to Claude Code: I changed nothing.`,
+    unconnected: (version: string) =>
+      `tokensave ${version} is already installed but does not appear connected to Claude Code: I changed nothing. To connect it:`,
+    silent: "tokensave is connected to Claude Code but the command does not answer: it may not be in the PATH. I installed nothing.",
+    other: "The tokensave command on this computer is another program: I installed nothing.",
+    badBucket: (bucket: string) =>
+      `tokensave not installed: the Scoop bucket «tokensave» does not point to the official address, or I cannot read it. Check it with scoop bucket list; the official one is ${bucket}. Once it is right, run by hand:`,
+    failed: "tokensave not installed: AIgentrica works without it. To try again run by hand, in this order:",
+    counterOn: (version: string) =>
+      `tokensave ${version} is installed, but its worldwide counter does not appear to be off: I did not connect it to Claude Code. Run in this order, and connect only if ~/.tokensave/config.toml says upload_enabled = false:`,
+    incomplete: (version: string, error: string) =>
+      `tokensave ${version} is installed, but its connection to Claude Code is incomplete: ${error}. Running the command again is safe:`,
   },
 
   init: {

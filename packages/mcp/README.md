@@ -46,10 +46,11 @@ For each tool, command and page: whether it stays on your computer or what leave
 | `/mcp__aigentrica__configure` | nothing: it writes only `~/.aigentrica/config.json` |
 | [automatic update](#automatic-update) | from 2.13.0, at most every 6 hours, a request with no data to `registry.npmjs.org`; for a new version its download with npm (no token, no data of yours) and the public keys of Sigstore from `tuf-repo-cdn.sigstore.dev` to check its signatures; both see your IP address, program and time. Off (`autoUpdate` false, `--no-auto-update`, or without the launcher): only the request that finds out whether there is a new version. `--no-update-check` turns off both |
 | `init`, `reminder` and the [reminder](#reminder) hook they write | nothing: it writes the project files; the hook prints a line locally |
-| `add`, `install`, `update` | `install` downloads the package from npm (`npm install -g`) and its first verified version as the automatic update does; `update` checks and downloads at once; then `install` and `add` register the server with `claude mcp add` |
+| `add`, `install`, `update` | `install` downloads the package from npm (`npm install -g`) and its first verified version as the automatic update does; `update` checks and downloads at once; then `install` and `add` register the server with `claude mcp add`. If you accept [tokensave](#tokensave), `install` has Homebrew or Scoop download it |
 | `migrate` | nothing: it changes the files of a project and `~/.claude.json` (with `claude mcp remove`) after your confirmation |
+| [tokensave](#tokensave), only if you install it | it is a program by other authors, not part of AIgentrica: with its counter off it still contacts `api.github.com` and, with `tokensave status`, the counter's service, which see your IP address; what Claude reads through it goes to the model provider |
 
-Without GitHub configured and with `--no-update-check`, nothing leaves.
+Without GitHub configured and with `--no-update-check`, nothing leaves from AIgentrica. This does not cover tokensave, which has its own connections.
 
 Until 2.1.0 the `rate_agent`, `share_usage` and `submit_project` tools could send ratings, token totals, measurements and project proposals to AIgentrica, after your confirmation; 2.2.0 removed them. The `--no-ratings` option is still accepted, so an existing configuration keeps working, and changes nothing.
 
@@ -60,19 +61,19 @@ You need Node 22 or later, with npm. The [automatic update](#automatic-update) n
 **Once per computer (recommended)**, for Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.18.0 install
+npx -y @aigentrica/mcp@2.19.0 install
 ```
 
 From 2.13.0 it installs the package with `npm install -g` (the `aigentrica-mcp` command of your terminal), places a small launcher in `~/.aigentrica/launcher/`, installs a first verified version in `~/.aigentrica/versions/` and registers the launcher in Claude Code with `user` scope: every project you open already has AIgentrica, and nothing of AIgentrica's installation goes into your projects. From then on AIgentrica [updates by itself](#automatic-update), without reinstalling, reconnecting or reloading the window. Restart Claude Code once and check with `claude mcp list`. Run again, it replaces the registration.
 
-The server options (`--lang`, `--agents`, `--no-panel`, `--no-update-check`, `--no-auto-update`) go at the end of `install`, which passes them to the server. If Node 22, npm or the `claude` command are missing, it says so and prints the commands to run by hand. After the installation the commands in this README are written `aigentrica-mcp <command>`: they run the version in use.
+The server options (`--lang`, `--agents`, `--no-panel`, `--no-update-check`, `--no-auto-update`) go at the end of `install`, which passes them to the server; `--tokensave` and `--no-tokensave` concern only the installation ([tokensave](#tokensave)). If Node 22, npm or the `claude` command are missing, it says so and prints the commands to run by hand. After the installation the commands in this README are written `aigentrica-mcp <command>`: they run the version in use.
 
 **For a team.** Each person runs `install` once on their computer. The project's repository holds only what belongs to the project: `AGENTS.md`, `plan/` and, if you want them, `audit/` and `.claude/settings.json` with the [reminder](#reminder) and [check at the end of the answer](#check-at-the-end-of-the-answer), which call `aigentrica-mcp` with no version. Before 2.13.0 `add --project` wrote `.mcp.json` with a pinned version: see [Projects of earlier versions](#projects-of-earlier-versions).
 
 **Without installing anything**, for Claude Code, without the automatic update:
 
 ```sh
-npx -y @aigentrica/mcp@2.18.0 add
+npx -y @aigentrica/mcp@2.19.0 add
 ```
 
 It registers the server started with npx (on Windows `cmd /c npx`), which downloads the package to its cache on first start, with `user` scope. The version stays the one you set: the server only tells you when a new one is out.
@@ -80,10 +81,10 @@ It registers the server started with npx (on Windows `cmd /c npx`), which downlo
 **By hand in Claude Code**, without `install` or `add` and without the automatic update:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.18.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.19.0
 ```
 
-On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.18.0`.
+On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.19.0`.
 
 **Other MCP clients**: add the server to the client configuration, usually a JSON file like this:
 
@@ -92,7 +93,7 @@ On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.18.0"]
+      "args": ["-y", "@aigentrica/mcp@2.19.0"]
     }
   }
 }
@@ -105,7 +106,7 @@ On Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.18.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.19.0"]
     }
   }
 }
@@ -114,7 +115,7 @@ On Windows:
 **Least privilege.** Without the launcher, so without the automatic update: you update by hand as before. Install the package in its own folder and start it with Node's permission model: the server can only read that folder, and Node blocks file writes, network connections and child processes. The server needs none of them, so it works the same; the permissions limit the damage of any future defect. With these permissions the version check does not run: add `--no-update-check` at the end of the command. The [panel](#local-panel) does not start with these permissions. The `check` tool cannot read `plan/` and `audit/` and says so, instead of answering «no format problems»: to use it add another `--allow-fs-read` with the project folder.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.18.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.19.0
 npm root -g
 ```
 
@@ -134,6 +135,54 @@ claude mcp add --scope user aigentrica -- node --permission "--allow-fs-read=C:\
 
 **From a clone**, to work on AIgentrica: `npm ci` at the repository root, then instead of the npx command `node --permission --allow-fs-read=/path/to/aigentrica /path/to/aigentrica/packages/mcp/src/server.ts` (Node 26, as in `.nvmrc`).
 
+### tokensave
+
+[tokensave](https://github.com/tokensave-dev/tokensave-cli) is a free program (MIT licence) by other authors, optional: AIgentrica works without it. It indexes the code on your computer, so Claude reads only the parts it needs and uses fewer tokens. From 2.19.0 `install`, after registering AIgentrica, offers it: it shows the exact commands and what changes, and starts only if you answer yes. Enter means no.
+
+- `--tokensave` at the end of `install` is your yes, without the question; `--no-tokensave` skips the step. Without a terminal to ask in, and without `--tokensave`, nothing is installed: you read the commands.
+- **Where it comes from.** Homebrew on a Mac with Apple Silicon and macOS 15 or later and on Linux x64, Scoop on Windows, if you already have them. Elsewhere `install` only prints the commands. The npm package called `tokensave` is another product: do not install it.
+- **If you already have it**, `install` changes neither its version nor its settings, and tells you the command to connect it to Claude Code if it does not appear connected.
+- **If Scoop says «Hash check failed»**, the file does not match the one its authors declared: tokensave is not installed and AIgentrica is. Do not skip the check; on 25 December 2026 it happened with 7.19.1 ([report to the authors](https://github.com/aovestdipaperino/scoop-bucket/issues/3)). Run `install` again when they have fixed it.
+
+**What it changes in Claude Code**, for all your projects: an MCP server, tools that are already allowed, hooks, and rules that change how Claude searches the code. tokensave can read every file of the project without asking, `.env` included, even if a `deny` rule of yours blocks `Read`.
+
+**What it writes on your computer.** Every git repository you open with Claude Code is indexed in its `.tokensave/` folder, with the text of the code and the keys written in it. Git ignores the folder; backups and copies of the project do not. To turn it off, set `auto_init = false` in `~/.tokensave/config.toml`. The settings and the history of saved tokens are in `~/.tokensave/`. If you work on a customer's code, check first that your agreements allow an index of it.
+
+**What leaves your computer.**
+
+- What Claude reads through tokensave goes to the model provider, like the other files it reads.
+- The download goes through Homebrew or Scoop and GitHub, which see your IP address; Homebrew and Scoop follow their own settings and privacy rules.
+- tokensave by default sends the number of saved tokens to a worldwide counter, which records the country taken from the IP address. `install` turns this off before connecting tokensave to Claude Code; if it cannot, it does not connect it and says so. To turn it back on: `tokensave enable-upload-counter`.
+- With the counter off, `tokensave init`, `sync` and `status` still contact `api.github.com` for the version, and `status` reads the worldwide total from the counter's service: both see your IP address.
+
+The details are in tokensave's own [network and privacy notes](https://github.com/tokensave-dev/tokensave-cli#network-calls--privacy). AIgentrica neither records nor sends your choice.
+
+**If you connect it by hand** on a Mac or Linux, `tokensave install` can leave `~/.claude.json` and `~/.claude/settings.json`, which may hold keys, readable by the other users of the computer. The step of `install` avoids it; by hand, close them again afterwards:
+
+```sh
+chmod 600 ~/.claude.json ~/.claude/settings.json
+```
+
+**To remove it**, close Claude Code and run the first command, which removes the connection to Claude Code, the indexes of all your projects and the history; it asks you to confirm:
+
+```sh
+tokensave purge --all-projects --include-history
+```
+
+Then remove the program at once, because `purge` puts the settings back to their defaults, the counter on included. With Homebrew:
+
+```sh
+brew uninstall tokensave
+```
+
+With Scoop:
+
+```sh
+scoop uninstall tokensave
+```
+
+The copies tokensave made of your settings stay: delete `~/.claude.json.bak` and `~/.claude/settings.json.bak`, which may hold keys. A line about `.tokensave` also stays in each repository's `.git/info/exclude`, and does no harm.
+
 ## Usage
 
 **Prompts.** Each agent is a prompt named after its lowercase id and its department (`aisa-02-software`, `aica-01-cybersecurity`, `aibpd-01-business`, `aipca-02-privacy`, `aiwda-08-design`) with one optional argument, `task`. In Claude Code prompts become commands, and the menu shows the department:
@@ -149,7 +198,7 @@ Put the task in quotes: Claude Code splits arguments on spaces.
 **Squad.** With `--agents` the server loads only the agents you list: agent ids and department codes, comma-separated, case-insensitive. For example the whole software department plus the accessibility agent:
 
 ```sh
-npx -y @aigentrica/mcp@2.18.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.19.0 install --agents aisa,aiwda-08
 ```
 
 The command menu shows only the squad's prompts, and `list_agents` and `agent` see only those agents too. Without `--agents` all the agents are available. An unknown id or code stops the server with a message naming it, in the client's logs. In Claude Code prompts do not enter the model's context (we checked with `/context`): a squad makes the menu shorter, it does not save tokens.
@@ -224,7 +273,7 @@ aigentrica-mcp backup [destination folder]
 aigentrica-mcp backup --restore <folder> [--force]
 ```
 
-- **`doctor`** checks Node (22 or later), whether a newer version is out (the same request as the [version check](#automatic-update), off with `--no-update-check` or in the [configuration](#configuration); with the launcher it asks nothing and shows the [automatic update](#automatic-update): Node used, version in use with commit and Rekor entry, last error, why it is off, refused versions), the registration in Claude Code (from 2.13.0 a user entry with a pinned version has `install` as the fix), the [configuration](#configuration) and, in a project folder, `aigentrica.json`, the project's language (the registry of projects, else the saved one; a warning when it follows the system), the installations of [earlier versions](#projects-of-earlier-versions) in the project (`.mcp.json`, local scope, a Stop hook with a version: warnings with `migrate` as the fix), the [reminder](#reminder), [check at the end of the answer](#check-at-the-end-of-the-answer) and [confirmation](#confirmations) entries in `.claude/settings.json` and the [format check](#format-check) of `plan/` and `audit/`; from 2.4.0 also whether the project's [panel](#opening-the-panel) is running, and on which port. For each item it prints the cause and the command or change that fixes it; it writes and fixes nothing. A problem (old Node, server not registered, unreadable configuration or settings, `check` errors or contradictions) gives exit code 1, for CI; a warning (an entry `init` writes but you may have left out, an installation of an earlier version, a newer release) does not. From 2.14.0 it also says when the [panel icon](#opening-the-panel) no longer works (the launcher is missing, it was made by another version, no Node 22 found) and that `panel --icon` makes it again.
+- **`doctor`** checks Node (22 or later), whether a newer version is out (the same request as the [version check](#automatic-update), off with `--no-update-check` or in the [configuration](#configuration); with the launcher it asks nothing and shows the [automatic update](#automatic-update): Node used, version in use with commit and Rekor entry, last error, why it is off, refused versions), the registration in Claude Code (from 2.13.0 a user entry with a pinned version has `install` as the fix), the [configuration](#configuration) and, in a project folder, `aigentrica.json`, the project's language (the registry of projects, else the saved one; a warning when it follows the system), the installations of [earlier versions](#projects-of-earlier-versions) in the project (`.mcp.json`, local scope, a Stop hook with a version: warnings with `migrate` as the fix), the [reminder](#reminder), [check at the end of the answer](#check-at-the-end-of-the-answer) and [confirmation](#confirmations) entries in `.claude/settings.json` and the [format check](#format-check) of `plan/` and `audit/`; from 2.4.0 also whether the project's [panel](#opening-the-panel) is running, and on which port. For each item it prints the cause and the command or change that fixes it; it writes and fixes nothing. A problem (old Node, server not registered, unreadable configuration or settings, `check` errors or contradictions) gives exit code 1, for CI; a warning (an entry `init` writes but you may have left out, an installation of an earlier version, a newer release) does not. From 2.14.0 it also says when the [panel icon](#opening-the-panel) no longer works (the launcher is missing, it was made by another version, no Node 22 found) and that `panel --icon` makes it again. From 2.19.0 it also says whether [tokensave](#tokensave) is there, its version and whether it appears connected to Claude Code; if it is missing, that is not a problem.
 - **`status`** prints version, language, panel and history, the open phase with tasks done out of the total (from 1.21.0 the phase of the last `task_id` of the saved sessions, and the other phases in progress), the `check` result and the last saved session of the [session history](#session-history). It writes nothing and makes no request.
 - **`panel`** opens the panel in the browser, on the project of the folder you are in; from 2.14.0 `panel --icon` makes an icon that opens it with a double click, and `panel --no-icon` removes it: see [Opening the panel](#opening-the-panel).
 - **`projects`** manages the registry of the [single panel](#one-panel-for-every-project): `list` shows name, id and folder of each project (and marks a folder no longer there), `add` registers the folder you are in or the one you give, with `--name` for the name shown, `remove` takes a project out of the registry by name or id; with `--history` it also deletes its [session history](#session-history) and its questions. `projects github <project> --state <owner/repo> --code <owner/repo>` makes the project read its state from GitHub: tasks from the issues of the state repository, which must be private, and the last Actions run from the code repository (see «State on GitHub» in «Format of `plan/` and `audit/`», under [Local panel](#local-panel)); `projects github <project> --remove` goes back to `plan/` only. From 2.13.0 `lang` sets a project's language (`none` removes it: the server's applies).
@@ -403,7 +452,7 @@ A model's knowledge stops at its training date. Each department has a library of
 The server also opens a page on your computer where you follow your projects and make the choices the agent asks you for, instead of answering in the terminal. From 2.8.0 it is [one page for every project](#one-panel-for-every-project), shared by all your Claude Code sessions. From 0.8.0 it is on by default: ask "open the AIgentrica panel". From 1.21.0 the page opens in the browser at AIgentrica's first call of the session, once, if nobody is watching it; before, at the first choice to make. To turn it off, choose so in the [configuration](#configuration) form or add `--no-panel`:
 
 ```sh
-npx -y @aigentrica/mcp@2.18.0 install --no-panel
+npx -y @aigentrica/mcp@2.19.0 install --no-panel
 ```
 
 Then ask the agent to open the panel (`open_panel` tool): the page opens in your browser. From 1.8.0 it is built with React and has the look of the site. On the left a sidebar (on a phone a menu at the top) with the views in three groups, Session, Cowork (from 1.19.0) and Project, that open and close (from 1.18.0, remembered in the browser) and collapse to icons; a badge only where something needs you (questions, P0–P1 findings); at the bottom the phase in progress, the folders the panel reads with the branch and changed files of each (plan and code, when they are in two folders), and the connection state with the time of the last update. A top bar on every view (from 1.13.0) has where you are, the connection state, **Search** (⌘K or Ctrl K: views, conversation channels, agents, phases, findings and the actions that work in the session), the language (Italian or English), the theme (dark or light), System, attention and, from 2.12.4, Usage and Measurements as icons (on a phone they are in the menu). Language and theme are preferences of the browser, kept in its storage and never sent to the server. A row of an agent, a call, a phase, a task or a finding opens the **inspector**, a side panel kept in the address that closes with Esc or Back. The **Needs you** button, on every view, opens a side panel with the pending choices, with options and reasons, whose answer, with an optional note, goes back to the agent; then the notices (new version, `plan/` changed without agents, plan to create, format errors and contradictions, with the `file:line` places to copy). The views:
@@ -733,13 +782,13 @@ claude mcp remove aigentrica --scope user
 npm uninstall -g @aigentrica/mcp
 ```
 
-The first command removes the panel icon, if you made one, and on the Mac also the permission for protected folders. Then delete the `~/.aigentrica` folder, which holds the launcher, the installed versions, the [configuration](#configuration), the registry of projects and the [session history](#session-history). For projects of earlier versions, run `aigentrica-mcp migrate` first, or remove their entries with `claude mcp remove aigentrica --scope local` (or `project`) in their folders.
+[tokensave](#tokensave), if you installed it, is removed separately. The first command removes the panel icon, if you made one, and on the Mac also the permission for protected folders. Then delete the `~/.aigentrica` folder, which holds the launcher, the installed versions, the [configuration](#configuration), the registry of projects and the [session history](#session-history). For projects of earlier versions, run `aigentrica-mcp migrate` first, or remove their entries with `claude mcp remove aigentrica --scope local` (or `project`) in their folders.
 
 The same catalog can be read from code, without starting the server: `import { loadCatalog } from "@aigentrica/mcp/catalog"` returns departments and agents (with the `Department` and `Agent` types) from the package's `agents/`. The AIgentrica site uses it. Likewise `import { loadLessons, loadGlossary } from "@aigentrica/mcp/learn"` returns the lessons and glossary of the site's «Learn» course, in Italian or English, from the package's `learn/`.
 
 ## Versions
 
-What changed in each version, with its date, is in [CHANGELOG.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.md) (in Italian: [CHANGELOG.it.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.it.md)). 0.6.0 renames the prompts (`aisa-02` becomes `aisa-02-software`); 0.9.0 renames tools, commands and arguments into English (table in [Usage](#usage)); since 0.10.0 `init` does not copy the subagents without `--subagents`; 1.0.0 is the first version with the new name (until 0.22.0 `@agentrica/mcp`, see [Coming from Agentrica](#coming-from-agentrica)); 1.1.0 adds the read-only CLI ([From the terminal](#from-the-terminal)); 1.3.0 adds `eval` ([Measuring an agent](#measuring-an-agent)); 1.7.0 adds `init --for` ([Support folder](#support-folder)); 1.8.0 rebuilds the panel ([Local panel](#local-panel)); 1.20.0 adds `doctor`, `status` and `backup` ([Diagnostics and backup](#diagnostics-and-backup)); from 1.21.0 `init` asks for the project's language and writes `--lang` in `.mcp.json`; 2.13.0 installs once per computer with the [automatic update](#automatic-update), and `init` writes the language in the registry of projects instead of `.mcp.json`.
+What changed in each version, with its date, is in [CHANGELOG.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.md) (in Italian: [CHANGELOG.it.md](https://github.com/flgisimone/aigentrica/blob/main/packages/mcp/CHANGELOG.it.md)). 0.6.0 renames the prompts (`aisa-02` becomes `aisa-02-software`); 0.9.0 renames tools, commands and arguments into English (table in [Usage](#usage)); since 0.10.0 `init` does not copy the subagents without `--subagents`; 1.0.0 is the first version with the new name (until 0.22.0 `@agentrica/mcp`, see [Coming from Agentrica](#coming-from-agentrica)); 1.1.0 adds the read-only CLI ([From the terminal](#from-the-terminal)); 1.3.0 adds `eval` ([Measuring an agent](#measuring-an-agent)); 1.7.0 adds `init --for` ([Support folder](#support-folder)); 1.8.0 rebuilds the panel ([Local panel](#local-panel)); 1.20.0 adds `doctor`, `status` and `backup` ([Diagnostics and backup](#diagnostics-and-backup)); from 1.21.0 `init` asks for the project's language and writes `--lang` in `.mcp.json`; 2.13.0 installs once per computer with the [automatic update](#automatic-update), and `init` writes the language in the registry of projects instead of `.mcp.json`; 2.19.0 offers [tokensave](#tokensave) during the installation.
 
 ## License
 

@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.18.0 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.19.0 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -147,6 +147,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F154 | Applicazione del progetto nel pannello: nella Dev Room l'app su `localhost`, avviata dall'utente nel terminale, accanto al prototipo, con la colonna «Ambiente»; due colonne con le domande a tutta altezza; domande come elenco con «Altro» e «Invia» | completata (2.16.0) |
 | F155 | Patch 2.15.1: GitHub senza portachiavi su Windows e Linux (avviso, «Aggiorna plan/» con conferma, scelta sul collegamento), colonne della Dev Room e dello studio per vista, domande che vanno a capo, tela trascinabile con il tasto sinistro e «Interagisci», zoom 25–200 % mai del browser nello studio | completata (2.15.1) |
 | F158 | Pannello unico: una sola pagina con più sessioni aperte, avviso «Vai al progetto», avvii contemporanei che aprono una pagina sola, connessioni condivise fra le pagine | completata (2.17.0) |
+| F159 | tokensave facoltativo all'installazione: `install` lo propone da Homebrew o Scoop, solo con conferma e con il contatore mondiale spento; stato in `doctor`, riga in `init` | completata (2.19.0) |
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
 | F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 

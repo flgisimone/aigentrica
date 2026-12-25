@@ -398,6 +398,8 @@ export const it = {
     stepExisting: "  2. chiedi a Claude «Crea le fasi del progetto dal codice esistente»: scrive solo plan/, si ferma al backlog e propone /clear",
     /** L'ultima riga di plan/README.md con --existing, al posto dell'ordine delle fasi. */
     noPhases: "Nessuna fase ancora: chiedi a Claude di crearle leggendo il codice esistente. In quella sessione si scrivono solo le fasi con backlog e criteri, poi `/clear`; ogni fase si apre in una sessione nuova.",
+    tokensaveIndex: (dir: string) => `tokensave: per creare subito l'indice lancia tokensave init in "${dir}"; altrimenti nasce alla prima sessione di Claude Code, se la cartella è un repository git`,
+    tokensaveAbsent: "tokensave (facoltativo) riduce i token quando Claude legge il codice: lo propone aigentrica-mcp install",
   },
 
   terminal: {
@@ -985,6 +987,10 @@ export const it = {
       fixMilestone: (state: string, id: string) => `creala su https://github.com/${state}/milestones/new con il titolo «${id} — <nome della fase>»`,
       milestoneOk: (id: string) => `GitHub: la fase aperta ${id} ha la sua milestone.`,
     },
+    tokensaveOk: (version: string) => `tokensave ${version}, collegato a Claude Code.`,
+    tokensaveUnconnected: (version: string, command: string) => `tokensave ${version}, non risulta collegato a Claude Code. Per collegarlo: ${command}`,
+    tokensaveSilent: "tokensave è collegato a Claude Code ma il comando non risponde: forse non è nel PATH.",
+    tokensaveAbsent: "tokensave non installato (facoltativo). Per averlo: aigentrica-mcp install",
   },
   migrate: {
     usage: "Uso: aigentrica-mcp migrate [cartella] | --all [--yes] [--tracked]",

@@ -18,6 +18,7 @@ import { readPlan } from "./project.ts";
 import { addProject, updateRegistry } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { T } from "./texts/index.ts";
+import type { TokensaveState } from "./tokensave.ts";
 
 // F140-09: the native call, as realRoot: on Windows the temporary folder can have an 8.3 name.
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-doctor-")));
@@ -432,4 +433,29 @@ test("F143-03: without network a single warning, no false problems", async () =>
   }) as typeof fetch;
   const checks = await githubChecks(root, home, { chain: chainOf({ github: SECRET }), get: offline });
   assert.deepEqual(checks.map((c) => c.level), ["ok", "warn"]);
+});
+
+test("doctor (F159): tokensave is always ok: connected, not connected with the command, silent, missing or another program", () => {
+  const { home, root } = place();
+  const connect = "tokensave install --agent claude --git-hook no";
+  for (const [state, text] of [
+    [{ kind: "connected", version: "7.19.1" }, "tokensave 7.19.1, collegato a Claude Code."],
+    [{ kind: "unconnected", version: "7.19.1" }, `tokensave 7.19.1, non risulta collegato a Claude Code. Per collegarlo: ${connect}`],
+    [{ kind: "silent" }, T.doctor.tokensaveSilent],
+    [{ kind: "absent" }, T.doctor.tokensaveAbsent],
+    [{ kind: "other" }, T.doctor.tokensaveAbsent],
+  ] as [TokensaveState, string][]) {
+    const checks = diagnose(deps(home, root, { tokensave: state }));
+    assert.deepEqual(checks.filter((c) => /tokensave/.test(c.text)), [{ level: "ok", text }]);
+    assert.deepEqual(bad(checks), []);
+  }
+  assert.ok(!diagnose(deps(home, root)).some((c) => /tokensave/.test(c.text)));
+});
+
+test("doctor (F159): the command prints one line on tokensave and writes nothing in the home", async () => {
+  const { home, root } = place();
+  const before = readdirSync(home, { recursive: true }).sort();
+  const { text } = await output(() => runDoctor([root, "--no-update-check"], home));
+  assert.equal(text.split("\n").filter((line) => /tokensave/.test(line)).length, 1);
+  assert.deepEqual(readdirSync(home, { recursive: true }).sort(), before);
 });

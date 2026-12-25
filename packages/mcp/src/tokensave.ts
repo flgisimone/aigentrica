@@ -3,9 +3,10 @@
 // worldwide counter is off. Whatever happens here, AIgentrica is already registered and install exits with 0.
 // Programs and arguments are constants of this file (SEC-159-01): nothing from the user, the project or a program's
 // output enters a command. The npm package «tokensave» is another product: never install it.
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { clientServers, type RunOptions, type RunResult } from "./setup.ts";
+import { clientServers, realRun, type RunOptions, type RunResult } from "./setup.ts";
 import { T } from "./texts/index.ts";
 
 export const SCOOP_BUCKET = "https://github.com/aovestdipaperino/scoop-bucket";
@@ -48,6 +49,12 @@ export function tokensaveState(deps: Pick<TokensaveDeps, "run" | "home" | "cwd" 
   if (linked) return { kind: "silent" };
   return { kind: answer.missing ? "absent" : "other" };
 }
+
+/** The state on this computer, for `doctor` and `init`, with `cwd` as the project folder. */
+export const localState = (home: string, cwd: string): TokensaveState => tokensaveState({ run: realRun(process.platform), home, cwd, read: (path) => readFileSync(path, "utf8") });
+
+/** The command that connects tokensave to Claude Code, for the messages. */
+export const connectCommand = CONNECT.join(" ");
 
 /** The official channel with a ready-made binary for this system, if its program is here; undefined: only show the commands. */
 function channel(deps: TokensaveDeps): "brew" | "scoop" | undefined {

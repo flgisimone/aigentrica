@@ -80,7 +80,7 @@ export function cmdLine(command: string, args: string[]): string | undefined {
   return `"${[command, ...args.map((arg) => `"${arg}"`)].join(" ")}"`;
 }
 
-function realRun(platform: NodeJS.Platform) {
+export function realRun(platform: NodeJS.Platform) {
   return (command: string, args: string[], { env, show, timeout }: RunOptions = {}): RunResult => {
     const options = {
       encoding: "utf8" as const,

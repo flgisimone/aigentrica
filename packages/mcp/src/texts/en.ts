@@ -392,6 +392,8 @@ export const en: Texts = {
     noCommit: "git: no commit, review the new files and add them yourself",
     stepExisting: "  2. ask Claude «Create the project phases from the existing code»: it writes only plan/, stops at the backlog and suggests /clear",
     noPhases: "No phases yet: ask Claude to create them by reading the existing code. In that session only the phases with backlog and criteria are written, then `/clear`; each phase opens in a new session.",
+    tokensaveIndex: (dir: string) => `tokensave: to create the index now run tokensave init in "${dir}"; otherwise it is created at the first Claude Code session, if the folder is a git repository`,
+    tokensaveAbsent: "tokensave (optional) reduces the tokens when Claude reads the code: aigentrica-mcp install offers it",
   },
 
   terminal: {
@@ -979,6 +981,10 @@ export const en: Texts = {
       fixMilestone: (state: string, id: string) => `create it on https://github.com/${state}/milestones/new titled «${id} — <phase name>»`,
       milestoneOk: (id: string) => `GitHub: the open phase ${id} has its milestone.`,
     },
+    tokensaveOk: (version: string) => `tokensave ${version}, connected to Claude Code.`,
+    tokensaveUnconnected: (version: string, command: string) => `tokensave ${version}, does not appear connected to Claude Code. To connect it: ${command}`,
+    tokensaveSilent: "tokensave is connected to Claude Code but the command does not answer: it may not be in the PATH.",
+    tokensaveAbsent: "tokensave not installed (optional). To get it: aigentrica-mcp install",
   },
   migrate: {
     usage: "Usage: aigentrica-mcp migrate [folder] | --all [--yes] [--tracked]",

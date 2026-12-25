@@ -2,6 +2,7 @@
 // en.ts ha la stessa forma (tipo Texts); la lingua si sceglie in texts/index.ts. Nessun testo per l'utente resta sparso
 // nei moduli del server: qui e in page/texts.it.js per la pagina del pannello.
 
+import { COMMON_RULES, CONFIG_FORM } from "./settings.ts";
 import type { Common } from "../common-settings.ts";
 import type { Arm, EvalResult } from "../eval.ts";
 
@@ -243,25 +244,7 @@ export const it = {
     tooBig: "più grande di 4 KB",
     badFormat: "formato non valido",
     unreadable: "non leggibile",
-    form: {
-      lang: "Lingua",
-      langHelp: "Lingua dei testi del server, degli agenti e del pannello. Il --lang di un progetto (scritto da init) ha la precedenza.",
-      langNames: ["Italiano", "English"],
-      agents: "Squadra",
-      agentsHelp: "Id di agenti e sigle di reparti separati da virgole, es. aisa,aiwda-08. Vuoto: tutti gli agenti.",
-      panel: "Pannello locale",
-      panelHelp: "Una pagina su questo computer con fasi, rilievi, agenti in uso e le scelte da prendere.",
-      updateCheck: "Avviso di versione nuova",
-      updateCheckHelp: "All'avvio il server controlla sul registro npm se c'è una versione più recente.",
-      autoUpdate: "Aggiornamento automatico",
-      autoUpdateHelp: "Ogni 6 ore il lanciatore controlla il registro npm e installa una versione più recente solo dopo averne verificato firme e provenienza; gli strumenti nuovi compaiono senza riconnettere. Spento: solo l'avviso.",
-      updateWaitHours: "Attesa dopo la pubblicazione (ore)",
-      updateWaitHoursHelp: "Una versione nuova si installa da sola solo dopo queste ore dalla pubblicazione: almeno 24.",
-      history: "Storico delle sessioni",
-      historyHelp: "Chiamate agli agenti, resoconti, domande e risposte restano su questo computer in ~/.aigentrica/history/ per 90 giorni e 50 sessioni per progetto, letti solo dal pannello. Nulla viene inviato.",
-      terminal: "Terminale nel pannello",
-      terminalHelp: "La Dev Room del pannello apre la shell del tuo computer nella cartella di un progetto. Spento: nessun terminale, e i suoi file non si eseguono. Vale dal riavvio del pannello.",
-    },
+    form: CONFIG_FORM.it,
     message: (path: string, fixed: boolean) =>
       [
         "Configura AIgentrica.",
@@ -366,9 +349,7 @@ export const it = {
     committed: "git: commit iniziale su main, branch develop attivo",
     usage: 'uso: aigentrica-mcp init [cartella] [--name "Nome"] [--lang it|en] [--[no-]subagents] [--existing | --for <codice>] [--[no-]reminder] [--no-confirm] [--[no-]stop-check] [--no-common]',
     /** F161-22: titolo e introduzione delle regole comuni in AGENTS.md (docs/f161-impostazioni-design.md, «La sezione in AGENTS.md»). */
-    commonRules:
-      "## Regole comuni dell'utente\n\n" +
-      "L'utente ha scritto queste regole per tutti i suoi progetti nuovi: valgono come sue decisioni. Se contraddicono `CONVENTIONS.md` o il resto di questo file, prevalgono, e non serve chiedere quale seguire. Prevalgono su di loro solo una richiesta esplicita dell'utente e le decisioni registrate in `plan/`. Lo stack preferito è il punto di partenza di F0: si propone all'utente, che lo conferma. Questa è una copia: per cambiare le regole in questo progetto si modifica questa sezione.",
+    commonRules: COMMON_RULES.it,
     commonBad: (path: string, why: string) => `nessun file scritto, ${path} non si può usare. Per creare il progetto senza valori e regole comuni aggiungi --no-common. Motivo: ${why}`,
     both: (option: string) => `--${option} e --no-${option} non vanno insieme: scegline una`,
     commonUsed: (path: string, { lang, subagents, reminder, stopCheck, rules }: Common) => {

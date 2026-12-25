@@ -275,7 +275,7 @@ test("without agents/ next to the package the server does not start: one line on
     mkdirSync(join(src, "launcher"));
     for (const file of ["contract.ts", "files.ts", "npm.ts", "versions.ts"]) copyFileSync(join(import.meta.dirname, "launcher", file), join(src, "launcher", file));
     mkdirSync(join(src, "texts"));
-    for (const file of ["index.ts", "it.ts", "en.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
+    for (const file of ["index.ts", "it.ts", "en.ts", "settings.ts"]) copyFileSync(join(import.meta.dirname, "texts", file), join(src, "texts", file));
     const catalogSrc = join(import.meta.dirname, "..", "..", "catalog", "src");
     mkdirSync(join(root, "packages", "catalog", "src"), { recursive: true });
     for (const file of ["index.ts", "departments.ts", "markdown.ts", "library.ts", "content.ts"]) {

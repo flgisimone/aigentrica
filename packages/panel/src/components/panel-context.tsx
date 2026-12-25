@@ -9,6 +9,7 @@ import { post } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { type PanelQuestion } from "@/lib/model";
 import { motionReduced } from "@/lib/prefs";
+import { holdLeaving } from "@/lib/settings-store";
 import { href, parseHash, parseInspect, setProject, studioAlias, withInspect, type Inspect, type Route } from "@/lib/route";
 
 export interface AnswerDraft {
@@ -101,6 +102,8 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     let view = parseHash(location.hash).view;
     const onHash = () => {
       const next = parseHash(currentHash());
+      // F161-23: with changes not saved in «Common settings» the view stays until the user answers (unsaved.tsx).
+      if (holdLeaving(next.view === "workspace" && next.sub === "settings")) return;
       // F153-12: the address when the change applies, not when it arrived. A view transition applies it later, after the
       // hashchange of a location.replace (the studio's alias, the default project) that a stale address would undo.
       const update = () =>

@@ -11,6 +11,7 @@ import { AttentionSheet } from "@/components/sheets";
 import { DevRoom, TerminalsHost } from "@/components/terminals";
 import { AppSidebar, ProjectBar, SessionBanner, TopBar, VersionBanner } from "@/components/shell";
 import { Toaster } from "@/components/toaster";
+import { UnsavedHost } from "@/components/unsaved";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { t } from "@/lib/i18n";
@@ -149,6 +150,7 @@ export function App() {
             <PaletteHost />
             <AddProjectDialog />
             <TerminalsHost />
+            <UnsavedHost />
             <Toaster />
           </Sidebar>
         </TooltipProvider>

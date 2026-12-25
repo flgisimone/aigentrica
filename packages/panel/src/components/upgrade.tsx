@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePanelContext } from "@/components/panel-context";
 import { panelRestarted } from "@/components/terminals";
 import { toast } from "@/components/toaster";
+import { UnsavedDialog } from "@/components/unsaved";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +17,7 @@ import { getJson, post } from "@/lib/api";
 import { termHeaders } from "@/lib/terminal";
 import { date, t, time } from "@/lib/i18n";
 import { href } from "@/lib/route";
+import { discardAll, unsaved } from "@/lib/settings-store";
 
 type Scope = "user" | "project" | "local";
 /** /api/client (F118-04): Stitch only since F150-09. */
@@ -99,8 +101,12 @@ const RESTART_WAIT_MS = 20_000;
  * «Restart with vX.Y.Z» (F147-05): the panel starts the installed version with the same port and token and closes; the
  * page waits until the panel answers with that version, then reloads. No confirmation while nothing is lost; F153-08:
  * with open terminals the panel answers 409 with how many, and the page asks before restarting with `force`.
+ * F161-23: without `version` it is «Restart the panel» of the common settings, which may start this same version again;
+ * the page then waits until the panel works with the saved entries. Changes not saved there are asked about first.
  */
-export function RestartButton({ version }: { version: string }) {
+export function RestartButton({ version }: { version?: string }) {
+  const { panel } = usePanelContext();
+  const [unsavedAsk, setUnsavedAsk] = useState(false);
   const [step, setStep] = useState<"idle" | "restarting" | "lost">("idle");
   const [ask, setAsk] = useState<number | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -119,9 +125,15 @@ export function RestartButton({ version }: { version: string }) {
       return toast(t.restart.refused(reply.text || t.noResponse));
     }
     if (force) panelRestarted();
+    const to = (reply.json as { version: string }).version;
+    const back = async () =>
+      (await getJson<{ version: string }>("/api/state"))?.version === to && (to !== panel?.version || (await getJson<{ restart: boolean }>("/api/settings"))?.restart === false);
     for (const end = Date.now() + RESTART_WAIT_MS; Date.now() < end; ) {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
-      if ((await getJson<{ version: string }>("/api/state"))?.version === version) return location.reload();
+      if (await back()) {
+        discardAll();
+        return location.reload();
+      }
     }
     setStep("lost");
   };
@@ -137,14 +149,23 @@ export function RestartButton({ version }: { version: string }) {
       <Button
         variant="outline"
         size="sm"
-        title={t.restart.hint}
+        title={version ? t.restart.hint : undefined}
         disabled={busy}
-        className="h-7 justify-start gap-1.5 border-warn/50 text-warn hover:text-warn group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
-        onClick={() => void restart(false)}
+        className={version ? sidebarButton : undefined}
+        onClick={() => (unsaved().length > 0 ? setUnsavedAsk(true) : void restart(false))}
       >
         {busy ? <LoaderIcon aria-hidden className="animate-spin" /> : <RotateCwIcon aria-hidden />}
-        <span className="group-data-[collapsible=icon]:sr-only">{busy ? t.restart.restarting : t.restart.label(version)}</span>
+        <span className="group-data-[collapsible=icon]:sr-only">{busy ? t.restart.restarting : version ? t.restart.label(version) : t.settings.restart}</span>
       </Button>
+      <UnsavedDialog
+        restart
+        open={unsavedAsk}
+        onStay={() => setUnsavedAsk(false)}
+        onConfirm={() => {
+          setUnsavedAsk(false);
+          void restart(false);
+        }}
+      />
       <Dialog open={ask !== null} onOpenChange={(open) => !open && setAsk(null)}>
         <DialogContent initialFocus={cancel}>
           <DialogHeader>

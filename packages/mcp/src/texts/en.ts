@@ -1,4 +1,5 @@
 // English texts of the MCP server (F32), with the same shape as it.ts.
+import { COMMON_RULES, CONFIG_FORM } from "./settings.ts";
 import type { Texts } from "./it.ts";
 import type { Common } from "../common-settings.ts";
 import type { Arm, EvalResult } from "../eval.ts";
@@ -240,25 +241,7 @@ export const en: Texts = {
     tooBig: "larger than 4 KB",
     badFormat: "invalid format",
     unreadable: "not readable",
-    form: {
-      lang: "Language",
-      langHelp: "Language of the server, agent and panel texts. A project's --lang (written by init) takes precedence.",
-      langNames: ["Italiano", "English"],
-      agents: "Squad",
-      agentsHelp: "Agent ids and department codes separated by commas, e.g. aisa,aiwda-08. Empty: all agents.",
-      panel: "Local panel",
-      panelHelp: "A page on this computer with phases, findings, agents in use and the choices to make.",
-      updateCheck: "New version notice",
-      updateCheckHelp: "At startup the server checks the npm registry for a newer version.",
-      autoUpdate: "Automatic update",
-      autoUpdateHelp: "Every 6 hours the launcher checks the npm registry and installs a newer version only after verifying its signatures and provenance; the new tools appear without reconnecting. Off: only the notice.",
-      updateWaitHours: "Wait after publication (hours)",
-      updateWaitHoursHelp: "A new version is installed automatically only this many hours after it was published: at least 24.",
-      history: "Session history",
-      historyHelp: "Agent calls, reports, questions and answers stay on this computer in ~/.aigentrica/history/ for 90 days and 50 sessions per project, read only by the panel. Nothing is sent.",
-      terminal: "Terminal in the panel",
-      terminalHelp: "The panel's Dev Room opens your computer's shell in a project's folder. Off: no terminal, and its files never run. Applies from the panel's restart.",
-    },
+    form: CONFIG_FORM.en,
     message: (path: string, fixed: boolean) =>
       [
         "Configure AIgentrica.",
@@ -361,9 +344,7 @@ export const en: Texts = {
     committed: "git: initial commit on main, develop branch active",
     usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--[no-]subagents] [--existing | --for <code>] [--[no-]reminder] [--no-confirm] [--[no-]stop-check] [--no-common]',
     /** F161-22: heading and introduction of the common rules in AGENTS.md (docs/f161-impostazioni-design.md). */
-    commonRules:
-      "## The user's common rules\n\n" +
-      "The user wrote these rules for all their new projects: they count as the user's decisions. If they contradict `CONVENTIONS.md` or the rest of this file, they prevail, and there is no need to ask which one to follow. Only an explicit request from the user and the decisions recorded in `plan/` prevail over them. The preferred stack is the starting point of F0: it is proposed to the user, who confirms it. This is a copy: to change the rules in this project, edit this section.",
+    commonRules: COMMON_RULES.en,
     commonBad: (path: string, why: string) => `no file written, ${path} cannot be used. To create the project without the common values and rules add --no-common. Reason: ${why}`,
     both: (option: string) => `--${option} and --no-${option} do not go together: choose one`,
     commonUsed: (path: string, { lang, subagents, reminder, stopCheck, rules }: Common) => {

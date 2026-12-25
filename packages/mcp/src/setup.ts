@@ -43,7 +43,7 @@ export interface RunOptions {
   env?: Record<string, string>;
   /** The output goes to the terminal, with the input closed: stdout and stderr come back empty. */
   show?: boolean;
-  /** Milliseconds after which the program is stopped, with status null. */
+  /** Milliseconds after which the program is killed, with status null. */
   timeout?: number;
 }
 export interface SetupDeps {
@@ -95,7 +95,8 @@ export function realRun(platform: NodeJS.Platform) {
       encoding: "utf8" as const,
       ...(env && { env: { ...process.env, ...env } }),
       ...(show && { stdio: ["ignore", "inherit", "inherit"] as StdioOptions }),
-      ...(timeout !== undefined && { timeout }),
+      // Not SIGTERM: spawnSync would wait for a program that ignores it (SEC-159-10).
+      ...(timeout !== undefined && { timeout, killSignal: "SIGKILL" as const }),
     };
     const direct = spawnSync(command, args, options);
     const missing = (direct.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";

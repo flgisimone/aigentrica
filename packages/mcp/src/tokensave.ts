@@ -69,7 +69,8 @@ function channel(deps: TokensaveDeps): "brew" | "scoop" | undefined {
 
 /**
  * Whether Scoop's bucket «tokensave» is the official one, from its git configuration. `scoop bucket add` cannot say so:
- * for a name already taken it returns 2 inside scoop.ps1, which ends without passing the code on.
+ * for a name already taken it returns 2 inside scoop.ps1, which ends without passing the code on. Every url of the file
+ * counts, in any section and case: git also reads a second [remote "origin"] and «URL».
  * ponytail: it looks in $SCOOP or ~/scoop, not in root_path of Scoop's configuration: there it stops and shows the commands.
  */
 function officialBucket(deps: TokensaveDeps): boolean {
@@ -79,8 +80,7 @@ function officialBucket(deps: TokensaveDeps): boolean {
   } catch {
     return false;
   }
-  const origin = /^\[remote "origin"\]([^[]*)/m.exec(config)?.[1] ?? "";
-  const urls = [...origin.matchAll(/^\s*url\s*=\s*(.*?)\s*$/gm)].map((match) => match[1]);
+  const urls = [...config.matchAll(/^\s*(?:\[.*\]\s*)?url\s*=\s*(.*?)\s*$/gim)].map((match) => match[1]);
   return urls.length === 1 && urls[0] === SCOOP_BUCKET;
 }
 

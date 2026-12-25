@@ -293,3 +293,10 @@ test("F159-06: on Windows a missing program is told from a .cmd that fails with 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("SEC-159-10: at the time limit a program that ignores SIGTERM is killed too", () => {
+  const start = Date.now();
+  const result = realRun(process.platform)(process.execPath, ["-e", "process.on('SIGTERM', () => {}); setTimeout(() => {}, 20_000)"], { timeout: 1_000 });
+  assert.equal(result.status, null);
+  assert.ok(Date.now() - start < 10_000);
+});

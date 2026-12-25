@@ -102,7 +102,17 @@ test("yes on Windows x64 and ARM: the official bucket, then Scoop with the bucke
 });
 
 test("Scoop: another address, two addresses or an unreadable bucket stop it, whatever code bucket add gives (SEC-159-03)", async () => {
-  const bad = [bucket("https://github.com/altri/scoop-bucket"), bucket(`${SCOOP_BUCKET}-altro`), bucket(SCOOP_BUCKET, "https://github.com/altri/x"), bucket(), undefined];
+  const other = "https://github.com/altri/x";
+  const bad = [
+    bucket("https://github.com/altri/scoop-bucket"),
+    bucket(`${SCOOP_BUCKET}-altro`),
+    bucket(SCOOP_BUCKET, other),
+    bucket(SCOOP_BUCKET) + bucket(other),
+    `${bucket(SCOOP_BUCKET)}[remote "origin"] url = ${other}\n`,
+    `${bucket(SCOOP_BUCKET)}[Remote "origin"]\n\tURL = ${other}\n`,
+    bucket(),
+    undefined,
+  ];
   for (const status of [0, 1, 2])
     for (const config of bad) {
       const run = fake(windows({ ask: true, answers: { [BUCKET]: { status } }, files: config === undefined ? {} : { [GIT_CONFIG]: config } }));

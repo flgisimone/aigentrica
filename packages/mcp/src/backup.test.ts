@@ -90,7 +90,7 @@ test("restore: brings back configuration, eval and history into an empty home", 
   assert.equal(run.result, 0);
   assert.deepEqual(listItems(join(fresh, ".aigentrica")).map((i) => i.parts.join("/")), ["config.json", "eval/2026-12-01-aisa-02.json", `history/${KEY}/${SESSION}`]);
   if (process.platform !== "win32") assert.equal(statSync(join(fresh, ".aigentrica", "history", KEY, SESSION)).mode & 0o777, 0o600);
-  assert.match(run.out, /configurazione sì, registro dei progetti no, 1 risultato di eval, 1 sessione di 1 progetto/);
+  assert.match(run.out, /configurazione sì, registro dei progetti no, valori e regole comuni no, 1 risultato di eval, 1 sessione di 1 progetto/);
 });
 
 test("restore: refuses over existing data without --force; --force overwrites the same names and keeps the others", () => {
@@ -142,4 +142,29 @@ test("backup and restore carry the registry of projects; an invalid one in the b
   const skipped = quiet(() => runBackup(["--restore", folder], other));
   assert.equal(existsSync(join(other, ".aigentrica", "projects.json")), false);
   assert.match(skipped.out, /registro dei progetti della copia non è valido/);
+});
+
+test("backup and restore carry the common values and rules; ones the page would refuse are skipped (F161-21, SEC-161-18)", () => {
+  const h = home();
+  const common = `${JSON.stringify({ version: 1, lang: "it", rules: "Astro" })}\n`;
+  write(join(h, ".aigentrica", "new-projects.json"), common);
+  const dest = join(temp, `dest${n}`);
+  assert.match(quiet(() => runBackup([dest], h, NOW)).out, /- valori e regole comuni: sì/);
+  const folder = join(dest, backupName(NOW));
+  const fresh = home(false);
+  assert.match(quiet(() => runBackup(["--restore", folder], fresh)).out, /valori e regole comuni sì/);
+  assert.equal(readFileSync(join(fresh, ".aigentrica", "new-projects.json"), "utf8"), common);
+  assert.deepEqual(readdirSync(join(fresh, ".aigentrica")).filter((f) => f.endsWith(".lock")), []);
+
+  write(join(folder, "new-projects.json"), JSON.stringify({ version: 1, rules: "@.env" }));
+  const other = home(false);
+  assert.match(quiet(() => runBackup(["--restore", folder], other)).out, /comuni della copia non sono validi/);
+  assert.equal(existsSync(join(other, ".aigentrica", "new-projects.json")), false);
+
+  // Not in the middle of a save: a lock of another live process.
+  write(join(h, ".aigentrica", "new-projects.lock"), String(process.ppid));
+  const busy = quiet(() => runBackup(["--restore", folder, "--force"], h));
+  assert.equal(busy.result, 1);
+  assert.match(busy.err, /Riprova/);
+  assert.equal(existsSync(join(h, ".aigentrica", "config.lock")), false, "the lock it had taken is released");
 });

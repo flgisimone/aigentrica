@@ -181,6 +181,23 @@ test("doctor: a configuration readable by others is a warning, but not on Window
   assert.deepEqual(bad(diagnose(deps(home, root, { platform: "win32" }))), []);
 });
 
+test("doctor: new-projects.json (F161-21): every reason it is refused, without its text; no line without it", () => {
+  const { home, root } = place();
+  const path = join(home, ".aigentrica", "new-projects.json");
+  chmodSync(join(home, ".aigentrica"), 0o700);
+  const about = () => diagnose(deps(home, root)).filter((c) => c.text.includes("new-projects.json"));
+  assert.deepEqual(about(), []);
+  write(path, JSON.stringify({ version: 1, rules: "Astro" }), 0o600);
+  assert.deepEqual(about().map((c) => c.level), ["ok"]);
+  write(path, JSON.stringify({ version: 1, rules: `my plan\n@.env\nghp_${"a".repeat(36)}` }), 0o600);
+  const [refused] = about();
+  assert.equal(refused?.level, "fail");
+  assert.match(refused!.text, /Riga 2: .*Riga 3: sembra un token di GitHub/);
+  assert.doesNotMatch(refused!.text, /my plan|ghp_/);
+  write(path, JSON.stringify({ version: 2 }), 0o600);
+  assert.deepEqual(about().map((c) => c.level), ["warn"]);
+});
+
 test("doctor: outside a project the project checks are skipped; the update check off or unanswered is not a warning", () => {
   const { home } = place();
   const empty = join(temp, `empty${n}`);

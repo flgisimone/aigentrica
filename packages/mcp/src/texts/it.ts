@@ -41,6 +41,7 @@ export const it = {
     configInvalid: "Configurazione non salvata: il modulo aveva dati non validi.",
     configBadSquad: (reason: string) => `Configurazione non salvata: ${reason}. Dillo all'utente: può riprovare con il comando configure di AIgentrica.`,
     configWriteFailed: (path: string, reason: string) => `Configurazione non salvata in ${path}: ${reason}.`,
+    configRefused: { changed: "il file è cambiato, riprova", busy: "un'altra finestra sta salvando, riprova", invalid: "file non valido", newer: "file di una versione più recente di AIgentrica" },
     configSaved: (path: string) => `Configurazione di AIgentrica salvata in ${path}: vale dalla prossima sessione. Dillo all'utente in una riga.`,
     configDefaultsSaved: (path: string) =>
       `L'utente ha chiuso il modulo della configurazione: salvati i valori predefiniti in ${path}, il modulo non ricompare. Si cambiano con il comando configure di AIgentrica.`,
@@ -85,6 +86,10 @@ export const it = {
         `L'utente vuole configurare AIgentrica, ma questo client non mostra i moduli. Configurazione attuale: ${config}. ` +
         `Chiedigli cosa cambiare (lang: it, en o vuota per la lingua del sistema; agents: squadra come --agents, vuota per tutti; panel, updateCheck, autoUpdate, history: true o false; terminal: false per togliere il terminale del pannello, altrimenti da omettere; updateWaitHours: ore intere da 24 a 720) e scrivi il JSON in ${path}, ` +
         `con le stesse chiavi e version 1. Vale dalla prossima sessione. ${flagsNote}`,
+      noFormsPanel: (config: string, flagsNote: string) =>
+        `L'utente vuole configurare AIgentrica, ma questo client non mostra i moduli. Configurazione attuale: ${config}. ` +
+        "Non scrivere tu il file: l'utente cambia le voci nel pannello, Tutti i progetti › Impostazioni comuni (aprilo con open_panel). " +
+        `Il terminale del pannello da lì si può solo spegnere: per riaccenderlo si apre Claude Code in un terminale e si scrive /mcp__aigentrica__configure; nell'estensione VS Code il modulo non compare. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `Il modulo non è comparso. L'utente può scrivere a mano ${path} o usare le opzioni del comando del server. ${flagsNote}`,
     },
 
@@ -400,6 +405,22 @@ export const it = {
     noPhases: "Nessuna fase ancora: chiedi a Claude di crearle leggendo il codice esistente. In quella sessione si scrivono solo le fasi con backlog e criteri, poi `/clear`; ogni fase si apre in una sessione nuova.",
     tokensaveIndex: (dir: string) => `tokensave: per creare subito l'indice lancia tokensave init in "${dir}"; altrimenti nasce alla prima sessione di Claude Code, se la cartella è un repository git`,
     tokensaveAbsent: "tokensave (facoltativo) riduce i token quando Claude legge il codice: lo propone aigentrica-mcp install",
+  },
+
+  /** F161-21: «Impostazioni comuni» (docs/f161-impostazioni-design.md §4). */
+  settings: {
+    tooBig: "più grande di 16 KB",
+    busy: "Un'altra finestra sta salvando. Riprova.",
+    parentLong: "Il percorso supera 1024 byte: scegli un'altra cartella.",
+    squadUnknown: (value: string) => `Non riconosco ${value}. Usa le sigle dei reparti o gli id degli agenti.`,
+    squadEmpty: "Scrivi almeno un reparto o un agente, oppure scegli «Tutti gli agenti».",
+    wait: (min: number, max: number) => `Scrivi un numero intero da ${min} a ${max}.`,
+    token: (line: number, service: string) => `Riga ${line}: sembra un token di ${service}. Toglilo.`,
+    privateKey: (line: number) => `Riga ${line}: sembra una chiave privata. Toglila.`,
+    importsFile: (line: number) => `Riga ${line}: una @ seguita da testo può far caricare un file a ogni sessione. Scrivila fra apici inversi, come \`@esempio\`. Se è in un blocco di codice, controlla che sia chiuso.`,
+    invisible: (line: number, code: string) => `Riga ${line}: contiene un carattere invisibile (${code}). Riscrivi la riga a mano.`,
+    comment: (line: number) => `Riga ${line}: contiene <!--, che apre un commento nascosto. Toglilo.`,
+    rulesLong: (over: number) => `Il testo supera i 6.000 byte di ${over}. Accorcialo: gli agenti lo rileggono a ogni sessione.`,
   },
 
   /** F161-04: «New project» in the panel (docs/f161-design.md §6). */
@@ -933,6 +954,12 @@ export const it = {
     langSaved: (lang: string) => `Lingua: ${lang}, dalla configurazione salvata (il progetto non ha una lingua sua).`,
     langSystem: "La lingua segue il sistema: il modello può alternare italiano e inglese.",
     fixLang: 'aigentrica-mcp projects lang <nome del progetto> it (o en), e la riga sulla lingua in AGENTS.md',
+    commonOk: (path: string) => `Valori e regole comuni ${path} validi.`,
+    commonBad: (path: string, reasons: readonly string[]) => `${path} non è valido, e aigentrica-mcp init si ferma: ${reasons.join(" ")}`,
+    fixCommon: (path: string) => `correggi ${path}, oppure cancellalo e salva di nuovo dal pannello (Impostazioni comuni)`,
+    commonNewer: (path: string) => `${path} è di una versione più recente di AIgentrica.`,
+    fixCommonNewer: "aggiorna AIgentrica",
+    dataOpen: "La cartella ~/.aigentrica è aperta ad altri utenti del computer: i valori e le regole comuni non si leggono.",
     configMissing: (path: string) => `Nessuna configurazione salvata (${path}): valgono le scelte predefinite.`,
     configBad: (path: string, reason: string) => `Configurazione ${path} non leggibile (${reason}): il server usa le scelte predefinite.`,
     fixConfig: (path: string) => `cancella ${path} e rispondi di nuovo al modulo con il comando configure del client`,
@@ -1062,20 +1089,22 @@ export const it = {
     nothing: "Nessun dato di AIgentrica da copiare in ~/.aigentrica/.",
     insideData: "La destinazione è dentro ~/.aigentrica/: scegli un'altra cartella.",
     failed: (reason: string) => `Copia non riuscita (${reason}).`,
-    done: (dest: string, config: boolean, registry: boolean, evals: number, sessions: number, projects: number, size: string) =>
+    done: (dest: string, config: boolean, registry: boolean, common: boolean, evals: number, sessions: number, projects: number, size: string) =>
       [
         `Copia fatta in ${dest} (${size}, leggibile solo dal tuo utente):`,
         `- configurazione: ${config ? "sì" : "no"}`,
         `- registro dei progetti: ${registry ? "sì" : "no"}`,
+        `- valori e regole comuni: ${common ? "sì" : "no"}`,
         `- risultati di eval: ${evals}`,
         `- storico: ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}`,
         `Per ripristinarla: aigentrica-mcp backup --restore "${dest}"`,
       ].join("\n"),
     notBackup: (folder: string, marker: string) => `${folder} non è una copia di AIgentrica (manca ${marker}).`,
-    dataPresent: (config: boolean, registry: boolean, evals: number, sessions: number) =>
-      `~/.aigentrica/ ha già dati (configurazione: ${config ? "sì" : "no"}, registro: ${registry ? "sì" : "no"}, eval: ${evals}, sessioni: ${sessions}). Con --force i file con lo stesso nome vengono sovrascritti, gli altri restano.`,
-    restored: (config: boolean, registry: boolean, evals: number, sessions: number, projects: number) =>
-      `Ripristinati in ~/.aigentrica/: configurazione ${config ? "sì" : "no"}, registro dei progetti ${registry ? "sì" : "no"}, ${evals} ${evals === 1 ? "risultato" : "risultati"} di eval, ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}. Valgono dalla prossima sessione.`,
+    dataPresent: (config: boolean, registry: boolean, common: boolean, evals: number, sessions: number) =>
+      `~/.aigentrica/ ha già dati (configurazione: ${config ? "sì" : "no"}, registro: ${registry ? "sì" : "no"}, valori comuni: ${common ? "sì" : "no"}, eval: ${evals}, sessioni: ${sessions}). Con --force i file con lo stesso nome vengono sovrascritti, gli altri restano.`,
+    restored: (config: boolean, registry: boolean, common: boolean, evals: number, sessions: number, projects: number) =>
+      `Ripristinati in ~/.aigentrica/: configurazione ${config ? "sì" : "no"}, registro dei progetti ${registry ? "sì" : "no"}, valori e regole comuni ${common ? "sì" : "no"}, ${evals} ${evals === 1 ? "risultato" : "risultati"} di eval, ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}. Valgono dalla prossima sessione.`,
+    badCommon: "I valori e le regole comuni della copia non sono validi e non sono stati ripristinati.",
     badConfig: "La configurazione della copia non è valida e non è stata ripristinata.",
     badRegistry: "Il registro dei progetti della copia non è valido e non è stato ripristinato: aggiungi di nuovo i progetti con aigentrica-mcp projects add.",
   },

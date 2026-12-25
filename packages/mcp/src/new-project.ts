@@ -105,7 +105,7 @@ function githubProblems({ owner, repo, state }: NonNullable<Form["github"]>): Pa
 }
 
 /** The real path of the folder the project goes in: a home or a drive's root is fine here, unlike for a project. */
-function parentFolder(home: string, written: string, platform: NodeJS.Platform): { real: string } | { problem: string } {
+export function parentFolder(home: string, written: string, platform: NodeJS.Platform): { real: string } | { problem: string } {
   const cleaned = writtenPath(written, home, platform);
   if ("problem" in cleaned) return { problem: T.panel.addPath[cleaned.problem] };
   const checked = rootProblem(cleaned.path, home);

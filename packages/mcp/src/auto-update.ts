@@ -2,7 +2,7 @@
 // of F118's «Update to vX.Y.Z». Read only from update.json, which only launchers write (ADR D4), and from config.json;
 // the one write is autoUpdate in config.json, which the launcher reads again at every cycle. Nothing here asks the
 // registry: under the launcher the registry is the launcher's alone (F150-06).
-import { canUseConfig, configPath, DEFAULTS, readConfig, writeConfig, type Config } from "./config.ts";
+import { canUseConfig, configPath, DEFAULTS, readConfig, updateConfig, type Config } from "./config.ts";
 import { OLD_NPM } from "./launcher/contract.ts";
 import { launcherPaths, readState } from "./launcher/files.ts";
 import { oldNpm } from "./launcher/npm.ts";
@@ -110,11 +110,7 @@ export function autoUpdateView(home: string, kind: InstallKind, latest: string |
 /** POST /api/update/auto: autoUpdate in config.json, the other keys as they are. Never over an invalid file (SEC-CFG-02). */
 export function setAutoUpdate(home: string, on: unknown): { status: number; result?: { autoUpdate: boolean }; text?: string } {
   if (typeof on !== "boolean") return { status: 400, text: T.panel.badRequest };
-  const path = configPath(home);
-  if (!canUseConfig(path)) return { status: 409, text: T.panel.configLocked };
-  const read = readConfig(path);
-  if ("invalid" in read) return { status: 409, text: T.panel.configLocked };
-  const saved = "config" in read ? read.config : DEFAULTS;
-  writeConfig(path, { ...saved, autoUpdate: on });
+  const written = updateConfig(configPath(home), (saved) => ({ ...DEFAULTS, ...saved, autoUpdate: on }));
+  if ("refused" in written) return { status: 409, text: written.refused === "busy" ? T.settings.busy : T.panel.configLocked };
   return { status: 200, result: { autoUpdate: on } };
 }

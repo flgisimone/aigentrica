@@ -15,7 +15,7 @@ import { z } from "zod";
 import { autoUpdateView, setAutoUpdate } from "./auto-update.ts";
 import { loadCatalog } from "./catalog.ts";
 import { clientWriter, runAsync } from "./client-config.ts";
-import { configPath, DEFAULTS, readConfig } from "./config.ts";
+import { configPath, DEFAULTS, readConfig, type Config } from "./config.ts";
 import { readResults } from "./eval.ts";
 import { canUseHistory } from "./history.ts";
 import { launcherPaths, markInUse, serverScript, unmarkInUse, versionDir } from "./launcher/files.ts";
@@ -26,6 +26,7 @@ import { newProject } from "./new-project.ts";
 import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
+import { saveCommon, saveConfig, settingsView } from "./settings-api.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { OpenSchema, panelPages, SeenSchema, type Pages, type PageTimes } from "./panel-pages.ts";
 import { panelTerminal, type TerminalOptions } from "./terminal.ts";
@@ -249,9 +250,20 @@ interface ServeOptions {
 }
 
 /** history and updateCheck of config.json; an unreadable or invalid file counts as the defaults, as for the servers. */
-function settings(home: string): { history: boolean; updateCheck: boolean; terminal: boolean } {
+function settings(home: string): Config {
   const read = readConfig(configPath(home));
   return "config" in read ? { ...DEFAULTS, ...read.config } : DEFAULTS;
+}
+
+/**
+ * F161-21: the entries this panel read at its start are not the saved ones any more, so «Restart» applies them. A file
+ * that cannot be read changes nothing: the panel keeps what it has.
+ */
+function outdated(home: string, started: Config): boolean {
+  const read = readConfig(configPath(home));
+  if ("invalid" in read) return false;
+  const now = "config" in read ? read.config : DEFAULTS;
+  return (["history", "updateCheck", "terminal"] as const).some((key) => now[key] !== started[key]) || (now.lang !== "" && now.lang !== lang);
 }
 
 /** What the routes work on; they are reached only through `admit` in servePanel. */
@@ -261,6 +273,8 @@ interface Routes {
   writeCtx: WriteContext;
   /** F147-05: «Restart with vX.Y.Z»; F153-08: `force` closes the open terminals, only from a paired page. */
   restart: (req: IncomingMessage, force: unknown) => { status: number; result?: unknown; text?: string };
+  /** F161-21: a restart would apply entries saved since this panel started. */
+  outdated: () => boolean;
   /** F154-04: the port this panel answers on, which the app's frame may never use (SEC-154-01). */
   port: () => number;
   /** F158: the open pages, the opening codes and the decision to open another page. */
@@ -287,6 +301,8 @@ const READS = new Map<string, (routes: Routes, query: URLSearchParams) => Reply 
   ["/api/migrate", async ({ home }) => ok(await migrations(home))],
   // F150-09: the automatic update from update.json and config.json, read only; nothing asks the registry here.
   ["/api/update", ({ home, ctx }) => ok(autoUpdateView(home, ctx.kind, ctx.latest()))],
+  // F161-21: config.json and new-projects.json for «Common settings», read only.
+  ["/api/settings", ({ home, outdated }) => ok(settingsView(home, outdated()))],
 ]);
 
 /** Answers a GET route; false if the path is not one. */
@@ -363,10 +379,12 @@ async function writeRoute({ home, ctx, writeCtx, restart, port, pages }: Routes,
   if (url.pathname === "/api/plan/pull") return reply(await pullPlan(writeCtx, body.project));
   const setup = { "/api/github/token": tokenSave, "/api/github/link": githubLink, "/api/github/token/remove": tokenRemove }[url.pathname];
   if (setup) return reply(await setup(writeCtx, body));
+  // F161-21: «Common settings», one save per file, refused if the file changed since the page read it.
+  // F161-04: new-project writes nothing; a POST for its defences, because the form's values carry paths.
+  const form = { "/api/settings/config": saveConfig, "/api/settings/new-projects": saveCommon, "/api/new-project": newProject }[url.pathname];
+  if (form) return reply(await form(home, sent));
   // F151-06: «Add project» in two steps, only the path written and then the real path confirmed (S151-02..05).
   if (url.pathname === "/api/projects/check") return reply(checkFolder(home, body.path));
-  // F161-04: writes nothing; a POST for its defences, because the form's values carry paths.
-  if (url.pathname === "/api/new-project") return reply(await newProject(home, sent));
   if (url.pathname === "/api/projects/register") {
     const { status, text, id } = registerFolder(home, body.root);
     return id ? json(res, { id }, status) : send(res, status, text);
@@ -474,21 +492,22 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
    * the page then says it did not come back and to open it again from Claude Code.
    */
   const restart = (force: boolean) => {
-    const to = installed();
+    // F161-21: or this same version again, when the saved entries are not those it started with.
+    const to = installed() ?? (outdated(home, config) ? VERSION : undefined);
     if (!to || restarting) return { status: 409, text: restarting ? T.panel.restarting : T.panel.noRestart };
     // F153-08 (SEC-153-12): open terminals close only after the page's warning; renewPanel never forces, so a command
     // that opens the panel leaves an older one with terminals as it is.
     const open = terminal.count();
     if (open > 0 && !force) return { status: 409, result: { terminals: open } };
     restarting = true;
-    (options.respawn ?? respawnPanel)({ port, token, ...terminal.handover() }, kind === "launcher" ? serverScript(versionDir(launcherPaths(home), to)) : undefined);
+    (options.respawn ?? respawnPanel)({ port, token, ...terminal.handover() }, kind === "launcher" && to !== VERSION ? serverScript(versionDir(launcherPaths(home), to)) : undefined);
     // ponytail: 200 ms let the answer leave before close() cuts every connection.
     setTimeout(() => void close(), 200).unref();
     return { status: 202, result: { version: to } };
   };
   const pages = panelPages(writeInfo, handover !== undefined, options.times);
   // SEC-153-08: `force` counts only from a paired page (terminal.ts), so the token on disk alone does not close the terminals.
-  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), port: () => port, pages };
+  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), port: () => port, pages, outdated: () => outdated(home, config) };
   // F153-05: with «terminal» off nothing of the terminal exists and its routes answer 404 like any unknown one.
   const terminal = serveTerminal(options, config.terminal, home, () => port);
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.

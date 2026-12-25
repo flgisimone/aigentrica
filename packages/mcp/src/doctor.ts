@@ -16,6 +16,7 @@ import { parseArgs } from "node:util";
 import { checkProject, type Issue } from "./check.ts";
 import { daysLeft, EXPIRY_WARN_DAYS, expiryOf, keychain, token, verifyPermissions, type Permission } from "./credentials.ts";
 import { PRIORITIES, readSetup, Unavailable, type Sources } from "./github.ts";
+import { commonPath, readCommon, shownCommonPath } from "./common-settings.ts";
 import { configPath, DEFAULTS, readConfig, shownPath, type Config } from "./config.ts";
 import { lastTaskId, projectKey, realRoot, savedSessions } from "./history.ts";
 import { openBrowser, openOn } from "./panel.ts";
@@ -231,6 +232,26 @@ function tokensaveText(state: TokensaveState): string {
   return state.kind === "silent" ? d.tokensaveSilent : d.tokensaveAbsent;
 }
 
+function readableByOthers(path: string, platform: NodeJS.Platform): boolean {
+  try {
+    return platform !== "win32" && (statSync(path).mode & 0o077) !== 0;
+  } catch {
+    // Read a moment ago: a failure here leaves the permissions unchecked.
+    return false;
+  }
+}
+
+/** F161-21: new-projects.json, with every reason it is refused; no line without it, because it is optional. */
+function commonChecks(home: string, platform: NodeJS.Platform): Check[] {
+  const d = T.doctor;
+  const { read } = readCommon(home);
+  if ("missing" in read) return [];
+  if ("newer" in read) return [{ level: "warn", text: d.commonNewer(shownCommonPath), fix: d.fixCommonNewer }];
+  if ("unsafe" in read) return [{ level: "warn", text: d.dataOpen, fix: "chmod 700 ~/.aigentrica" }];
+  if ("invalid" in read) return [{ level: "fail", text: d.commonBad(shownCommonPath, read.invalid), fix: d.fixCommon(shownCommonPath) }];
+  return [readableByOthers(commonPath(home), platform) ? { level: "warn", text: d.configOpen(shownCommonPath), fix: `chmod 600 ${shownCommonPath}` } : { level: "ok", text: d.commonOk(shownCommonPath) }];
+}
+
 /** Every check, in order; nothing is written. */
 export function diagnose(deps: DoctorDeps): Check[] {
   const d = T.doctor;
@@ -265,15 +286,8 @@ export function diagnose(deps: DoctorDeps): Check[] {
   const read = readConfig(path);
   if ("invalid" in read) out.push({ level: "fail", text: d.configBad(shownPath, read.invalid), fix: d.fixConfig(shownPath) });
   else if ("missing" in read) out.push({ level: "ok", text: d.configMissing(shownPath) });
-  else {
-    let open = false;
-    try {
-      open = deps.platform !== "win32" && (statSync(path).mode & 0o077) !== 0;
-    } catch {
-      // Read a moment ago: a failure here leaves the permissions unchecked.
-    }
-    out.push(open ? { level: "warn", text: d.configOpen(shownPath), fix: `chmod 600 ${shownPath}` } : { level: "ok", text: d.configOk(shownPath) });
-  }
+  else out.push(readableByOthers(path, deps.platform) ? { level: "warn", text: d.configOpen(shownPath), fix: `chmod 600 ${shownPath}` } : { level: "ok", text: d.configOk(shownPath) });
+  out.push(...commonChecks(deps.home, deps.platform));
 
   const isProject = existsSync(join(deps.root, "plan", "README.md")) || existsSync(join(deps.root, LINK_FILE));
   if (deps.otherPanel) out.push({ level: "warn", text: T.cli.panelOther(deps.otherPanel, VERSION) });

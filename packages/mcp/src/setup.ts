@@ -70,14 +70,15 @@ export interface LauncherSetup {
 
 /**
  * On Windows npm and (if installed with npm) claude are .cmd files, which Node does not start without a shell: they go
- * through cmd.exe with every argument in quotes. The arguments are ours; with " or % (which cmd expands even inside
+ * through cmd.exe with the arguments in quotes, except those made only of characters cmd leaves alone: scoop.cmd turns
+ * every double quote into a single one, and Scoop would look for a command called '--version' (F159-06). The arguments are ours; with " or % (which cmd expands even inside
  * quotes) the command does not start and the one to run by hand is printed.
  * The command name stays without quotes: with `"npm"` cmd gives the .cmd a wrong %~dp0 (the current folder instead of
  * its own), and npm.cmd looks for node_modules\npm\bin\npm-cli.js in the user's project.
  */
 export function cmdLine(command: string, args: string[]): string | undefined {
   if (!/^[A-Za-z0-9._-]+$/.test(command) || args.some((arg) => /["%\r\n]/.test(arg))) return undefined;
-  return `"${[command, ...args.map((arg) => `"${arg}"`)].join(" ")}"`;
+  return `"${[command, ...args.map((arg) => (/^[A-Za-z0-9._:/@-]+$/.test(arg) ? arg : `"${arg}"`))].join(" ")}"`;
 }
 
 /**

@@ -124,7 +124,10 @@ test("opzioni sbagliate: codice 1 senza comandi", async () => {
 
 test("serverCommand and cmdLine: arguments in quotes for cmd, refused if they contain \" or %", async () => {
   assert.deepEqual(serverCommand("add", "win32", []), ["cmd", "/c", "npx", "-y", PKG]);
-  assert.equal(cmdLine("claude", ["mcp", "add", "C:\\Users\\Ada Rossi\\x.js"]), '"claude "mcp" "add" "C:\\Users\\Ada Rossi\\x.js""');
+  assert.equal(cmdLine("claude", ["mcp", "add", "C:\\Users\\Ada Rossi\\x.js"]), '"claude mcp add "C:\\Users\\Ada Rossi\\x.js""');
+  // Quoted: whatever cmd reads as its own, a separator of a .cmd's parameters or an empty argument.
+  for (const arg of ["a b", "a&b", "a|b", "a^b", "a>b", "(a)", "a!b", "a=b", "a,b", "a;b", "~1", ""]) assert.equal(cmdLine("npm", [arg]), `"npm "${arg}""`, arg);
+  assert.equal(cmdLine("scoop", ["bucket", "add", "tokensave", "https://github.com/a/b"]), '"scoop bucket add tokensave https://github.com/a/b"');
   assert.equal(cmdLine("claude", ["%PATH%"]), undefined);
   assert.equal(cmdLine("claude", ['a"b']), undefined);
 });
@@ -284,7 +287,7 @@ test("F159-06: on Windows a missing program is told from a .cmd that fails with 
     const fails = run("aigentrica-fails", ["--version"]);
     assert.deepEqual([fails.status, fails.missing], [1, false]);
     const works = run("aigentrica-works", ["--version"]);
-    assert.deepEqual([works.status, works.missing, works.stdout.trim()], [0, false, '"--version"']);
+    assert.deepEqual([works.status, works.missing, works.stdout.trim()], [0, false, "--version"]);
   } finally {
     process.env.PATH = path;
     rmSync(dir, { recursive: true, force: true });

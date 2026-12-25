@@ -5,7 +5,7 @@ name: F159-06 tokensave
 on:
   push:
     branches: ["phase/f159-tokensave-installazione"]
-    paths: [".github/workflows/f159-06.yml", ".github/f159-06.mjs"]
+    paths: [".github/workflows/f159-06.yml", ".github/f159-06.mjs", "packages/mcp/src/**"]
 
 concurrency:
   group: f159-06

@@ -80,6 +80,13 @@ export function cmdLine(command: string, args: string[]): string | undefined {
   return `"${[command, ...args.map((arg) => `"${arg}"`)].join(" ")}"`;
 }
 
+/**
+ * Whether a command that failed through `cmd /c` does not exist. The code does not say it: `cmd /c` answers 1 for an
+ * unknown command (9009 is only for the lines of a batch file), like many programs that fail, and its message is
+ * translated. where.exe looks for it in the PATH alone, with the extensions of PATHEXT.
+ */
+export const missingOnWindows = (command: string, status: number | null): boolean => status !== 0 && spawnSync("where.exe", ["/q", `$PATH:${command}`]).status !== 0;
+
 export function realRun(platform: NodeJS.Platform) {
   return (command: string, args: string[], { env, show, timeout }: RunOptions = {}): RunResult => {
     const options = {
@@ -94,8 +101,7 @@ export function realRun(platform: NodeJS.Platform) {
     const line = cmdLine(command, args);
     if (!line) return { status: null, stdout: "", stderr: "", missing: true };
     const viaCmd = spawnSync("cmd.exe", ["/d", "/s", "/c", line], { ...options, windowsVerbatimArguments: true });
-    // cmd answers 9009 when the command does not exist.
-    return { status: viaCmd.status, stdout: viaCmd.stdout ?? "", stderr: viaCmd.stderr ?? "", missing: viaCmd.status === 9009 };
+    return { status: viaCmd.status, stdout: viaCmd.stdout ?? "", stderr: viaCmd.stderr ?? "", missing: missingOnWindows(command, viaCmd.status) };
   };
 }
 

@@ -61,16 +61,60 @@ const TOKENS: readonly [service: string, form: RegExp][] = [
 ];
 const PRIVATE_KEY = /-----BEGIN[ A-Z0-9]*PRIVATE KEY/;
 
+/** Where a block can start: after the marks of a list or a quote. */
+const FENCE_LIKE = /^[\s>*+\-\d.)]*(?:`{3}|~{3})/;
+const HTML_TO_THE_END = /^[\s>*+\-\d.)]*<(?:pre|script|style|textarea|[!?])/i;
+/** HTML at the start of a block, or a tag that can hold a backtick or goes on in the next line. */
+const HTML = /^[\s>*+\-\d.)]*<[a-z/]|<[a-z/!?][^>]*(?:["'`]|$)/i;
+/** Inline code on one line; not with a «|», which in a table separates the cells even there. */
+const SPAN = /(?<![`\\])`[^`|]+`(?!`)/g;
+const blank = (code: string) => " ".repeat(code.length);
+
+/** The line that closes the block opened at `start`; -1 if that line opens none or the block is never closed. */
+function fenceEnd(lines: readonly string[], start: number): number {
+  const [, ticks, tildes] = /^(?:(`{3,})[^`]*|(~{3,}).*)$/.exec(lines[start]!) ?? [];
+  const mark = ticks ?? tildes;
+  if (!mark) return -1;
+  const close = new RegExp(`^ {0,3}${mark[0]!}{${mark.length},}[ \t]*$`);
+  return lines.findIndex((line, i) => i > start && close.test(line));
+}
+
 /**
- * The text with Markdown code blanked, line by line as it was. In doubt it is not code, so the check stays strict: a
- * block ends at the first fence at least as long as its own, one never closed is not code (SEC-161-14), and a backtick
- * after a backslash opens nothing.
+ * The lines with Markdown code blanked. In doubt it is not code, so the check stays strict (SEC-161-14): a block counts
+ * only from the first column, closed, and with no other fence before it that was not understood; inline code only if every
+ * backtick of its line pairs up; neither after HTML, up to a blank line (to the end for the tags that go past it).
+ * Tried against two Markdown parsers: aigentrica-state audit/2026-12-25-f161/evidence/f161-24-confronto-markdown.mjs.
  */
-const withoutCode = (text: string) =>
-  text
-    .replace(/^(`{3,}|~{3,})[^\n`]*\n[\s\S]*?^ {0,3}\1[`~]*[ \t]*$/gm, blank)
-    .replace(/(?<![`\\])`[^`\n]+`(?!`)/g, blank);
-const blank = (code: string) => code.replace(/[^\n]/g, " ");
+function withoutCode(text: string): string[] {
+  const lines = text.split("\n");
+  let fences = true;
+  let doubt: "none" | "span" | "html" | "all" = "none";
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    // Only spaces and tabs, as in Markdown: a line with a no-break space does not end a paragraph.
+    if (/^[ \t]*$/.test(line)) {
+      if (doubt !== "all") doubt = "none";
+      continue;
+    }
+    if (FENCE_LIKE.test(line)) {
+      const end = fences && (doubt === "none" || doubt === "span") ? fenceEnd(lines, i) : -1;
+      if (end > 0) {
+        lines.fill("", i, end + 1);
+        i = end;
+        doubt = "none";
+        continue;
+      }
+      fences = false;
+    }
+    if (HTML_TO_THE_END.test(line)) doubt = "all";
+    else if (doubt !== "all" && HTML.test(line)) doubt = "html";
+    if (doubt !== "none") continue;
+    const rest = line.replace(SPAN, blank);
+    if (rest.includes("`")) doubt = "span";
+    else lines[i] = rest;
+  }
+  return lines;
+}
 /** What Claude Code would read as the import of a file; not an e-mail address. */
 const IMPORT = /(?<![\w.%+-])@[^\s@]/;
 
@@ -80,7 +124,7 @@ export function rulesProblems(rules: string): RuleProblem[] {
   const out: RuleProblem[] = [];
   const over = Buffer.byteLength(rules) - MAX_RULES_BYTES;
   if (over > 0) out.push({ line: null, text: t.rulesLong(over) });
-  const prose = withoutCode(rules).split("\n");
+  const prose = withoutCode(rules);
   for (const [index, content] of rules.split("\n").entries()) {
     const line = index + 1;
     const service = TOKENS.find(([, form]) => form.test(content))?.[0];

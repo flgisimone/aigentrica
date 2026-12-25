@@ -20,7 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { num, t, time } from "@/lib/i18n";
 import { href } from "@/lib/route";
-import { conflicts, dirty, idle, lineRange, MAX_RULES_BYTES, optionOf, rulesBytes, shown, type ConfigKey, type Key, type ProjectKey, type Section, type SectionId, type Value } from "@/lib/settings";
+import { conflicts, dirty, idle, lineRange, MAX_RULES_BYTES, optionOf, rulesBytes, SECTION_KEYS, shown, type ConfigKey, type Key, type ProjectKey, type Section, type SectionId, type Value } from "@/lib/settings";
 import { discard, editEntry, fileProblem, loadSettings, saveSection, useSettings, type Outcome } from "@/lib/settings-store";
 import { cn } from "@/lib/utils";
 
@@ -485,7 +485,8 @@ function RulesEntries({ section, outcome }: Omit<EntryProps, "id">) {
               spellCheck={false}
               aria-invalid={invalid ? true : undefined}
               aria-describedby={ids(outcome.rules.length > 0 && "settings-rules-errors", `${base}-bytes`)}
-              className={cn("max-h-[60dvh] min-h-48", CONTROL)}
+              // Not in dvh: with it Safari's engine keeps the old styles of the whole page when the window narrows (UX-161-13).
+              className={cn("max-h-96 min-h-48", CONTROL)}
             />
             <RulesBytes id={`${base}-bytes`} text={text} />
           </>
@@ -551,7 +552,8 @@ function Changed({ id, section, outcome }: EntryProps) {
 /** 422 of a section with fields: how many, with a way to each. */
 function FieldErrors({ id, outcome }: Omit<EntryProps, "section">) {
   const title = useAttention(outcome.attempt);
-  const keys = Object.keys(outcome.errors) as Key[];
+  // In the order of the page, not in the server's.
+  const keys = SECTION_KEYS[id].filter((key) => key in outcome.errors);
   if (keys.length === 0) return null;
   return (
     <Alert role="group" aria-labelledby={`settings-${id}-errors`} variant="destructive">

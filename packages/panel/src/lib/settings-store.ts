@@ -70,9 +70,12 @@ export async function loadSettings(): Promise<void> {
 export function editEntry(id: SectionId, key: Key, value: Value): void {
   const section = store.sections?.[id];
   if (!section) return;
-  setSection(id, edit(section, key, value));
-  // The rules' errors stay until the next save, so they are fixed one after the other.
-  setOutcome(id, { saved: null, errors: Object.fromEntries(Object.entries(store.outcome[id].errors).filter(([k]) => k !== key)) });
+  const next = edit(section, key, value);
+  setSection(id, next);
+  // The rules' errors stay until the next save, so they are fixed one after the other. An error goes with its entry, also
+  // when the entry is no longer to save: the hours, once the check for new versions is off (UX-161-10).
+  const left = changes(next);
+  setOutcome(id, { saved: null, errors: Object.fromEntries(Object.entries(store.outcome[id].errors).filter(([k]) => k !== key && k in left)) });
 }
 
 export function discard(id: SectionId): void {

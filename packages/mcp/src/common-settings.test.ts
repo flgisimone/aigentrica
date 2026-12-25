@@ -31,7 +31,7 @@ test("SEC-161-15: accents, tabs and composed emoji pass; invisible characters ar
 });
 
 test("SEC-161-14: an @ that could import a file is refused outside Markdown code; in doubt it is not code", () => {
-  for (const ok of ["write to a.b@example.com", "use `@types/node`", "```\n@x.md\n```", "~~~ts\n@x.md\n~~~", "alone @ here"]) assert.deepEqual(rulesProblems(ok), [], ok);
+  for (const ok of ["write to a.b@example.com", "use `@types/node`", "```\n@x.md\n```", "~~~ts\n@x.md\n~~~", "alone @ here", "a <b> and `@x`", "it`s\n```\n@x.md\n```", "- a\n  ```\n  b\n  ```\n\nuse `@x`"]) assert.deepEqual(rulesProblems(ok), [], ok);
   for (const [text, line] of [
     ["@.env", 1],
     ["see @~/x.md", 1],
@@ -42,6 +42,17 @@ test("SEC-161-14: an @ that could import a file is refused outside Markdown code
     ["```a`b\n@x.md\n```", 2],
     ["\\`@x.md`", 1],
     ["a\n\n```\n@ok\n```\n@x.md", 6],
+    // F161-24: a Markdown parser leaves these outside code.
+    ["`a\nb` @x.md `c`", 2],
+    ["  ~~~\n```\n  ~~~\n@x.md\n```", 4],
+    ["```\na\n```~\nb\n```\n@x.md\n```", 6],
+    ["<div>\n```\n@x.md\n```\n</div>", 3],
+    ["<pre>\n\n```\n@x.md\n```", 4],
+    ["<a title=\"`\"> @x.md <a title=\"`\">", 1],
+    ["<a title='>`'> @x.md <a title='>`'>", 1],
+    ["<http://a`> @x.md `", 1],
+    ["a|b|c\n-|-|-\n` | @x.md | `", 3],
+    ["`a\n\u00a0\nb` @x.md `c` `", 3],
   ] as const) assert.deepEqual(lines(text), [line], text);
 });
 

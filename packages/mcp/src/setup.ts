@@ -10,14 +10,16 @@
 // A registration from a clone is not replaced without --force (ADR D10).
 // A registration with the same name in the same scope is replaced: running again with a new version updates it.
 // If Node ≥ 22, npm or claude are missing, it says so and prints the commands to run by hand.
+// Since F159 install then offers tokensave (tokensave.ts): --tokensave is a yes, --no-tokensave skips it.
 // If AIgentrica is also registered in another scope, it says so after the registration (F30-08): Claude Code uses the
 // one closest to the project and the user would see two different commands.
-import { spawnSync } from "node:child_process";
+import { spawnSync, type StdioOptions } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, release } from "node:os";
 import { join, sep } from "node:path";
 import type { FirstVersion, StableNode } from "./launcher-install.ts";
 import { parseArgs } from "node:util";
+import type { TokensaveDeps } from "./tokensave.ts";
 import { VERSION } from "./prompt.ts";
 import { isLang, T } from "./texts/index.ts";
 import { installKind } from "./update.ts";
@@ -36,10 +38,18 @@ export interface RunResult {
   /** The program is missing (ENOENT). */
   missing?: boolean;
 }
+export interface RunOptions {
+  /** Variables added to those of this process. */
+  env?: Record<string, string>;
+  /** The output goes to the terminal, with the input closed: stdout and stderr come back empty. */
+  show?: boolean;
+  /** Milliseconds after which the program is killed, with status null. */
+  timeout?: number;
+}
 export interface SetupDeps {
   platform: NodeJS.Platform;
   nodeVersion: string;
-  run(command: string, args: string[]): RunResult;
+  run(command: string, args: string[], options?: RunOptions): RunResult;
   exists(path: string): boolean;
   out(text: string): void;
   /** The scopes in which a server with that name is already registered in Claude Code; absent in the tests that do not use it. */
@@ -48,6 +58,8 @@ export interface SetupDeps {
   userEntry?(): unknown;
   /** F150-07: places the launcher from the package installed in `packageRoot` and gives what to register; absent: no launcher. */
   launcher?(packageRoot: string): Promise<LauncherSetup>;
+  /** F159: the optional tokensave step of install; absent: no step. */
+  tokensave?: TokensaveDeps;
 }
 
 export interface LauncherSetup {
@@ -58,26 +70,41 @@ export interface LauncherSetup {
 
 /**
  * On Windows npm and (if installed with npm) claude are .cmd files, which Node does not start without a shell: they go
- * through cmd.exe with every argument in quotes. The arguments are ours; with " or % (which cmd expands even inside
- * quotes) the command does not start and the one to run by hand is printed.
+ * through cmd.exe with the arguments in quotes, except those made only of characters cmd leaves alone: scoop.cmd turns
+ * every double quote into a single one, and Scoop would look for a command called '--version' (F159-06). The arguments
+ * are ours; with " or % (which cmd expands even inside quotes) the command does not start and the one to run by hand is
+ * printed.
  * The command name stays without quotes: with `"npm"` cmd gives the .cmd a wrong %~dp0 (the current folder instead of
  * its own), and npm.cmd looks for node_modules\npm\bin\npm-cli.js in the user's project.
  */
 export function cmdLine(command: string, args: string[]): string | undefined {
   if (!/^[A-Za-z0-9._-]+$/.test(command) || args.some((arg) => /["%\r\n]/.test(arg))) return undefined;
-  return `"${[command, ...args.map((arg) => `"${arg}"`)].join(" ")}"`;
+  return `"${[command, ...args.map((arg) => (/^[A-Za-z0-9._:/@-]+$/.test(arg) ? arg : `"${arg}"`))].join(" ")}"`;
 }
 
-function realRun(platform: NodeJS.Platform) {
-  return (command: string, args: string[]): RunResult => {
-    const direct = spawnSync(command, args, { encoding: "utf8" });
+/**
+ * Whether a command that failed through `cmd /c` does not exist. The code does not say it: `cmd /c` answers 1 for an
+ * unknown command (9009 is only for the lines of a batch file), like many programs that fail, and its message is
+ * translated. where.exe looks for it in the PATH alone, with the extensions of PATHEXT.
+ */
+export const missingOnWindows = (command: string, status: number | null): boolean => status !== 0 && spawnSync("where.exe", ["/q", `$PATH:${command}`]).status !== 0;
+
+export function realRun(platform: NodeJS.Platform) {
+  return (command: string, args: string[], { env, show, timeout }: RunOptions = {}): RunResult => {
+    const options = {
+      encoding: "utf8" as const,
+      ...(env && { env: { ...process.env, ...env } }),
+      ...(show && { stdio: ["ignore", "inherit", "inherit"] as StdioOptions }),
+      // Not SIGTERM: spawnSync would wait for a program that ignores it (SEC-159-10).
+      ...(timeout !== undefined && { timeout, killSignal: "SIGKILL" as const }),
+    };
+    const direct = spawnSync(command, args, options);
     const missing = (direct.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
     if (!(missing && platform === "win32")) return { status: direct.status, stdout: direct.stdout ?? "", stderr: direct.stderr ?? "", missing };
     const line = cmdLine(command, args);
     if (!line) return { status: null, stdout: "", stderr: "", missing: true };
-    const viaCmd = spawnSync("cmd.exe", ["/d", "/s", "/c", line], { encoding: "utf8", windowsVerbatimArguments: true });
-    // cmd answers 9009 when the command does not exist.
-    return { status: viaCmd.status, stdout: viaCmd.stdout ?? "", stderr: viaCmd.stderr ?? "", missing: viaCmd.status === 9009 };
+    const viaCmd = spawnSync("cmd.exe", ["/d", "/s", "/c", line], { ...options, windowsVerbatimArguments: true });
+    return { status: viaCmd.status, stdout: viaCmd.stdout ?? "", stderr: viaCmd.stderr ?? "", missing: missingOnWindows(command, viaCmd.status) };
   };
 }
 
@@ -125,10 +152,11 @@ function sameFolder(a: string, b: string): boolean {
   return norm(a) === norm(b);
 }
 
+const run = realRun(process.platform);
 const REAL: SetupDeps = {
   platform: process.platform,
   nodeVersion: process.versions.node,
-  run: realRun(process.platform),
+  run,
   exists: existsSync,
   out: (text) => process.stdout.write(text),
   registered: (name) => registeredScopes(homedir(), process.cwd(), undefined, name),
@@ -139,6 +167,18 @@ const REAL: SetupDeps = {
     const paths = launcherPaths(homedir());
     placeLauncher(packageRoot, paths);
     return { node: stableNode(), start: startScript(paths), first: await firstVersion() };
+  },
+  tokensave: {
+    platform: process.platform,
+    arch: process.arch,
+    release: release(),
+    home: homedir(),
+    cwd: process.cwd(),
+    env: process.env,
+    run,
+    read: (path) => readFileSync(path, "utf8"),
+    umask: (mask) => process.umask(mask),
+    ask: process.stdin.isTTY && process.stdout.isTTY ? async (question) => (await import("./tokensave.ts")).askYes(question) : undefined,
   },
 };
 
@@ -164,6 +204,8 @@ interface SetupArgs {
   flags: string[];
   from: string | undefined;
   force: boolean;
+  /** F159: true with --tokensave, false with --no-tokensave, undefined to ask. */
+  tokensave: boolean | undefined;
 }
 
 /** The checked options of the command; a wrong one throws with the message for the user. */
@@ -185,11 +227,14 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
       // F150-07: the launcher's flag (ADR D10), and the replacement of a registration from a clone.
       "no-auto-update": { type: "boolean" },
       force: { type: "boolean" },
+      tokensave: { type: "boolean" },
+      "no-tokensave": { type: "boolean" },
     },
   });
   // F150: only the user scope; the old per-project registrations are found by doctor.
   if (values.project || values.local) throw new Error(T.setup.noProjectScope);
-  if (mode === "add" && (values.from || values["no-auto-update"])) throw new Error(T.setup.onlyInstall);
+  if (mode === "add" && (values.from || values["no-auto-update"] || values.tokensave || values["no-tokensave"])) throw new Error(T.setup.onlyInstall);
+  if (values.tokensave && values["no-tokensave"]) throw new Error(T.setup.tokensaveBoth);
   const flags: string[] = [];
   if (values.lang !== undefined) {
     if (!isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
@@ -204,7 +249,7 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
   if (values["no-panel"]) flags.push("--no-panel");
   if (values["no-update-check"]) flags.push("--no-update-check");
   if (values["no-auto-update"]) flags.push("--no-auto-update");
-  return { flags, from: values.from, force: values.force ?? false };
+  return { flags, from: values.from, force: values.force ?? false, tokensave: values["no-tokensave"] ? false : values.tokensave };
 }
 
 type Say = (line?: string) => void;
@@ -311,6 +356,10 @@ export async function runSetup(mode: "add" | "install", args: string[], deps: Se
   const command = viaLauncher?.command ?? serverCommand(mode, deps.platform, options.flags, root);
   if (!register(deps, "user", command, viaLauncher?.version ?? VERSION, say)) return 1;
   otherEntries(deps, "user", say);
+  if (mode === "install" && deps.tokensave && options.tokensave !== false) {
+    const { tokensaveStep } = await import("./tokensave.ts");
+    await tokensaveStep(options.tokensave === true, deps.tokensave, say);
+  }
   say(T.setup.restart);
   return 0;
 }

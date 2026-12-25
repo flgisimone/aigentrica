@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { VERSION } from "./prompt.ts";
-import { clientServers, cmdLine, fromSource, registeredScopes, runSetup, serverCommand, type LauncherSetup, type RunResult, type SetupDeps } from "./setup.ts";
+import { clientServers, cmdLine, fromSource, realRun, registeredScopes, runSetup, serverCommand, type LauncherSetup, type RunResult, type SetupDeps } from "./setup.ts";
 import { T } from "./texts/index.ts";
 
 const PKG = `@aigentrica/mcp@${VERSION}`;
@@ -122,7 +124,10 @@ test("opzioni sbagliate: codice 1 senza comandi", async () => {
 
 test("serverCommand and cmdLine: arguments in quotes for cmd, refused if they contain \" or %", async () => {
   assert.deepEqual(serverCommand("add", "win32", []), ["cmd", "/c", "npx", "-y", PKG]);
-  assert.equal(cmdLine("claude", ["mcp", "add", "C:\\Users\\Ada Rossi\\x.js"]), '"claude "mcp" "add" "C:\\Users\\Ada Rossi\\x.js""');
+  assert.equal(cmdLine("claude", ["mcp", "add", "C:\\Users\\Ada Rossi\\x.js"]), '"claude mcp add "C:\\Users\\Ada Rossi\\x.js""');
+  // Quoted: whatever cmd reads as its own, a separator of a .cmd's parameters or an empty argument.
+  for (const arg of ["a b", "a&b", "a|b", "a^b", "a>b", "(a)", "a!b", "a=b", "a,b", "a;b", "~1", ""]) assert.equal(cmdLine("npm", [arg]), `"npm "${arg}""`, arg);
+  assert.equal(cmdLine("scoop", ["bucket", "add", "tokensave", "https://github.com/a/b"]), '"scoop bucket add tokensave https://github.com/a/b"');
   assert.equal(cmdLine("claude", ["%PATH%"]), undefined);
   assert.equal(cmdLine("claude", ['a"b']), undefined);
 });
@@ -268,4 +273,30 @@ test("F150-07 (ADR D10): a registration from a clone is kept without --force", a
     "not an object",
   ])
     assert.equal(fromSource(entry), false, JSON.stringify(entry));
+});
+
+test("F159-06: on Windows a missing program is told from a .cmd that fails with the same code 1", { skip: process.platform !== "win32" && "Windows only" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "aigentrica-run-"));
+  const path = process.env.PATH;
+  try {
+    writeFileSync(join(dir, "aigentrica-fails.cmd"), "@exit /b 1\r\n");
+    writeFileSync(join(dir, "aigentrica-works.cmd"), "@echo %1\r\n");
+    process.env.PATH = `${dir}${delimiter}${path}`;
+    const run = realRun("win32");
+    assert.equal(run("aigentrica-not-here", ["--version"]).missing, true);
+    const fails = run("aigentrica-fails", ["--version"]);
+    assert.deepEqual([fails.status, fails.missing], [1, false]);
+    const works = run("aigentrica-works", ["--version"]);
+    assert.deepEqual([works.status, works.missing, works.stdout.trim()], [0, false, "--version"]);
+  } finally {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("SEC-159-10: at the time limit a program that ignores SIGTERM is killed too", () => {
+  const start = Date.now();
+  const result = realRun(process.platform)(process.execPath, ["-e", "process.on('SIGTERM', () => {}); setTimeout(() => {}, 20_000)"], { timeout: 1_000 });
+  assert.equal(result.status, null);
+  assert.ok(Date.now() - start < 10_000);
 });

@@ -2,6 +2,15 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.19.0 — 2026-12-25
+
+### Added
+- **tokensave, optional, during the installation.** `install` offers this free program by other authors, which indexes the code on your computer so that Claude reads only the parts it needs. It shows the exact commands and what changes, and starts only if you say yes; it uses Homebrew or Scoop, if you have them, and turns off tokensave's worldwide counter before connecting it to Claude Code. If you already have tokensave, nothing changes. `--tokensave` says yes without the question, `--no-tokensave` skips the step. What it reads, what it sends and how to remove it are in «tokensave» in the README. On Windows, on 25 December 2026, Scoop refuses tokensave 7.19.1 because of a hash its authors have not updated: AIgentrica is installed all the same. F159.
+- `doctor` says whether tokensave is there, its version and whether it appears connected to Claude Code; `init` reminds you how to create the index, or how to get tokensave. F159.
+
+### Fixed
+- On Windows `install` recognises a missing program from the PATH, no longer from the exit code of `cmd`. F159.
+
 ## 2.18.0 — 2026-12-24
 
 ### Added

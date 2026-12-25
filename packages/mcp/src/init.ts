@@ -29,6 +29,7 @@ import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts
 import { LINK_FILE } from "./project.ts";
 import { addProject, setProjectLang } from "./projects.ts";
 import { registeredScopes } from "./setup.ts";
+import { connectCommand, localState, type TokensaveState } from "./tokensave.ts";
 import { isLang, lang as serverLang, setLang, T, TEXTS, type Lang } from "./texts/index.ts";
 
 // starter/ and agents/ live at the repository root and, copied by prepack, at the package root.
@@ -472,6 +473,14 @@ function registration(home = homedir()): string[] {
   return registeredScopes(home, home).includes("user") ? [] : [T.init.needsInstall];
 }
 
+/** F159: the line on tokensave after the steps, with the folder of the code; none if it is connected but does not answer. */
+export function tokensaveNext(codeDir: string, state: TokensaveState = localState(homedir(), codeDir)): string[] {
+  if (state.kind === "connected") return [`  ${T.init.tokensaveIndex(codeDir)}`];
+  // Not connected, no session creates the index: the line of doctor, with the command that connects it.
+  if (state.kind === "unconnected") return [`  ${T.doctor.tokensaveUnconnected(state.version, connectCommand)}`];
+  return state.kind === "silent" ? [] : [`  ${T.init.tokensaveAbsent}`];
+}
+
 /** Runs the command; returns the exit code. */
 export async function runInit(args: string[]): Promise<number> {
   try {
@@ -496,6 +505,7 @@ export async function runInit(args: string[]): Promise<number> {
     }
     // The support folder is the project (its plan/); the code folder is not registered.
     lines.splice(1, 0, registerProject(dir, name, serverLang));
+    lines.push(...tokensaveNext(link?.real ?? dir));
     process.stdout.write([...lines, ""].join("\n"));
     return 0;
   } catch (error) {

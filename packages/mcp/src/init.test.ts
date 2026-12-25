@@ -2,12 +2,12 @@
 // The command runs as npx launches it: server.ts with «init», from a temporary folder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { after, test } from "node:test";
 import { AGENTS_DIR, subagentsDir } from "./catalog.ts";
-import { CONFIRM_RULES, DENY_RULES, existingFiles, projectFiles, reminderCommand, STOP_COMMAND, subagentProject } from "./init.ts";
+import { CONFIRM_RULES, DENY_RULES, existingFiles, projectFiles, reminderCommand, STOP_COMMAND, subagentProject, tokensaveNext } from "./init.ts";
 import { checkProject } from "./check.ts";
 import { readPlan } from "./project.ts";
 import { VERSION } from "./prompt.ts";
@@ -432,4 +432,26 @@ test("F150-09: init puts the project in the registry with its language, which th
   const inHome = spawnSync(process.execPath, [server, "init", "--lang", "it", "--existing", home], { cwd: tmp, encoding: "utf8", env });
   assert.equal(inHome.status, 0, inHome.stderr);
   assert.match(inHome.stdout, /registro dei progetti: non aggiunto/);
+});
+
+test("F159: the line on tokensave after the steps: index, connection or how to get it; none when connected but silent", () => {
+  assert.deepEqual(tokensaveNext("/codice", { kind: "connected", version: "7.19.1" }), [`  ${TEXTS.it.init.tokensaveIndex("/codice")}`]);
+  assert.deepEqual(tokensaveNext("/codice", { kind: "unconnected", version: "7.19.1" }), ["  tokensave 7.19.1, non risulta collegato a Claude Code. Per collegarlo: tokensave install --agent claude --git-hook no"]);
+  for (const kind of ["absent", "other"] as const) assert.deepEqual(tokensaveNext("/codice", { kind }), [`  ${TEXTS.it.init.tokensaveAbsent}`]);
+  assert.deepEqual(tokensaveNext("/codice", { kind: "silent" }), []);
+});
+
+test("F159: with --for the line names the folder of the code; only tokensave --version is run", { skip: process.platform === "win32" && "a shell script as tokensave" }, () => {
+  const home = join(tmp, "casa-tokensave");
+  const bin = join(home, "bin");
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: { tokensave: {} } }));
+  writeFileSync(join(bin, "tokensave"), `#!/bin/sh\necho "$*" >> "${join(home, "log")}"\necho tokensave 7.19.1\n`);
+  chmodSync(join(bin, "tokensave"), 0o755);
+  mkdirSync(join(tmp, "codice-tokensave"));
+  const env = { ...process.env, ...identity, HOME: home, USERPROFILE: home, PATH: `${bin}${delimiter}${process.env.PATH}` };
+  const result = spawnSync(process.execPath, [server, "init", "--lang", "it", "piano-tokensave", "--for", "../codice-tokensave"], { cwd: tmp, encoding: "utf8", env });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.trimEnd().endsWith(TEXTS.it.init.tokensaveIndex(realpathSync(join(tmp, "codice-tokensave")))), result.stdout);
+  assert.equal(readFileSync(join(home, "log"), "utf8"), "--version\n");
 });

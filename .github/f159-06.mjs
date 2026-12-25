@@ -89,6 +89,28 @@ if (win) {
   }
 }
 
+if (win) {
+  // From 2026-12-13 Scoop refuses 7.19.1: its author uploaded the Windows archives again without updating the manifest
+  // (aovestdipaperino/scoop-bucket#3). First what AIgentrica does then; after that, on this throwaway machine only, the
+  // local manifest gets the hash of the release's own SHA256SUMS, to try the steps that follow. Never in the product.
+  title("Scoop with the official manifest as it is");
+  out = install("--tokensave");
+  if (version() !== undefined) throw new Error("the official manifest works again: remove this block");
+  check("Scoop refuses the hash", out.includes("Hash check failed"));
+  check("stops, says so and gives the commands", out.includes("tokensave not installed: AIgentrica works without it. To try again run by hand"));
+  check("counter and Claude Code untouched", !existsSync(CONFIG) && !linked());
+  const manifest = join(home, "scoop", "buckets", "tokensave", "bucket", "tokensave.json");
+  const data = JSON.parse(read(manifest));
+  const sums = await (await fetch(`https://github.com/tokensave-dev/tokensave-cli/releases/download/v${data.version}/SHA256SUMS`)).text();
+  for (const build of Object.values(data.architecture)) {
+    const found = sums.split("\n").find((line) => line.endsWith(build.url.split("/").at(-1)))?.split(" ")[0];
+    if (!/^[0-9a-f]{64}$/.test(found ?? "")) throw new Error(`no hash for ${build.url}`);
+    console.log(`INFO  local manifest: ${build.hash} -> ${found}`);
+    build.hash = found;
+  }
+  writeFileSync(manifest, JSON.stringify(data, null, 2));
+}
+
 // macos-15 answers the question, the others use the option.
 const asked = !win && release().startsWith("24.");
 title(asked ? "yes in the terminal" : "--tokensave");

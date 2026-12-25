@@ -78,7 +78,7 @@ export const stepsOf = ({ github, stateRepo }: NewProjectForm): readonly (readon
 
 /**
  * A command in its arguments, so it wraps between them and not inside an option; joined with a space they are the command
- * again. Quotes as the server writes them (commandLine): '…' with '\'' or '', "…" for cmd.
+ * again. Quotes as the server writes them (commandLine): '…' with '\'' or '', or "…".
  */
 export function commandParts(line: string): string[] {
   const parts = [""];

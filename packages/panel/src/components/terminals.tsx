@@ -73,6 +73,8 @@ let pairing: PairState | null = null;
 let pasteAsk: PasteAsk | null = null;
 /** F153-09: the terminal asked for before the notice of the first terminal was read (f153-design.md §4). */
 let warning: Target | null = null;
+/** The terminal to open once the notice has closed. */
+let agreed: Target | null = null;
 const webgl = hasWebgl();
 
 type Xterm = typeof import("@/lib/xterm");
@@ -389,11 +391,18 @@ async function confirmCode(code: string): Promise<void> {
 }
 
 function answerWarning(go: boolean): void {
-  const target = warning;
+  if (!warning) return; // a second click while it closes
+  agreed = go ? warning : null;
   warning = null;
   if (go) setPrefs({ termWarned: true });
   changed();
-  if (go && target) void openTerminal(target);
+}
+
+/** UX-161-14: only now, or the pairing would open under the notice and lose the focus to the page as that closes. */
+function warningClosed(): void {
+  const target = agreed;
+  agreed = null;
+  if (target) void openTerminal(target);
 }
 
 function cancelPairing(): void {
@@ -465,7 +474,7 @@ function WarnDialog() {
   const cancel = useRef<HTMLButtonElement>(null);
   const w = t.term.warn;
   return (
-    <Dialog open={!!warning} onOpenChange={(open) => !open && answerWarning(false)}>
+    <Dialog open={!!warning} onOpenChange={(open) => !open && answerWarning(false)} onOpenChangeComplete={(open) => !open && warningClosed()}>
       <DialogContent className="sm:max-w-lg" initialFocus={cancel}>
         <DialogHeader>
           <DialogTitle>{w.title}</DialogTitle>
@@ -514,6 +523,8 @@ function PairForm({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const [late, setLate] = useState(false);
   const state = pairing;
   const since = state?.since;
+  // UX-161-14: a new code makes a new form, and the field or the button that had the focus is gone.
+  useEffect(() => input.current?.focus(), [input]);
   useEffect(() => {
     if (!since) return;
     const timer = setTimeout(() => setLate(true), 60_000);

@@ -483,16 +483,17 @@ function RoomOf({ form }: { form: NewProjectForm }) {
       {!isWide && title}
       {!isWide && <DevRoomStrip />}
       {!isWide && (none ? <div className="p-4"><StepList room={room} head /></div> : <StepStrip room={room} />)}
-      <section aria-label={t.term.tabs} className={cn("flex min-w-0 flex-col bg-card", isWide ? "flex-[2] overflow-hidden" : "flex-1 shrink-0")}>
-        {isWide && <DevRoomStrip />}
-        <NewProjectTerminals />
-      </section>
+      {/* UX-161-15: before the terminal, which keeps Tab for itself; at its right only for the eye. */}
       {isWide && (
         <aside aria-labelledby="view-title" className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto border-l bg-sidebar p-4">
           {title}
           <StepList room={room} head />
         </aside>
       )}
+      <section aria-label={t.term.tabs} className={cn("flex min-w-0 flex-col bg-card", isWide ? "order-first flex-[2] overflow-hidden" : "flex-1 shrink-0")}>
+        {isWide && <DevRoomStrip />}
+        <NewProjectTerminals />
+      </section>
     </div>
   );
 }

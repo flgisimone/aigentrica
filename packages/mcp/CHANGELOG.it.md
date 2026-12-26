@@ -2,6 +2,12 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.20.1 — 2026-12-26
+
+### Cambiato
+- **Repository pubblico più piccolo.** Gli strumenti che servono solo a sviluppare AIgentrica (schermate del pannello, prova dell'aggiornamento, misure, statistiche) non ci sono più, e il pacchetto perde le funzioni interne che servivano solo a loro. L'aggiornamento automatico fa gli stessi controlli di prima. F164.
+- Il README e la lezione sui prompt dicono come leggere il testo esatto di un agente e contarne i byte con `aigentrica-mcp agent`, senza clonare il repository. F164.
+
 ## 2.20.0 — 2026-12-26
 
 ### Nuovo

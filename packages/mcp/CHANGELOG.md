@@ -2,6 +2,12 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.20.1 — 2026-12-26
+
+### Changed
+- **Smaller public repository.** The tools used only to develop AIgentrica (panel screenshots, update trial, measurements, statistics) are no longer in it, and the package loses the internal functions that served only them. The automatic update makes the same checks as before. F164.
+- The README and the lesson on prompts say how to read an agent's exact text and count its bytes with `aigentrica-mcp agent`, without cloning the repository. F164.
+
 ## 2.20.0 — 2026-12-26
 
 ### Added

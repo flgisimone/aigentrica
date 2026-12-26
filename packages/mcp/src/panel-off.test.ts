@@ -14,7 +14,8 @@ import { en } from "./texts/en.ts";
 
 const homes: string[] = [];
 const newHome = () => {
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-panel-off-")));
+  // native: long names on Windows, as the server computes the project's id (realRoot).
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-panel-off-")));
   homes.push(home);
   return home;
 };

@@ -104,9 +104,10 @@ function newestFirst(names: string[], pattern: RegExp): string[] {
 }
 
 /**
- * The copies inside other programs. The extension's path was read on macOS; Claude's application on macOS is documented
- * only by its users (anthropics/claude-code#90748), and on Windows its two folders come from Anthropic's page on data
- * storage: neither was seen here. A wrong path finds nothing and the page says how to install Claude Code.
+ * The copies inside other programs. The extension's path and the one of Claude's application were read on macOS: the
+ * application 20.3155.1 keeps its copy one folder below the version, named after the build (F165-08), older ones right in
+ * the version's folder (anthropics/claude-code#90748). On Windows its two folders come from Anthropic's page on data
+ * storage and were not seen here. A wrong path finds nothing and the page says how to install Claude Code.
  */
 function insidePrograms(e: FindEnv): { path: string; inside: string }[] {
   const windows = e.platform === "win32";
@@ -124,8 +125,11 @@ function insidePrograms(e: FindEnv): { path: string; inside: string }[] {
     if (!app) continue;
     const dir = join(app, "claude-code");
     for (const name of newestFirst(e.list(dir), /^(\d+)\.(\d+)\.(\d+)$/)) {
-      if (!windows) found.push({ path: join(dir, name, "claude.app", "Contents", "MacOS", exe), inside: "Claude" });
-      found.push({ path: join(dir, name, exe), inside: "Claude" });
+      const version = join(dir, name);
+      for (const folder of [version, ...e.list(version).map((build) => join(version, build))]) {
+        if (!windows) found.push({ path: join(folder, "claude.app", "Contents", "MacOS", exe), inside: "Claude" });
+        found.push({ path: join(folder, exe), inside: "Claude" });
+      }
     }
   }
   return found;

@@ -50,6 +50,9 @@ test("UX-161-16: without the command, the newest copy inside the editor's extens
   const app = "/Users/ada/Library/Application Support/Claude/claude-code/2.1.247/claude.app/Contents/MacOS/claude";
   assert.equal(findClaude(fake("darwin", [app, inExt("2.1.358")]))?.inside, "VS Code");
   assert.deepEqual([findClaude(fake("darwin", [app]))?.path, findClaude(fake("darwin", [app]))?.inside], [app, "Claude"]);
+  // F165-08: as the application 20.3155.1 keeps it, one folder below the version.
+  const build = app.replace("/2.1.247/", "/2.1.358/2e91923ba1d1/");
+  assert.equal(findClaude(fake("darwin", [app, build]))?.path, build);
   for (const root of ["C:\\Users\\ada\\AppData\\Roaming\\Claude", "C:\\Users\\ada\\AppData\\Local\\Packages\\Claude_pzs8sxrjxfjjc\\LocalCache\\Roaming\\Claude"]) {
     assert.equal(findClaude(fake("win32", [`${root}\\claude-code\\2.1.300\\claude.exe`]))?.inside, "Claude");
   }

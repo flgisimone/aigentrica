@@ -86,14 +86,14 @@ test("history --off and --on (PRIV-165-03): the saved sessions counted, the choi
 });
 
 test("an option of the registration wins: the choice is saved and the two commands that take it out keep the others (R1)", () => {
-  const remove = "  claude mcp remove aigentrica --scope user";
   const home = newHome({ panel: false }, ["--lang", "it", "--no-panel", "--agents", "aisa,aiwda-08", "--no-history"]);
   assert.deepEqual(choices(home), { panel: "flag", history: "flag" });
-  assert.deepEqual(panel(true, home), { code: 0, lines: [s.overridden("--no-panel"), remove, "  aigentrica-mcp install --lang it --agents aisa,aiwda-08 --no-history"] });
+  assert.deepEqual(panel(true, home), { code: 0, lines: [s.overridden("--no-panel")] });
+  assert.match(s.overridden("--no-panel"), /aigentrica-mcp install --drop no-panel$/);
   assert.equal(config(home)?.panel, true);
-  assert.deepEqual(history(true, home).lines, [s.overridden("--no-history"), remove, "  aigentrica-mcp install --lang it --no-panel --agents aisa,aiwda-08"]);
+  assert.deepEqual(history(true, home).lines, [s.overridden("--no-history")]);
   const forced = newHome({}, ["--panel"]);
-  assert.deepEqual(panel(false, forced).lines, [s.overridden("--panel"), remove, "  aigentrica-mcp install"]);
+  assert.deepEqual(panel(false, forced).lines, [s.overridden("--panel")]);
   assert.equal(choices(forced).panel, "on");
 });
 

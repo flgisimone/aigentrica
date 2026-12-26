@@ -260,11 +260,13 @@ function settings(home: string): Config {
  * F161-21: the entries this panel read at its start are not the saved ones any more, so «Restart» applies them. A file
  * that cannot be read changes nothing: the panel keeps what it has.
  */
-function outdated(home: string, started: Config): boolean {
+function outdated(home: string, started: Config, recorded: boolean): boolean {
   const read = readConfig(configPath(home));
   if ("invalid" in read) return false;
   const now = "config" in read ? read.config : DEFAULTS;
-  return (["history", "updateCheck", "terminal"] as const).some((key) => now[key] !== started[key]) || (now.lang !== "" && now.lang !== lang);
+  // F165-07: the history as it really is, not only its entry: the user may have chosen it with the panel off.
+  if (historyActive({ ...now, ...fixedEntries(home) }, home) !== recorded) return true;
+  return (["updateCheck", "terminal"] as const).some((key) => now[key] !== started[key]) || (now.lang !== "" && now.lang !== lang);
 }
 
 /** What the routes work on; they are reached only through `admit` in servePanel. */
@@ -456,6 +458,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   const files = pageFiles(join(import.meta.dirname, "page"));
   let port = 0;
   const config = settings(home);
+  const recorded = historyActive({ ...config, ...fixedEntries(home) }, home);
   const kind = panelKind(options);
   let latest: string | undefined;
   // F23: the panel's own check for a new version, only with updateCheck on: at its start and, since F147-05, every 6 hours.
@@ -473,7 +476,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   const ctx: ApiContext = {
     home,
     catalog: options.catalog ?? directory(loadCatalog(lang)),
-    historyOn: options.historyOn ?? historyActive({ ...config, ...fixedEntries(home) }, home),
+    historyOn: options.historyOn ?? recorded,
     latest: () => latest,
     update: () => (latest ? updateMessage(VERSION, latest, kind) : undefined),
     installed,
@@ -494,7 +497,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
    */
   const restart = (force: boolean) => {
     // F161-21: or this same version again, when the saved entries are not those it started with.
-    const to = installed() ?? (outdated(home, config) ? VERSION : undefined);
+    const to = installed() ?? (outdated(home, config, recorded) ? VERSION : undefined);
     if (!to || restarting) return { status: 409, text: restarting ? T.panel.restarting : T.panel.noRestart };
     // F153-08 (SEC-153-12): open terminals close only after the page's warning; renewPanel never forces, so a command
     // that opens the panel leaves an older one with terminals as it is.
@@ -508,7 +511,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   };
   const pages = panelPages(writeInfo, handover !== undefined, options.times);
   // SEC-153-08: `force` counts only from a paired page (terminal.ts), so the token on disk alone does not close the terminals.
-  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), port: () => port, pages, outdated: () => outdated(home, config) };
+  const routes: Routes = { home, ctx, writeCtx, restart: (req, force) => restart(force === true && terminal.paired(req)), port: () => port, pages, outdated: () => outdated(home, config, recorded) };
   // F153-05: with «terminal» off nothing of the terminal exists and its routes answer 404 like any unknown one.
   const terminal = serveTerminal(options, config.terminal, home, () => port);
   // The defences of panel.ts's header: fixed Host, token exchanged for an HttpOnly cookie, closed routes.

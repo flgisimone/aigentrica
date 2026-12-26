@@ -99,7 +99,7 @@ export const it = {
 
     configure: {
       title: "Configura AIgentrica",
-      description: (path: string) => `Sceglie lingua, squadra, pannello, avviso di versione e storico delle sessioni; le scelte si salvano in ${path}.`,
+      description: (path: string) => `Sceglie lingua, squadra, pannello, avviso di versione e cronologia delle sessioni; le scelte si salvano in ${path}.`,
       flagsNote: "Le opzioni del comando del server (--lang, --agents, --panel, --no-panel, --no-update-check, --no-history) hanno la precedenza sul file.",
       noPermission: (path: string) =>
         `Il server gira con il permission model di Node senza accesso a ${path}: la configurazione non si salva. Dillo all'utente: può usare le opzioni del comando del server (--lang, --agents, --no-panel, --no-update-check, --no-history).`,
@@ -285,7 +285,10 @@ export const it = {
       local: "ambito local: solo questo progetto, solo per te",
     },
     noProjectScope: "da 2.13.0 AIgentrica si registra solo per il tuo utente, in tutti i tuoi progetti: --project e --local non ci sono più. `aigentrica-mcp doctor` mostra le registrazioni rimaste in un progetto e `aigentrica-mcp migrate` le toglie",
-    onlyInstall: "--from, --no-auto-update, --tokensave e --no-tokensave valgono solo per install",
+    onlyInstall: "--from, --no-auto-update, --drop, --tokensave e --no-tokensave valgono solo per install",
+    badDrop: (names: string) => `--drop: ${names}`,
+    dropped: (option: string) => `Tolta dalla registrazione: ${option}`,
+    notThere: (option: string) => `${option} non è nella registrazione: niente da togliere.`,
     tokensaveBoth: "scegli --tokensave o --no-tokensave, non entrambi",
     sourceKept: (mode: string) =>
       `aigentrica ${mode}: AIgentrica è registrata da un clone del suo codice (ambito user), che non si aggiorna da sola. L'ho lasciata com'è; per sostituirla rilancia il comando con --force.`,
@@ -321,7 +324,7 @@ export const it = {
     legacyRemoved: (scope: string) => `Tolta la vecchia registrazione «agentrica» (${scope}): AIgentrica è il nuovo nome di Agentrica.`,
     restart: "Riavvia Claude Code (o usa /mcp) e controlla con: claude mcp list",
     same: "AIgentrica era già registrata in Claude Code con questo comando: la registrazione resta com'è.",
-    kept: (flags: string) => `Opzioni della registrazione precedente conservate: ${flags}. Per toglierle: claude mcp remove aigentrica --scope user, poi rilancia il comando.`,
+    kept: (flags: string) => `Opzioni della registrazione precedente conservate: ${flags}. Per toglierne una: aigentrica-mcp install --drop <nome>`,
     /** F161-15, approvati in F161-13. */
     panelQuestion: "Creo l'icona e apro il pannello? [S/n]",
     iconByHand: "Per creare l'icona: aigentrica-mcp panel --icon",
@@ -851,7 +854,7 @@ export const it = {
     panelOn: "Pannello acceso in tutti i tuoi progetti, dalla prossima sessione.",
     panelSame: (on: boolean) => `Il pannello era già ${on ? "acceso" : "spento"}: non è cambiato niente.`,
     overridden: (option: string) =>
-      `Scelta salvata, ma per ora non ha effetto: AIgentrica è registrata in Claude Code con ${option}, che vale di più. Per toglierla esegui questi due comandi:`,
+      `Scelta salvata, ma per ora non ha effetto: AIgentrica è registrata in Claude Code con ${option}, che vale di più. Per toglierla: aigentrica-mcp install --drop ${option.slice(2)}`,
     notSaved: (reason: string) => `Scelta non salvata, non è cambiato niente: ${reason}`,
     historyOff: "Cronologia spenta in tutti i tuoi progetti, dalla prossima sessione.",
     left: (n: number) => `${n === 1 ? "Resta 1 sessione già salvata" : `Restano ${n} sessioni già salvate`}, fino a 90 giorni. Per cancellarle: aigentrica-mcp history --clear --all`,
@@ -1200,7 +1203,7 @@ export const it = {
         `- registro dei progetti: ${registry ? "sì" : "no"}`,
         `- valori e regole comuni: ${common ? "sì" : "no"}`,
         `- risultati di eval: ${evals}`,
-        `- storico: ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}`,
+        `- cronologia: ${sessions} ${sessions === 1 ? "sessione" : "sessioni"} di ${projects} ${projects === 1 ? "progetto" : "progetti"}`,
         `Per ripristinarla: aigentrica-mcp backup --restore "${dest}"`,
       ].join("\n"),
     notBackup: (folder: string, marker: string) => `${folder} non è una copia di AIgentrica (manca ${marker}).`,

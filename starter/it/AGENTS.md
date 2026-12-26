@@ -2,7 +2,7 @@
 
 Prima di implementare leggi le sezioni pertinenti di [CONVENTIONS.md](CONVENTIONS.md) e il file della fase in [plan/](plan/README.md): queste regole li completano, non li sostituiscono (CONVENTIONS §16).
 
-**Regola principale: ogni lavoro sul progetto passa dagli agenti di AIgentrica, anche se l'utente non li nomina.** Una funzione nuova, una modifica, una scelta di stack, la fase F0, un audit o un rilievo da correggere si cominciano dal server MCP di AIgentrica: carica i suoi tool con ToolSearch (`mcp__aigentrica__`), poi `list_agents` e il direttore del reparto con `agent`, come dice «Come si consulta un agente». Le domande all'utente si fanno con `ask_user`, che le mostra nel pannello. Senza agenti si lavora solo se l'utente lo chiede, o per le risposte brevi che non toccano il progetto.
+**Regola principale: ogni lavoro sul progetto passa dagli agenti di AIgentrica, anche se l'utente non li nomina.** Una funzione nuova, una modifica, una scelta di stack, la fase F0, un audit o un rilievo da correggere si cominciano dal server MCP di AIgentrica: carica i suoi tool con ToolSearch (`mcp__aigentrica__`), poi `list_agents` e il direttore del reparto con `agent`, come dice «Come si consulta un agente». Le domande all'utente si fanno con `ask_user`, che le mostra nel pannello; a pannello spento risponde di farle in chat. Senza agenti si lavora solo se l'utente lo chiede, o per le risposte brevi che non toccano il progetto.
 
 **Lingua: rispondi all'utente in italiano**, anche nelle domande di `ask_user` e nei resoconti degli agenti. La lingua del server di AIgentrica per questo progetto sta nel registro dei progetti del computer (`aigentrica-mcp projects lang <nome> <it|en>`, o Sistema nel pannello): per cambiare lingua si cambiano quella e questa riga.
 
@@ -70,17 +70,17 @@ Cinque team di ruoli. I file dei ruoli sono in `agents/` (in ogni cartella `READ
 ### Due regole che valgono sempre
 
 - **Solo gli agenti pertinenti.** Ogni lavoro sul progetto passa dagli agenti (regola principale, in testa), ma non si avviano mai tutte le agenzie o tutti gli agenti insieme. Per ogni attività si scelgono l'agenzia e i soli specialisti pertinenti, nel momento in cui servono.
-- **Conferma dell'utente.** Ogni decisione finale delle agenzie è una proposta finché l'utente non la conferma: priorità e contenuto del backlog, requisiti e specifiche, scelte di architettura e di modello dei dati, rilievi accettati o respinti, chiusura di un'attività, dipendenze nuove, commit, merge, push, deploy e migrazioni. Si presentano le alternative con le motivazioni (con `ask_user`, nel pannello di AIgentrica; AskUserQuestion solo se il pannello è spento) e si procede solo dopo il suo ok. A fine fase commit, merge in `develop`, push e `tokensave sync` si confermano con un'unica domanda (CONVENTIONS §13.7).
+- **Conferma dell'utente.** Ogni decisione finale delle agenzie è una proposta finché l'utente non la conferma: priorità e contenuto del backlog, requisiti e specifiche, scelte di architettura e di modello dei dati, rilievi accettati o respinti, chiusura di un'attività, dipendenze nuove, commit, merge, push, deploy e migrazioni. Si presentano le alternative con le motivazioni (con `ask_user`, nel pannello di AIgentrica; a pannello spento in chat, con il menu delle scelte del client, se c'è) e si procede solo dopo il suo ok. A fine fase commit, merge in `develop`, push e `tokensave sync` si confermano con un'unica domanda (CONVENTIONS §13.7).
 
 ### Come si consulta un agente
 
-Gli agenti si caricano dal server MCP di AIgentrica, che li mostra nel pannello locale. In Claude Code i tool del server si caricano con ToolSearch (`mcp__aigentrica__`).
+Gli agenti si caricano dal server MCP di AIgentrica, che li mostra nel pannello locale, se è acceso. In Claude Code i tool del server si caricano con ToolSearch (`mcp__aigentrica__`).
 
 1. `list_agents` per scegliere: il direttore di ogni reparto è segnato come tale.
 2. `agent` con l'id del **direttore** del reparto (`-01`) e il compito: dice quali specialisti servono e in che ordine.
 3. `agent` con l'id di ogni specialista, **uno alla volta**: ciascuno parte dal risultato del precedente, e non si caricano due agenti nella stessa risposta.
 4. Il direttore consolida i risultati e li presenta all'utente. Fra reparti vale l'ordine di «Come si usano».
-5. Le scelte dell'utente si chiedono con `ask_user`, che le mostra nel pannello (`open_panel` dà l'indirizzo).
+5. Le scelte dell'utente si chiedono con `ask_user`, che le mostra nel pannello (`open_panel` dà l'indirizzo). A pannello spento si fa come risponde: si chiede in chat e si aspetta la risposta.
 
 Per gli agenti di AIgentrica non si usa il tool `Agent` di Claude Code (subagent): il pannello mostra gli agenti caricati dal server, e i subagent solo in una sezione a parte. I subagent in `.claude/agents/` ci sono solo se il progetto è stato creato con `init --subagents`; si avviano solo quando l'utente li chiede o per un audit in parallelo, e ciascuno carica il suo agente dal server.
 

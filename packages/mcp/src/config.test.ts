@@ -9,6 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ElicitRequestSchema, type ElicitResult } from "@modelcontextprotocol/sdk/types.js";
 import { configForm, configPath, DEFAULTS, migrateLegacyConfig, parseConfig, parseConfigForm, readConfig, writeConfig } from "./config.ts";
+import { readChoice } from "./history-choice.ts";
 import { stopPanel } from "./panel-process.ts";
 
 const root = mkdtempSync(join(tmpdir(), "aigentrica-config-"));
@@ -269,4 +270,32 @@ test("F150-05: autoUpdate on by default; the wait after publication only from 24
   for (const wait of ["12", "23", "721", "24.5", '"48"']) assert.equal(parseConfig(`{"version":1,"updateWaitHours":${wait}}`), undefined, wait);
   assert.equal(parseConfigForm(DEFAULTS, { updateWaitHours: 1 }), undefined);
   assert.deepEqual(parseConfigForm(DEFAULTS, { updateWaitHours: 72 }), { ...DEFAULTS, updateWaitHours: 72 });
+});
+
+test("F165-07: configure shows a history never chosen as off; turning it on is the choice, turning the panel on follows the form", async () => {
+  const answers: Record<string, unknown>[] = [];
+  const shown: unknown[] = [];
+  const run = async (home: string, answer: Record<string, unknown>) => {
+    answers.push(answer);
+    const { client } = await start(home, [], (params) => {
+      shown.push(params.requestedSchema.properties.history!.default);
+      return { action: "accept", content: answers.at(-1) as never };
+    });
+    assert.match(promptText(await client.getPrompt({ name: "configure" })), /salvata/);
+    const read = readConfig(configPath(home));
+    return ["config" in read && [read.config.panel, read.config.history], readChoice(dirname(configPath(home)))];
+  };
+  const home = newHome();
+  writeConfig(configPath(home), { ...DEFAULTS, panel: false });
+  assert.deepEqual(await run(home, { panel: false, history: false }), [[false, true], undefined], "unchanged: no choice, nothing written");
+  assert.deepEqual(await run(home, { panel: false, history: true }), [[false, true], "on"]);
+  assert.deepEqual(shown, [false, false]);
+  const other = newHome();
+  writeConfig(configPath(other), { ...DEFAULTS, panel: false });
+  assert.deepEqual(await run(other, { panel: true, history: false }), [[true, false], undefined], "the form said off");
+
+  const plain = newHome();
+  writeConfig(configPath(plain), { ...DEFAULTS, panel: false });
+  const { client } = await start(plain);
+  assert.match(promptText(await client.getPrompt({ name: "configure" })), /Cronologia: spenta, perché il pannello era già spento/);
 });

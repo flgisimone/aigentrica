@@ -274,7 +274,10 @@ export const en: Texts = {
       local: "local scope: this project only, for you only",
     },
     noProjectScope: "since 2.13.0 AIgentrica is registered only for your user, in all your projects: --project and --local are gone. `aigentrica-mcp doctor` shows the registrations left in a project and `aigentrica-mcp migrate` removes them",
-    onlyInstall: "--from, --no-auto-update, --tokensave and --no-tokensave only apply to install",
+    onlyInstall: "--from, --no-auto-update, --drop, --tokensave and --no-tokensave only apply to install",
+    badDrop: (names: string) => `--drop: ${names}`,
+    dropped: (option: string) => `Removed from the registration: ${option}`,
+    notThere: (option: string) => `${option} is not in the registration: nothing to remove.`,
     tokensaveBoth: "choose --tokensave or --no-tokensave, not both",
     sourceKept: (mode: string) =>
       `aigentrica ${mode}: AIgentrica is registered from a clone of its code (user scope), which does not update by itself. I left it as it is; to replace it run the command again with --force.`,
@@ -310,7 +313,7 @@ export const en: Texts = {
     legacyRemoved: (scope: string) => `Removed the old «agentrica» registration (${scope}): AIgentrica is the new name of Agentrica.`,
     restart: "Restart Claude Code (or use /mcp) and check with: claude mcp list",
     same: "AIgentrica was already registered in Claude Code with this command: the registration stays as it is.",
-    kept: (flags: string) => `Options of the previous registration kept: ${flags}. To remove them: claude mcp remove aigentrica --scope user, then run the command again.`,
+    kept: (flags: string) => `Options of the previous registration kept: ${flags}. To remove one: aigentrica-mcp install --drop <name>`,
     /** F161-15, approved in F161-13. */
     panelQuestion: "Create the icon and open the panel? [Y/n]",
     iconByHand: "To create the icon: aigentrica-mcp panel --icon",
@@ -834,7 +837,7 @@ export const en: Texts = {
     panelOn: "Panel on in all your projects, from the next session.",
     panelSame: (on: boolean) => `The panel was already ${on ? "on" : "off"}: nothing has changed.`,
     overridden: (option: string) =>
-      `Choice saved, but it has no effect for now: AIgentrica is registered in Claude Code with ${option}, which takes precedence. To remove it, run these two commands:`,
+      `Choice saved, but it has no effect for now: AIgentrica is registered in Claude Code with ${option}, which takes precedence. To remove it: aigentrica-mcp install --drop ${option.slice(2)}`,
     notSaved: (reason: string) => `Choice not saved, nothing has changed: ${reason}`,
     historyOff: "History off in all your projects, from the next session.",
     left: (n: number) => `${n === 1 ? "1 saved session remains" : `${n} saved sessions remain`}, for up to 90 days. To delete them: aigentrica-mcp history --clear --all`,

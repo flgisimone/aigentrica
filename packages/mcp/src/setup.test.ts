@@ -416,3 +416,34 @@ test("F165-06: a choice already made is not asked again", async () => {
   }
   assert.deepEqual((await lastStep({ ask: async () => true }, { args: ["--panel"] })).asked, [t.panelQuestion]);
 });
+
+test("F165-07: install --drop takes one option out of the registration; the others and its variables stay, the panel is not asked again", async () => {
+  const entry = { command: "/opt/homebrew/bin/node", args: [START, "--lang", "it", "--no-panel", "--no-history"], env: { HTTPS_PROXY: "http://proxy:8080" } };
+  const { deps, calls, output } = withLauncher({});
+  deps.userEntry = () => entry;
+  const asked: string[] = [];
+  deps.panel = { icon: true, isOff: async () => false, turnOff: async () => assert.fail("nothing to turn off"), ask: async (question) => (asked.push(question), false) };
+  assert.equal(await runSetup("install", ["--drop", "no-panel"], deps), 0);
+  assert.deepEqual(calls.at(-1), ["claude", "mcp", "add", "--env", "HTTPS_PROXY=http://proxy:8080", "--scope", "user", "aigentrica", "--", "/opt/homebrew/bin/node", START, "--lang", "it", "--no-history"]);
+  assert.ok(output().includes(T.setup.dropped("--no-panel")));
+  assert.deepEqual(asked, [T.setup.panelQuestion], "not «Do you want to use the panel?»: AIgentrica was already registered");
+
+  // An option that is not there: said, and the registration stays as it is.
+  const same = withLauncher({});
+  same.deps.userEntry = () => entry;
+  assert.equal(await runSetup("install", ["--drop", "panel"], same.deps), 0);
+  assert.ok(same.output().includes(T.setup.notThere("--panel")) && same.output().includes(T.setup.same));
+  assert.ok(!same.calls.some(([command]) => command === "claude"));
+
+  // An option with its value, in both forms.
+  for (const lang of [["--lang", "it"], ["--lang=it"]]) assert.deepEqual(mergeFlags({ command: "node", args: [START, ...lang, "--no-panel"] }, [], ["--lang"]), ["--no-panel"]);
+
+  // Only install, only the server's options.
+  const names = "lang, agents, panel, no-panel, no-history, no-update-check, no-auto-update";
+  for (const [mode, args, said] of [["install", ["--drop", "force"], T.setup.badDrop(names)], ["add", ["--drop", "no-panel"], T.setup.onlyInstall]] as const) {
+    const wrong = withLauncher({});
+    assert.equal(await runSetup(mode, [...args], wrong.deps), 1);
+    assert.ok(wrong.output().includes(said));
+    assert.deepEqual(wrong.calls, []);
+  }
+});

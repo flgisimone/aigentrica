@@ -111,10 +111,15 @@ function ConfigControl({ k, section, value, base, describedBy, error }: { k: Con
   return <Switch id={base} aria-labelledby={`${base}-label`} aria-describedby={describedBy} checked={value === true} onCheckedChange={(on) => set(on)} className="mt-0.5" />;
 }
 
-/** What the user must know before saving, as soon as they turn off the panel or its terminal. */
-function turnedOff(section: Section, key: ConfigKey): string {
-  if (section.edits[key] !== false || readOnly(section, key) !== undefined) return "";
-  return key === "panel" ? t.settings.panelOff : key === "terminal" ? t.settings.terminalOff : "";
+/** What the user must know before saving: what turning off the panel or its terminal brings, and the history that goes with the panel. */
+function noteOf(section: Section, key: ConfigKey): string {
+  const s = t.settings;
+  if (readOnly(section, key) !== undefined) return "";
+  if (key === "history" && section.file.historyUnchosen && section.edits.history === undefined) return shown(section, "panel") ? s.historyWithPanel : s.historyUnchosen;
+  if (section.edits[key] !== false) return "";
+  // F165-07: the panel off does not stop the history, which has its own switch (PRIV-165-04).
+  if (key === "panel") return `${s.panelOff} ${shown(section, "history") ? s.historyGoesOn : s.historyStaysOff}`;
+  return key === "terminal" ? s.terminalOff : "";
 }
 
 /** One entry of config.json: name, help, when it applies, the control or, where it cannot be changed, its value. */
@@ -125,7 +130,7 @@ function ConfigEntry({ k, section, outcome }: { k: ConfigKey } & Omit<EntryProps
   const why = readOnly(section, k);
   const error = outcome.errors[k];
   const help = k === "agents" ? "" : k === "terminal" ? s.terminalHelp : s.form[`${k}Help`];
-  const warning = turnedOff(section, k);
+  const warning = noteOf(section, k);
   const radios = k === "lang" || k === "agents";
   const describedBy = ids(error && `${base}-error`, help && `${base}-help`, `${base}-when`, warning && `${base}-note`);
   return (

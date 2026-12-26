@@ -8,6 +8,7 @@ import { z } from "zod";
 import { loadCatalog } from "./catalog.ts";
 import { COMMON_FILE, commonProblems, readCommon, type Common, type CommonErrors, type CommonRead } from "./common-settings.ts";
 import { canUseConfig, configPath, DEFAULTS, MAX_AGENTS, MAX_WAIT_HOURS, MIN_WAIT_HOURS, readConfigFile, updateConfig, type Config, type Refusal } from "./config.ts";
+import { historyActive } from "./history.ts";
 import { safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { parentFolder } from "./new-project.ts";
 import { dataDir } from "./projects.ts";
@@ -25,7 +26,11 @@ interface FileView<V> {
 }
 export interface SettingsView {
   /** `fixed`: the entries set by the options of the command registered in Claude Code for the user. */
-  config: FileView<Config> & { fixed: Partial<Config> };
+  config: FileView<Config> & {
+    fixed: Partial<Config>;
+    /** F165-07: on in the file, but the panel is off and the user never chose the history without it: nothing is recorded (PRIV-165-04). */
+    historyUnchosen: boolean;
+  };
   newProjects: FileView<Common>;
   /** The panel still works with entries read at its start: «Restart» applies the saved ones. */
   restart: boolean;
@@ -55,11 +60,13 @@ function closed(dir: string): boolean {
 function configView(home: string): SettingsView["config"] {
   const path = configPath(home);
   const fixed = fixedEntries(home);
-  if (!canUseConfig(path)) return { state: "locked", values: null, fingerprint: "locked", fixed };
+  if (!canUseConfig(path)) return { state: "locked", values: null, fingerprint: "locked", fixed, historyUnchosen: false };
   const { read, fingerprint } = readConfigFile(path);
-  if ("invalid" in read) return { state: read.newer ? "newer" : "invalid", values: null, fingerprint, fixed };
+  if ("invalid" in read) return { state: read.newer ? "newer" : "invalid", values: null, fingerprint, fixed, historyUnchosen: false };
   const state = !writable(dirname(path)) ? "locked" : "config" in read ? "ok" : "missing";
-  return { state, values: "config" in read ? read.config : DEFAULTS, fingerprint, fixed };
+  const values = "config" in read ? read.config : DEFAULTS;
+  const next = { ...values, ...fixed };
+  return { state, values, fingerprint, fixed, historyUnchosen: next.history && !next.panel && !historyActive(next, home) };
 }
 
 const commonState = (read: CommonRead): State => ("values" in read ? "ok" : "missing" in read ? "missing" : "newer" in read ? "newer" : "unsafe" in read ? "locked" : "invalid");
@@ -121,7 +128,7 @@ export function saveConfig(home: string, sent: unknown): Reply {
   const hours = changes.updateWaitHours;
   if (hours !== undefined && !(Number.isInteger(hours) && hours >= MIN_WAIT_HOURS && hours <= MAX_WAIT_HOURS)) errors.updateWaitHours = T.settings.wait(MIN_WAIT_HOURS, MAX_WAIT_HOURS);
   if (Object.keys(errors).length > 0) return { status: 422, result: { errors } };
-  const written = updateConfig(configPath(home), (saved) => ({ ...DEFAULTS, ...saved, ...changes }), { expected: parsed.data.fingerprint });
+  const written = updateConfig(configPath(home), (saved) => ({ ...DEFAULTS, ...saved, ...changes }), { expected: parsed.data.fingerprint, recordWithoutPanel: changes.history === true });
   return "refused" in written ? refused(written.refused, configView(home)) : { status: 200, result: configView(home) };
 }
 

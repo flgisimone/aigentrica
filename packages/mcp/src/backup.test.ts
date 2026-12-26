@@ -64,7 +64,7 @@ test("backup: only AIgentrica's known regular files, in a dated folder 0700 with
     assert.equal(statSync(folder).mode & 0o777, 0o700);
     for (const f of files) assert.equal(statSync(join(folder, f)).mode & 0o777, 0o600, f);
   }
-  assert.match(run.out, /- risultati di eval: 1\n- storico: 1 sessione di 1 progetto/);
+  assert.match(run.out, /- risultati di eval: 1\n- cronologia: 1 sessione di 1 progetto/);
   assert.match(run.out, /backup --restore/);
 });
 

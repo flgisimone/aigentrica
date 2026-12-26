@@ -230,6 +230,12 @@ function savedNow(): Config | undefined {
   return "config" in read ? read.config : undefined;
 }
 
+/** F165-07 (PRIV-165-04): on in the file, but nothing is recorded, because the panel is off and the user never chose it. */
+function historyUnchosen(config: Config): boolean {
+  const page = fixed.has("panel") ? settings.panel : config.panel;
+  return !fixed.has("history") && config.history && !page && !historyActive({ history: true, panel: false });
+}
+
 /**
  * Shows the configuration form and saves the choices. At the first call (`first`) a closed form saves the proposed
  * values, so it does not appear again; from the configure command it saves nothing. Returns the sentence for the model.
@@ -240,7 +246,9 @@ async function askConfig(first: boolean): Promise<string | undefined> {
   const now = savedNow();
   // The page or another session saved it meanwhile: nothing to ask.
   if (first && now && goodSquad(now)) return undefined;
-  const base = usable(now);
+  // The form proposes the history as it really is: turning it on there is the user's choice, as with `history --on`.
+  const unchosen = historyUnchosen(usable(now));
+  const base = { ...usable(now), ...(unchosen ? { history: false } : {}) };
   const result = await elicit({ message: configMessage(fixed), requestedSchema: configForm(base, fixed) });
   if (result.action !== "accept" && !first) return T.server.configClosed;
   const chosen = result.action === "accept" ? parseConfigForm(base, result.content) : base;
@@ -252,14 +260,16 @@ async function askConfig(first: boolean): Promise<string | undefined> {
   }
   // What the form proposed: with no language saved, the one in use (configForm).
   const proposed = { ...base, lang: base.lang || lang };
-  const changed = Object.fromEntries(KEYS.filter((key) => chosen[key] !== proposed[key] && chosen[key] !== base[key]).map((key) => [key, chosen[key]]));
+  const changed: Partial<Config> = Object.fromEntries(KEYS.filter((key) => chosen[key] !== proposed[key] && chosen[key] !== base[key]).map((key) => [key, chosen[key]]));
+  // The panel turned on would bring the history with it: an explicit «off» in the same form counts, a missing entry does not.
+  if (unchosen && changed.panel && result.content?.history === false) changed.history = false;
   const written = updateConfig(
     configFile,
     (current) => {
       const next = { ...usable(current), ...changed };
       return { ...next, lang: next.lang || chosen.lang };
     },
-    { overInvalid: true },
+    { overInvalid: true, recordWithoutPanel: changed.history === true },
   );
   if ("refused" in written) return T.server.configWriteFailed(shownPath, written.refused === "locked" ? (written.code ?? T.config.unreadable) : T.server.configRefused[written.refused]);
   return result.action === "accept" ? T.server.configSaved(shownPath) : T.server.configDefaultsSaved(shownPath);
@@ -410,8 +420,10 @@ const said = (title: string, text: string) => ({ description: title, messages: [
     if (fixed.size === KEYS.length) return said(t.title, t.allFixed(shownPath));
     // F161-ARC-03: with the panel the user changes the entries in its page; the model writes the file only without it.
     const noForms = () => {
-      const current = JSON.stringify(savedForm(usable(savedNow())));
-      return said(t.title, panel ? t.noFormsPanel(current, t.flagsNote) : t.noForms(current, shownPath, t.flagsNote));
+      const now = usable(savedNow());
+      const current = JSON.stringify(savedForm(now));
+      if (panel) return said(t.title, t.noFormsPanel(current, t.flagsNote));
+      return said(t.title, [t.noForms(current, shownPath, t.flagsNote), ...(historyUnchosen(now) ? [T.switches.history.unchosen] : [])].join("\n"));
     };
     if (!canAsk()) return noForms();
     try {

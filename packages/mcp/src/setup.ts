@@ -278,6 +278,9 @@ export function fixedBy(entry: unknown): Partial<Config> {
   }
 }
 
+/** An option without its value: `--lang=en` is `--lang`. */
+const bare = (arg: string) => arg.split("=")[0]!;
+
 /** The options in groups: each with its value, if it takes one. */
 function optionPairs(args: readonly string[]): string[][] {
   const pairs: string[][] = [];
@@ -290,18 +293,18 @@ function optionPairs(args: readonly string[]): string[][] {
 
 /**
  * UX-161-19: the options of the registration there is, with `given` in place of the same ones; those the server would
- * refuse are all left out. `--panel` and `--no-panel` are the same option.
+ * refuse are all left out. `--panel` and `--no-panel` are the same option. `dropped`: the options of --drop.
  */
-export function mergeFlags(entry: unknown, given: readonly string[]): string[] {
+export function mergeFlags(entry: unknown, given: readonly string[], dropped: readonly string[] = []): string[] {
   const kept = entryArgs(entry);
   try {
     serverFlags(kept);
   } catch {
     return [...given];
   }
-  const name = (flag: string) => flag.split("=")[0]!.replace("--no-panel", "--panel");
+  const name = (flag: string) => bare(flag).replace("--no-panel", "--panel");
   const taken = new Set(["--no-ratings", ...given.filter((arg) => arg.startsWith("--")).map(name)]);
-  return [...optionPairs(kept).filter(([flag]) => !taken.has(name(flag!))).flat(), ...given];
+  return [...optionPairs(kept).filter(([flag]) => !dropped.includes(bare(flag!)) && !taken.has(name(flag!))).flat(), ...given];
 }
 
 /** The command the client starts the server with. */
@@ -311,15 +314,6 @@ export function serverCommand(mode: "add" | "install", platform: NodeJS.Platform
   return platform === "win32" ? ["cmd", "/c", ...npx] : npx;
 }
 
-/**
- * F165-05: the two commands that take `option` out of the registration for the user, keeping its other options.
- * ponytail: the variables of the entry (`env`) are lost with it; to write in the message if someone has any.
- */
-export const withoutOption = (home: string, option: string): string[] => {
-  const kept = optionPairs(entryArgs(clientServers(home, home).user[NAME])).filter(([flag]) => flag !== option && flag !== "--no-ratings");
-  return [`claude mcp remove ${NAME} --scope user`, shown(["aigentrica-mcp", "install", ...kept.flat()])];
-};
-
 /** The command to type in the terminal, for the messages: the arguments with spaces in quotes. */
 const shown = (args: string[]) => args.map((arg) => (/[\s"]/.test(arg) ? `"${arg}"` : arg)).join(" ");
 
@@ -328,9 +322,14 @@ interface SetupArgs {
   flags: string[];
   from: string | undefined;
   force: boolean;
+  /** F165-07: options to take out of the registration there is, which is replaced and never removed first: the others and its variables stay. */
+  drop: string[];
   /** F159: true with --tokensave, false with --no-tokensave, undefined to ask. */
   tokensave: boolean | undefined;
 }
+
+/** What --drop takes: every option a registration can hold (serverFlags). */
+const DROPPABLE = ["lang", "agents", "panel", "no-panel", "no-history", "no-update-check", "no-auto-update"];
 
 /** The checked options of the command; a wrong one throws with the message for the user. */
 function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
@@ -353,14 +352,17 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
       // F150-07: the launcher's flag (ADR D10), and the replacement of a registration from a clone.
       "no-auto-update": { type: "boolean" },
       force: { type: "boolean" },
+      drop: { type: "string", multiple: true },
       tokensave: { type: "boolean" },
       "no-tokensave": { type: "boolean" },
     },
   });
   // F150: only the user scope; the old per-project registrations are found by doctor.
   if (values.project || values.local) throw new Error(T.setup.noProjectScope);
-  if (mode === "add" && (values.from || values["no-auto-update"] || values.tokensave || values["no-tokensave"])) throw new Error(T.setup.onlyInstall);
+  if (mode === "add" && (values.from || values["no-auto-update"] || values.drop || values.tokensave || values["no-tokensave"])) throw new Error(T.setup.onlyInstall);
   if (values.tokensave && values["no-tokensave"]) throw new Error(T.setup.tokensaveBoth);
+  const drop = values.drop ?? [];
+  if (!drop.every((name) => DROPPABLE.includes(name))) throw new Error(T.setup.badDrop(DROPPABLE.join(", ")));
   const flags: string[] = [];
   if (values.lang !== undefined) {
     if (!isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
@@ -376,7 +378,7 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
   if (values["no-update-check"]) flags.push("--no-update-check");
   if (values["no-history"]) flags.push("--no-history");
   if (values["no-auto-update"]) flags.push("--no-auto-update");
-  return { flags, from: values.from, force: values.force ?? false, tokensave: values["no-tokensave"] ? false : values.tokensave };
+  return { flags, from: values.from, force: values.force ?? false, drop: drop.map((name) => `--${name}`), tokensave: values["no-tokensave"] ? false : values.tokensave };
 }
 
 type Say = (line?: string) => void;
@@ -535,12 +537,13 @@ export async function runSetup(mode: "add" | "install", args: string[], deps: Se
   const before = deps.userEntry?.();
   const root = mode === "install" ? installGlobally(deps, options.from, say) : "";
   if (root === undefined) return 1;
-  const flags = mergeFlags(deps.userEntry?.(), options.flags);
+  const flags = mergeFlags(before, options.flags, options.drop);
   const viaLauncher = mode === "install" ? await launcherCommand(deps, root, flags, say) : undefined;
   const command = viaLauncher?.command ?? serverCommand(mode, deps.platform, flags, root);
   const kept = flags.slice(0, flags.length - options.flags.length);
   if (kept.length > 0) say(T.setup.kept(shown(kept)));
   if (!register(deps, "user", command, viaLauncher?.version ?? VERSION, say)) return 1;
+  for (const option of options.drop) say(entryArgs(before).some((arg) => bare(arg) === option) ? T.setup.dropped(option) : T.setup.notThere(option));
   otherEntries(deps, "user", say);
   if (mode === "install" && deps.tokensave && options.tokensave !== false) {
     const { tokensaveStep } = await import("./tokensave.ts");

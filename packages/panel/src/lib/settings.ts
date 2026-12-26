@@ -27,6 +27,8 @@ export interface FileState {
   fixed: Values;
   /** When the rules last changed. */
   changedAt: string | null;
+  /** F165-07: the history is on in the file but not recorded, because the panel is off and the user never chose it. */
+  historyUnchosen: boolean;
 }
 /** `file`: what the user started from, so a save over a file changed since is refused. `edits`: only the entries changed. */
 export interface Section {
@@ -37,23 +39,31 @@ export interface Section {
 const asText = (values: object): Values => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, typeof value === "number" ? String(value) : value])) as Values;
 
 /** An empty language (files before 1.21.0) is shown as the one in use, and written only if the user changes it. */
-export const configFile = ({ state, values, fingerprint, fixed }: SettingsView["config"], inUse: string): FileState => ({
+export const configFile = ({ state, values, fingerprint, fixed, historyUnchosen }: SettingsView["config"], inUse: string): FileState => ({
   state,
   values: values && asText({ ...values, lang: values.lang || inUse }),
   fingerprint,
   fixed: asText(fixed),
   changedAt: null,
+  historyUnchosen,
 });
 
 const TODAY: Values = { parent: "", lang: "", owner: "", stateRepo: false, subagents: false, reminder: true, stopCheck: true, rules: "" };
 export function commonFile({ state, values, fingerprint }: SettingsView["newProjects"]): FileState {
   const { rulesChangedAt = null, ...rest } = values ?? {};
-  return { state, values: values && { ...TODAY, ...asText(rest) }, fingerprint, fixed: {}, changedAt: rulesChangedAt };
+  return { state, values: values && { ...TODAY, ...asText(rest) }, fingerprint, fixed: {}, changedAt: rulesChangedAt, historyUnchosen: false };
+}
+
+/** The entry before the user's change: the file's, but the history never chosen is off as long as the panel is (PRIV-165-04). */
+function before(section: Section, key: Key): Value | undefined {
+  if (key === "history" && section.file.historyUnchosen && shown(section, "panel") === false) return false;
+  return section.file.values?.[key];
 }
 
 /** What a control shows: the option of the command, else what the user wrote, else the file. */
-export function shown({ file, edits }: Section, key: Key): Value {
-  return file.fixed[key] ?? (edits[key] !== undefined ? edits[key] : (file.values?.[key] ?? null));
+export function shown(section: Section, key: Key): Value {
+  const { file, edits } = section;
+  return file.fixed[key] ?? (edits[key] !== undefined ? edits[key] : (before(section, key) ?? null));
 }
 
 /** Without the check for new versions there is no automatic update: its two entries are only read. */
@@ -68,10 +78,10 @@ const without = (edits: Values, drop: (key: Key, value: Value) => boolean): Valu
   Object.fromEntries(Object.entries(edits).filter(([key, value]) => !drop(key as Key, value))) as Values;
 
 /** An entry put back as it is in the file is not a change. */
-export const edit = ({ file, edits }: Section, key: Key, value: Value): Section => ({ file, edits: without({ ...edits, [key]: value }, (k, v) => v === file.values?.[k]) });
+export const edit = ({ file, edits }: Section, key: Key, value: Value): Section => rebase({ file, edits: { ...edits, [key]: value } }, file);
 
 /** «Save anyway»: the file as it is now, with only the entries the user changed on top. */
-export const rebase = ({ edits }: Section, file: FileState): Section => ({ file, edits: without(edits, (key, value) => value === file.values?.[key]) });
+export const rebase = ({ edits }: Section, file: FileState): Section => ({ file, edits: without(edits, (key, value) => value === before({ file, edits }, key)) });
 
 /**
  * The file read again: with changes not saved the section moves to it only if its own entries are the same, otherwise the

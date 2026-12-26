@@ -4,7 +4,7 @@ import { DEFAULTS } from "../../../mcp/src/config.ts";
 import { MAX_RULES_BYTES as SERVER_MAX } from "../../../mcp/src/common-settings.ts";
 import { adopt, changes, commonFile, configFile, conflicts, dirty, edit, lineRange, localErrors, MAX_RULES_BYTES, optionOf, rebase, requestOf, rulesBytes, saved, shown, type Section } from "./settings.ts";
 
-const config = (values = {}, fixed = {}, fingerprint = "c1"): Section => ({ file: configFile({ state: "ok", values: { ...DEFAULTS, ...values }, fingerprint, fixed }, "it"), edits: {} });
+const config = (values = {}, fixed = {}, fingerprint = "c1", historyUnchosen = false): Section => ({ file: configFile({ state: "ok", values: { ...DEFAULTS, ...values }, fingerprint, fixed, historyUnchosen }, "it"), edits: {} });
 const common = (values = {}, fingerprint = "p1"): Section => ({ file: commonFile({ state: "ok", values, fingerprint }), edits: {} });
 
 test("settings: only the entries changed are sent, and one put back is not a change", () => {
@@ -66,4 +66,23 @@ test("settings: no agent chosen, the rules' bytes, the line to go to", () => {
   assert.equal(localErrors(edit(common(), "rules", "è".repeat(3001))).rules, "rulesLong");
   assert.deepEqual(lineRange("ab\ncde\nf", 2), [3, 6]);
   assert.deepEqual(lineRange("ab", 9), [0, 2]);
+});
+
+test("settings, F165-07: a history never chosen shows as it really is, off, until the panel or its own switch turns it on (PRIV-165-04)", () => {
+  const start = config({ panel: false }, {}, "c1", true);
+  assert.deepEqual([shown(start, "history"), dirty(start)], [false, false]);
+  const on = edit(start, "history", true);
+  assert.deepEqual(changes(on), { history: true }, "the same value as the file, but a choice");
+  assert.equal(dirty(edit(on, "history", false)), false);
+
+  // The panel brings the history with it, unless the user turns it off before saving.
+  const panel = edit(start, "panel", true);
+  assert.deepEqual([shown(panel, "history"), changes(panel)], [true, { panel: true }]);
+  assert.deepEqual(changes(edit(panel, "history", false)), { panel: true, history: false });
+  assert.equal(shown(edit(panel, "panel", false), "history"), false);
+
+  // --no-panel in the command counts as the panel off; a history already chosen stays on.
+  assert.equal(shown(config({}, { panel: false }, "c1", true), "history"), false);
+  assert.equal(shown(config({ panel: false }), "history"), true);
+  assert.equal(shown(edit(config(), "panel", false), "history"), true, "turning the panel off does not turn the history off");
 });

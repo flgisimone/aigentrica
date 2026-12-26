@@ -3,7 +3,7 @@
 // config.json, and without the panel the history needs the user's choice. Texts: aigentrica-state docs/f165-testi.md §4-§6.
 import { canUseConfig, configPath, DEFAULTS, readConfig, updateConfig, type Config } from "./config.ts";
 import { clearPreview, historyActive, MAX_DAYS, MAX_SESSIONS, shownHistoryPath } from "./history.ts";
-import { fixedEntries, withoutOption } from "./setup.ts";
+import { fixedEntries } from "./setup.ts";
 import { T } from "./texts/index.ts";
 
 export interface Choices {
@@ -43,9 +43,8 @@ export function save(home: string, change: Partial<Config>, print: Print, record
 }
 
 /** The option of the registration that wins over the choice, and how to take it out. */
-function overridden(home: string, option: string, print: Print): number {
+function overridden(option: string, print: Print): number {
   print(T.switches.overridden(option));
-  for (const command of withoutOption(home, option)) print(`  ${command}`);
   return 0;
 }
 
@@ -56,7 +55,7 @@ export function switchPanel(on: boolean, home: string, print: Print = terminal):
   // Already so: nothing is written, the history's choice neither.
   if (!same && !save(home, { panel: on }, print)) return 1;
   const fixed = fixedEntries(home).panel;
-  if (fixed !== undefined && fixed !== on) return overridden(home, on ? "--no-panel" : "--panel", print);
+  if (fixed !== undefined && fixed !== on) return overridden(on ? "--no-panel" : "--panel", print);
   if (same) return (print(s.panelSame(on)), 0);
   if (on) return (print(s.panelOn), 0);
   print(s.panelOff);
@@ -72,7 +71,7 @@ export function switchHistory(on: boolean, home: string, print: Print = terminal
   const same = on ? historyActive({ ...before, panel: choices(home).panel === "on" }, home) : !before.history;
   // `--on` always writes the choice, so the history also stays on when the panel is turned off by hand.
   if ((on || !same) && !save(home, { history: on }, print, on)) return 1;
-  if (on && fixedEntries(home).history === false) return overridden(home, "--no-history", print);
+  if (on && fixedEntries(home).history === false) return overridden("--no-history", print);
   if (same) print(s.historySame(on));
   else if (on) {
     print(s.historyOn(shownHistoryPath, MAX_DAYS, MAX_SESSIONS));

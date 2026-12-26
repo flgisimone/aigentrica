@@ -62,7 +62,7 @@ Serve Node 22 o successivo, con npm. L'[aggiornamento automatico](#aggiornamento
 **Una volta per computer (consigliato)**, per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.20.2 install
+npx -y @aigentrica/mcp@2.21.0 install
 ```
 
 Dalla 2.13.0 installa il pacchetto con `npm install -g` (il comando `aigentrica-mcp` del terminale), mette un piccolo lanciatore in `~/.aigentrica/launcher/`, installa una prima versione verificata in `~/.aigentrica/versions/` e registra il lanciatore in Claude Code con ambito `user`: ogni progetto che apri ha già AIgentrica, e nei tuoi progetti non finisce niente dell'installazione di AIgentrica. Da lì AIgentrica [si aggiorna da sola](#aggiornamento-automatico), senza reinstallare, riconnettere né ricaricare la finestra. Riavvia Claude Code una volta e controlla con `claude mcp list`. Lanciato di nuovo, lascia com'è una registrazione già giusta; una da sostituire conserva le sue opzioni e le sue variabili. Dalla 2.20.2, se trova una versione più vecchia installa subito la sua, con gli stessi controlli dell'aggiornamento automatico; se non ci riesce resta in uso la vecchia e dice perché. Alla fine, dalla 2.21.0, la prima installazione chiede se usare il [pannello](#pannello-locale): con un sì crea l'icona e apre la pagina, con un no non fa né l'una né l'altra cosa. Rilanciato, chiede solo dell'icona, e niente se il pannello è spento; senza un terminale interattivo il pannello è acceso e stampa i comandi.
@@ -74,7 +74,7 @@ Le opzioni del server (`--lang`, `--agents`, `--no-panel`, `--no-history`, `--no
 **Senza installare nulla**, per Claude Code, senza aggiornamento automatico:
 
 ```sh
-npx -y @aigentrica/mcp@2.20.2 add
+npx -y @aigentrica/mcp@2.21.0 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache, con ambito `user`. La versione resta quella indicata: il server ti dice solo quando ne esce una nuova.
@@ -82,10 +82,10 @@ Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio
 **A mano in Claude Code**, senza `install` né `add` e senza aggiornamento automatico:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.20.2
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.21.0
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.20.2`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.21.0`.
 
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
@@ -94,7 +94,7 @@ Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.20.2"]
+      "args": ["-y", "@aigentrica/mcp@2.21.0"]
     }
   }
 }
@@ -107,7 +107,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.20.2"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.21.0"]
     }
   }
 }
@@ -116,7 +116,7 @@ Su Windows:
 **Permessi minimi.** Senza il lanciatore, quindi senza aggiornamento automatico: aggiorni a mano come prima. Installa il pacchetto in una cartella sua e avvialo con il permission model di Node: il server può solo leggere quella cartella, e Node blocca scritture su file, connessioni di rete e processi figli. Il server non ne ha bisogno, quindi funziona uguale; i permessi limitano i danni di un eventuale difetto futuro. Con questi permessi il controllo della versione non parte: aggiungi `--no-update-check` in fondo al comando. Il [pannello](#pannello-locale) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.20.2
+npm install -g --ignore-scripts @aigentrica/mcp@2.21.0
 npm root -g
 ```
 
@@ -209,7 +209,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 **Squadra.** Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@2.20.2 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.21.0 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.

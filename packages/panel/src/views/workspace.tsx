@@ -1,12 +1,14 @@
 // The Workspace (F140-06, spec §1.4, §1.6, §1.7): the selector's «All projects». Overview: one card per registered project
 // (questions, live sessions, phase in progress, open findings by priority, check errors, missing folder) leading to its
 // Operations, the folders of live sessions not registered with «Add to the registry» confirmed in a Dialog that shows the
-// path (§2.6), the empty registry with the command to copy. Activity and Usage read each project's own routes.
+// path (§2.6), the empty registry with the command to copy. Activity and Usage read each project's own
+// routes; the common settings (F161-23) are in settings.tsx.
 import { FolderXIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CopyButton, Empty, Failed, LoadingRows, PriorityBadge } from "@/components/common";
 import { AddProjectButton } from "@/components/add-project";
 import { usePanelContext } from "@/components/panel-context";
+import { ResumeNewProject } from "@/components/resume-new-project";
 import { toast } from "@/components/toaster";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +20,7 @@ import { getJson, post } from "@/lib/api";
 import { date, num, t, time, tokens } from "@/lib/i18n";
 import { PRIORITIES, type PanelGlobal, type SessionSummary, type UsageReport } from "@/lib/model";
 import { href, navigate, pick, WORKSPACE_TABS } from "@/lib/route";
+import { Settings } from "@/views/settings";
 
 interface Card {
   id: string;
@@ -32,14 +35,14 @@ interface Card {
   problems: number;
 }
 
-function Header({ title, action }: { title: string; action?: React.ReactNode }) {
+function Header({ title, intro, action }: { title: string; intro: string; action?: React.ReactNode }) {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="flex flex-col gap-1">
         <h1 id="view-title" tabIndex={-1} className="text-headline-lg font-semibold outline-none">
           {title}
         </h1>
-        <p className="text-body-md text-muted-foreground">{t.intro.workspace}</p>
+        <p className="text-body-md text-muted-foreground">{intro}</p>
       </div>
       {action}
     </header>
@@ -325,8 +328,9 @@ export function Workspace() {
   const action = tab === "" && (panel?.projects.length ?? 0) > 0 ? <AddProjectButton /> : undefined;
   return (
     <>
-      <Header title={tab === "" ? t.views.workspace : t.ws.tabs[tab]} action={action} />
-      {tab === "" ? <Overview unknown={unknown} /> : tab === "activity" ? <WorkspaceActivity /> : <WorkspaceUsage />}
+      <Header title={tab === "" ? t.views.workspace : t.ws.tabs[tab]} intro={tab === "settings" ? t.settings.intro : t.intro.workspace} action={action} />
+      <ResumeNewProject className="mb-6 rounded-lg border px-3 py-2" />
+      {tab === "" ? <Overview unknown={unknown} /> : tab === "activity" ? <WorkspaceActivity /> : tab === "usage" ? <WorkspaceUsage /> : <Settings />}
     </>
   );
 }

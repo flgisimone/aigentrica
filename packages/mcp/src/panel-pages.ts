@@ -52,14 +52,33 @@ export interface Pages {
   end(): void;
 }
 
+/** The opening codes, only in memory: none survives a restart. The installer's page has its own (F161-15). */
+export function openingCodes(codeMs = CODE_MS): Pick<Pages, "newCode" | "useCode"> {
+  const codes = new Map<string, number>();
+  return {
+    newCode() {
+      const now = Date.now();
+      for (const [code, end] of codes) if (end <= now) codes.delete(code);
+      if (codes.size >= MAX_CODES) return undefined;
+      const code = randomBytes(32).toString("hex");
+      codes.set(code, now + codeMs);
+      return code;
+    },
+    useCode(given) {
+      const end = given === null ? undefined : codes.get(given);
+      if (given !== null) codes.delete(given);
+      return end !== undefined && end > Date.now();
+    },
+  };
+}
+
 /**
  * `changed` runs when viewers() may have changed. `back`: this panel comes from «Restart», so a page is expected.
  */
 export function panelPages(changed: () => void, back: boolean, times: PageTimes = {}): Pages {
   const { codeMs = CODE_MS, openingMs = OPENING_MS, returnMs = RETURN_MS, seenMs = SEEN_MS } = times;
   const pages = new Set<ServerResponse>();
-  // None survives a restart.
-  const codes = new Map<string, number>();
+  const codes = openingCodes(codeMs);
   const notices = new Map<string, { id: string; confirm: () => void; shown: Promise<boolean> }>();
   const arrivals = new Set<() => void>();
   let openingUntil = 0;
@@ -105,12 +124,8 @@ export function panelPages(changed: () => void, back: boolean, times: PageTimes 
   }
 
   function newCode(): string | undefined {
-    const now = Date.now();
-    for (const [code, end] of codes) if (end <= now) codes.delete(code);
-    if (codes.size >= MAX_CODES) return undefined;
-    const code = randomBytes(32).toString("hex");
-    codes.set(code, now + codeMs);
-    openingUntil = now + openingMs;
+    const code = codes.newCode();
+    if (code) openingUntil = Date.now() + openingMs;
     return code;
   }
 
@@ -148,11 +163,7 @@ export function panelPages(changed: () => void, back: boolean, times: PageTimes 
     viewers: () => pages.size || (Date.now() < expectedUntil ? 1 : 0),
     write,
     newCode,
-    useCode(given) {
-      const end = given === null ? undefined : codes.get(given);
-      if (given !== null) codes.delete(given);
-      return end !== undefined && end > Date.now();
-    },
+    useCode: codes.useCode,
     async open(project, auto, gone) {
       if (waiting >= MAX_WAITING) return undefined;
       waiting++;

@@ -57,7 +57,8 @@ export function OpenRequests() {
   }, []);
 
   useEffect(() => {
-    if (going.current !== at) return;
+    // Without a project (a new one being prepared) `at` is empty too: only a «Go to…» moves the focus.
+    if (!going.current || going.current !== at) return;
     going.current = "";
     focusTitle();
   }, [at]);

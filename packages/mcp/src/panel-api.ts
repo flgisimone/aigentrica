@@ -409,7 +409,7 @@ export function registerSession(home: string, project: unknown, session: unknown
 
 
 type PathProblem = "empty" | "relative" | "network" | "notDir";
-const NETWORK = /^[\\/]{2}/;
+export const NETWORK = /^[\\/]{2}/;
 
 /**
  * F151-06 (S151-02, S151-03, S151-04): the folder path written in the page, before any disk access. Spaces and one pair

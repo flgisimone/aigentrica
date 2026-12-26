@@ -1,4 +1,4 @@
-// `aigentrica-mcp init [folder] [--name "Name"] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm] [--no-stop-check]` (F18, in place of agentic-starter):
+// `aigentrica-mcp init [folder] [--name "Name"] [--[no-]subagents] [--existing | --for <code>] [--[no-]reminder] [--no-confirm] [--[no-]stop-check] [--no-common]` (F18, in place of agentic-starter):
 // creates a project with AIgentrica's governance. It copies starter/ (AGENTS, CONVENTIONS, plan/, audit/, docs/, CI), the
 // package's agents/ and, only with --subagents (F34-05), the subagents of .claude/agents/ with the project name and the
 // server's agent tool as first step and, outside a git repository, makes the first commit on main and leaves develop
@@ -19,12 +19,16 @@
 // (DENY_RULES, F142-03 W10), merged and left out the same way.
 // Since F73 a `Stop` hook runs `check --hook` at the end of every answer: with contradictions in plan/ or audit/ the
 // answer does not close, once. Merged the same way into a settings file already there; --no-stop-check leaves it out.
+// Since F161-22 a new project starts from the user's common values and rules (common-settings.ts): an option wins over the
+// saved value, which wins over the default; the rules are copied at the end of AGENTS.md. A file that cannot be used stops
+// init before it writes; --no-common ignores it, --existing and --for never read it.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
+import { readCommon, shownCommonPath, type Common } from "./common-settings.ts";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir } from "./catalog.ts";
 import { LINK_FILE } from "./project.ts";
 import { addProject, setProjectLang } from "./projects.ts";
@@ -123,6 +127,8 @@ interface ProjectOptions {
   reminder?: boolean;
   confirm?: boolean;
   stopCheck?: boolean;
+  /** The user's common rules (F161-22), already checked by readCommon. */
+  rules?: string | undefined;
 }
 
 /** The project's .claude/settings.json: its hooks and permissions, undefined with none of them. */
@@ -139,9 +145,13 @@ function claudeSettings(lang: Lang, { reminder = true, confirm = true, stopCheck
   return `${JSON.stringify(settings, null, 2)}\n`;
 }
 
+/** The section of AGENTS.md with the common rules, between two marks the rules cannot contain (SEC-161-19). */
+const commonSection = (rules: string, date: string, lang: Lang) =>
+  `<!-- aigentrica:common-rules ${date} -->\n${TEXTS[lang].init.commonRules}\n\n${rules}\n<!-- /aigentrica:common-rules -->\n`;
+
 /** The files of the new project, by relative path, with the placeholders already replaced. */
 export function projectFiles(options: ProjectOptions): Map<string, string> {
-  const { name, path, date, lang = "it", subagents = false } = options;
+  const { name, path, date, lang = "it", subagents = false, rules } = options;
   const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
   const files = new Map<string, string>();
@@ -149,6 +159,8 @@ export function projectFiles(options: ProjectOptions): Map<string, string> {
   const subagentDir = subagentsDir(lang);
   const inStarter = filesIn(starter).filter((file) => !file.startsWith(".claude/"));
   for (const file of inStarter) files.set(RENAMED[file] ?? file, fill(readFileSync(join(starter, file), "utf8")));
+  // After fill: a placeholder in the user's text stays as they wrote it.
+  if (rules !== undefined) files.set("AGENTS.md", `${files.get("AGENTS.md")!}\n${commonSection(rules, date, lang)}`);
   for (const file of filesIn(AGENTS_DIR)) files.set(`agents/${file}`, readFileSync(join(AGENTS_DIR, file), "utf8"));
   const ids = subagents ? subagentIds(loadCatalog(), subagentDir) : new Map<string, string>();
   for (const file of subagents ? filesIn(subagentDir) : []) {
@@ -384,15 +396,35 @@ interface InitArgs {
   /** With --for, the code folder: real path, and relative to the support folder. */
   link: ReturnType<typeof codeLink> | null;
   existing: boolean;
-  /** The --lang given, if any. */
+  /** The --lang given, or the saved one; undefined if there is neither. */
   lang: string | undefined;
   /** The parts of the project that can be asked for or refused. */
   parts: Required<Pick<ProjectOptions, "subagents" | "reminder" | "confirm" | "stopCheck">>;
+  /** What comes from the common settings: the values no option replaced, and the rules. */
+  common: Common;
+}
+
+/** The common settings of a new project; a file that cannot be used throws, before anything is written. */
+function commonSettings(home = homedir()): Common {
+  const { read } = readCommon(home);
+  if ("values" in read) return read.values;
+  if ("missing" in read) return {};
+  const why = "newer" in read ? T.doctor.commonNewer(shownCommonPath) : "unsafe" in read ? T.doctor.dataOpen : read.invalid.join(" ");
+  throw new Error(T.init.commonBad(shownCommonPath, why));
+}
+
+/** What an option can say of the common values: undefined if it was not given. */
+type Given = { [key in "lang" | "subagents" | "reminder" | "stopCheck"]?: string | boolean | undefined };
+/** The values and rules a new project takes from `saved`: those no option replaces. */
+function notGiven(saved: Common, given: Given): Common {
+  const { lang, subagents, reminder, stopCheck, rules } = saved;
+  const used = Object.entries({ lang, subagents, reminder, stopCheck, rules }).filter(([key, value]) => value !== undefined && given[key as keyof Given] === undefined);
+  return Object.fromEntries(used);
 }
 
 /** The checked arguments; a wrong one throws with the message for the user. */
 function initArgs(args: string[]): InitArgs {
-  const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" }, "no-stop-check": { type: "boolean" } }, allowPositionals: true });
+  const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-subagents": { type: "boolean" }, reminder: { type: "boolean" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" }, "stop-check": { type: "boolean" }, "no-stop-check": { type: "boolean" }, "no-common": { type: "boolean" } }, allowPositionals: true });
   if (positionals.length > 1) throw new Error(T.init.usage);
   if (values.lang !== undefined && !isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
   if (values.for !== undefined && values.existing) throw new Error(T.init.forExisting);
@@ -400,8 +432,21 @@ function initArgs(args: string[]): InitArgs {
   const link = values.for === undefined ? null : codeLink(values.for, dir);
   const name = (values.name ?? basename(link?.real ?? dir)).trim();
   if (!name || /\p{Cc}/u.test(name)) throw new Error(T.init.badName);
-  const parts = { subagents: values.subagents ?? false, reminder: !values["no-reminder"], confirm: !values["no-confirm"], stopCheck: !values["no-stop-check"] };
-  return { dir, name, link, existing: values.existing ?? false, lang: values.lang, parts };
+  const asked = (option: "subagents" | "reminder" | "stop-check"): boolean | undefined => {
+    const refused = values[`no-${option}` as const];
+    if (values[option] && refused) throw new Error(T.init.both(option));
+    return values[option] ?? (refused ? false : undefined);
+  };
+  const given = { lang: values.lang, subagents: asked("subagents"), reminder: asked("reminder"), stopCheck: asked("stop-check") };
+  const existing = values.existing ?? false;
+  const common = notGiven(existing || link || values["no-common"] ? {} : commonSettings(), given);
+  const parts = {
+    subagents: given.subagents ?? common.subagents ?? false,
+    reminder: given.reminder ?? common.reminder ?? true,
+    confirm: !values["no-confirm"],
+    stopCheck: given.stopCheck ?? common.stopCheck ?? true,
+  };
+  return { dir, name, link, existing, lang: given.lang ?? common.lang, parts, common };
 }
 
 /** Writes the files that are not already there; it never overwrites one. */
@@ -485,11 +530,11 @@ export function tokensaveNext(codeDir: string, state: TokensaveState = localStat
 export async function runInit(args: string[]): Promise<number> {
   try {
     const options = initArgs(args);
-    const { dir, name, link, existing, parts } = options;
+    const { dir, name, link, existing, parts, common } = options;
     await projectLang(options.lang);
 
     // With --for the tokensave index is the code's: PROJECT_PATH (graph_root in AGENTS.md) is the code folder.
-    const all = projectFiles({ name, path: link?.real ?? dir, date: new Date().toISOString().slice(0, 10), lang: serverLang, ...parts });
+    const all = projectFiles({ name, path: link?.real ?? dir, date: new Date().toISOString().slice(0, 10), lang: serverLang, rules: common.rules, ...parts });
     const support = link ? supportFiles(existingFiles(all, serverLang), link.code, link.real, serverLang) : null;
     const files = support?.files ?? (existing ? existingFiles(all, serverLang) : all);
     const taken = [...files.keys()].filter((file) => existsSync(join(dir, file)));
@@ -504,7 +549,7 @@ export async function runInit(args: string[]): Promise<number> {
         : [T.init.created(name, dir, files.size), initGit(dir), "", T.init.next, ...registration(), T.init.step1(dir), T.init.step2];
     }
     // The support folder is the project (its plan/); the code folder is not registered.
-    lines.splice(1, 0, registerProject(dir, name, serverLang));
+    lines.splice(1, 0, registerProject(dir, name, serverLang), ...(Object.keys(common).length > 0 ? [T.init.commonUsed(shownCommonPath, common)] : []));
     lines.push(...tokensaveNext(link?.real ?? dir));
     process.stdout.write([...lines, ""].join("\n"));
     return 0;

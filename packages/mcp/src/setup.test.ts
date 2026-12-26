@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { VERSION } from "./prompt.ts";
-import { clientServers, cmdLine, fromSource, realRun, registeredScopes, runSetup, serverCommand, type LauncherSetup, type RunResult, type SetupDeps } from "./setup.ts";
-import { T } from "./texts/index.ts";
+import { clientServers, cmdLine, fromSource, mergeFlags, realRun, registeredScopes, runSetup, serverCommand, type LauncherSetup, type RunResult, type SetupDeps } from "./setup.ts";
+import { lang, T } from "./texts/index.ts";
 
 const PKG = `@aigentrica/mcp@${VERSION}`;
 
@@ -294,9 +294,69 @@ test("F159-06: on Windows a missing program is told from a .cmd that fails with 
   }
 });
 
+test("SEC-161-35: on Windows a variable with % or \" reaches the program of npm's claude.cmd as it is", { skip: process.platform !== "win32" && "Windows only" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "aigentrica-shim-"));
+  const path = process.env.PATH;
+  try {
+    writeFileSync(join(dir, "cli.js"), "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
+    writeFileSync(join(dir, "aigentrica-shim.cmd"), '@"%~dp0\\cli.js" %*\r\n');
+    process.env.PATH = `${dir}${delimiter}${path}`;
+    const args = ["mcp", "add", "--env", 'PROXY=http://u:p%40"x@proxy', "--scope", "user"];
+    const ran = realRun("win32")("aigentrica-shim", args);
+    assert.equal(ran.status, 0);
+    assert.deepEqual(JSON.parse(ran.stdout), args);
+  } finally {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("SEC-159-10: at the time limit a program that ignores SIGTERM is killed too", () => {
   const start = Date.now();
   const result = realRun(process.platform)(process.execPath, ["-e", "process.on('SIGTERM', () => {}); setTimeout(() => {}, 20_000)"], { timeout: 1_000 });
   assert.equal(result.status, null);
   assert.ok(Date.now() - start < 10_000);
+});
+
+test("UX-161-19: a registration that is already right is not touched; one to replace keeps its options and variables", async () => {
+  const same = withLauncher({});
+  same.deps.userEntry = () => ({ type: "stdio", command: "/opt/homebrew/bin/node", args: [START, "--agents", "aisa", "--no-panel"], env: {} });
+  assert.equal(await runSetup("install", [], same.deps), 0);
+  assert.ok(!same.calls.some(([program]) => program === "claude"), "no command to Claude Code");
+  assert.ok(same.output().includes(T.setup.same));
+
+  const old = withLauncher({});
+  old.deps.userEntry = () => ({ command: "npx", args: ["-y", "@aigentrica/mcp@2.10.0", "--lang", "en", "--no-panel"], env: { HTTPS_PROXY: "http://proxy:8080" } });
+  assert.equal(await runSetup("install", ["--lang", "it"], old.deps), 0);
+  assert.deepEqual(old.calls.filter(([program]) => program === "claude"), [
+    ["claude", "mcp", "remove", "aigentrica", "--scope", "user"],
+    ["claude", "mcp", "add", "--env", "HTTPS_PROXY=http://proxy:8080", "--scope", "user", "aigentrica", "--", "/opt/homebrew/bin/node", START, "--no-panel", "--lang", "it"],
+  ]);
+  assert.ok(old.output().includes(T.setup.kept("--no-panel")));
+});
+
+test("UX-161-19: mergeFlags: what is given wins, --panel and --no-panel are one option, an entry the server refuses keeps nothing", () => {
+  const entry = (...args: string[]) => ({ command: "node", args: [START, ...args] });
+  assert.deepEqual(mergeFlags(entry("--agents", "aisa", "--lang=en"), ["--lang", "it"]), ["--agents", "aisa", "--lang", "it"]);
+  assert.deepEqual(mergeFlags(entry("--no-panel"), ["--panel"]), ["--panel"]);
+  assert.deepEqual(mergeFlags(entry("--no-ratings", "--no-panel"), []), ["--no-panel"]);
+  assert.deepEqual(mergeFlags(entry("--unknown", "x"), ["--panel"]), ["--panel"]);
+  for (const other of [undefined, null, { command: "sh", args: ["-c", "x"] }, { args: [1] }]) assert.deepEqual(mergeFlags(other, []), []);
+});
+
+test("R-161-24: install ends by offering the icon and the panel, by the version just registered", async () => {
+  const last = async (panel: NonNullable<SetupDeps["panel"]>) => {
+    const { deps, calls, output } = withLauncher({});
+    deps.panel = panel;
+    assert.equal(await runSetup("install", [], deps), 0);
+    return { ran: calls.filter(([, , command]) => command === "panel"), output: output() };
+  };
+  const node = ["/opt/homebrew/bin/node", START, "panel"];
+  assert.deepEqual((await last({ icon: true, ask: async () => true })).ran, [[...node, "--icon", "--lang", lang], [...node, "--lang", lang]]);
+  assert.deepEqual((await last({ icon: true, ask: async () => false })).ran, []);
+  const noTerminal = await last({ icon: true });
+  assert.deepEqual(noTerminal.ran, []);
+  assert.ok(noTerminal.output.includes(T.setup.iconByHand) && noTerminal.output.includes(T.setup.panelByHand));
+  const linux = await last({ icon: false, ask: async () => assert.fail("no question without an icon") });
+  assert.ok(!linux.output.includes(T.setup.iconByHand) && linux.output.includes(T.setup.panelByHand));
 });

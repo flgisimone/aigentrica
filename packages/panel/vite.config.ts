@@ -33,7 +33,9 @@ export default defineConfig({
     emptyOutDir: true,
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
-    // ponytail: one chunk of about 946 kB (291 kB gzip), read from 127.0.0.1 once per opening: without cache the title of
+    // F161-15: the installer's page is a second entry with the same components; its own server serves it.
+    rolldownOptions: { input: ["index.html", "installer.html"].map((name) => fileURLToPath(new URL(name, import.meta.url))) },
+    // ponytail: the panel's code all at the first load, about 1 MB (320 kB gzip; the shared part is split since F161-15), read from 127.0.0.1 once per opening: without cache the title of
     // Operations shows in 76 ms, 257 ms with a CPU four times slower (F154-06). Loading the studio (34 kB) on demand saved
     // 5 ms (F145-12); split only if the first load of the panel shows a visible wait beyond the loading states.
     chunkSizeWarningLimit: 1000,

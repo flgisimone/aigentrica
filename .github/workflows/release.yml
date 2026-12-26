@@ -1,5 +1,7 @@
 # Release of the MCP server on npm (F10): it starts only from a v* tag that points to a commit of main and has the
-# version of packages/mcp/package.json. It publishes with trusted publishing (OIDC, no stored token) and provenance.
+# version of packages/mcp/package.json. It publishes with trusted publishing (OIDC, no stored token) and provenance, then
+# puts the installer's files in an immutable GitHub release (F161-10, SEC-161-20). Each job has only the permission it
+# needs, and compares the fingerprints of the files it receives with the outputs of the job that built them.
 # The site is not published from here: Vercel does it from main.
 name: Release
 
@@ -49,12 +51,90 @@ jobs:
       # Includes the check of the content of agents/ (packages/catalog/src/content.test.ts).
       - run: npm run verify
 
-  # Publishing: the only job with the OIDC token. It installs without install scripts, so no dependency runs code
-  # while the token is available; prepack (tsc and the copy of agents/) is a script of the package. The tarball carries
-  # its production dependencies bundled (F150-07, ADR D5): release-pack builds and checks it, and only that file is
-  # published.
-  publish:
+  # The tarball, built once: its production dependencies are bundled (F150-07, ADR D5), release-pack builds and checks it,
+  # and only that file is published and written, with its fingerprint, in the installer's files. It installs without
+  # install scripts; prepack (tsc and the copy of agents/) is a script of the package.
+  pack:
     needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      sha512: ${{ steps.sum.outputs.sha512 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - run: npm ci --ignore-scripts
+
+      - name: Tarball with the dependencies bundled and checked
+        id: pack
+        run: node scripts/release-pack.ts
+
+      - name: Fingerprint
+        id: sum
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          mkdir out
+          cp "$TARBALL" out/package.tgz
+          echo "sha512=$(sha512sum out/package.tgz | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: out/package.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The two files people download, on macOS because the application needs clang, codesign and ditto. Before publishing:
+  # if they cannot be built, no version comes out without them. The build uses only node: modules, so nothing is installed.
+  installers:
+    needs: pack
+    runs-on: macos-15
+    timeout-minutes: 15
+    outputs:
+      sums: ${{ steps.build.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: in
+
+      - name: Installer files for macOS and Windows
+        id: build
+        env:
+          SHA512: ${{ needs.pack.outputs.sha512 }}
+        run: |
+          echo "$SHA512  in/package.tgz" | shasum -a 512 -c -
+          node scripts/installer-build.ts in/package.tgz out
+          test -f out/AIgentrica-Installer-macOS.zip
+          cat out/SHA256SUMS.txt
+          echo "sums=$(shasum -a 256 out/SHA256SUMS.txt | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publishing on npm: the only job with the OIDC token. It installs and builds nothing: it publishes the tarball of
+  # «pack», without running its scripts.
+  publish:
+    needs: [pack, installers]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # On GitHub the «npm» environment can ask for approval before publishing; npm accepts only this workflow.
@@ -63,6 +143,7 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # Only for .nvmrc.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -72,13 +153,72 @@ jobs:
           node-version-file: .nvmrc
           registry-url: https://registry.npmjs.org
 
-      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: in
 
-      - name: Tarball with the dependencies bundled and checked
-        id: pack
-        run: node scripts/release-pack.ts
+      - name: The tarball is the one built
+        env:
+          SHA512: ${{ needs.pack.outputs.sha512 }}
+        run: echo "$SHA512  in/package.tgz" | sha512sum -c -
 
       - name: Publish with provenance
+        run: npm publish ./in/package.tgz --provenance --access public --ignore-scripts
+
+  # The GitHub release: the only job with contents: write. It does not check out the repository and runs no code of it or
+  # of dependencies, only the runner's programs. Releases are immutable (repository setting): the draft gets every file,
+  # then it is published and can no longer change.
+  release:
+    needs: [pack, installers, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installers
+          path: files
+
+      - name: The files are the ones built
+        working-directory: files
         env:
-          TARBALL: ${{ steps.pack.outputs.tarball }}
-        run: npm publish "$TARBALL" --provenance --access public --ignore-scripts
+          SUMS: ${{ needs.installers.outputs.sums }}
+        run: |
+          echo "$SUMS  SHA256SUMS.txt" | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+          [ "$(ls | wc -l)" -eq 3 ] || { ls; echo "unexpected files"; exit 1; }
+
+      # npm can take many minutes to serve a new version: before then the installer's files would not find it.
+      - name: npm serves the tarball written in the files
+        env:
+          SHA512: ${{ needs.pack.outputs.sha512 }}
+        run: |
+          url="https://registry.npmjs.org/@aigentrica/mcp/-/mcp-${TAG#v}.tgz"
+          for attempt in $(seq 60); do
+            if curl -q --fail --silent --location --proto '=https' --max-time 120 -o package.tgz "$url"; then
+              echo "$SHA512  package.tgz" | sha512sum -c - && exit 0
+              echo "npm serves another file"; exit 1
+            fi
+            echo "attempt $attempt: not there yet"
+            sleep 30
+          done
+          echo "npm does not serve $url"; exit 1
+
+      - name: Immutable release
+        run: |
+          # A draft left by a failed run is made again; a published release is never touched.
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then gh release delete "$TAG" --yes; fi
+          {
+            echo "The installer for macOS and Windows, for whoever does not use the terminal. How to open it and how to check its fingerprint: https://aigentrica.it/en/download"
+            echo
+            echo "With the terminal: \`npx -y @aigentrica/mcp@${TAG#v} install\`. What changes: [CHANGELOG](https://github.com/$GH_REPO/blob/$TAG/packages/mcp/CHANGELOG.md)."
+          } > notes.md
+          gh release create "$TAG" files/* --draft --verify-tag --title "$TAG" --notes-file notes.md
+          gh release edit "$TAG" --draft=false --latest
+          [ "$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .immutable)" = true ] || { echo "the release is not immutable: turn on immutable releases in the repository settings"; exit 1; }

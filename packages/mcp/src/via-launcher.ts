@@ -12,6 +12,18 @@ import { installKind } from "./update.ts";
 export const startScript = (paths: LauncherPaths) => join(paths.launcher, "start.mjs");
 
 /**
+ * The launcher's start.mjs when it has a version to run and can update it; undefined before the first version, or when npm
+ * is too old: then the version in use is the global one (SEC-150-13).
+ */
+export function launcherStart(home = homedir()): string | undefined {
+  const paths = launcherPaths(home);
+  const start = startScript(paths);
+  if (!existsSync(start)) return undefined;
+  const { installed, inactive } = readState(paths);
+  return Object.keys(installed).length === 0 || OLD_NPM.test(inactive ?? "") ? undefined : start;
+}
+
+/**
  * A command of the `aigentrica-mcp` in npm's global folder (`check --hook`, `doctor`, …) runs through the
  * launcher, so it is the version in use, not the one npm installed. Undefined (the command runs here) for any other
  * kind of installation, inside the launcher's child, before the launcher has a version, or when it cannot update because
@@ -19,11 +31,8 @@ export const startScript = (paths: LauncherPaths) => join(paths.launcher, "start
  */
 export function viaLauncher(script: string, args: readonly string[], home = homedir(), env = process.env): number | undefined {
   if (env[LAUNCHER_ENV] !== undefined || installKind(script) !== "global") return undefined;
-  const paths = launcherPaths(home);
-  const start = startScript(paths);
-  if (!existsSync(start)) return undefined;
-  const { installed, inactive } = readState(paths);
-  if (Object.keys(installed).length === 0 || OLD_NPM.test(inactive ?? "")) return undefined;
+  const start = launcherStart(home);
+  if (!start) return undefined;
   const run = spawnSync(process.execPath, [start, ...args], { stdio: "inherit", windowsHide: true });
   return run.status ?? 1;
 }

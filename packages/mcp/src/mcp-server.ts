@@ -20,12 +20,11 @@
 import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { extname, join } from "node:path";
-import { parseArgs } from "node:util";
 import { checkProject, checkText, missingHandoff } from "./check.ts";
 import { ARMS, EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
 import { resolveState } from "./github.ts";
 import { AGENTS_DIR, loadCatalog, type Department, type DepartmentCode } from "./catalog.ts";
-import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, parseConfigForm, readConfig, savedForm, shownPath, writeConfig, type Config, type ConfigKey } from "./config.ts";
+import { canUseConfig, configForm, configMessage, configPath, DEFAULTS, KEYS, parseConfigForm, readConfig, savedForm, serverFlags, shownPath, updateConfig, type Config, type ConfigKey } from "./config.ts";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -36,7 +35,7 @@ import { ensurePanel, otherPanel } from "./panel-process.ts";
 import { startSession } from "./sessions.ts";
 import { readCodeLink } from "./project.ts";
 import { agentList, agentSummary, agentText, codeName, findAgent, libraryRead, promptName, selectSquad, today, VERSION, type Found, type SquadDepartment } from "./prompt.ts";
-import { isLang, lang, T } from "./texts/index.ts";
+import { lang, T } from "./texts/index.ts";
 import { fetchLatest, installKind, isNewer, launcherLatest, registryUrl, updateMessage } from "./update.ts";
 
 // An error at startup stops the server with a single line on stderr, which the client shows in its logs. The message may
@@ -52,30 +51,9 @@ const reason = (error: unknown) => (error instanceof Error ? error.message : Str
 const COMMAND = join(import.meta.dirname, `server${extname(import.meta.filename)}`);
 
 // Flags fix a choice; those without a flag come from the saved file (F29, config.ts) or from the defaults.
-const flags: Partial<Config> = {};
+let flags: Partial<Config> = {};
 try {
-  const { values } = parseArgs({
-    options: {
-      lang: { type: "string" },
-      agents: { type: "string" },
-      panel: { type: "boolean" },
-      "no-panel": { type: "boolean" },
-      // ponytail: accepted and ignored since F120 (2.2.0), so a client configuration written before still starts; to remove at 3.0.
-      "no-ratings": { type: "boolean" },
-      "no-update-check": { type: "boolean" },
-      "no-history": { type: "boolean" },
-    },
-  });
-  if (values.panel && values["no-panel"]) throw new Error(T.server.panelBoth);
-  if (values.lang !== undefined) {
-    if (!isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
-    flags.lang = values.lang;
-  }
-  if (values.agents !== undefined) flags.agents = values.agents;
-  if (values.panel) flags.panel = true;
-  if (values["no-panel"]) flags.panel = false;
-  if (values["no-update-check"]) flags.updateCheck = false;
-  if (values["no-history"]) flags.history = false;
+  flags = serverFlags(process.argv.slice(2));
 } catch (error) {
   fail(reason(error));
 }
@@ -214,13 +192,36 @@ async function elicit(params: Parameters<typeof server.server.elicitInput>[0]) {
 // and if at least one choice without a flag remains.
 let configAsked = !configUsable || saved !== undefined || fixed.size === KEYS.length;
 
+/** Can the team of a saved file be used with this catalogue? */
+function goodSquad(config: Config): boolean {
+  try {
+    selectSquad(full, config.agents || undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The saved choices to start from: an unusable team counts as none, the rest stays (a terminal turned off too). */
+const usable = (config: Config | undefined): Config => ({ ...DEFAULTS, ...config, ...(config && !goodSquad(config) ? { agents: "" } : {}) });
+
+/** The file as it is now, not as it was when the session started (F161-ARC-02): the panel may have changed it. */
+function savedNow(): Config | undefined {
+  const read = readConfig(configFile);
+  return "config" in read ? read.config : undefined;
+}
+
 /**
  * Shows the configuration form and saves the choices. At the first call (`first`) a closed form saves the proposed
  * values, so it does not appear again; from the configure command it saves nothing. Returns the sentence for the model.
+ * Only the entries the user changed are written, over the file as it is at that moment (F161-ARC-02).
  */
-async function askConfig(first: boolean): Promise<string> {
+async function askConfig(first: boolean): Promise<string | undefined> {
   configAsked = true;
-  const base = { ...DEFAULTS, ...saved };
+  const now = savedNow();
+  // The page or another session saved it meanwhile: nothing to ask.
+  if (first && now && goodSquad(now)) return undefined;
+  const base = usable(now);
   const result = await elicit({ message: configMessage(fixed), requestedSchema: configForm(base, fixed) });
   if (result.action !== "accept" && !first) return T.server.configClosed;
   const chosen = result.action === "accept" ? parseConfigForm(base, result.content) : base;
@@ -230,12 +231,18 @@ async function askConfig(first: boolean): Promise<string> {
   } catch (error) {
     return T.server.configBadSquad(reason(error));
   }
-  try {
-    writeConfig(configFile, chosen);
-  } catch (error) {
-    return T.server.configWriteFailed(shownPath, (error as NodeJS.ErrnoException).code ?? reason(error));
-  }
-  saved = chosen;
+  // What the form proposed: with no language saved, the one in use (configForm).
+  const proposed = { ...base, lang: base.lang || lang };
+  const changed = Object.fromEntries(KEYS.filter((key) => chosen[key] !== proposed[key] && chosen[key] !== base[key]).map((key) => [key, chosen[key]]));
+  const written = updateConfig(
+    configFile,
+    (current) => {
+      const next = { ...usable(current), ...changed };
+      return { ...next, lang: next.lang || chosen.lang };
+    },
+    { overInvalid: true },
+  );
+  if ("refused" in written) return T.server.configWriteFailed(shownPath, written.refused === "locked" ? (written.code ?? T.config.unreadable) : T.server.configRefused[written.refused]);
   return result.action === "accept" ? T.server.configSaved(shownPath) : T.server.configDefaultsSaved(shownPath);
 }
 
@@ -374,11 +381,16 @@ const said = (title: string, text: string) => ({ description: title, messages: [
   server.registerPrompt("configure", { title: t.title, description: t.description(shownPath) }, async () => {
     if (!configUsable) return said(t.title, t.noPermission(shownPath));
     if (fixed.size === KEYS.length) return said(t.title, t.allFixed(shownPath));
-    if (!canAsk()) return said(t.title, t.noForms(JSON.stringify(savedForm({ ...DEFAULTS, ...saved })), shownPath, t.flagsNote));
+    // F161-ARC-03: with the panel the user changes the entries in its page; the model writes the file only without it.
+    const noForms = () => {
+      const current = JSON.stringify(savedForm(usable(savedNow())));
+      return said(t.title, panel ? t.noFormsPanel(current, t.flagsNote) : t.noForms(current, shownPath, t.flagsNote));
+    };
+    if (!canAsk()) return noForms();
     try {
-      return said(t.title, await askConfig(false));
+      return said(t.title, (await askConfig(false)) ?? T.server.configClosed);
     } catch {
-      return said(t.title, t.formNotShown(shownPath, t.flagsNote));
+      return panel ? noForms() : said(t.title, t.formNotShown(shownPath, t.flagsNote));
     }
   });
 }

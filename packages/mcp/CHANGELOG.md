@@ -2,6 +2,26 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.20.0 — 2026-12-26
+
+### Added
+- **An installer for Mac and Windows, without a terminal.** One file from [aigentrica.it/en/download](https://aigentrica.it/en/download): it says what it downloads, waits for your yes and opens a page where you press “Install”. If Node is missing it adds a copy used only by AIgentrica, with no administrator password and without touching yours. It looks for Claude Code in the app and in VS Code too. The files are not signed with a paid certificate: the website explains how to allow them and shows their fingerprint. F161.
+- **A new project from the panel.** «Add project» also creates a project that does not exist yet: write name and folder, and in the Dev Room you find the terminal with the commands to copy, for the GitHub repositories too if you want them. The panel does not run them. F161.
+- **Common settings**, in the Workspace: AIgentrica's configuration, the values already filled in for new projects and your working rules, which every new project receives in `AGENTS.md`. Existing projects do not change. F161.
+- `init` uses the common values and rules and says which ones. New options: `--no-common` to do without them, `--no-subagents`, `--reminder` and `--stop-check` to choose the opposite of a common value. F161.
+- `install` ends by asking whether to create the icon and open the panel. F161.
+- `doctor` and System in the panel warn when Node has known security problems and say which version is needed. F161.
+
+### Changed
+- `install` and `add` leave a registration that is already right as it is; one to replace keeps its options and variables. F161.
+
+### Fixed
+- **The panel's icon on Apple silicon Macs** started under Rosetta. If you already have it, make it again with `aigentrica-mcp panel --icon`; macOS asks once more for the permission for protected folders. F161.
+- The configuration form could write old values over the ones changed in the meantime, and without a form it let the model write the configuration. F161.
+- On Windows, with an accented user name, the panel's icon always looked broken. F161.
+- The panel opened from the icon said «This project is no longer in the registry». F161.
+- npm, started by the launcher, no longer keeps compiled code in a temporary folder shared by the computer's users. F161.
+
 ## 2.19.0 — 2026-12-25
 
 ### Added

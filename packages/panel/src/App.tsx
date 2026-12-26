@@ -8,9 +8,11 @@ import { OpenRequests } from "@/components/open-requests";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
 import { AttentionSheet } from "@/components/sheets";
+import { NewProjectRoom } from "@/components/new-project-room";
 import { DevRoom, TerminalsHost } from "@/components/terminals";
 import { AppSidebar, ProjectBar, SessionBanner, TopBar, VersionBanner } from "@/components/shell";
 import { Toaster } from "@/components/toaster";
+import { UnsavedHost } from "@/components/unsaved";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { t } from "@/lib/i18n";
@@ -54,8 +56,8 @@ const VIEW: Record<Exclude<View, "prototypes">, () => React.JSX.Element> = {
 const WITHOUT_FOLDER: readonly View[] = ["activity", "usage", "quality", "system"];
 
 function Main({ view }: { view: Exclude<View, "prototypes"> }) {
-  const { route, panel, project } = usePanelContext();
-  const Current = VIEW[view];
+  const { route, panel, project, creating } = usePanelContext();
+  const Current = creating ? NewProjectRoom : VIEW[view];
   const current = panel?.current;
   const first = useRef(true);
   const fill = view === "devroom" && !(current?.missing && !WITHOUT_FOLDER.includes(view));
@@ -72,7 +74,7 @@ function Main({ view }: { view: Exclude<View, "prototypes"> }) {
   // The open questions of every project in the window title, also when the tab is in the background; the project's
   // name tells two tabs apart (§1.2).
   const waiting = panel?.questions.length ?? 0;
-  const name = current?.name ?? "";
+  const name = current?.name ?? (creating ? t.steps.title : "");
   // F153-09: the studio over the Dev Room writes its own title; closing it gives the view's back.
   const studio = route.params.get("studio");
   useEffect(() => {
@@ -149,6 +151,7 @@ export function App() {
             <PaletteHost />
             <AddProjectDialog />
             <TerminalsHost />
+            <UnsavedHost />
             <Toaster />
           </Sidebar>
         </TooltipProvider>

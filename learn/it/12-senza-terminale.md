@@ -23,15 +23,15 @@ Il pannello di AIgentrica è una pagina locale: ascolta solo su `127.0.0.1`, l'i
 
 Sul computer, invece, lo apri accanto all'app desktop o al terminale, come sempre. Dalla fase F128 la vista del piano ha il pulsante «Riprendi in Claude Code». Compone dal piano il messaggio di ripresa: la fase in corso, il suo file e il primo task da fare. Poi lo mette in un link `claude-cli://open` con la cartella del progetto. Il codice è in [resume.ts](../../packages/panel/src/lib/resume.ts).
 
-Il link chiede due conferme. Claude Code ti chiede di confermare la cartella, e il messaggio aspetta il tuo Invio. Il pannello non scrive al tuo posto e non avvia processi: prepara il testo che, prima, copiavi e incollavi dopo `/clear`. Se il link non apre nulla, Claude Code non lo ha ancora registrato: copia il messaggio con il pulsante accanto e incollalo in una sessione nuova. Il link per l'app desktop c'è nel codice ma resta nascosto finché non sarà provato.
-
-Il link è stato provato con Claude Code 2.1.349 su macOS: Claude Code si apre nella cartella del progetto, chiede di confermarla e mostra il messaggio senza inviarlo.
+Il link chiede due conferme. Claude Code ti chiede di confermare la cartella, e il messaggio aspetta il tuo Invio. Il pannello non scrive al tuo posto e non avvia processi: prepara il testo che, prima, copiavi e incollavi dopo `/clear`. Se il link non apre nulla, Claude Code non lo ha ancora registrato: copia il messaggio con il pulsante accanto e incollalo in una sessione nuova. Il link per l'app desktop c'è nel codice ma resta nascosto finché non sarà provato. Il link è stato provato con Claude Code 2.1.349 su macOS.
 
 Dalla fase F151 il pannello si apre anche senza terminale. Lanci una volta `aigentrica-mcp panel --icon`: su macOS crea l'app AIgentrica nella cartella Applicazioni, su Windows un collegamento nel menu Start. Un doppio clic avvia il pannello e lo apre, anche senza una sessione di Claude Code. Il codice è in [panel-icon.ts](../../packages/mcp/src/panel-icon.ts). In Operazioni, «Nuova sessione» apre Claude Code nella cartella del progetto con lo stesso tipo di link, senza messaggio.
 
 Dalla fase F153 il terminale può stare dentro il pannello. Nella Dev Room apri la shell del tuo computer nella cartella del progetto, scrivi `claude` e accedi come vuoi; sopra, nella stessa vista, ci sono lo Studio Design e le domande degli agenti. Il pannello offre solo il terminale: non avvia comandi, non scrive al tuo posto e non ne salva il testo. Il primo terminale di un browser chiede un codice che compare solo in una finestra del tuo sistema, perché chi controlla la pagina, per esempio un'estensione del browser, avrebbe una shell. Il codice è in [terminal.ts](../../packages/mcp/src/terminal.ts).
 
 Dalla fase F154 la Dev Room mostra anche l'app che stai costruendo. La avvii in quel terminale e scrivi la sua porta nel pannello: la vedi accanto al prototipo, e si aggiorna mentre Claude cambia il codice. Anche qui il pannello guarda soltanto: non avvia il server, non ne legge l'output e accetta solo indirizzi del tuo computer. Il codice è in [app-frame.ts](../../packages/mcp/src/app-frame.ts).
+
+Dalla fase F161 non serve il terminale nemmeno per cominciare. Scarichi un file per Mac o Windows e premi «Installa» in una pagina del browser, separata dal pannello perché esegue comandi: accetta solo tre operazioni e il suo processo finisce con l'installazione ([installer.ts](../../packages/mcp/src/installer.ts)). Poi crei un progetto nuovo dal pannello: scrivi nome e cartella e incolli tu i comandi nel terminale della Dev Room.
 
 Il pannello non diventa una chat: il lavoro resta in Claude Code, che ha il ciclo dell'agente, i permessi e il tuo login. Ne parla la lezione su [harness e metodo](11-harness.md).
 
@@ -41,7 +41,7 @@ Il pannello non diventa una chat: il lavoro resta in Claude Code, che ha il cicl
 3. Scrivi `/rc` e apri la sessione dal telefono, con l'app Claude. Manda un messaggio e guardalo comparire sul computer.
 4. Quando una fase è in corso, premi «Riprendi in Claude Code» nel pannello: conferma la cartella e leggi il messaggio prima di premere Invio.
 
-Non hai ancora AIgentrica nel progetto? [Installala](/installa).
+Non hai ancora AIgentrica nel progetto? [Scaricala](/scarica), oppure [installala dal terminale](/installa).
 
 ## Termini
 - [Remote Control](glossario.md#remote-control)

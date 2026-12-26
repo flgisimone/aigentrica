@@ -54,7 +54,7 @@ test("findShells: Windows takes PowerShell and cmd from SystemRoot, pwsh only fr
   );
 });
 
-test("childEnv: drops the starting session's variables and npm's, keeps the access ones (VEND-153-01), sets the terminal", () => {
+test("childEnv: drops the starting session's variables, npm's, the launcher's mark (F161-ARC-01) and git's place (SEC-161-03), keeps the access ones (VEND-153-01), sets the terminal", () => {
   const env = childEnv(
     {
       PATH: "/usr/bin",
@@ -63,6 +63,11 @@ test("childEnv: drops the starting session's variables and npm's, keeps the acce
       CLAUDE_CODE_MESSAGING_TOKEN: "t",
       CLAUDE_CODE_ENTRYPOINT: "cli",
       npm_config_prefix: "/x",
+      AIGENTRICA_LAUNCHER: "1",
+      GIT_DIR: "/other/.git",
+      GIT_WORK_TREE: "/other",
+      git_index_file: "/other/index",
+      GIT_AUTHOR_NAME: "kept",
       claude_code_messaging_socket: "lower case too",
       ANTHROPIC_API_KEY: "fake",
       CLAUDE_CODE_OAUTH_TOKEN: "fake",
@@ -72,7 +77,7 @@ test("childEnv: drops the starting session's variables and npm's, keeps the acce
     },
     "linux",
   );
-  assert.deepEqual(Object.keys(env).sort(), ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CONFIG_DIR", "COLORTERM", "LANG", "PATH", "TERM"]);
+  assert.deepEqual(Object.keys(env).sort(), ["ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CONFIG_DIR", "COLORTERM", "GIT_AUTHOR_NAME", "LANG", "PATH", "TERM"]);
   assert.equal(env.TERM, "xterm-256color");
 });
 
@@ -285,6 +290,31 @@ test("a paired page opens a shell in the registered project, writes, resizes, re
   assert.equal((await p.call("POST", "/api/terminal/close", { id })).status, 204);
   assert.equal(shell!.killed, true);
   assert.equal((await p.call("POST", "/api/terminal/input", { id, data: "x" })).status, 404);
+  stream.close();
+  await p.served.close();
+});
+
+test("F161-05: «New project» opens in the home the server knows; a folder from the page, both or neither is refused (SEC-161-04)", async () => {
+  const p = await panel();
+  const size = { shell: "zsh", cols: 80, rows: 24 };
+  const open = (body: object) => p.call("POST", "/api/terminal/open", { ...size, ...body });
+  assert.equal((await open({ stream: "0".repeat(32), newProject: true })).status, 403, "pairing asked as for a project");
+  await p.pairNow();
+  const stream = await p.openStream();
+  const { id } = stream;
+  for (const body of [{}, { project: p.id, newProject: true }, { newProject: false }, { newProject: "/tmp" }, { newProject: true, cwd: "/tmp" }, { newProject: true, root: "/tmp" }, { newProject: true, folder: "/tmp" }, { project: p.id, cwd: "/tmp" }])
+    assert.equal((await open({ stream: id, ...body })).status, 400, JSON.stringify(body));
+  for (const project of ["0".repeat(32), "/tmp", p.h]) assert.equal((await open({ stream: id, project })).status, 404, `${project}: never the home instead`);
+  assert.equal((await open({ stream: "0".repeat(32), newProject: true })).status, 404, "an unknown stream");
+  assert.equal((await open({ stream: id, newProject: true, shell: "/bin/sh" })).status, 404, "only a listed shell");
+  assert.equal(p.pty.spawned.length, 0);
+  assert.equal((await open({ stream: id, newProject: true })).status, 201);
+  assert.equal(p.pty.spawned[0]!.cwd, p.h);
+  assert.deepEqual(p.pty.spawned[0]!.written, [], "nothing written by the panel");
+  // One limit for both kinds.
+  for (let i = 0; i < 7; i++) assert.equal((await open({ stream: id, ...(i % 2 ? { newProject: true } : { project: p.id }) })).status, 201);
+  assert.equal((await open({ stream: id, newProject: true })).status, 409);
+  assert.equal((await open({ stream: id, project: p.id })).status, 409);
   stream.close();
   await p.served.close();
 });

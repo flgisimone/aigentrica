@@ -13,7 +13,12 @@ import { startScript } from "./via-launcher.ts";
 import { T, TEXTS } from "./texts/index.ts";
 
 /** The Mac application's id: `tccutil reset` takes it (S151-08). */
-export const BUNDLE_ID = "com.github.flgisimone.aigentrica";
+export const BUNDLE_ID = "com.github.flgisimone.aigentrica.panel";
+/**
+ * The id up to 2.19.0. macOS remembers by id and place that an application started under Rosetta, and that choice wins
+ * over LSArchitecturePriority: with the old id an icon made again would stay there (F161-ARC-04).
+ */
+export const OLD_BUNDLE_ID = "com.github.flgisimone.aigentrica";
 /** The variable that makes the Mac script print the Node it chose, for `doctor`, instead of opening the panel. */
 export const CHECK_ENV = "AIGENTRICA_ICON_CHECK";
 const PAGE = join(import.meta.dirname, "page");
@@ -35,7 +40,7 @@ export interface IconEnv {
   env: NodeJS.ProcessEnv;
   run: Run;
 }
-const real = (home: string): IconEnv => ({ home, platform: process.platform, env: process.env, run });
+export const realIcon = (home: string): IconEnv => ({ home, platform: process.platform, env: process.env, run });
 
 /** Where the icon lives; null where there is none (Linux). */
 export function iconPath({ home, platform, env }: Pick<IconEnv, "home" | "platform" | "env">): string | null {
@@ -45,20 +50,18 @@ export function iconPath({ home, platform, env }: Pick<IconEnv, "home" | "platfo
 }
 
 /** A word for bash, in single quotes. */
-const shq = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
+export const shq = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
 
 /**
- * The Mac application's script. Node: the fixed paths of `nodeCandidates`, then nvm's default alias, then the newest
- * Node 22 or later nvm has; written with $HOME, never with the account's folder (S151-06), and never from the PATH.
+ * The bash function `pick`, which prints the first Node its companion `ok` accepts: the fixed paths of `nodeCandidates`,
+ * then nvm's default alias, then the newest nvm has; written with $HOME, never with the account's folder (S151-06), and
+ * never from the PATH. The installer for macOS uses it too (scripts/installer-lib.ts).
+ * ponytail: AIgentrica's own Node comes first even below the safe minimum, unlike in stableNode: the version numbers
+ * would make every icon «old» at each change; doctor and the panel say it.
  */
-export function macScript(noNode = T.cli.iconNoNode): string {
-  const fixed = nodeCandidates("darwin", {}, "$HOME").map((path) => `"${path}"`).join(" ");
-  const alert = (message: string) => `osascript -e 'on run argv' -e 'display alert (item 1 of argv) message (item 2 of argv) as critical' -e 'end run' AIgentrica ${message} >/dev/null`;
-  return `#!/bin/bash
-# AIgentrica: starts the panel and opens it. Made by \`aigentrica-mcp panel --icon\`, removed by \`aigentrica-mcp panel --no-icon\`.
-ok() { [ -x "$1" ] && [ "$("$1" -p 'Number(process.versions.node.split(".")[0]) >= 22' 2>/dev/null)" = true ]; }
-pick() {
-  for n in ${fixed}; do ok "$n" && { echo "$n"; return; }; done
+export function macPick(paths = nodeCandidates("darwin", {}, "$HOME")): string {
+  return `pick() {
+  for n in ${paths.map((path) => `"${path}"`).join(" ")}; do ok "$n" && { echo "$n"; return; }; done
   dir="$HOME/.nvm/versions/node"; want=$(cat "$HOME/.nvm/alias/default" 2>/dev/null); want=\${want#v}; first=""
   for v in $(ls "$dir" 2>/dev/null | sort -t. -k1.2,1nr -k2,2nr -k3,3nr); do
     ok "$dir/$v/bin/node" || continue
@@ -66,7 +69,16 @@ pick() {
     case "$v" in "v$want"|"v$want".*) [ -n "$want" ] && { echo "$dir/$v/bin/node"; return; };; esac
   done
   echo "$first"
+}`;
 }
+
+/** The Mac application's script: Node 22 or later, chosen by `macPick` at every click. */
+export function macScript(noNode = T.cli.iconNoNode): string {
+  const alert = (message: string) => `osascript -e 'on run argv' -e 'display alert (item 1 of argv) message (item 2 of argv) as critical' -e 'end run' AIgentrica ${message} >/dev/null`;
+  return `#!/bin/bash
+# AIgentrica: starts the panel and opens it. Made by \`aigentrica-mcp panel --icon\`, removed by \`aigentrica-mcp panel --no-icon\`.
+ok() { [ -x "$1" ] && [ "$("$1" -p 'Number(process.versions.node.split(".")[0]) >= 22' 2>/dev/null)" = true ]; }
+${macPick()}
 node=$(pick)
 [ -n "$${CHECK_ENV}" ] && { echo "$node"; exit 0; }
 [ -z "$node" ] && { ${alert(shq(noNode))}; exit 1; }
@@ -75,6 +87,10 @@ err=$("$node" "$HOME/.aigentrica/launcher/start.mjs" panel --window 2>&1 >/dev/n
 `;
 }
 
+/**
+ * F161-ARC-04: without LSArchitecturePriority macOS takes an application that is only a script for an Intel one and starts
+ * it under Rosetta, even on Apple silicon (SEC-161-25).
+ */
 export function infoPlist(): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -86,6 +102,7 @@ export function infoPlist(): string {
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1</string>
   <key>LSUIElement</key><true/>
+  <key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
 </dict></plist>
 `;
 }
@@ -106,11 +123,10 @@ export function icoFrom(png: Buffer): Buffer {
 }
 
 /** The .icns from the package's PNG, with the system's sips and iconutil; false if they fail (the app keeps a plain icon). */
-function makeIcns(to: string, run: Run): boolean {
+export function makeIcns(to: string, run: Run, png = join(PAGE, "icon-512.png")): boolean {
   const set = join(mkdtempSync(join(tmpdir(), "aigentrica-icon-")), "AIgentrica.iconset");
   try {
     mkdirSync(set);
-    const png = join(PAGE, "icon-512.png");
     for (const size of [16, 32, 128, 256]) {
       for (const [scale, name] of [[1, `icon_${size}x${size}.png`], [2, `icon_${size}x${size}@2x.png`]] as const) {
         if (run("sips", ["-z", String(size * scale), String(size * scale), png, "--out", join(set, name)]).status !== 0) return false;
@@ -123,22 +139,27 @@ function makeIcns(to: string, run: Run): boolean {
 }
 
 /** PowerShell with its values in variables, never in the command: paths with quotes cannot break it. */
-const powershell = (e: IconEnv, script: string, values: Record<string, string>) =>
+export const powershell = (e: IconEnv, script: string, values: Record<string, string>) =>
   e.run(system32(e.env, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", script], Object.fromEntries(Object.entries(values).map(([k, v]) => [`AIGENTRICA_${k}`, v])));
 
 export type IconResult = { made: string; unstable?: string } | { problem: string };
 
-/** Makes the icon, or makes it again over the old one (on the Mac the same bundle, so macOS keeps its permissions). */
-export function makeIcon(home: string, e: IconEnv = real(home)): IconResult {
+/**
+ * Makes the icon, or makes it again over the old one (on the Mac the same bundle, so macOS keeps its permissions; one with
+ * the old id loses them, and macOS asks once more).
+ */
+export function makeIcon(home: string, e: IconEnv = realIcon(home)): IconResult {
   const path = iconPath(e);
   if (!path) return { problem: T.cli.iconUnsupported };
   const start = startScript(launcherPaths(home));
   if (!existsSync(start)) return { problem: T.cli.iconNoLauncher };
   if (e.platform === "darwin") {
     const contents = join(path, "Contents");
+    const plist = join(contents, "Info.plist");
+    if (existsSync(plist) && readFileSync(plist, "utf8").includes(`<string>${OLD_BUNDLE_ID}</string>`)) e.run("tccutil", ["reset", "All", OLD_BUNDLE_ID]);
     mkdirSync(join(contents, "MacOS"), { recursive: true });
     mkdirSync(join(contents, "Resources"), { recursive: true });
-    writeFileSync(join(contents, "Info.plist"), infoPlist());
+    writeFileSync(plist, infoPlist());
     writeFileSync(join(contents, "MacOS", "aigentrica"), macScript(), { mode: 0o755 });
     makeIcns(join(contents, "Resources", "AIgentrica.icns"), e.run);
     return { made: path };
@@ -156,17 +177,17 @@ export function makeIcon(home: string, e: IconEnv = real(home)): IconResult {
 }
 
 /** Removes the icon; on the Mac first the permission for protected folders, while macOS still knows the app (S151-08). */
-export function removeIcon(home: string, e: IconEnv = real(home)): string | null {
+export function removeIcon(home: string, e: IconEnv = realIcon(home)): string | null {
   const path = iconPath(e);
   if (!path || !existsSync(path)) return null;
-  if (e.platform === "darwin") e.run("tccutil", ["reset", "All", BUNDLE_ID]);
+  if (e.platform === "darwin") for (const id of [BUNDLE_ID, OLD_BUNDLE_ID]) e.run("tccutil", ["reset", "All", id]);
   rmSync(path, { recursive: true, force: true });
   if (e.platform === "win32") rmSync(join(launcherPaths(home).root, "icon.ico"), { force: true });
   return path;
 }
 
 /** `doctor`: nothing without an icon; otherwise ok, or what breaks it (F151-08). */
-export function iconCheck(home: string, e: IconEnv = real(home), probe = probeNode): { ok: boolean; text: string } | null {
+export function iconCheck(home: string, e: IconEnv = realIcon(home), probe = probeNode): { ok: boolean; text: string } | null {
   const path = iconPath(e);
   if (!path || !existsSync(path)) return null;
   const broken = (why: string) => ({ ok: false, text: T.doctor.iconBroken(path, why) });
@@ -184,8 +205,9 @@ export function iconCheck(home: string, e: IconEnv = real(home), probe = probeNo
     const node = e.run(script, [], { HOME: home, [CHECK_ENV]: "1" }).stdout?.trim();
     return node ? { ok: true, text: T.doctor.iconOk(path, node) } : broken(T.cli.iconNoNode);
   }
-  const read = powershell(e, "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:AIGENTRICA_LINK); $l.TargetPath", { LINK: path });
-  const node = read.stdout?.trim() ?? "";
+  // In base64: PowerShell writes with the console's characters, and an accented user's name would not come back (F161-QA-04).
+  const read = powershell(e, "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:AIGENTRICA_LINK); [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($l.TargetPath))", { LINK: path });
+  const node = Buffer.from(read.stdout ?? "", "base64").toString("utf8");
   const version = node ? probe(node)?.version : undefined;
   if (!version || Number(version.split(".")[0]) < 22) return broken(T.doctor.iconNode(node));
   return { ok: true, text: T.doctor.iconOk(path, node) };
@@ -252,6 +274,6 @@ export function windowOpener(home: string, fallback: (url: string) => Promise<bo
  * F151-ARC-02: the icon has no terminal, so on Windows its errors are shown in a window (the Mac script shows them
  * itself, with osascript). Elsewhere the error stays on stderr. No time limit: the window stays until it is read (CR-151-02).
  */
-export function alertWindow(text: string, e: IconEnv = { ...real(""), run: runFor() }): void {
+export function alertWindow(text: string, e: IconEnv = { ...realIcon(""), run: runFor() }): void {
   if (e.platform === "win32") powershell(e, "Add-Type -AssemblyName PresentationFramework; [void][System.Windows.MessageBox]::Show($env:AIGENTRICA_TEXT, 'AIgentrica')", { TEXT: text });
 }

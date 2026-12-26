@@ -2,6 +2,26 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.20.0 — 2026-12-26
+
+### Nuovo
+- **Installatore per Mac e Windows, senza terminale.** Un file da [aigentrica.it/it/scarica](https://aigentrica.it/it/scarica): dice che cosa scarica, aspetta il tuo sì e apre una pagina dove premi «Installa». Se manca Node ne mette una copia usata solo da AIgentrica, senza password di amministratore e senza toccare il tuo. Cerca Claude Code anche nell'app e in VS Code. I file non sono firmati con un certificato a pagamento: il sito spiega come autorizzarli e mostra la loro impronta. F161.
+- **Nuovo progetto dal pannello.** «Aggiungi progetto» crea anche un progetto che non esiste: scrivi nome e cartella, e nella Dev Room trovi il terminale con i comandi da copiare, anche per i repository GitHub se li vuoi. Il pannello non li esegue. F161.
+- **Impostazioni comuni**, nel Workspace: la configurazione di AIgentrica, i valori già compilati per i progetti nuovi e le tue regole di lavoro, che ogni progetto nuovo riceve in `AGENTS.md`. I progetti esistenti non cambiano. F161.
+- `init` usa i valori e le regole comuni e dice quali. Opzioni nuove: `--no-common` per farne a meno, `--no-subagents`, `--reminder` e `--stop-check` per scegliere il contrario di un valore comune. F161.
+- `install` alla fine chiede se creare l'icona e aprire il pannello. F161.
+- `doctor` e Sistema nel pannello avvisano quando Node ha problemi di sicurezza noti e dicono quale versione serve. F161.
+
+### Cambiato
+- `install` e `add` non toccano una registrazione già giusta; una da sostituire conserva le sue opzioni e le sue variabili. F161.
+
+### Corretto
+- **Icona del pannello sui Mac Apple Silicon**: partiva sotto Rosetta. Se l'hai già, rifalla con `aigentrica-mcp panel --icon`; macOS chiede di nuovo, una volta, il permesso per le cartelle protette. F161.
+- Il modulo di configurazione poteva riscrivere valori vecchi sopra quelli cambiati nel frattempo, e senza modulo lasciava scrivere la configurazione al modello. F161.
+- Su Windows, con un nome utente accentato, l'icona del pannello risultava sempre rotta. F161.
+- Il pannello aperto dall'icona diceva «Questo progetto non è più nel registro». F161.
+- npm, avviato dal lanciatore, non tiene più codice compilato in una cartella temporanea condivisa fra gli utenti del computer. F161.
+
 ## 2.19.0 — 2026-12-25
 
 ### Nuovo

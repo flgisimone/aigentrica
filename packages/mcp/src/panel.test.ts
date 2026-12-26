@@ -105,6 +105,10 @@ test("pageFiles: only known extensions, URL paths from the folder, language in i
   assert.equal(routes.get("/assets/font-2.woff2")?.type, "font/woff2");
   assert.match(routes.get("/")!.body.toString(), /<html lang="(it|en)">/);
   assert.equal(pageFiles(join(root, "missing")).size, 0);
+  // F161-15: each server gives its own page, never the other's.
+  writeFileSync(join(dir, "installer.html"), "<title>installer</title>");
+  assert.deepEqual([...pageFiles(dir).keys()], [...routes.keys()]);
+  assert.match(pageFiles(dir, "installer.html").get("/")!.body.toString(), /installer/);
 });
 
 /** A port free right now, for a real panel (F151-11: the opening code is asked to it). */

@@ -5,7 +5,8 @@
 //   in the page, gives a cookie and a key of the page; their secret lives only in memory (and on the stdin of a restarted panel);
 // - every route but status and pairing needs both, the output stream included (SEC-153-01): the browser sends the cookie to
 //   every port of 127.0.0.1, the key stays in the storage of this page's origin (SEC-153-18);
-// - the shell comes from a list built here with absolute paths, the folder from the registry: the page sends ids only;
+// - the shell comes from a list built here with absolute paths, the folder from the registry or, for «New project», the
+//   user's home (F161-05): the page sends ids only;
 // - node-pty is imported at the first terminal, never before (SEC-152-10).
 import { spawn } from "node:child_process";
 import { createHmac, randomBytes, randomInt } from "node:crypto";
@@ -14,6 +15,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { posix, win32 } from "node:path";
 import { z } from "zod";
 import { cookie, readBody, sameSecret, SECURITY_HEADERS, send } from "./panel.ts";
+import { LAUNCHER_ENV } from "./launcher/contract.ts";
 import { resolveProject } from "./panel-api.ts";
 import { T } from "./texts/index.ts";
 
@@ -97,12 +99,18 @@ export function findShells(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, ex
  * 2026-12-23; a new session variable passes until it is added here.
  */
 const SESSION_VARIABLE = /^(?:CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|CLAUDE_AGENT_SDK_VERSION|CLAUDE_CODE_(?:SESSION|MESSAGING|CHILD|ENTRYPOINT|EXECPATH|HOST|STARTER|STARTUP|SSE|EMIT|ENABLE_SDK|ENABLE_TASKS|QUESTION|IDE)\w*|npm_\w+)$/i;
+/** SEC-161-03: inherited, these choose the repository in place of the folder git works in, `git -C` included. */
+export const GIT_PLACE = /^GIT_(?:DIR|WORK_TREE|INDEX_FILE)$/i;
 const UTF8 = /utf-?8/i;
 
-/** The shell's environment: the panel's, without the session and npm variables, with a terminal type and UTF-8 text. */
+/**
+ * The shell's environment: the panel's, without the session, npm and git place variables, with a terminal type and UTF-8
+ * text. F161-ARC-01: without the launcher's mark too, or `aigentrica-mcp` typed there would run npm's global version
+ * instead of handing over to the one in use (via-launcher.ts).
+ */
 export function childEnv(env: NodeJS.ProcessEnv, platform: NodeJS.Platform): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [name, value] of Object.entries(env)) if (value !== undefined && !SESSION_VARIABLE.test(name)) out[name] = value;
+  for (const [name, value] of Object.entries(env)) if (value !== undefined && !SESSION_VARIABLE.test(name) && !GIT_PLACE.test(name) && name.toUpperCase() !== LAUNCHER_ENV) out[name] = value;
   out.TERM = "xterm-256color";
   out.COLORTERM = "truecolor";
   // F152-06: a panel started by launchd (the icon) has no LANG, and pbcopy then reads UTF-8 as Mac Roman.
@@ -147,7 +155,9 @@ const Confirm = z.strictObject({ code: z.string().regex(/^[0-9]{6}$/) });
 const Id = z.string().regex(/^[0-9a-f]{32}$/);
 const Cols = z.number().int().min(2).max(500);
 const Rows = z.number().int().min(1).max(200);
-const Open = z.strictObject({ stream: Id, project: z.string().min(1).max(200), shell: z.string().min(1).max(40), cols: Cols, rows: Rows });
+const OPEN = { stream: Id, shell: z.string().min(1).max(40), cols: Cols, rows: Rows };
+// F161-05 (SEC-161-04): a registered project by id, or «New project» in the user's home; both at once, neither or a folder is a 400.
+const Open = z.union([z.strictObject({ ...OPEN, project: z.string().min(1).max(200) }), z.strictObject({ ...OPEN, newProject: z.literal(true) })]);
 const Input = z.strictObject({ id: Id, data: z.string().min(1).max(MAX_INPUT) });
 const Resize = z.strictObject({ id: Id, cols: Cols, rows: Rows });
 const Close = z.strictObject({ id: Id });
@@ -319,12 +329,13 @@ export function terminalService(options: TerminalOptions): TerminalService {
   async function open(res: ServerResponse, body: unknown) {
     const parsed = Open.safeParse(body);
     if (!parsed.success) return send(res, 400, T.panel.badRequest);
-    const { stream: streamId, project, shell: shellId, cols, rows } = parsed.data;
+    const { stream: streamId, shell: shellId, cols, rows } = parsed.data;
     // Loaded before the checks: nothing waits between them and spawn, so two first openings cannot pass the limit together.
     const module = await loadPty().catch(() => null);
     if (!module) return send(res, 500, T.terminal.notStarted);
     const entry = streams.get(streamId);
-    const target = resolveProject(options.home, project);
+    // An unknown project never falls back to the home (R-161-04).
+    const target = "project" in parsed.data ? resolveProject(options.home, parsed.data.project) : { root: options.home, missing: false };
     const shell = shellList().find((s) => s.id === shellId);
     if (!entry || entry.res.writableEnded || !target || target.missing || !shell) return send(res, 404, T.panel.notFound);
     if (terminals.size >= MAX_TERMINALS) return send(res, 409, T.terminal.tooMany);

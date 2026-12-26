@@ -12,6 +12,7 @@ import { launcherPaths, writeState, type UpdateState } from "./launcher/files.ts
 import { projectLang } from "./panel-api.ts";
 import { VERSION } from "./prompt.ts";
 import { addProject, readRegistry } from "./projects.ts";
+import { nodeWarning } from "./safe-node.ts";
 
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-auto-update-")));
 after(() => rmSync(temp, { recursive: true, force: true }));
@@ -25,7 +26,7 @@ const state = (dir: string, fields: Partial<UpdateState>) => writeState(launcher
 
 test("without the launcher: no state of update.json, only the install command (no write in the client's configuration)", () => {
   const h = home();
-  assert.deepEqual(autoUpdateView(h, "npx", "9.0.0", undefined), { kind: "npx", version: VERSION, latest: "9.0.0", install: "npx -y @aigentrica/mcp@9.0.0 install", oldNpm: null, problem: false, launcher: null });
+  assert.deepEqual(autoUpdateView(h, "npx", "9.0.0", undefined, null), { kind: "npx", version: VERSION, latest: "9.0.0", node: null, install: "npx -y @aigentrica/mcp@9.0.0 install", oldNpm: null, problem: false, launcher: null });
   assert.equal(autoUpdateView(h, "global", undefined).install, installCommand());
   assert.equal(autoUpdateView(h, "source", "9.0.0").install, null);
 });
@@ -126,4 +127,14 @@ test("the launcher reads config.json again at every cycle and tick (the switch c
   const source = readFileSync(join(import.meta.dirname, "launcher", "main.ts"), "utf8");
   assert.match(source, /const cycle = \(force: boolean, byHand = false\) => \{\n {4}const now = settingsNow\(\);/);
   assert.match(source, /const tick = async \(\) => \{\n {4}const settings = settingsNow\(\);/);
+});
+
+test("SEC-161-23: a Node with known vulnerabilities is in the view of every kind of installation, apart from the update's problems", () => {
+  const h = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-node-")));
+  after(() => rmSync(h, { recursive: true, force: true }));
+  const node = nodeWarning(h, "24.1.0", process.execPath);
+  for (const kind of ["launcher", "global", "npx", "source"] as const) {
+    const view = autoUpdateView(h, kind, undefined, undefined, node);
+    assert.deepEqual([view.node?.version, view.node?.own, view.problem], ["24.1.0", false, false], kind);
+  }
 });

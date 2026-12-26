@@ -3,9 +3,12 @@
 // content has a fixed schema, without paths, projects or dates (PRIV-CFG-01). The eval results and, since F82, the session
 // history (history.ts) are other files.
 // The path comes only from os.homedir(): no AIgentrica environment variable moves it (SEC-CFG-01).
+import { createHash } from "node:crypto";
 import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { parseArgs } from "node:util";
+import { takeLock } from "./local-files.ts";
 import { isLang, lang, T } from "./texts/index.ts";
 
 export interface Config {
@@ -98,17 +101,37 @@ const valid = (config: Config) =>
   config.updateWaitHours >= MIN_WAIT_HOURS &&
   config.updateWaitHours <= MAX_WAIT_HOURS;
 
-export type ReadResult = { config: Config } | { missing: true } | { invalid: string };
+/** `newer`: valid JSON of a later version of the format, which this package must not rewrite. */
+export type ReadResult = { config: Config } | { missing: true } | { invalid: string; newer?: true };
 
 /** The saved file: missing, valid or invalid (with the reason, never the content). */
-export function readConfig(path: string): ReadResult {
+export const readConfig = (path: string): ReadResult => readConfigFile(path).read;
+
+/** F161-21: what a file contained when it was read, to refuse a save over a file changed since (409). */
+export const fingerprintOf = (text: string) => createHash("sha256").update(text).digest("hex");
+export const NO_FILE = "missing";
+const UNREADABLE = "unreadable";
+
+/** A file of a later version of its format: a whole version above 1. */
+export function isNewerFormat(text: string): boolean {
   try {
-    if (statSync(path).size > MAX_CONFIG_BYTES) return { invalid: T.config.tooBig };
-    const config = parseConfig(readFileSync(path, "utf8"));
-    return config ? { config } : { invalid: T.config.badFormat };
+    const version = (JSON.parse(text) as { version?: unknown } | null)?.version;
+    return Number.isInteger(version) && (version as number) > 1;
+  } catch {
+    return false;
+  }
+}
+
+/** readConfig with the fingerprint of the same reading. */
+export function readConfigFile(path: string): { read: ReadResult; fingerprint: string } {
+  try {
+    if (statSync(path).size > MAX_CONFIG_BYTES) return { read: { invalid: T.config.tooBig }, fingerprint: UNREADABLE };
+    const text = readFileSync(path, "utf8");
+    const config = parseConfig(text);
+    return { read: config ? { config } : { invalid: T.config.badFormat, ...(isNewerFormat(text) ? { newer: true } : {}) }, fingerprint: fingerprintOf(text) };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { missing: true };
-    return { invalid: (error as NodeJS.ErrnoException).code ?? T.config.unreadable };
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { read: { missing: true }, fingerprint: NO_FILE };
+    return { read: { invalid: (error as NodeJS.ErrnoException).code ?? T.config.unreadable }, fingerprint: UNREADABLE };
   }
 }
 
@@ -129,6 +152,74 @@ export function writeConfig(path: string, config: Config): void {
   writeFileSync(temp, `${JSON.stringify(savedForm(config), null, 2)}\n`, { mode: 0o600 });
   chmodSync(temp, 0o600);
   renameSync(temp, path);
+}
+
+/** Why a file was not written; `locked`: this process cannot write it. */
+export type Refusal = "changed" | "busy" | "invalid" | "newer" | "locked";
+export const configLockPath = (path: string) => join(dirname(path), "config.lock");
+
+/**
+ * F161-21: the only way to change config.json (the page, the switch of the automatic update, configure): under
+ * config.lock it reads the file again and writes what `change` makes of it, so nobody writes back values read before
+ * someone else's change (F161-ARC-02). `expected`: the fingerprint the caller started from. An invalid file is written
+ * over only with `overInvalid` (configure, SEC-CFG-02), one of a later version never.
+ * ponytail: the versions before F161 do not take the lock: a write in the same milliseconds can still be lost.
+ */
+export function updateConfig(path: string, change: (saved: Config | undefined) => Config, { expected, overInvalid = false }: { expected?: string; overInvalid?: boolean } = {}): { config: Config } | { refused: Refusal; code?: string } {
+  if (!canUseConfig(path)) return { refused: "locked" };
+  let release: (() => void) | null = null;
+  try {
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    release = takeLock(configLockPath(path));
+    if (!release) return { refused: "busy" };
+    const { read, fingerprint } = readConfigFile(path);
+    if ("invalid" in read && read.newer) return { refused: "newer" };
+    if ("invalid" in read && !overInvalid) return { refused: "invalid" };
+    if (expected !== undefined && expected !== fingerprint) return { refused: "changed" };
+    const config = change("config" in read ? read.config : undefined);
+    writeConfig(path, config);
+    return { config };
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    return { refused: "locked", ...(code ? { code } : {}) };
+  } finally {
+    release?.();
+  }
+}
+
+/**
+ * The choices fixed by the server's options, for the server itself and for the panel, which reads them from the
+ * registration in Claude Code (F161-21). Throws on an unknown or contradictory option. --no-auto-update is the
+ * launcher's, which takes it away before starting the server.
+ */
+export function serverFlags(args: string[]): Partial<Config> {
+  const flags: Partial<Config> = {};
+  const { values } = parseArgs({
+    args,
+    options: {
+      lang: { type: "string" },
+      agents: { type: "string" },
+      panel: { type: "boolean" },
+      "no-panel": { type: "boolean" },
+      // ponytail: accepted and ignored since F120 (2.2.0), so a client configuration written before still starts; to remove at 3.0.
+      "no-ratings": { type: "boolean" },
+      "no-update-check": { type: "boolean" },
+      "no-auto-update": { type: "boolean" },
+      "no-history": { type: "boolean" },
+    },
+  });
+  if (values.panel && values["no-panel"]) throw new Error(T.server.panelBoth);
+  if (values.lang !== undefined) {
+    if (!isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
+    flags.lang = values.lang;
+  }
+  if (values.agents !== undefined) flags.agents = values.agents;
+  if (values.panel) flags.panel = true;
+  if (values["no-panel"]) flags.panel = false;
+  if (values["no-update-check"]) flags.updateCheck = false;
+  if (values["no-auto-update"]) flags.autoUpdate = false;
+  if (values["no-history"]) flags.history = false;
+  return flags;
 }
 
 /** The form fields, without those fixed by a flag; the proposed values are those of `base`. */

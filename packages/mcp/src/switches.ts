@@ -23,8 +23,7 @@ function saved(home: string): Config {
 }
 
 /** What the next session will do. ponytail: only the registration for the user is seen, as in fixedEntries. */
-export function choices(home: string): Choices {
-  const fixed = fixedEntries(home);
+export function choices(home: string, fixed = fixedEntries(home)): Choices {
   const { panel, history } = { ...saved(home), ...fixed };
   return {
     panel: panel ? "on" : fixed.panel === false ? "flag" : "file",
@@ -36,7 +35,7 @@ export const panelLine = ({ panel }: Choices): string => T.switches.panel[panel]
 export const historyLine = ({ history }: Choices): string => (history === "on" ? T.switches.history.on(shownHistoryPath, MAX_DAYS, MAX_SESSIONS) : T.switches.history[history]);
 
 /** Saves one entry over the file as it is; false if it could not (already said why). */
-function save(home: string, change: Partial<Config>, print: Print, recordWithoutPanel = false): boolean {
+export function save(home: string, change: Partial<Config>, print: Print, recordWithoutPanel = false): boolean {
   const written = updateConfig(configPath(home), (config) => ({ ...DEFAULTS, ...config, ...change }), { recordWithoutPanel });
   if (!("refused" in written)) return true;
   print(T.switches.notSaved(written.refused === "locked" ? (written.code ?? T.config.unreadable) : T.server.configRefused[written.refused]), true);

@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { configPath, readConfig, updateConfig, DEFAULTS } from "./config.ts";
-import { addMacPath, addWindowsPath, check, commandFiles, commandState, install, openPanel, packageError, PATH_LINE, plain, type Job, type Step, type StepsEnv } from "./installer-steps.ts";
+import { addMacPath, addWindowsPath, check, commandByPath, commandFiles, commandState, install, openPanel, packageError, PATH_LINE, plain, type Job, type Step, type StepsEnv } from "./installer-steps.ts";
+import { readChoice } from "./history-choice.ts";
 import { VERSION } from "./prompt.ts";
 import type { RunResult } from "./setup.ts";
 
@@ -68,7 +69,7 @@ function computer(change: Partial<StepsEnv> = {}, answers: (args: string[]) => R
   };
   const go = async (job: Partial<Job> = {}) => {
     const told: Step[] = [];
-    const line = await install(e, { lang: "it", addToPath: false, ...job }, (step) => told.push(step));
+    const line = await install(e, { lang: "it", panel: true, addToPath: false, ...job }, (step) => told.push(step));
     return { line, told, ended: Object.fromEntries(told.map((step) => [step.id, step.state])) };
   };
   return { e, home, start, calls, now, path, go };
@@ -168,6 +169,69 @@ test("UX-161-19: a refused registration stops there; «Try again» still has the
   const again = await go({ entry });
   assert.deepEqual([again.ended.package, again.ended.claude], ["there", "done"]);
   assert.deepEqual(now.entry, { command: "/n/node", args: [start, "--agents", "aisa", "--no-panel"], env: { A: "1" } });
+});
+
+const saved = (home: string) => {
+  const read = readConfig(configPath(home));
+  return "config" in read ? read.config : undefined;
+};
+
+test("F165-06: without the panel the choice is saved and there is no icon; it is asked only at the first installation", onlyUnix, async () => {
+  const { e, home, start, calls, now, go } = computer();
+  assert.equal(check(e).panel, null);
+  const { told, ended } = await go({ panel: false });
+  assert.deepEqual(told.at(-1), { id: "icon", state: "skipped" });
+  assert.deepEqual([ended.command, now.entry?.args, now.icon], ["done", [start], false]);
+  assert.ok(!calls.some((call) => call.includes("panel")));
+  assert.deepEqual([saved(home)?.panel, saved(home)?.history, readChoice(join(home, ".aigentrica"))], [false, true, "on"]);
+  assert.deepEqual([check(e).panel, states(check(e).steps)], [false, ["there", "there", "there", "skipped"]]);
+  // Off is a choice also without a registration; on, only with one.
+  now.entry = undefined;
+  assert.equal(check(e).panel, false);
+  const on = computer();
+  await on.go();
+  assert.deepEqual([check(on.e).panel, saved(on.home)?.panel, readChoice(join(on.home, ".aigentrica"))], [true, true, undefined]);
+});
+
+test("F165-06: a panel already off stays so, without choosing the history for the user; a file that cannot be written leaves the option", onlyUnix, async () => {
+  const old = computer();
+  old.now.entry = { command: "npx", args: ["-y", "@aigentrica/mcp@2.10.0", "--no-panel"] };
+  assert.equal(check(old.e).panel, false);
+  assert.equal((await old.go()).ended.icon, "skipped");
+  assert.deepEqual([old.now.entry?.args, readChoice(join(old.home, ".aigentrica"))], [[old.start, "--no-panel"], undefined]);
+
+  const broken = computer();
+  mkdirSync(join(broken.home, ".aigentrica"), { mode: 0o700 });
+  writeFileSync(configPath(broken.home), "{ mine", { mode: 0o600 });
+  assert.equal((await broken.go({ panel: false })).ended.icon, "skipped");
+  assert.deepEqual(broken.now.entry?.args, [broken.start, "--lang", "it", "--no-panel"]);
+  assert.equal(readFileSync(configPath(broken.home), "utf8"), "{ mine");
+});
+
+test("F165-06: the command to type while its folder is not in the PATH", onlyUnix, async () => {
+  const { e, home, path } = computer();
+  assert.equal(check(e).command, "~/.local/bin/aigentrica-mcp");
+  path.folders = `/usr/bin:${join(home, ".local", "bin")}`;
+  assert.equal(check(e).command, "aigentrica-mcp");
+  assert.equal(commandByPath({ platform: "win32", home: "C:\\Users\\ada" }), "C:\\Users\\ada\\.local\\bin\\aigentrica-mcp.cmd");
+  assert.equal(commandByPath({ platform: "win32", home: "C:\\Users\\Ada Rossi" }), 'cmd /c "C:\\Users\\Ada Rossi\\.local\\bin\\aigentrica-mcp.cmd"');
+});
+
+test("F165-06: on Windows the command by its path starts from cmd and from PowerShell", { skip: !windows && "Windows only" }, () => {
+  for (const name of ["ada", "Ada Rossi"]) {
+    const home = join(mkdtempSync(join(tmp, "by-path-")), name);
+    const start = join(home, ".aigentrica", "launcher", "start.mjs");
+    const dir = join(home, ".local", "bin");
+    for (const folder of [dirname(start), dir]) mkdirSync(folder, { recursive: true });
+    writeFileSync(start, "process.stdout.write(JSON.stringify(process.argv.slice(2)));");
+    for (const file of commandFiles("win32", home, process.execPath)) writeFileSync(join(dir, file.name), file.text);
+    const line = `${commandByPath({ platform: "win32", home })} panel --on`;
+    const env = { ...process.env, USERPROFILE: home };
+    const cmd = spawnSync("cmd.exe", ["/d", "/s", "/c", `"${line}"`], { encoding: "utf8", env, windowsVerbatimArguments: true });
+    assert.equal(cmd.stdout, '["panel","--on"]', cmd.stderr);
+    const shell = spawnSync("powershell", ["-NoProfile", "-Command", line], { encoding: "utf8", env });
+    assert.equal(shell.stdout.trim(), '["panel","--on"]', shell.stderr);
+  }
 });
 
 test("ADR D10: an AIgentrica started from a clone is never replaced", async () => {

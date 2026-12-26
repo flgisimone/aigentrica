@@ -12,7 +12,8 @@
 // If Node ≥ 22, npm or claude are missing, it says so and prints the commands to run by hand.
 // Since F159 install then offers tokensave (tokensave.ts): --tokensave is a yes, --no-tokensave skips it.
 // Since F161-15 a registration that is already right is not touched, one to replace keeps its options (UX-161-19), and
-// install ends by offering the panel's icon (R-161-24). The installer's page (installer-steps.ts) registers from here too.
+// install ends by offering the panel's icon (R-161-24). Since F165-06 the first installation asks there whether to use the
+// panel at all; a choice already made is not asked again. The installer's page (installer-steps.ts) registers from here too.
 // If AIgentrica is also registered in another scope, it says so after the registration (F30-08): Claude Code uses the
 // one closest to the project and the user would see two different commands.
 import { spawnSync, type StdioOptions } from "node:child_process";
@@ -23,6 +24,7 @@ import type { FirstVersion, StableNode } from "./launcher-install.ts";
 import { parseArgs } from "node:util";
 import type { TokensaveDeps } from "./tokensave.ts";
 import { serverFlags, type Config } from "./config.ts";
+import { MAX_DAYS, shownHistoryPath } from "./history.ts";
 import { VERSION } from "./prompt.ts";
 import { isLang, lang, T } from "./texts/index.ts";
 import { installKind } from "./update.ts";
@@ -64,7 +66,17 @@ export interface SetupDeps {
   /** F159: the optional tokensave step of install; absent: no step. */
   tokensave?: TokensaveDeps;
   /** F161-15: the last step of install; absent: no step. `icon`: whether this system has one; `ask` needs a terminal. */
-  panel?: { icon: boolean; ask?: ((question: string) => Promise<boolean>) | undefined };
+  panel?: PanelDeps;
+}
+
+export interface PanelDeps {
+  icon: boolean;
+  /** undefined: nobody answered. */
+  ask?: ((question: string) => Promise<boolean | undefined>) | undefined;
+  /** Whether the panel is off, for config.json or the registration. */
+  isOff(): Promise<boolean>;
+  /** Saves the choice not to use it; false if it could not (already said why). */
+  turnOff(say: (line: string) => void): Promise<boolean>;
 }
 
 export interface LauncherSetup {
@@ -225,6 +237,8 @@ const REAL: SetupDeps = {
   panel: {
     icon: process.platform === "darwin" || process.platform === "win32",
     ask: terminal ? async (question) => (await import("./tokensave.ts")).askYes(question, undefined, true) : undefined,
+    isOff: async () => (await import("./switches.ts")).choices(homedir()).panel !== "on",
+    turnOff: async (say) => (await import("./switches.ts")).save(homedir(), { panel: false }, say),
   },
 };
 
@@ -251,9 +265,12 @@ export function entryArgs(entry: unknown): string[] {
  * registration inside one project, other clients, CLAUDE_CONFIG_DIR (the page says so). A command the server would
  * refuse fixes nothing.
  */
-export function fixedEntries(home: string): Partial<Config> {
+export const fixedEntries = (home: string): Partial<Config> => fixedBy(clientServers(home, home).user[NAME]);
+
+/** The same for one registered command. */
+export function fixedBy(entry: unknown): Partial<Config> {
   try {
-    const flags = serverFlags(entryArgs(clientServers(home, home).user.aigentrica));
+    const flags = serverFlags(entryArgs(entry));
     // Without the check there is nothing to install (launcher/main.ts).
     return flags.updateCheck === false ? { ...flags, autoUpdate: false } : flags;
   } catch {
@@ -468,13 +485,30 @@ async function launcherCommand(deps: SetupDeps, root: string, flags: string[], s
   return { command: [setup.node.node, setup.start, ...flags], version: setup.first.version };
 }
 
-/** F161-15 (R-161-24): the icon and the panel, by the version just registered; without a terminal only their commands. */
-async function panelStep({ icon, ask }: NonNullable<SetupDeps["panel"]>, run: SetupDeps["run"], base: string[], say: Say): Promise<void> {
-  if (!icon || !ask) {
-    if (icon) say(T.setup.iconByHand);
-    return say(T.setup.panelByHand);
+/**
+ * F161-15 (R-161-24): the icon and the panel, by the version just registered; without a terminal only their commands.
+ * F165-06: the first installation (`first`) asks whether to use the panel; a panel already off is only said.
+ */
+async function panelStep({ icon, ask, isOff, turnOff }: PanelDeps, run: SetupDeps["run"], base: string[], first: boolean, say: Say): Promise<void> {
+  const t = T.setup;
+  if (await isOff()) return say(t.panelStaysOff);
+  if (!ask) {
+    if (icon) say(t.iconByHand);
+    say(t.panelByHand);
+    return say(t.panelIsOn);
   }
-  if (!(await ask(T.setup.panelQuestion))) return;
+  if (first) {
+    for (const line of t.panelAbout(shownHistoryPath, MAX_DAYS)) say(line);
+    const use = await ask(t.panelUse);
+    // Ctrl-C or Ctrl-D is not a choice: the panel stays as it is.
+    if (use === undefined) return say(t.panelIsOn);
+    if (!use) {
+      if (await turnOff(say)) say(t.panelOff);
+      return;
+    }
+  }
+  if (!icon) return say(t.panelByHand);
+  if (!first && !(await ask(t.panelQuestion))) return;
   const [node, ...script] = base;
   for (const args of [["--icon"], []]) run(node!, [...script, "panel", ...args, "--lang", lang], { show: true });
 }
@@ -498,6 +532,7 @@ export async function runSetup(mode: "add" | "install", args: string[], deps: Se
     say(T.setup.sourceKept(mode));
     return 1;
   }
+  const before = deps.userEntry?.();
   const root = mode === "install" ? installGlobally(deps, options.from, say) : "";
   if (root === undefined) return 1;
   const flags = mergeFlags(deps.userEntry?.(), options.flags);
@@ -512,6 +547,8 @@ export async function runSetup(mode: "add" | "install", args: string[], deps: Se
     await tokensaveStep(options.tokensave === true, deps.tokensave, say);
   }
   say(T.setup.restart);
-  if (mode === "install" && deps.panel) await panelStep(deps.panel, deps.run, command.slice(0, 2), say);
+  // `--panel` is a choice too; `--no-panel` is read back from the registration.
+  const first = before === undefined && !options.flags.includes("--panel");
+  if (mode === "install" && deps.panel) await panelStep(deps.panel, deps.run, command.slice(0, 2), first, say);
   return 0;
 }

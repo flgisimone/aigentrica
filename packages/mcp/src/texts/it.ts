@@ -326,6 +326,15 @@ export const it = {
     panelQuestion: "Creo l'icona e apro il pannello? [S/n]",
     iconByHand: "Per creare l'icona: aigentrica-mcp panel --icon",
     panelByHand: "Per aprire il pannello: aigentrica-mcp panel",
+    /** F165-06, approvati in F165-02 (aigentrica-state docs/f165-testi.md §2). */
+    panelAbout: (path: string, days: number) => [
+      "Pannello (facoltativo): una pagina sul tuo computer con fasi, rilievi, agenti in uso e scelte da prendere. Si apre nel browser quando usi AIgentrica.",
+      `Senza pannello le domande arrivano in chat. Le chiamate agli agenti e i resoconti si salvano comunque su questo computer, in ${path}, per ${days} giorni al massimo; per non salvarli: aigentrica-mcp history --off`,
+    ],
+    panelUse: "Vuoi usare il pannello? [S/n]",
+    panelOff: "Pannello spento. Per accenderlo: aigentrica-mcp panel --on",
+    panelStaysOff: "Pannello spento, come avevi scelto. Per accenderlo: aigentrica-mcp panel --on",
+    panelIsOn: "Il pannello è acceso. Per spegnerlo: aigentrica-mcp panel --off",
   },
 
   /** F159: tokensave, facoltativo in install; i comandi vanno nelle righe dopo il testo. */

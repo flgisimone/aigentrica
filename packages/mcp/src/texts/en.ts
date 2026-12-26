@@ -315,6 +315,15 @@ export const en: Texts = {
     panelQuestion: "Create the icon and open the panel? [Y/n]",
     iconByHand: "To create the icon: aigentrica-mcp panel --icon",
     panelByHand: "To open the panel: aigentrica-mcp panel",
+    /** F165-06, approved in F165-02 (aigentrica-state docs/f165-testi.md §2). */
+    panelAbout: (path: string, days: number) => [
+      "Panel (optional): a page on your computer with phases, findings, agents in use and choices to make. It opens in the browser when you use AIgentrica.",
+      `Without the panel, questions arrive in the chat. Agent calls and reports are still saved on this computer, in ${path}, for ${days} days at most; to stop saving them: aigentrica-mcp history --off`,
+    ],
+    panelUse: "Do you want to use the panel? [Y/n]",
+    panelOff: "Panel off. To turn it on: aigentrica-mcp panel --on",
+    panelStaysOff: "Panel off, as you chose. To turn it on: aigentrica-mcp panel --on",
+    panelIsOn: "The panel is on. To turn it off: aigentrica-mcp panel --off",
   },
 
   installer: {

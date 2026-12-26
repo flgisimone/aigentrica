@@ -14,7 +14,8 @@ import { firstVersion, placeLauncher, registeredNode, stableNode, startScript, t
 import { iconCheck, iconPath, powershell, realIcon, shq } from "./panel-icon.ts";
 import { VERSION } from "./prompt.ts";
 import { isPrivateNode } from "./safe-node.ts";
-import { clientServers, connect, entryArgs, fromSource, mergeFlags, otherEntries, realRun, registeredScopes, type RunOptions, type RunResult, type Scope } from "./setup.ts";
+import { clientServers, connect, entryArgs, fixedBy, fromSource, mergeFlags, otherEntries, realRun, registeredScopes, type RunOptions, type RunResult, type Scope } from "./setup.ts";
+import { choices } from "./switches.ts";
 import { isLang, type Lang } from "./texts/index.ts";
 import { isNewer } from "./update.ts";
 import { launcherStart } from "./via-launcher.ts";
@@ -24,8 +25,8 @@ export type StepId = (typeof STEPS)[number];
 export type StepError = "network" | "signature" | "sigstore" | "disk" | "claude" | "source" | "command" | "icon" | "other";
 export interface Step {
   id: StepId;
-  /** «there»: it was already in place. */
-  state: "waiting" | "running" | "done" | "there" | "failed";
+  /** «there»: it was already in place; «skipped»: the icon, without the panel (F165-06). */
+  state: "waiting" | "running" | "done" | "there" | "skipped" | "failed";
   error?: StepError;
   /** The folder that cannot be written, for «disk». */
   folder?: string;
@@ -42,13 +43,18 @@ export interface Checked {
   claude: { inside: string | null } | null;
   /** The language AIgentrica already works in, null at the first installation. */
   lang: Lang | null;
+  /** Whether the user has the panel; null at the first installation, when the page asks. */
+  panel: boolean | null;
   /** The folder of the short command is missing from the user's PATH. */
   path: boolean;
+  /** How to type the short command in the terminal while its folder is not in the PATH. */
+  command: string;
   steps: Step[];
 }
 
 export interface Job {
   lang: Lang;
+  panel: boolean;
   addToPath: boolean;
   /** The registration found by the first check: its options survive a «Try again» after it was removed (UX-161-19). */
   entry?: unknown;
@@ -274,24 +280,41 @@ function packageThere(e: StepsEnv): boolean {
   return version !== undefined && !isNewer(VERSION, version);
 }
 
+/** The panel's choice for a registration: off in config.json or in its options. */
+const hasPanel = (e: StepsEnv, entry: unknown): boolean => choices(e.home, fixedBy(entry)).panel === "on";
+
+/**
+ * The command by its path, for a terminal that does not find it by name. On Windows it must work in cmd and in PowerShell,
+ * which start a quoted path in different ways.
+ */
+export function commandByPath(e: Pick<FindEnv, "platform" | "home">): string {
+  if (e.platform !== "win32") return `~/.local/bin/${NAME}`;
+  const path = win32.join(commandDir(e), `${NAME}.cmd`);
+  return /^[\w.:\\-]+$/.test(path) ? path : `cmd /c "${path}"`;
+}
+
 /** What is there and what is missing; it changes nothing. */
 export function check(e: StepsEnv): Checked {
   const entry = e.entry();
   const claude = e.claude();
   const { foreign, inPath } = commandState(e.find);
   const node = connectedNode(e, entry);
+  const panel = hasPanel(e, entry);
   const step = (id: StepId, there: boolean): Step => ({ id, state: there ? "there" : "waiting" });
   return {
     // The Node running this page is also the one the installer's file chose.
     node: { version: process.versions.node, own: isPrivateNode(e.home) },
     claude: claude ? { inside: claude.inside ?? null } : null,
     lang: currentLang(e, entry),
+    // A panel already off is a choice also before the first registration.
+    panel: panel && entry === undefined ? null : panel,
     path: !foreign && !inPath,
+    command: foreign || inPath ? NAME : commandByPath(e.find),
     steps: [
       step("package", packageThere(e)),
       fromSource(entry) ? { id: "claude", state: "failed", error: "source" } : step("claude", node !== undefined),
       step("command", foreign || (node !== undefined && commandInPlace(e, node.node))),
-      step("icon", e.icon()),
+      panel ? step("icon", e.icon()) : { id: "icon", state: "skipped" },
     ],
   };
 }
@@ -319,6 +342,13 @@ function flagsFor(e: StepsEnv, entry: unknown, lang: Lang): string[] {
   const saved = readConfig(path);
   if ("config" in saved && saved.config.lang === lang) return others;
   return "config" in updateConfig(path, (config) => ({ ...DEFAULTS, ...config, lang })) ? others : withLang;
+}
+
+/** The options to register. Like the language, a «no» to the panel goes in config.json and is an option only if that cannot be written. */
+function optionsFor(e: StepsEnv, entry: unknown, job: Job): string[] {
+  const flags = flagsFor(e, entry, job.lang);
+  if (job.panel || !hasPanel(e, entry)) return flags;
+  return "config" in updateConfig(configPath(e.home), (config) => ({ ...DEFAULTS, ...config, panel: false })) ? flags : mergeFlags({ args: ["start.mjs", ...flags] }, ["--no-panel"]);
 }
 
 /** The first step: this version, or an error that names the older one still in use. */
@@ -351,11 +381,14 @@ export async function install(e: StepsEnv, job: Job, tell: (step: Step) => void)
   tell({ id: "claude", state: "running" });
   const start = startScript(launcherPaths(e.home));
   let node: StableNode;
+  let panel: boolean;
   try {
     const entry = now ?? job.entry;
     node = e.registeredNode(now) ?? e.stableNode();
+    const args = [start, ...optionsFor(e, entry, job)];
+    panel = hasPanel(e, { args });
     // Only the variables of a registration already removed: `connect` must not take it for the one that is there.
-    const connected = connect(e.run, "user", [node.node, start, ...flagsFor(e, entry, job.lang)], now ?? { env: (job.entry as { env?: unknown } | undefined)?.env });
+    const connected = connect(e.run, "user", [node.node, ...args], now ?? { env: (job.entry as { env?: unknown } | undefined)?.env });
     if (connected.state === "missing" || connected.state === "refused") return void tell({ id: "claude", state: "failed", error: "claude", detail: connected.state === "refused" ? plain(connected.detail) : "" });
     otherEntries(e, "user", () => {});
     tell({ id: "claude", state: connected.state === "same" ? "there" : "done" });
@@ -382,6 +415,10 @@ export async function install(e: StepsEnv, job: Job, tell: (step: Step) => void)
     tell({ id: "command", state: "failed", error: "command", detail: reason(error) });
   }
 
+  if (!panel) {
+    tell({ id: "icon", state: "skipped" });
+    return line;
+  }
   tell({ id: "icon", state: "running" });
   if (e.icon()) tell({ id: "icon", state: "there" });
   else {

@@ -1,0 +1,273 @@
+// F161-15: the installer's four steps with a fake Claude Code; the files are real, in a temporary home.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join } from "node:path";
+import { after, test } from "node:test";
+import { configPath, readConfig, updateConfig, DEFAULTS } from "./config.ts";
+import { addMacPath, addWindowsPath, check, commandFiles, commandState, install, openPanel, packageError, PATH_LINE, plain, type Job, type Step, type StepsEnv } from "./installer-steps.ts";
+import type { RunResult } from "./setup.ts";
+
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-installer-")));
+after(() => rmSync(tmp, { recursive: true, force: true }));
+const windows = process.platform === "win32";
+const onlyUnix = { skip: windows && "files of macOS and Linux" };
+const OK: RunResult = { status: 0, stdout: "", stderr: "" };
+
+interface Entry {
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+}
+
+/** A computer where everything goes well; `claude` keeps its registration as Claude Code does. */
+function computer(change: Partial<StepsEnv> = {}, answers: (args: string[]) => RunResult | undefined = () => undefined) {
+  const home = mkdtempSync(join(tmp, "home-"));
+  const calls: string[][] = [];
+  const now: { entry: Entry | undefined; version: string | undefined; icon: boolean } = { entry: undefined, version: undefined, icon: false };
+  const path = { folders: "/usr/bin:/bin", command: "" };
+  const start = join(home, ".aigentrica", "launcher", "start.mjs");
+  const e: StepsEnv = {
+    home,
+    find: {
+      platform: "darwin",
+      env: { SHELL: "/bin/zsh" },
+      home,
+      runs: () => false,
+      list: () => [],
+      output: (_, args) => {
+        const mark = /[0-9a-f]{24}/.exec(args[1] ?? "")![0];
+        return `${mark}${path.command}\n${path.folders}${mark}`;
+      },
+    },
+    claude: () => ({ path: "/x/claude", dir: "/x" }),
+    run(command, args) {
+      calls.push([command, ...args]);
+      const answer = answers(args);
+      if (answer) return answer;
+      if (args[1] === "remove") now.entry = undefined;
+      if (args[1] === "add") {
+        const at = args.indexOf("--");
+        const env = Object.fromEntries(args.slice(0, at).filter((_, i) => args[i - 1] === "--env").map((pair) => pair.split("=") as [string, string]));
+        now.entry = { command: args[at + 1]!, args: args.slice(at + 2), env };
+      }
+      if (args.includes("--icon")) now.icon = true;
+      return OK;
+    },
+    entry: () => now.entry,
+    registered: () => [],
+    version: () => now.version,
+    install: async () => ((now.version = "2.20.0"), { version: "2.20.0", message: "" }),
+    registeredNode: (entry) => ((entry as Entry | undefined)?.args[0] === start ? { node: (entry as Entry).command, stable: true } : undefined),
+    stableNode: () => ({ node: "/n/node", stable: true }),
+    icon: () => now.icon,
+    windowsPath: () => OK,
+    ...change,
+  };
+  const go = async (job: Partial<Job> = {}) => {
+    const told: Step[] = [];
+    const line = await install(e, { lang: "it", addToPath: false, ...job }, (step) => told.push(step));
+    return { line, told, ended: Object.fromEntries(told.map((step) => [step.id, step.state])) };
+  };
+  return { e, home, start, calls, now, path, go };
+}
+const lang = (home: string) => {
+  const read = readConfig(configPath(home));
+  return "config" in read ? read.config.lang : undefined;
+};
+const states = (steps: Step[]) => steps.map((step) => step.state);
+
+test("F161-15: the four steps on a new computer, and nothing to do the second time", onlyUnix, async () => {
+  const { e, home, start, calls, go } = computer();
+  assert.deepEqual(states(check(e).steps), ["waiting", "waiting", "waiting", "waiting"]);
+  assert.deepEqual([check(e).lang, check(e).path, check(e).claude], [null, true, { inside: null }]);
+  assert.equal(existsSync(join(home, ".aigentrica")), false, "the check writes nothing");
+
+  const { told, line } = await go({ addToPath: true });
+  assert.deepEqual(told.map((step) => `${step.id} ${step.state}`), ["package running", "package done", "claude running", "claude done", "command running", "command done", "icon running", "icon done"]);
+  assert.equal(line, undefined);
+  // The language goes in config.json: a --lang here would lock it in the panel.
+  assert.deepEqual(calls.find((call) => call[2] === "add"), ["claude", "mcp", "add", "--scope", "user", "aigentrica", "--", "/n/node", start]);
+  assert.equal(lang(home), "it");
+  assert.deepEqual(calls.at(-1), ["/n/node", start, "panel", "--icon", "--lang", "it"]);
+  assert.equal(readFileSync(join(home, ".zprofile"), "utf8"), `${PATH_LINE}\n`);
+
+  assert.deepEqual(states(check(e).steps), ["there", "there", "there", "there"]);
+  calls.length = 0;
+  assert.deepEqual((await go()).ended, { package: "there", claude: "there", command: "there", icon: "there" });
+  assert.deepEqual(calls, []);
+});
+
+test("SEC-161-29: a package that is not installed stops there, with its own message", async () => {
+  for (const [message, error] of [
+    ["registry not reachable", "network"],
+    ["2.20.0 failed verification: signature of the statement", "signature"],
+    ["2.20.0: npm audit signatures did not answer", "sigstore"],
+    ["something else", "other"],
+  ] as const) {
+    const { calls, go } = computer({ install: async () => ({ message }) });
+    const { told } = await go();
+    assert.deepEqual(told.at(-1), { id: "package", state: "failed", error, detail: message });
+    assert.deepEqual(calls, [], "Claude Code is not touched");
+  }
+  const full = computer({ install: () => Promise.reject(new Error("ENOSPC: no space left on device")) });
+  assert.deepEqual((await full.go()).told.at(-1), { id: "package", state: "failed", error: "disk", detail: "ENOSPC: no space left on device", folder: join(full.home, ".aigentrica") });
+  assert.equal(packageError("~/.aigentrica is not a private folder of this user"), "disk");
+});
+
+test("UX-161-19: a refused registration stops there; «Try again» still has the options and variables it removed", async () => {
+  let refuse = true;
+  const { start, now, go } = computer({}, (args) => (args[1] === "add" && refuse ? { status: 1, stdout: "", stderr: "\u001b[31mbusy\u001b[0m\u0007" } : undefined));
+  const entry = { command: "npx", args: ["-y", "@aigentrica/mcp@2.10.0", "--agents", "aisa", "--no-panel"], env: { A: "1" } };
+  now.entry = entry;
+  assert.deepEqual((await go({ entry })).told.at(-1), { id: "claude", state: "failed", error: "claude", detail: "busy" });
+  assert.equal(now.entry, undefined, "removed, not added");
+  refuse = false;
+  const again = await go({ entry });
+  assert.deepEqual([again.ended.package, again.ended.claude], ["there", "done"]);
+  assert.deepEqual(now.entry, { command: "/n/node", args: [start, "--agents", "aisa", "--no-panel"], env: { A: "1" } });
+});
+
+test("ADR D10: an AIgentrica started from a clone is never replaced", async () => {
+  const { e, now, calls, go } = computer();
+  now.entry = { command: "node", args: ["/code/aigentrica/packages/mcp/src/server.ts"] };
+  const failed = { id: "claude", state: "failed", error: "source" };
+  assert.deepEqual(check(e).steps[1], failed);
+  assert.deepEqual((await go()).told, [failed]);
+  assert.deepEqual(calls, []);
+});
+
+test("The language: a --lang already registered stays while it says the same, then it moves to config.json", async () => {
+  const { e, home, start, now, calls, go } = computer();
+  now.entry = { command: "/n/node", args: [start, "--lang", "en", "--no-panel"] };
+  assert.equal(check(e).lang, "en");
+  await go({ lang: "en" });
+  assert.ok(!calls.some((call) => call[0] === "claude"), "nothing to change");
+  await go({ lang: "it" });
+  assert.deepEqual(now.entry?.args, [start, "--no-panel"]);
+  assert.equal(lang(home), "it");
+  assert.equal(check(e).lang, "it");
+  // The other settings stay; an invalid file is not written over, and only then the option comes back.
+  updateConfig(configPath(home), (config) => ({ ...DEFAULTS, ...config, updateWaitHours: 48 }));
+  await go({ lang: "en" });
+  const read = readConfig(configPath(home));
+  assert.ok("config" in read && read.config.updateWaitHours === 48 && read.config.lang === "en");
+  writeFileSync(configPath(home), "{ mine", { mode: 0o600 });
+  await go({ lang: "it" });
+  assert.equal(readFileSync(configPath(home), "utf8"), "{ mine");
+  assert.deepEqual(now.entry?.args, [start, "--no-panel", "--lang", "it"]);
+});
+
+test("The command and the icon do not stop the others when they fail", onlyUnix, async () => {
+  const { home, go } = computer({}, (args) => (args.includes("--icon") ? { status: 1, stdout: "", stderr: "osacompile: error" } : undefined));
+  writeFileSync(join(home, ".local"), "a file where the folder should be");
+  const { told, ended } = await go();
+  assert.deepEqual(ended, { package: "done", claude: "done", command: "failed", icon: "failed" });
+  assert.equal(told.find((step) => step.state === "failed")?.error, "command");
+  assert.deepEqual(told.at(-1), { id: "icon", state: "failed", error: "icon", detail: "osacompile: error" });
+});
+
+test("SEC-161-26: another program's command is not touched, nor is the PATH", onlyUnix, async () => {
+  const npm = computer();
+  npm.path.command = "/opt/homebrew/bin/aigentrica-mcp";
+  assert.deepEqual([check(npm.e).steps[2]!.state, check(npm.e).path], ["there", false]);
+  assert.equal((await npm.go({ addToPath: true })).ended.command, "there");
+  assert.ok(!existsSync(join(npm.home, ".local")) && !existsSync(join(npm.home, ".zprofile")));
+
+  const own = computer();
+  const file = join(own.home, ".local", "bin", "aigentrica-mcp");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, "#!/bin/sh\necho mine\n");
+  assert.equal((await own.go()).ended.command, "there");
+  assert.equal(readFileSync(file, "utf8"), "#!/bin/sh\necho mine\n");
+
+  own.path.folders = `/usr/bin:${dirname(file)}/`;
+  assert.deepEqual(commandState(own.e.find), { foreign: true, inPath: true });
+});
+
+test("SEC-161-27: one line at the end of ~/.zprofile, once; a link, another shell or no permission leaves the file alone", onlyUnix, () => {
+  const home = mkdtempSync(join(tmp, "path-"));
+  const file = join(home, ".zprofile");
+  const zsh = { env: { SHELL: "/bin/zsh" }, home };
+  writeFileSync(file, "export A=1");
+  assert.equal(addMacPath(zsh), undefined);
+  assert.equal(addMacPath(zsh), undefined);
+  assert.equal(readFileSync(file, "utf8"), `export A=1\n${PATH_LINE}\n`);
+  assert.equal(addMacPath({ ...zsh, env: { SHELL: "/opt/homebrew/bin/fish" } }), PATH_LINE);
+  rmSync(file);
+  writeFileSync(join(home, "dotfiles"), "x");
+  symlinkSync(join(home, "dotfiles"), file);
+  assert.equal(addMacPath(zsh), PATH_LINE);
+  assert.equal(readFileSync(join(home, "dotfiles"), "utf8"), "x");
+  if (process.getuid?.() === 0) return;
+  rmSync(file);
+  writeFileSync(file, "x", { mode: 0o400 });
+  assert.equal(addMacPath(zsh), PATH_LINE);
+});
+
+test("The Mac's command runs from a home with spaces, quotes and accents, and passes its arguments on", onlyUnix, () => {
+  const home = join(tmp, "José d'Arc $HOME `x`");
+  const start = join(home, ".aigentrica", "launcher", "start.mjs");
+  mkdirSync(dirname(start), { recursive: true });
+  writeFileSync(start, "process.stdout.write(JSON.stringify(process.argv.slice(2)));");
+  const inHome = join(home, "node");
+  symlinkSync(process.execPath, inHome);
+  for (const node of [process.execPath, inHome]) {
+    const [{ name, text }] = commandFiles("darwin", home, node) as [{ name: string; text: string }];
+    const file = join(home, name);
+    writeFileSync(file, text);
+    chmodSync(file, 0o755);
+    const ran = spawnSync(file, ["check", "a b", "$HOME", ""], { encoding: "utf8", env: { HOME: home, PATH: "/usr/bin:/bin" } });
+    assert.equal(ran.stdout, JSON.stringify(["check", "a b", "$HOME", ""]), ran.stderr);
+  }
+});
+
+test("F161-11: on Windows a .cmd and a script for Git Bash, with the home as a variable", () => {
+  const [cmd, sh] = commandFiles("win32", "C:\\Users\\Zoë", "C:\\Users\\Zoë\\.aigentrica\\node\\node.exe");
+  assert.equal(cmd!.name, "aigentrica-mcp.cmd");
+  assert.match(cmd!.text, /\r\n@"%USERPROFILE%\\\.aigentrica\\node\\node\.exe" "%USERPROFILE%\\\.aigentrica\\launcher\\start\.mjs" %\*\r\n$/);
+  assert.match(sh!.text, /\nexec "\$USERPROFILE"'\\\.aigentrica\\node\\node\.exe' /);
+  assert.ok(!`${cmd!.text}${sh!.text}`.includes("Zoë"));
+  assert.match(commandFiles("win32", "C:\\Users\\ada", "D:\\100% node\\node.exe")[0]!.text, /@"D:\\100%% node\\node\.exe"/);
+  assert.throws(() => commandFiles("win32", "C:\\Users\\ada", "D:\\più\\node.exe"), /cmd cannot read/);
+});
+
+test("F161-11: the real Windows command starts from cmd with its arguments", { skip: !windows && "Windows only" }, () => {
+  const home = mkdtempSync(join(tmp, "Zoë è-"));
+  const start = join(home, ".aigentrica", "launcher", "start.mjs");
+  mkdirSync(dirname(start), { recursive: true });
+  writeFileSync(start, "process.stdout.write(JSON.stringify(process.argv.slice(2)));");
+  const dir = join(home, "bin");
+  mkdirSync(dir);
+  for (const { name, text } of commandFiles("win32", home, process.execPath)) writeFileSync(join(dir, name), text);
+  const ran = spawnSync("cmd", ["/d", "/c", "aigentrica-mcp", "check", "a-b"], { encoding: "utf8", env: { ...process.env, USERPROFILE: home, PATH: `${dir}${delimiter}${process.env.PATH}` } });
+  assert.equal(ran.stdout, JSON.stringify(["check", "a-b"]), ran.stderr);
+});
+
+test("SEC-161-26: the Windows PATH keeps its variables and its type, and gets the folder once", { skip: !windows && "Windows only" }, () => {
+  const home = mkdtempSync(join(tmp, "reg-"));
+  const key = `Software\\AIgentricaTest${process.pid}`;
+  const reg = (...args: string[]) => spawnSync("reg", args, { encoding: "utf8" }).stdout;
+  const dir = "C:\\Users\\Zoë\\.local\\bin";
+  try {
+    reg("add", `HKCU\\${key}`, "/v", "Path", "/t", "REG_EXPAND_SZ", "/d", "%USERPROFILE%\\x;C:\\y;", "/f");
+    for (let time = 0; time < 2; time++) {
+      const done = addWindowsPath(home, dir, key);
+      assert.equal(done.status, 0, done.stdout);
+      const text = spawnSync("powershell", ["-NoProfile", "-Command", `$k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('${key}'); [string]$k.GetValueKind('Path') + '|' + $k.GetValue('Path', '', 'DoNotExpandEnvironmentNames').Replace([string][char]235, 'E')`], { encoding: "utf8" }).stdout.trim();
+      assert.match(text, /^ExpandString\|%USERPROFILE%\\x;C:\\y;C:\\Users\\ZoE\\\.local\\bin$/);
+    }
+  } finally {
+    reg("delete", `HKCU\\${key}`, "/f");
+  }
+});
+
+test("«Open the panel» runs the registered version; a program's words come back as plain text", () => {
+  const { e, start, now, calls } = computer({}, (args) => (args.at(-1) === "en" ? { status: 1, stdout: "", stderr: "\u001b]0;x\u0007no\u0000 port\n" } : undefined));
+  now.entry = { command: "/mine/node", args: [start] };
+  assert.equal(openPanel(e, "it"), undefined);
+  assert.deepEqual(calls[0], ["/mine/node", start, "panel", "--lang", "it"]);
+  assert.doesNotMatch(openPanel(e, "en")!, /(?!\n)\p{Cc}/u);
+  assert.equal(plain("a".repeat(3_000)).length, 2_000);
+});

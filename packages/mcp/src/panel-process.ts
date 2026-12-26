@@ -20,7 +20,7 @@ import { readResults } from "./eval.ts";
 import { canUseHistory } from "./history.ts";
 import { launcherPaths, markInUse, serverScript, unmarkInUse, versionDir } from "./launcher/files.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
-import { cookie, pageFiles, readBody, refuse, SECURITY_HEADERS, sameSecret, send, type CatalogEntry } from "./panel.ts";
+import { admit, pageFiles, readBody, SECURITY_HEADERS, send, type CatalogEntry, type Gate } from "./panel.ts";
 import { checkApp, checkFolder, clientWrite, directory, migrateProject, migrations, panelState, projectLang, projectRoute, registerFolder, registerSession, resolveProject, signature, workspace, type ApiContext } from "./panel-api.ts";
 import { newProject } from "./new-project.ts";
 import { dataDir } from "./projects.ts";
@@ -518,37 +518,16 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
       else res.end();
     });
   });
-  /**
-   * The defences of panel.ts's header, in one place before every route: Host, the token exchanged for the cookie, the
-   * cookie and, for the writes, Origin and JSON. The address of a request that passed them, undefined if answered here.
-   */
-  function admit(req: IncomingMessage, res: ServerResponse): URL | undefined {
-    if (req.headers.host !== `127.0.0.1:${port}`) return void send(res, 421, T.panel.badHost);
-    const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
-    const cookieName = `aigentrica_panel_${port}`;
-    // F151-11: the one-time code of the commands' openings; the token in the address stays for the sessions of older
-    // versions, which open panel.json's url.
-    if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("c")) {
-      if (!pages.useCode(url.searchParams.get("c"))) return void refuse(req, res, `${T.panel.usedCode} ${T.panel.openFromTool}`);
-      res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
-      return void res.end();
-    }
-    if (req.method === "GET" && url.pathname === "/" && url.searchParams.has("t")) {
-      if (!sameSecret(url.searchParams.get("t") ?? undefined, token)) return void refuse(req, res, `${T.panel.badToken} ${T.panel.openFromTool}`);
-      res.writeHead(303, { ...SECURITY_HEADERS, Location: "/", "Set-Cookie": `${cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/` });
-      return void res.end();
-    }
-    const given = cookie(req, cookieName);
-    if (!sameSecret(given, token)) return void refuse(req, res, given === undefined ? T.panel.openFromTool : T.panel.staleSession);
-    // The writes: fixed Origin and JSON (SEC-CFG-01).
-    if (req.method === "POST") {
-      if (req.headers.origin !== `http://127.0.0.1:${port}`) return void send(res, 403, T.panel.badOrigin);
-      if (!req.headers["content-type"]?.startsWith("application/json")) return void send(res, 415, T.panel.needJson);
-    }
-    return url;
-  }
+  const gate = (): Gate => ({
+    port,
+    cookieName: `aigentrica_panel_${port}`,
+    token,
+    useCode: pages.useCode,
+    tokenInAddress: true,
+    texts: { usedCode: `${T.panel.usedCode} ${T.panel.openFromTool}`, badToken: `${T.panel.badToken} ${T.panel.openFromTool}`, noCookie: T.panel.openFromTool, stale: T.panel.staleSession },
+  });
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const url = admit(req, res);
+    const url = admit(req, res, gate());
     if (!url) return;
     if (url.pathname.startsWith("/api/terminal/")) return terminal.route(req, res, url);
     if (req.method === "POST") return writeRoute(routes, url, req, res);

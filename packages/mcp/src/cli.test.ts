@@ -70,7 +70,7 @@ test("F145-04: the commands load only their own module, never the MCP SDK", () =
   const commands: [number, ...string[]][] = [
     [0, "list"], [0, "agent", "aisa-01"], [0, "library", "aisa-01"], [0, "check", "--hook"], [0, "projects", "list"], [0, "history"], [0, "status"],
     [1, "init", "a", "b"], [1, "reminder", "a", "b"], [1, "add", "--no"], [1, "install", "--local"], [1, "update"],
-    [2, "eval"], [2, "token"], [2, "doctor", "--no"], [2, "backup", "--no"], [2, "panel", "a", "b"], [2, "migrate", "a", "b"],
+    [2, "eval"], [2, "token"], [2, "doctor", "--no"], [2, "backup", "--no"], [2, "panel", "a", "b"], [2, "migrate", "a", "b"], [2, "installer", "--no"],
   ];
   for (const [status, ...args] of commands) {
     const run = guarded(...args);

@@ -185,6 +185,14 @@ export const en = {
     noClaude: "Claude Code's command was not found: the local-scope entry stays (claude mcp remove aigentrica --scope local in that folder).",
   },
   /** F150-09: the sidebar's «Update to» without the launcher (only the install command) and the signal of a problem with it. */
+  nodeUpdate: {
+    signal: "Update Node",
+    head: "Node needs an update",
+    own: (v: string, min: string) => `AIgentrica uses its own copy of Node, ${v}, which has known security problems. Download the installer again and open it: it replaces only this copy with ${min} or newer.`,
+    user: (v: string, min: string) => `Your Node ${v} has known security problems: ${min} or newer is needed. Update it the way you installed it, for example from nodejs.org or with nvm. AIgentrica does not touch it.`,
+    download: "Download the installer",
+    url: "https://aigentrica.it/en/download",
+  },
   upgrade: {
     label: (v: string) => `Update to v${v}`,
     title: (v: string) => `AIgentrica v${v} is out`,

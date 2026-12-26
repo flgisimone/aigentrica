@@ -33,4 +33,4 @@ The page's process removes the whole folder when it ends. If it dies, the next f
 
 ## Changing the version of Node
 
-Check the signature of `SHASUMS256.txt` with the [release keys of Node](https://github.com/nodejs/release-keys) before copying the fingerprints into `node.json`. The build stops if the version is below the safe minimum in `packages/mcp/src/launcher-install.ts`.
+Check the signature of `SHASUMS256.txt` with the [release keys of Node](https://github.com/nodejs/release-keys) before copying the fingerprints into `node.json`. The build stops if the version is below the safe minimum in `packages/mcp/src/safe-node.ts`.

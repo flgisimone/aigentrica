@@ -305,6 +305,12 @@ export const it = {
       `Attenzione: AIgentrica è registrato anche con ${scope}, con un comando che può essere diverso. Claude Code usa la registrazione più vicina al progetto (local, poi project, poi user). Se non ti serve, toglila con: claude mcp remove ${name} --scope ${other}`,
     legacyRemoved: (scope: string) => `Tolta la vecchia registrazione «agentrica» (${scope}): AIgentrica è il nuovo nome di Agentrica.`,
     restart: "Riavvia Claude Code (o usa /mcp) e controlla con: claude mcp list",
+    same: "AIgentrica era già registrata in Claude Code con questo comando: la registrazione resta com'è.",
+    kept: (flags: string) => `Opzioni della registrazione precedente conservate: ${flags}. Per toglierle: claude mcp remove aigentrica --scope user, poi rilancia il comando.`,
+    /** F161-15, approvati in F161-13. */
+    panelQuestion: "Creo l'icona e apro il pannello? [S/n]",
+    iconByHand: "Per creare l'icona: aigentrica-mcp panel --icon",
+    panelByHand: "Per aprire il pannello: aigentrica-mcp panel",
   },
 
   /** F159: tokensave, facoltativo in install; i comandi vanno nelle righe dopo il testo. */
@@ -343,6 +349,9 @@ export const it = {
     noPage: "La pagina non si è aperta nel browser.\nPremi Riprova per aprirla di nuovo.",
     oldSystem: (system: string, minimum: string, version: string) => `AIgentrica ha bisogno di ${system} ${minimum} o più recente. Questo computer ha ${version}.`,
     windowsMinimum: "10 versione 1809 (64 bit)",
+    /** La pagina (F161-15): i suoi testi sono in packages/panel/src/installer/texts.ts; qui solo i rifiuti del server. */
+    pageTitle: "Installa AIgentrica",
+    pageLost: "Questa pagina non è più collegata all'installatore. Riapri il file scaricato: riprende da dove era.",
   },
 
   tokensave: {
@@ -979,6 +988,10 @@ export const it = {
     title: (version: string) => `AIgentrica ${version}: controllo dell'installazione (non cambia nulla)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: serve la versione 22 o successiva.`,
+    nodeUnsafe: (v: string, min: string) => `Il tuo Node ${v} ha problemi di sicurezza noti: serve la ${min} o più recente.`,
+    fixNodeUnsafe: "aggiornalo come l'hai installato, per esempio da nodejs.org o con nvm. AIgentrica non lo tocca",
+    ownNodeUnsafe: (v: string, min: string) => `Node ${v} (copia di AIgentrica) ha problemi di sicurezza noti: serve la ${min} o più recente.`,
+    fixOwnNode: "Scarica di nuovo l'installatore da https://aigentrica.it/scarica",
     fixNode: "installa Node 22 o successiva da https://nodejs.org (o con nvm), poi riapri il terminale",
     updateOk: (v: string) => `Versione ${v}, la più recente.`,
     updateOff: (v: string) => `Versione ${v}; controllo degli aggiornamenti spento.`,

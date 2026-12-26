@@ -31,9 +31,11 @@ import { installCommand } from "./auto-update.ts";
 import { OLD_NPM } from "./launcher/contract.ts";
 import { launcherPaths, readState } from "./launcher/files.ts";
 import { oldNpm } from "./launcher/npm.ts";
+import { pickVersion } from "./launcher/updater.ts";
 import { probeNode } from "./launcher-install.ts";
 import { findItems, itemsLang, pinnedVersion, type Item } from "./migrate.ts";
 import { registeredLang } from "./project-lang.ts";
+import { nodeWarning } from "./safe-node.ts";
 import { clientServers, registeredScopes } from "./setup.ts";
 import { connectCommand, localState, type TokensaveState } from "./tokensave.ts";
 import { startScript } from "./via-launcher.ts";
@@ -193,6 +195,20 @@ export interface LauncherDeps {
 /** SEC-150-03: without a check that reached the registry for this long, new versions may be hidden. */
 const STALE_CHECK_MS = 14 * 24 * 3_600_000;
 
+/** SEC-161-23: a Node with known vulnerabilities is a warning; how to update it depends on whose it is. */
+function unsafeNode(home: string, version: string, path?: string): Check | undefined {
+  const d = T.doctor;
+  const found = nodeWarning(home, version, path);
+  if (!found) return undefined;
+  return { level: "warn", ...(found.own ? { text: d.ownNodeUnsafe(version, found.minimum), fix: d.fixOwnNode } : { text: d.nodeUnsafe(version, found.minimum), fix: d.fixNodeUnsafe }) };
+}
+
+/** The Node registered with the launcher: it answers, is 22 or newer and has no known vulnerability. */
+function launcherNode(home: string, node: string, version: string | undefined, install: string): Check {
+  if (!version || Number(version.split(".")[0]) < 22) return { level: "fail", text: T.doctor.launcherNodeBad(node), fix: install };
+  return unsafeNode(home, version, node) ?? { level: "ok", text: T.doctor.launcherNodeOk(node, version) };
+}
+
 /**
  * F150-08 (ADR D4, D8, SEC-150-07): the user-scope entry and, with the launcher, its Node, the version in use with the
  * commit and Rekor logIndex of its provenance, the last error, why the automatic update is off and the refused versions.
@@ -209,12 +225,13 @@ export function launcherChecks(entry: unknown, { home, probe = (node) => probeNo
   if (kind !== "launcher") return [];
   const out: Check[] = [{ level: "ok", text: d.userLauncher }];
   const node = isObject(entry) && typeof entry.command === "string" ? entry.command : "";
-  const version = node ? probe(node) : undefined;
-  out.push(version && Number(version.split(".")[0]) >= 22 ? { level: "ok", text: d.launcherNodeOk(node, version) } : { level: "fail", text: d.launcherNodeBad(node), fix: install });
+  out.push(launcherNode(home, node, node ? probe(node) : undefined, install));
   const state = readState(launcherPaths(home));
-  const info = state.current ? state.installed[state.current] : undefined;
-  if (!state.current || !info) out.push({ level: "fail", text: d.launcherNone, fix: install });
-  else out.push({ level: "ok", text: d.launcherVersion(state.current, info.commit, info.logIndex, info.installedAt.slice(0, 10)) });
+  // Just installed, no session has started it yet: it is the version the next one starts.
+  const current = state.current ?? pickVersion(state);
+  const info = current ? state.installed[current] : undefined;
+  if (!current || !info) out.push({ level: "fail", text: d.launcherNone, fix: install });
+  else out.push({ level: "ok", text: d.launcherVersion(current, info.commit, info.logIndex, info.installedAt.slice(0, 10)) });
   if (state.lastError) out.push({ level: "warn", text: d.launcherError(state.lastError.at.slice(0, 16).replace("T", " "), state.lastError.message), fix: d.fixLauncherLog });
   if (state.inactive) out.push({ level: "warn", text: d.launcherInactive(state.inactive), ...(OLD_NPM.test(state.inactive) ? { fix: installCommand() } : {}) });
   const reached = state.lastCheckOk ?? info?.installedAt;
@@ -257,7 +274,11 @@ export function diagnose(deps: DoctorDeps): Check[] {
   const d = T.doctor;
   const out: Check[] = [];
   const major = Number(deps.nodeVersion.split(".")[0]);
-  out.push(major >= 22 ? { level: "ok", text: d.nodeOk(deps.nodeVersion) } : { level: "fail", text: d.nodeOld(deps.nodeVersion), fix: d.fixNode });
+  const entry = clientServers(deps.home, deps.root).user.aigentrica;
+  // With the launcher the Node that matters is the registered one, below: this one only runs doctor.
+  const unsafe = entryKind(entry, deps.home) === "launcher" ? undefined : unsafeNode(deps.home, deps.nodeVersion);
+  if (major < 22) out.push({ level: "fail", text: d.nodeOld(deps.nodeVersion), fix: d.fixNode });
+  else out.push(unsafe ?? { level: "ok", text: d.nodeOk(deps.nodeVersion) });
 
   // F150-08: under the launcher the registry is the launcher's alone (ADR D4): null unless it saw a version it does not install.
   if (deps.latest === null && installKind(deps.serverPath) === "launcher") out.push({ level: "ok", text: d.updateLauncher(VERSION) });
@@ -271,7 +292,7 @@ export function diagnose(deps: DoctorDeps): Check[] {
   const legacy = registeredScopes(deps.home, deps.root, undefined, "agentrica");
   if (scopes.length === 0) out.push({ level: "fail", text: d.notRegistered, fix: command("install") });
   else out.push({ level: "ok", text: d.registered(scopes.map((s) => T.setup.scope[s]).join("; ")) });
-  out.push(...launcherChecks(clientServers(deps.home, deps.root).user.aigentrica, { home: deps.home, old: deps.old, ...(deps.probe ? { probe: deps.probe } : {}) }, command));
+  out.push(...launcherChecks(entry, { home: deps.home, old: deps.old, ...(deps.probe ? { probe: deps.probe } : {}) }, command));
   // F151-08: only with an icon made by `panel --icon`.
   const icon = iconCheck(deps.home);
   if (icon) out.push(icon.ok ? { level: "ok", text: icon.text } : { level: "fail", text: icon.text, fix: d.fixIcon });

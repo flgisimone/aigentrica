@@ -11,6 +11,8 @@
 // A registration with the same name in the same scope is replaced: running again with a new version updates it.
 // If Node ≥ 22, npm or claude are missing, it says so and prints the commands to run by hand.
 // Since F159 install then offers tokensave (tokensave.ts): --tokensave is a yes, --no-tokensave skips it.
+// Since F161-15 a registration that is already right is not touched, one to replace keeps its options (UX-161-19), and
+// install ends by offering the panel's icon (R-161-24). The installer's page (installer-steps.ts) registers from here too.
 // If AIgentrica is also registered in another scope, it says so after the registration (F30-08): Claude Code uses the
 // one closest to the project and the user would see two different commands.
 import { spawnSync, type StdioOptions } from "node:child_process";
@@ -20,8 +22,9 @@ import { join, sep } from "node:path";
 import type { FirstVersion, StableNode } from "./launcher-install.ts";
 import { parseArgs } from "node:util";
 import type { TokensaveDeps } from "./tokensave.ts";
+import { serverFlags } from "./config.ts";
 import { VERSION } from "./prompt.ts";
-import { isLang, T } from "./texts/index.ts";
+import { isLang, lang, T } from "./texts/index.ts";
 import { installKind } from "./update.ts";
 
 const NAME = "aigentrica";
@@ -60,6 +63,8 @@ export interface SetupDeps {
   launcher?(packageRoot: string): Promise<LauncherSetup>;
   /** F159: the optional tokensave step of install; absent: no step. */
   tokensave?: TokensaveDeps;
+  /** F161-15: the last step of install; absent: no step. `icon`: whether this system has one; `ask` needs a terminal. */
+  panel?: { icon: boolean; ask?: ((question: string) => Promise<boolean>) | undefined };
 }
 
 export interface LauncherSetup {
@@ -153,6 +158,7 @@ function sameFolder(a: string, b: string): boolean {
 }
 
 const run = realRun(process.platform);
+const terminal = process.stdin.isTTY && process.stdout.isTTY;
 const REAL: SetupDeps = {
   platform: process.platform,
   nodeVersion: process.versions.node,
@@ -162,11 +168,12 @@ const REAL: SetupDeps = {
   registered: (name) => registeredScopes(homedir(), process.cwd(), undefined, name),
   userEntry: () => clientServers(homedir(), process.cwd()).user[NAME],
   launcher: async (packageRoot) => {
-    const { firstVersion, placeLauncher, stableNode, startScript } = await import("./launcher-install.ts");
+    const { firstVersion, placeLauncher, registeredNode, stableNode, startScript } = await import("./launcher-install.ts");
     const { launcherPaths } = await import("./launcher/files.ts");
     const paths = launcherPaths(homedir());
     placeLauncher(packageRoot, paths);
-    return { node: stableNode(), start: startScript(paths), first: await firstVersion() };
+    const start = startScript(paths);
+    return { node: registeredNode(clientServers(homedir(), process.cwd()).user[NAME], start) ?? stableNode(), start, first: await firstVersion() };
   },
   tokensave: {
     platform: process.platform,
@@ -178,7 +185,11 @@ const REAL: SetupDeps = {
     run,
     read: (path) => readFileSync(path, "utf8"),
     umask: (mask) => process.umask(mask),
-    ask: process.stdin.isTTY && process.stdout.isTTY ? async (question) => (await import("./tokensave.ts")).askYes(question) : undefined,
+    ask: terminal ? async (question) => (await import("./tokensave.ts")).askYes(question) : undefined,
+  },
+  panel: {
+    icon: process.platform === "darwin" || process.platform === "win32",
+    ask: terminal ? async (question) => (await import("./tokensave.ts")).askYes(question, undefined, true) : undefined,
   },
 };
 
@@ -187,6 +198,38 @@ export function fromSource(entry: unknown): boolean {
   const args = (entry as { args?: unknown } | undefined)?.args;
   const script = Array.isArray(args) ? args.find((arg): arg is string => typeof arg === "string" && /server\.[jt]s$/.test(arg)) : undefined;
   return script !== undefined && installKind(script) === "source";
+}
+
+/** Where the server's own options start in a registered command: after the script or the package. */
+const SCRIPT = /(?:^|[\\/])(?:server\.[jt]s|start\.mjs)$|^@aigentrica\/mcp(?:@.*)?$/;
+
+/** The server's options in a registered command; none for a command of another shape. */
+export function entryArgs(entry: unknown): string[] {
+  const args = (entry as { args?: unknown } | null | undefined)?.args;
+  if (!Array.isArray(args) || !args.every((arg): arg is string => typeof arg === "string")) return [];
+  const script = args.findIndex((arg) => SCRIPT.test(arg));
+  return script === -1 ? [] : args.slice(script + 1);
+}
+
+/**
+ * UX-161-19: the options of the registration there is, with `given` in place of the same ones; those the server would
+ * refuse are all left out. `--panel` and `--no-panel` are the same option.
+ */
+export function mergeFlags(entry: unknown, given: readonly string[]): string[] {
+  const kept = entryArgs(entry);
+  try {
+    serverFlags(kept);
+  } catch {
+    return [...given];
+  }
+  const name = (flag: string) => flag.split("=")[0]!.replace("--no-panel", "--panel");
+  const pairs: string[][] = [];
+  for (const arg of kept) {
+    if (arg.startsWith("--")) pairs.push([arg]);
+    else pairs.at(-1)?.push(arg);
+  }
+  const taken = new Set(["--no-ratings", ...given.filter((arg) => arg.startsWith("--")).map(name)]);
+  return [...pairs.filter(([flag]) => !taken.has(name(flag!))).flat(), ...given];
 }
 
 /** The command the client starts the server with. */
@@ -269,34 +312,56 @@ function installGlobally(deps: SetupDeps, from: string | undefined, say: Say): s
   return root;
 }
 
-/** Registers `command` in Claude Code in place of an entry of the same scope; false if it failed (already said why). */
+export type Connected = { state: "same" } | { state: "added"; replaced: boolean } | { state: "missing" } | { state: "refused"; detail: string };
+
+/** The variables of an entry, as options of `claude mcp add`: before --scope, because --env takes every word that follows it. */
+function envArgs(entry: unknown): string[] {
+  const env = (entry as { env?: unknown } | null | undefined)?.env;
+  if (typeof env !== "object" || env === null) return [];
+  return Object.entries(env).flatMap(([name, value]) => (typeof value === "string" ? ["--env", `${name}=${value}`] : []));
+}
+const addCommand = (scope: Scope, command: readonly string[], entry: unknown) => ["mcp", "add", ...envArgs(entry), "--scope", scope, NAME, "--", ...command];
+
+/**
+ * Registers `command` in place of `entry`, the registration of the same scope: one that is already that command is not
+ * touched, one to replace keeps its variables (UX-161-19).
+ */
+export function connect(run: SetupDeps["run"], scope: Scope, command: readonly string[], entry: unknown): Connected {
+  const now = entry as { command?: unknown; args?: unknown } | null | undefined;
+  if (Array.isArray(now?.args) && JSON.stringify([now.command, ...now.args]) === JSON.stringify(command)) return { state: "same" };
+  const removed = run("claude", ["mcp", "remove", NAME, "--scope", scope]);
+  if (removed.missing) return { state: "missing" };
+  const added = run("claude", addCommand(scope, command, entry));
+  return added.status === 0 ? { state: "added", replaced: removed.status === 0 } : { state: "refused", detail: (added.stderr || added.stdout).trim() };
+}
+
+/** `connect` for the terminal; false if it failed (already said why). */
 function register(deps: SetupDeps, scope: Scope, command: string[], version: string, say: Say): boolean {
-  const addArgs = ["mcp", "add", "--scope", scope, NAME, "--", ...command];
+  const entry = deps.userEntry?.();
   const manual = () => {
     say(T.setup.manual);
-    say(`  ${shown(["claude", ...addArgs])}`);
+    say(`  ${shown(["claude", ...addCommand(scope, command, entry)])}`);
   };
-  const removed = deps.run("claude", ["mcp", "remove", NAME, "--scope", scope]);
-  if (removed.missing) {
+  const done = connect(deps.run, scope, command, entry);
+  if (done.state === "missing") {
     say(T.setup.noClaude);
     manual();
     say(T.setup.otherClients);
     return false;
   }
-  const added = deps.run("claude", addArgs);
-  if (added.status !== 0) {
+  if (done.state === "refused") {
     say(T.setup.addFailed);
-    if ((added.stderr || added.stdout).trim()) say((added.stderr || added.stdout).trim());
+    if (done.detail) say(done.detail);
     manual();
     return false;
   }
-  say(T.setup.registered(version, T.setup.scope[scope], removed.status === 0));
+  say(done.state === "same" ? T.setup.same : T.setup.registered(version, T.setup.scope[scope], done.replaced));
   say(T.setup.command(shown(command)));
   return true;
 }
 
 /** The entries in the other scopes are reported; one with the name before F54 in the same scope is removed. */
-function otherEntries(deps: SetupDeps, scope: Scope, say: Say): void {
+export function otherEntries(deps: Pick<SetupDeps, "registered" | "run">, scope: Scope, say: Say): void {
   for (const other of deps.registered?.(NAME).filter((s) => s !== scope) ?? []) say(T.setup.otherScope(T.setup.scope[other], NAME, other));
   for (const old of deps.registered?.(LEGACY) ?? []) {
     if (old !== scope) say(T.setup.otherScope(T.setup.scope[old], LEGACY, old));
@@ -331,6 +396,17 @@ async function launcherCommand(deps: SetupDeps, root: string, flags: string[], s
   return { command: [setup.node.node, setup.start, ...flags], version: setup.first.version };
 }
 
+/** F161-15 (R-161-24): the icon and the panel, by the version just registered; without a terminal only their commands. */
+async function panelStep({ icon, ask }: NonNullable<SetupDeps["panel"]>, run: SetupDeps["run"], base: string[], say: Say): Promise<void> {
+  if (!icon || !ask) {
+    if (icon) say(T.setup.iconByHand);
+    return say(T.setup.panelByHand);
+  }
+  if (!(await ask(T.setup.panelQuestion))) return;
+  const [node, ...script] = base;
+  for (const args of [["--icon"], []]) run(node!, [...script, "panel", ...args, "--lang", lang], { show: true });
+}
+
 /** Runs the command; returns the exit code. */
 export async function runSetup(mode: "add" | "install", args: string[], deps: SetupDeps = REAL): Promise<number> {
   const say: Say = (line = "") => deps.out(`${line}\n`);
@@ -352,8 +428,11 @@ export async function runSetup(mode: "add" | "install", args: string[], deps: Se
   }
   const root = mode === "install" ? installGlobally(deps, options.from, say) : "";
   if (root === undefined) return 1;
-  const viaLauncher = mode === "install" ? await launcherCommand(deps, root, options.flags, say) : undefined;
-  const command = viaLauncher?.command ?? serverCommand(mode, deps.platform, options.flags, root);
+  const flags = mergeFlags(deps.userEntry?.(), options.flags);
+  const viaLauncher = mode === "install" ? await launcherCommand(deps, root, flags, say) : undefined;
+  const command = viaLauncher?.command ?? serverCommand(mode, deps.platform, flags, root);
+  const kept = flags.slice(0, flags.length - options.flags.length);
+  if (kept.length > 0) say(T.setup.kept(shown(kept)));
   if (!register(deps, "user", command, viaLauncher?.version ?? VERSION, say)) return 1;
   otherEntries(deps, "user", say);
   if (mode === "install" && deps.tokensave && options.tokensave !== false) {
@@ -361,5 +440,6 @@ export async function runSetup(mode: "add" | "install", args: string[], deps: Se
     await tokensaveStep(options.tokensave === true, deps.tokensave, say);
   }
   say(T.setup.restart);
+  if (mode === "install" && deps.panel) await panelStep(deps.panel, deps.run, command.slice(0, 2), say);
   return 0;
 }

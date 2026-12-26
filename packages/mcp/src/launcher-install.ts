@@ -11,26 +11,9 @@ import { clearStarts, copyLauncherCode, launcherPaths, privateDir, updateState, 
 import { readSettings, startVersion } from "./launcher/main.ts";
 import { cycleNpm, npmCli, oldNpm } from "./launcher/npm.ts";
 import { updateCycle } from "./launcher/updater.ts";
-import { compareVersions } from "./launcher/versions.ts";
+import { privateNode, safeNode } from "./safe-node.ts";
 
 export { startScript } from "./via-launcher.ts";
-
-/**
- * SEC-161-23: the lowest version of each LTS line without known vulnerabilities (nodejs.org, security releases of
- * 2026-12-09 and CVE-2026-143945, read on 2026-12-24). It travels with the package: no request to know it.
- */
-export const SAFE_NODE: Readonly<Record<number, string>> = { 22: "22.24.0", 24: "24.24.0", 26: "26.15.1" };
-
-/** Whether a Node has no known vulnerability: at or above the minimum of its line, or of a line newer than those known. */
-export function safeNode(version: string): boolean {
-  const major = Number(version.split(".")[0]);
-  const min = SAFE_NODE[major];
-  return min ? compareVersions(version, min) >= 0 : major > Math.max(...Object.keys(SAFE_NODE).map(Number));
-}
-
-/** F161: the copy of Node only AIgentrica uses, placed by the installer when the computer has no suitable one. */
-export const privateNode = (platform: NodeJS.Platform, home: string): string =>
-  platform === "win32" ? win32.join(home, ".aigentrica", "node", "node.exe") : posix.join(home, ".aigentrica", "node", "bin", "node");
 
 /**
  * ADR D8: the Node paths that do not change with the version in use, in order: AIgentrica's own copy (it is there only
@@ -98,6 +81,18 @@ export function stableNode(options: { platform?: NodeJS.Platform; env?: NodeJS.P
     unsafeOwn = true;
   }
   return unsafeOwn ? { node: own, stable: true } : { node: execPath, stable: false };
+}
+
+/**
+ * UX-161-19: the Node of a registration that already starts the launcher, to leave it as it is: it answers, is 22 or
+ * newer, has an npm that can verify a download and no known vulnerability. Undefined: `stableNode` chooses again.
+ */
+export function registeredNode(entry: unknown, start: string, probe = probeNode): StableNode | undefined {
+  const { command, args } = (entry ?? {}) as { command?: unknown; args?: unknown };
+  if (typeof command !== "string" || !Array.isArray(args) || args[0] !== start) return undefined;
+  const found = probe(command);
+  if (!found || !safeNode(found.version) || !npmCli(found.execPath) || oldNpm(found.execPath)) return undefined;
+  return { node: command, stable: nodeCandidates(process.platform, process.env, homedir()).includes(command) };
 }
 
 /**

@@ -266,6 +266,10 @@ test("the question: only a written yes; Enter, Ctrl-C and Ctrl-D are a no, rejec
   for (const answer of ["", "n", "no", "yes please", "1"]) assert.equal(await askYes("?", prompt(async () => answer)), false, answer);
   assert.equal(await askYes("?", prompt(() => Promise.reject(new DOMException("Aborted with Ctrl+C", "AbortError")))), false);
   assert.equal(await askYes("?", prompt(() => new Promise(() => undefined), true)), false);
+  // F161-15: the last question of install is a yes with Enter alone; anything else is still a no.
+  assert.equal(await askYes("?", prompt(async () => ""), true), true);
+  assert.equal(await askYes("?", prompt(async () => "n"), true), false);
+  assert.equal(await askYes("?", prompt(() => new Promise(() => undefined), true), true), false);
 });
 
 /** install with everything fake: the commands of install and those of the step in one list. */

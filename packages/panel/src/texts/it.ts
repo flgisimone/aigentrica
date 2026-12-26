@@ -182,6 +182,14 @@ export const it: Texts = {
     langFailed: "Lingua non salvata: impostala con aigentrica-mcp projects lang.",
     noClaude: "Comando di Claude Code non trovato: la voce di ambito local resta (claude mcp remove aigentrica --scope local in quella cartella).",
   },
+  nodeUpdate: {
+    signal: "Aggiorna Node",
+    head: "Node va aggiornato",
+    own: (v, min) => `AIgentrica usa una sua copia di Node, la ${v}, che ha problemi di sicurezza noti. Scarica di nuovo l'installatore e aprilo: sostituisce solo questa copia con la ${min} o più recente.`,
+    user: (v, min) => `Il tuo Node ${v} ha problemi di sicurezza noti: serve la ${min} o più recente. Aggiornalo come l'hai installato, per esempio da nodejs.org o con nvm. AIgentrica non lo tocca.`,
+    download: "Scarica l'installatore",
+    url: "https://aigentrica.it/scarica",
+  },
   upgrade: {
     label: (v) => `Aggiorna a v${v}`,
     title: (v) => `È uscita AIgentrica v${v}`,

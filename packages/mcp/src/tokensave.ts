@@ -106,7 +106,7 @@ export interface Prompt {
 }
 
 /** Yes only for a written yes. Ctrl-C and Ctrl-D reject the question or, with other versions of Node, only close it: both are a no. */
-export async function askYes(question: string, prompt: Prompt = createInterface({ input: process.stdin, output: process.stdout })): Promise<boolean> {
+export async function askYes(question: string, prompt: Prompt = createInterface({ input: process.stdin, output: process.stdout }), byDefault = false): Promise<boolean> {
   try {
     const answer = await new Promise<string | undefined>((resolve) => {
       prompt.once("close", () => resolve(undefined));
@@ -114,7 +114,7 @@ export async function askYes(question: string, prompt: Prompt = createInterface(
     });
     // Nobody pressed Enter: the next line would continue the question's.
     if (answer === undefined) process.stdout.write("\n");
-    return answer !== undefined && /^(s|si|sì|y|yes)$/i.test(answer.trim());
+    return answer !== undefined && ((byDefault && answer.trim() === "") || /^(s|si|sì|y|yes)$/i.test(answer.trim()));
   } finally {
     prompt.close();
   }

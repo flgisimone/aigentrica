@@ -6,7 +6,8 @@ import { after, test } from "node:test";
 import { MIN_NPM, oldNpmReason } from "./launcher/contract.ts";
 import { launcherPaths, readState, writeState } from "./launcher/files.ts";
 import { oldNpm } from "./launcher/npm.ts";
-import { firstVersion, nodeCandidates, placeLauncher, SAFE_NODE, safeNode, stableNode, type NodeProbe } from "./launcher-install.ts";
+import { firstVersion, nodeCandidates, placeLauncher, registeredNode, stableNode, type NodeProbe } from "./launcher-install.ts";
+import { nodeWarning, SAFE_NODE, safeMinimum, safeNode } from "./safe-node.ts";
 import { startScript, viaLauncher } from "./via-launcher.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "aigentrica-launcher-install-"));
@@ -144,4 +145,24 @@ test("F150-07 (ADR D9): the global aigentrica-mcp hands its commands to the laun
   assert.equal(viaLauncher(global, ["doctor"], home, { AIGENTRICA_LAUNCHER: "1" }), undefined, "inside the launcher's child");
   for (const other of ["/home/ada/.npm/_npx/1/node_modules/@aigentrica/mcp/dist/mcp/src/server.js", "/lavoro/aigentrica/packages/mcp/src/server.ts", join(home, ".aigentrica", "versions", "2.13.0", "node_modules", "@aigentrica", "mcp", "dist", "mcp", "src", "server.js")])
     assert.equal(viaLauncher(other, ["doctor"], home, env), undefined, other);
+});
+
+test("SEC-161-23: the version to reach is the minimum of the same line, or of the next for a line that is over", () => {
+  assert.equal(safeMinimum("22.12.0"), SAFE_NODE[22]);
+  assert.equal(safeMinimum("23.1.0"), SAFE_NODE[24]);
+  assert.equal(safeMinimum("20.11.0"), SAFE_NODE[22]);
+  assert.deepEqual(nodeWarning(tmp, "24.1.0", process.execPath), { version: "24.1.0", minimum: SAFE_NODE[24], own: false });
+  assert.equal(nodeWarning(tmp, SAFE_NODE[24]!), null);
+});
+
+test("UX-161-19: the Node of a registration stays only if it starts this launcher, answers and is safe", () => {
+  const start = "/casa/.aigentrica/launcher/start.mjs";
+  const entry = { command: "/n/node", args: [start, "--no-panel"] };
+  const probe = (version: string) => () => ({ execPath: process.execPath, version });
+  // With this Node's npm too old for the automatic update (Node 22) the registration is written again.
+  assert.deepEqual(registeredNode(entry, start, probe(SAFE_NODE[24]!)), oldNpm() ? undefined : { node: "/n/node", stable: false });
+  assert.equal(registeredNode(entry, start, probe("24.1.0")), undefined);
+  assert.equal(registeredNode(entry, start, () => undefined), undefined);
+  assert.equal(registeredNode({ command: "npx", args: ["-y", "@aigentrica/mcp@2.10.0"] }, start, probe(SAFE_NODE[24]!)), undefined);
+  assert.equal(registeredNode(undefined, start, probe(SAFE_NODE[24]!)), undefined);
 });

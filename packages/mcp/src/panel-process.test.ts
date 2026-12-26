@@ -642,12 +642,17 @@ test("SEC-122-04: no GET route changes state; the only writes are the POSTs afte
   const source = readFileSync(join(import.meta.dirname, "panel-process.ts"), "utf8");
   const part = (from: string, to: string) => source.slice(source.indexOf(from), source.indexOf(to, source.indexOf(from)));
   // F145-07: the checks are in `admit`, which `handle` calls before the two functions of the routes.
-  assert.match(source, /async function handle\(.*\n {4}const url = admit\(req, res\);\n {4}if \(!url\) return;\n/);
-  assert.equal(source.match(/\b(admit|readRoute|writeRoute)\(/g)!.length, 6, "each is declared once and called once, by handle");
+  assert.match(source, /async function handle\(.*\n {4}const url = admit\(req, res, gate\(\)\);\n {4}if \(!url\) return;\n/);
+  assert.equal(source.match(/\b(readRoute|writeRoute)\(/g)!.length, 4, "each is declared once and called once, by handle");
+  assert.equal(source.match(/\badmit\(/g)!.length, 1);
   const reads = part("const READS = ", "/** Answers a POST");
-  const writes = part('    if (req.method === "POST") {', "\n    return url;") + part("async function writeRoute(", "\n}\n");
+  // F161-15: `admit` is in panel.ts, shared with the installer's page.
+  const panel = readFileSync(join(import.meta.dirname, "panel.ts"), "utf8");
+  const checks = panel.slice(panel.indexOf("export function admit("), panel.indexOf("\n}\n", panel.indexOf("export function admit(")));
+  assert.match(checks, /if \(!sameSecret\(given, token\)\) return refused[^]*if \(req\.method === "POST"\) \{/);
+  const writes = part("async function writeRoute(", "\n}\n");
   assert.deepEqual([...writes!.matchAll(/url\.pathname === "([^"]+)"|"(\/api\/(?:github|settings|new-project)[a-z/-]*)": /g)].map((m) => m[1] ?? m[2]).sort(), ["/api/answer", "/api/app/check", "/api/client/stitch", "/api/github/approve", "/api/github/link", "/api/github/prepare", "/api/github/token", "/api/github/token/remove", "/api/migrate", "/api/new-project", "/api/panel/code", "/api/panel/open", "/api/panel/restart", "/api/panel/seen", "/api/plan/pull", "/api/projects/add", "/api/projects/check", "/api/projects/lang", "/api/projects/register", "/api/settings/config", "/api/settings/new-projects", "/api/update/auto"]);
-  assert.ok(writes!.indexOf("badOrigin") < writes!.indexOf("needJson") && writes!.indexOf("needJson") < writes!.indexOf("/api/client/stitch"));
+  assert.ok(checks.indexOf("badOrigin") > 0 && checks.indexOf("badOrigin") < checks.indexOf("needJson"));
   assert.doesNotMatch(reads!, /writeAnswer|registerSession|clientWrite|prepare\(|approve\(|tokenSave|githubLink|tokenRemove|migrateProject|setAutoUpdate|projectLang|saveConfig|saveCommon/);
   assert.doesNotMatch(source, /req\.method === "(PUT|DELETE|PATCH)"/);
 });

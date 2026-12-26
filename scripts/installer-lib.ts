@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { MIN_NPM, REGISTRY } from "../packages/mcp/src/launcher/contract.ts";
-import { nodeCandidates, safeNode } from "../packages/mcp/src/launcher-install.ts";
+import { nodeCandidates } from "../packages/mcp/src/launcher-install.ts";
+import { safeNode } from "../packages/mcp/src/safe-node.ts";
 import { macPick, shq } from "../packages/mcp/src/panel-icon.ts";
 import { TEXTS, type Lang, type Texts } from "../packages/mcp/src/texts/index.ts";
 

@@ -40,7 +40,7 @@ export interface IconEnv {
   env: NodeJS.ProcessEnv;
   run: Run;
 }
-const real = (home: string): IconEnv => ({ home, platform: process.platform, env: process.env, run });
+export const realIcon = (home: string): IconEnv => ({ home, platform: process.platform, env: process.env, run });
 
 /** Where the icon lives; null where there is none (Linux). */
 export function iconPath({ home, platform, env }: Pick<IconEnv, "home" | "platform" | "env">): string | null {
@@ -140,7 +140,7 @@ export function makeIcns(to: string, run: Run): boolean {
 }
 
 /** PowerShell with its values in variables, never in the command: paths with quotes cannot break it. */
-const powershell = (e: IconEnv, script: string, values: Record<string, string>) =>
+export const powershell = (e: IconEnv, script: string, values: Record<string, string>) =>
   e.run(system32(e.env, "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", script], Object.fromEntries(Object.entries(values).map(([k, v]) => [`AIGENTRICA_${k}`, v])));
 
 export type IconResult = { made: string; unstable?: string } | { problem: string };
@@ -149,7 +149,7 @@ export type IconResult = { made: string; unstable?: string } | { problem: string
  * Makes the icon, or makes it again over the old one (on the Mac the same bundle, so macOS keeps its permissions; one with
  * the old id loses them, and macOS asks once more).
  */
-export function makeIcon(home: string, e: IconEnv = real(home)): IconResult {
+export function makeIcon(home: string, e: IconEnv = realIcon(home)): IconResult {
   const path = iconPath(e);
   if (!path) return { problem: T.cli.iconUnsupported };
   const start = startScript(launcherPaths(home));
@@ -178,7 +178,7 @@ export function makeIcon(home: string, e: IconEnv = real(home)): IconResult {
 }
 
 /** Removes the icon; on the Mac first the permission for protected folders, while macOS still knows the app (S151-08). */
-export function removeIcon(home: string, e: IconEnv = real(home)): string | null {
+export function removeIcon(home: string, e: IconEnv = realIcon(home)): string | null {
   const path = iconPath(e);
   if (!path || !existsSync(path)) return null;
   if (e.platform === "darwin") for (const id of [BUNDLE_ID, OLD_BUNDLE_ID]) e.run("tccutil", ["reset", "All", id]);
@@ -188,7 +188,7 @@ export function removeIcon(home: string, e: IconEnv = real(home)): string | null
 }
 
 /** `doctor`: nothing without an icon; otherwise ok, or what breaks it (F151-08). */
-export function iconCheck(home: string, e: IconEnv = real(home), probe = probeNode): { ok: boolean; text: string } | null {
+export function iconCheck(home: string, e: IconEnv = realIcon(home), probe = probeNode): { ok: boolean; text: string } | null {
   const path = iconPath(e);
   if (!path || !existsSync(path)) return null;
   const broken = (why: string) => ({ ok: false, text: T.doctor.iconBroken(path, why) });
@@ -274,6 +274,6 @@ export function windowOpener(home: string, fallback: (url: string) => Promise<bo
  * F151-ARC-02: the icon has no terminal, so on Windows its errors are shown in a window (the Mac script shows them
  * itself, with osascript). Elsewhere the error stays on stderr. No time limit: the window stays until it is read (CR-151-02).
  */
-export function alertWindow(text: string, e: IconEnv = { ...real(""), run: runFor() }): void {
+export function alertWindow(text: string, e: IconEnv = { ...realIcon(""), run: runFor() }): void {
   if (e.platform === "win32") powershell(e, "Add-Type -AssemblyName PresentationFramework; [void][System.Windows.MessageBox]::Show($env:AIGENTRICA_TEXT, 'AIgentrica')", { TEXT: text });
 }

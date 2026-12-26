@@ -12,7 +12,7 @@ import { safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { parentFolder } from "./new-project.ts";
 import { dataDir } from "./projects.ts";
 import { selectSquad } from "./prompt.ts";
-import { clientServers } from "./setup.ts";
+import { clientServers, entryArgs } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
 
 type State = "ok" | "missing" | "invalid" | "newer" | "locked";
@@ -52,19 +52,14 @@ function closed(dir: string): boolean {
   }
 }
 
-/** Where the server's own options start in a registered command: after the script or the package. */
-const SCRIPT = /(?:^|[\\/])(?:server\.[jt]s|start\.mjs)$|^@aigentrica\/mcp(?:@.*)?$/;
-
 /**
  * The entries fixed by the command registered in Claude Code for the user, read as the server reads them. Not seen: a
  * registration inside one project, other clients, CLAUDE_CONFIG_DIR (the page says so). A command the server would
  * refuse fixes nothing.
  */
 export function fixedEntries(home: string): Partial<Config> {
-  const args = (clientServers(home, home).user.aigentrica as { args?: unknown } | undefined)?.args;
-  if (!Array.isArray(args) || !args.every((arg) => typeof arg === "string")) return {};
   try {
-    const flags = serverFlags(args.slice(args.findIndex((arg) => SCRIPT.test(arg)) + 1));
+    const flags = serverFlags(entryArgs(clientServers(home, home).user.aigentrica));
     // Without the check there is nothing to install (launcher/main.ts).
     return flags.updateCheck === false ? { ...flags, autoUpdate: false } : flags;
   } catch {

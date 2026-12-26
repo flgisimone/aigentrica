@@ -74,10 +74,15 @@ function fromShell(e: FindEnv): string[] {
     // «$PATH:» leaves out the current folder; npm also writes a `claude` without extension, for Git Bash.
     return e.output(where, ["$PATH:claude"]).split(/\r?\n/).filter((path) => win32.isAbsolute(path) && /\.(?:exe|cmd)$/i.test(path));
   }
+  const answer = askShell(e, "command -v claude").trim();
+  return posix.isAbsolute(answer) && !/[\r\n]/.test(answer) ? [answer] : [];
+}
+
+/** What `script` (a constant of ours) prints in the user's login shell, zsh or bash; empty if it does not answer in time. */
+export function askShell(e: FindEnv, script: string): string {
   const shell = e.env.SHELL && /\/(?:zsh|bash)$/.test(e.env.SHELL) ? e.env.SHELL : "/bin/zsh";
   const mark = randomBytes(12).toString("hex");
-  const answer = e.output(shell, ["-lic", `printf '%s' ${mark}; command -v claude; printf '%s' ${mark}`]).split(mark)[1]?.trim() ?? "";
-  return posix.isAbsolute(answer) && !/[\r\n]/.test(answer) ? [answer] : [];
+  return e.output(shell, ["-lic", `printf '%s' ${mark}; ${script}; printf '%s' ${mark}`]).split(mark)[1] ?? "";
 }
 
 /** Names like «2.1.358» or «anthropic.claude-code-2.1.358-darwin-arm64», from the newest version. */

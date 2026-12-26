@@ -9,7 +9,7 @@ import { MigrationCard } from "@/components/migrate";
 import { usePanelContext } from "@/components/panel-context";
 import { ViewHeader } from "@/components/shell";
 import { toast } from "@/components/toaster";
-import { AutoUpdateCard } from "@/components/upgrade";
+import { AutoUpdateCard, NodeCard } from "@/components/upgrade";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
@@ -128,6 +128,7 @@ export function System() {
     <>
       <ViewHeader view="system" />
       <div className="grid gap-6 lg:grid-cols-2">
+        <NodeCard />
         <Card>
           <CardHeader>
             <CardTitle>

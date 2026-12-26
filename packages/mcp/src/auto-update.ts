@@ -7,6 +7,7 @@ import { OLD_NPM } from "./launcher/contract.ts";
 import { launcherPaths, readState } from "./launcher/files.ts";
 import { oldNpm } from "./launcher/npm.ts";
 import { VERSION } from "./prompt.ts";
+import { nodeWarning } from "./safe-node.ts";
 import { T } from "./texts/index.ts";
 import { isNewer, type InstallKind } from "./update.ts";
 
@@ -28,6 +29,8 @@ export interface AutoUpdateView {
   oldNpm: string | null;
   /** Something the user should look at: a newer version refused, the version in use deprecated, an update that cannot run. */
   problem: boolean;
+  /** SEC-161-23: this panel's Node, when it has known vulnerabilities; `own`: the copy the installer placed. */
+  node: { version: string; minimum: string; own: boolean } | null;
   launcher: LauncherView | null;
 }
 
@@ -72,8 +75,8 @@ function config(home: string): { config: Config; locked: boolean } {
 /** The command that moves an installation without the launcher to the one that updates itself (also `doctor`). */
 export const installCommand = (latest?: string) => `npx -y @aigentrica/mcp@${latest ?? "latest"} install`;
 
-export function autoUpdateView(home: string, kind: InstallKind, latest: string | undefined, old = oldNpm()): AutoUpdateView {
-  const base = { kind, version: VERSION, latest: latest ?? null };
+export function autoUpdateView(home: string, kind: InstallKind, latest: string | undefined, old = oldNpm(), node = nodeWarning(home)): AutoUpdateView {
+  const base = { kind, version: VERSION, latest: latest ?? null, node };
   if (kind !== "launcher") return { ...base, install: kind === "source" ? null : installCommand(latest), oldNpm: kind === "source" ? null : (old ?? null), problem: false, launcher: null };
   const state = readState(launcherPaths(home));
   const { config: saved, locked } = config(home);

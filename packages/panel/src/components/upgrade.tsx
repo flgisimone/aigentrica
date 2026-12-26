@@ -2,12 +2,13 @@
 // pinned version in Claude Code's configuration). With the launcher the sidebar shows «Restart with vX.Y.Z» or, when
 // something stopped the automatic update, a signal that leads to System, where AutoUpdateCard shows update.json and the
 // switch. Without the launcher «Update to vX.Y.Z» only gives the install command: the page writes no configuration.
-import { AlertTriangleIcon, ArrowUpCircleIcon, CheckIcon, CopyIcon, LoaderIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowUpCircleIcon, CheckIcon, CopyIcon, ExternalLinkIcon, LoaderIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePanelContext } from "@/components/panel-context";
 import { panelRestarted } from "@/components/terminals";
 import { toast } from "@/components/toaster";
 import { UnsavedDialog } from "@/components/unsaved";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,6 +37,8 @@ export interface AutoUpdate {
   /** This Node's npm, too old for the automatic update (SEC-150-13): `install` updates by hand. */
   oldNpm: string | null;
   problem: boolean;
+  /** F161-15: this panel's Node, when it has known vulnerabilities; `own`: the copy AIgentrica's installer placed. */
+  node: { version: string; minimum: string; own: boolean } | null;
   launcher: {
     autoUpdate: boolean;
     updateCheck: boolean;
@@ -227,20 +230,27 @@ function AutoNotice() {
   );
 }
 
-/** The sidebar under the version: «Update to vX.Y.Z» without the launcher, the signal of a problem with it, otherwise nothing. */
+/** A signal of the sidebar that leads to System, where the card says what to do. */
+function SystemSignal({ text, title }: { text: string; title?: string }) {
+  return (
+    <Button variant="outline" size="sm" className={sidebarButton} title={title} nativeButton={false} render={<a href={href("system")} />}>
+      <AlertTriangleIcon aria-hidden />
+      <span className="group-data-[collapsible=icon]:sr-only">{text}</span>
+    </Button>
+  );
+}
+
+/**
+ * The sidebar under the version: a problem with the automatic update first, then a Node to update (F161-15), then
+ * «Update to vX.Y.Z» without the launcher; otherwise nothing.
+ */
 export function UpdateSignal() {
   const update = useAutoUpdate();
   const [open, setOpen] = useState(false);
   if (!update) return null;
-  if (update.launcher) {
-    if (!update.problem) return update.launcher.autoUpdate ? <AutoNotice /> : null;
-    return (
-      <Button variant="outline" size="sm" className={sidebarButton} title={t.upgrade.problemHint} nativeButton={false} render={<a href={href("system")} />}>
-        <AlertTriangleIcon aria-hidden />
-        <span className="group-data-[collapsible=icon]:sr-only">{t.upgrade.problem}</span>
-      </Button>
-    );
-  }
+  if (update.problem) return <SystemSignal text={t.upgrade.problem} title={t.upgrade.problemHint} />;
+  if (update.node) return <SystemSignal text={t.nodeUpdate.signal} />;
+  if (update.launcher) return update.launcher.autoUpdate ? <AutoNotice /> : null;
   const { latest } = update;
   if (!latest) return null;
   return (
@@ -264,6 +274,32 @@ export function UpdateSignal() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/**
+ * System, at the top (SEC-161-23): this panel's Node has known vulnerabilities. A section with its heading, not an alert
+ * repeated at every opening (A11Y-161-34); it goes away by itself when Node is updated.
+ */
+export function NodeCard() {
+  const node = useAutoUpdate()?.node;
+  if (!node) return null;
+  const n = t.nodeUpdate;
+  return (
+    <Alert role="region" aria-labelledby="node-update" className="gap-3 border-warn/50 bg-warn/10 p-4 lg:col-span-2">
+      <h2 id="node-update" className="flex items-center gap-2 text-headline-md font-semibold text-warn">
+        <AlertTriangleIcon aria-hidden className="size-4 shrink-0" />
+        {n.head}
+      </h2>
+      <p>{(node.own ? n.own : n.user)(node.version, node.minimum)}</p>
+      {node.own && (
+        <Button className="justify-self-start" nativeButton={false} render={<a href={n.url} target="_blank" rel="noreferrer" />}>
+          {n.download}
+          <ExternalLinkIcon aria-hidden />
+          <span className="sr-only">{t.app.newTab}</span>
+        </Button>
+      )}
+    </Alert>
   );
 }
 

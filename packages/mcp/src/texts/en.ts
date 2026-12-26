@@ -294,6 +294,12 @@ export const en: Texts = {
       `Warning: AIgentrica is also registered with ${scope}, with a command that may differ. Claude Code uses the registration closest to the project (local, then project, then user). If you do not need it, remove it with: claude mcp remove ${name} --scope ${other}`,
     legacyRemoved: (scope: string) => `Removed the old «agentrica» registration (${scope}): AIgentrica is the new name of Agentrica.`,
     restart: "Restart Claude Code (or use /mcp) and check with: claude mcp list",
+    same: "AIgentrica was already registered in Claude Code with this command: the registration stays as it is.",
+    kept: (flags: string) => `Options of the previous registration kept: ${flags}. To remove them: claude mcp remove aigentrica --scope user, then run the command again.`,
+    /** F161-15, approved in F161-13. */
+    panelQuestion: "Create the icon and open the panel? [Y/n]",
+    iconByHand: "To create the icon: aigentrica-mcp panel --icon",
+    panelByHand: "To open the panel: aigentrica-mcp panel",
   },
 
   installer: {
@@ -329,6 +335,8 @@ export const en: Texts = {
     noPage: "The page did not open in the browser.\nPress Try again to open it again.",
     oldSystem: (system, minimum, version) => `AIgentrica needs ${system} ${minimum} or newer. This computer has ${version}.`,
     windowsMinimum: "10 version 1809 (64-bit)",
+    pageTitle: "Install AIgentrica",
+    pageLost: "This page is no longer connected to the installer. Open the downloaded file again: it goes on from where it was.",
   },
 
   tokensave: {
@@ -963,6 +971,10 @@ export const en: Texts = {
     title: (version: string) => `AIgentrica ${version}: installation check (changes nothing)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: version 22 or later is needed.`,
+    nodeUnsafe: (v: string, min: string) => `Your Node ${v} has known security problems: ${min} or newer is needed.`,
+    fixNodeUnsafe: "update it the way you installed it, for example from nodejs.org or with nvm. AIgentrica does not touch it",
+    ownNodeUnsafe: (v: string, min: string) => `Node ${v} (AIgentrica's copy) has known security problems: ${min} or newer is needed.`,
+    fixOwnNode: "Download the installer again from https://aigentrica.it/en/download",
     fixNode: "install Node 22 or later from https://nodejs.org (or with nvm), then reopen the terminal",
     updateOk: (v: string) => `Version ${v}, the latest.`,
     updateOff: (v: string) => `Version ${v}; update check turned off.`,

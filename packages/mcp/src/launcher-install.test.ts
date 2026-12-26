@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { MIN_NPM, oldNpmReason } from "./launcher/contract.ts";
 import { launcherPaths, readState, writeState } from "./launcher/files.ts";
 import { oldNpm } from "./launcher/npm.ts";
-import { firstVersion, nodeCandidates, placeLauncher, stableNode, type NodeProbe } from "./launcher-install.ts";
+import { firstVersion, nodeCandidates, placeLauncher, SAFE_NODE, safeNode, stableNode, type NodeProbe } from "./launcher-install.ts";
 import { startScript, viaLauncher } from "./via-launcher.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "aigentrica-launcher-install-"));
@@ -14,6 +14,7 @@ after(() => rmSync(tmp, { recursive: true, force: true }));
 
 test("ADR D8: the stable Node paths, in order, on macOS, Linux and Windows", () => {
   assert.deepEqual(nodeCandidates("darwin", {}, "/casa"), [
+    "/casa/.aigentrica/node/bin/node",
     "/casa/.volta/bin/node",
     "/casa/Library/Application Support/fnm/aliases/default/bin/node",
     "/casa/.fnm/aliases/default/bin/node",
@@ -21,8 +22,8 @@ test("ADR D8: the stable Node paths, in order, on macOS, Linux and Windows", () 
     "/usr/local/bin/node",
     "/usr/bin/node",
   ]);
-  assert.deepEqual(nodeCandidates("linux", { VOLTA_HOME: "/v", FNM_DIR: "/f", XDG_DATA_HOME: "/d" }, "/casa").slice(0, 3), ["/v/bin/node", "/f/aliases/default/bin/node", "/d/fnm/aliases/default/bin/node"]);
-  assert.deepEqual(nodeCandidates("win32", { NVM_SYMLINK: "C:\\nvm4w\\nodejs", ProgramFiles: "D:\\Programmi" }, "C:\\Users\\ada"), ["C:\\nvm4w\\nodejs\\node.exe", "D:\\Programmi\\nodejs\\node.exe"]);
+  assert.deepEqual(nodeCandidates("linux", { VOLTA_HOME: "/v", FNM_DIR: "/f", XDG_DATA_HOME: "/d" }, "/casa").slice(1, 4), ["/v/bin/node", "/f/aliases/default/bin/node", "/d/fnm/aliases/default/bin/node"]);
+  assert.deepEqual(nodeCandidates("win32", { NVM_SYMLINK: "C:\\nvm4w\\nodejs", ProgramFiles: "D:\\Programmi" }, "C:\\Users\\ada"), ["C:\\Users\\ada\\.aigentrica\\node\\node.exe", "C:\\nvm4w\\nodejs\\node.exe", "D:\\Programmi\\nodejs\\node.exe"]);
 });
 
 test("ADR D8: the first candidate with Node 22 or newer and npm next to its real binary, otherwise the Node in use", () => {
@@ -49,6 +50,25 @@ test("ADR D8: the first candidate with Node 22 or newer and npm next to its real
     probe: () => ({ execPath: "C:\\nvm4w\\nodejs\\node.exe", version: "24.1.0" }),
   });
   assert.deepEqual(windows, { node: "C:\\nvm4w\\nodejs\\node.exe", stable: true });
+});
+
+test("SEC-161-23: the lowest safe version of each line; a line that is over is not safe, a newer one is", () => {
+  for (const version of Object.values(SAFE_NODE)) assert.equal(safeNode(version), true);
+  for (const version of ["22.23.9", "24.23.0", "26.15.0", "20.19.0", "25.9.0", "23.0.0"]) assert.equal(safeNode(version), false, version);
+  for (const version of ["24.24.1", "26.16.0", "27.1.0"]) assert.equal(safeNode(version), true, version);
+});
+
+test("SEC-161-23: AIgentrica's own Node comes first, and below the safe minimum only when nothing else fits", () => {
+  const own = "/casa/.aigentrica/node/bin/node";
+  const volta = "/casa/.volta/bin/node";
+  const npm = (exec: string) => posix.join(posix.dirname(exec), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js");
+  const pick = (version: string, others: string[] = []) => {
+    const files = [own, ...others].flatMap((node) => [node, npm(node)]);
+    return stableNode({ platform: "darwin", env: {}, home: "/casa", execPath: "/x/node", exists: (path) => files.includes(path), probe: (path) => ({ execPath: path, version: path === own ? version : "24.1.0" }) }).node;
+  };
+  assert.equal(pick("26.15.1", [volta]), own);
+  assert.equal(pick("26.15.0", [volta]), volta);
+  assert.equal(pick("26.15.0"), own);
 });
 
 /** A Node folder of this platform with an npm of that version. */

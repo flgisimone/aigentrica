@@ -21,6 +21,14 @@ export const TOKEN_RULE =
 const PLAN_FORMAT =
   "Formato di plan/: README.md con la tabella «## Fasi» (Fase | File | Contenuto | Stato; id F0, F1…; stato da fare, in corso, sospesa o completata; «sospesa» per una fase aperta ma in attesa di qualcun altro; con più fasi in corso il pannello mostra quella del task_id) e un file NN-nome.md per fase con «**Obiettivo**:», «## Backlog» in tabella (# | Attività | Priorità; id FN-NN; facoltative le colonne Stato: da fare, in corso, bloccata, in revisione, fatta, annullata, Reparto: sigle o id di agenti, Dipende da: id di attività di qualsiasi fase) e «## Criteri di accettazione»; «## Fatto» elenca le attività come «- FN-NN:» con l'evidenza (commit, comando con esito, file in audit/<id>/evidenze/). Con GitHub configurato (projects github) le attività stanno nel repository privato dello stato: milestone «FN — …» = fase (chiusa = completata); issue «FN-NN — …» con quella milestone = attività; etichette prio: una sola fra P0–P3, rep: sigle o id di agenti, stato: solo sulle issue aperte (chiusa = fatta, chiusa come non pianificata = annullata); dipendenze dalla relazione «blocked by»; un'attività fatta chiude la descrizione con il link all'evidenza (commit o file in audit/<id>/evidenze/). plan/ tiene README.md (la fase «sospesa») e i file di fase con obiettivo e criteri, senza backlog.";
 
+/** The numbers of the installer's first window, already written as text. */
+export interface InstallerNumbers {
+  node: string;
+  nodeMb: string;
+  packageMb: string;
+  diskMb: string;
+}
+
 export const it = {
   /** Locale per numeri e ore. */
   locale: "it-IT",
@@ -300,6 +308,43 @@ export const it = {
   },
 
   /** F159: tokensave, facoltativo in install; i comandi vanno nelle righe dopo il testo. */
+  // F161: the installer's system windows (installer/macos.sh, installer/windows.cmd), written into the two files by
+  // scripts/installer-lib.ts; approved in F161-13 (aigentrica-state docs/f161-installatore-design.md §7).
+  installer: {
+    confirmNode: (o: InstallerNumbers, last: string) =>
+      `Per installare AIgentrica verranno scaricati:\n• Node ${o.node}, il programma che la fa funzionare, da nodejs.org: circa ${o.nodeMb} MB\n• AIgentrica, dal registro npm (registry.npmjs.org): circa ${o.packageMb} MB\nPer controllare che AIgentrica sia autentica si contatta anche Sigstore, un servizio pubblico di firma.\nI file vanno nella cartella .aigentrica del tuo utente e occupano circa ${o.diskMb} MB. Non serve la password di amministratore.\n${last}`,
+    confirmReplace: (o: InstallerNumbers, old: string, last: string) =>
+      `Per installare AIgentrica verranno scaricati:\n• Node ${o.node}, da nodejs.org: circa ${o.nodeMb} MB. Sostituisce la copia ${old} usata solo da AIgentrica\n• AIgentrica, dal registro npm (registry.npmjs.org): circa ${o.packageMb} MB\nPer controllare che AIgentrica sia autentica si contatta anche Sigstore, un servizio pubblico di firma.\nI file vanno nella cartella .aigentrica del tuo utente e occupano circa ${o.diskMb} MB. Non serve la password di amministratore.\n${last}`,
+    confirmOnly: (o: InstallerNumbers, version: string, last: string) =>
+      `Per installare AIgentrica verrà scaricata AIgentrica, dal registro npm (registry.npmjs.org): circa ${o.packageMb} MB.\nPer controllare che sia autentica si contatta anche Sigstore, un servizio pubblico di firma.\nIl tuo Node ${version} va bene e non viene toccato. Non serve la password di amministratore.\n${last}`,
+    page: "Poi si apre una pagina nel browser: Claude Code non cambia finché non premi «Installa».",
+    pressOk: "Premi OK per scaricare.",
+    cancel: "Annulla",
+    download: "Scarica",
+    close: "Chiudi",
+    retry: "Riprova",
+    waiting: "Download e verifica in corso…\nAlla fine la pagina si apre da sola nel browser. Con una rete lenta può volerci qualche minuto.",
+    keepOpen: "Non chiudere questa finestra: si chiude da sola quando si apre la pagina nel browser.",
+    gettingNode: (mb: string) => `Scarico Node da nodejs.org (circa ${mb} MB)…`,
+    checking: "Controllo il file scaricato…",
+    checked: "fatto",
+    extracting: "Estraggo Node…",
+    gettingPackage: (mb: string) => `Scarico AIgentrica dal registro npm (circa ${mb} MB)…`,
+    opening: "Apro la pagina nel browser…",
+    network: (site: string) => `${site} non risponde.\nControlla la connessione a internet e riprova. Non è cambiato niente.`,
+    mismatch: (site: string) =>
+      `Il file scaricato da ${site} non è quello atteso, quindi è stato scartato. Non è cambiato niente.\nRiprova. Se succede ancora, non insistere: segnalalo su github.com/flgisimone/aigentrica/issues.`,
+    disk: "Non si può scrivere nella cartella .aigentrica del tuo utente.\nServono circa 500 MB liberi. Se lo spazio c'è, un antivirus o i permessi della cartella possono bloccare la scrittura.",
+    busy: "Un'altra finestra dell'installatore è già aperta e sta scaricando.\nAspetta che si apra la pagina nel browser. Se quella finestra non c'è più, premi Riprova.",
+    nodeInUse:
+      "La copia di Node di AIgentrica è in uso e non si può sostituire. Non è cambiato niente.\nChiudi Claude Code e la finestra del pannello di AIgentrica, poi premi Riprova. Il pannello si spegne 15 minuti dopo la chiusura; se hai fretta, riavvia il computer.",
+    admin: "L'installatore è stato avviato come amministratore, ma non serve: i file creati così poi non si potrebbero cambiare.\nPremi OK, poi riapri il file con un doppio clic.",
+    root: "AIgentrica Installer non si avvia con sudo. Aprilo dal Finder con un doppio clic.",
+    noPage: "La pagina non si è aperta nel browser.\nPremi Riprova per aprirla di nuovo.",
+    oldSystem: (system: string, minimum: string, version: string) => `AIgentrica ha bisogno di ${system} ${minimum} o più recente. Questo computer ha ${version}.`,
+    windowsMinimum: "10 versione 1809 (64 bit)",
+  },
+
   tokensave: {
     about: "tokensave (facoltativo): programma gratuito di altri autori che indicizza il codice sul tuo computer, così Claude ne legge solo le parti che servono.",
     runIfYes: "Se dici sì eseguo:",

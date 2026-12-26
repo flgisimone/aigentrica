@@ -296,6 +296,41 @@ export const en: Texts = {
     restart: "Restart Claude Code (or use /mcp) and check with: claude mcp list",
   },
 
+  installer: {
+    confirmNode: (o, last) =>
+      `To install AIgentrica, these will be downloaded:\n• Node ${o.node}, the program it runs on, from nodejs.org: about ${o.nodeMb} MB\n• AIgentrica, from the npm registry (registry.npmjs.org): about ${o.packageMb} MB\nTo check that AIgentrica is authentic, Sigstore, a public signing service, is contacted too.\nThe files go in your user's .aigentrica folder and take about ${o.diskMb} MB. No administrator password is needed.\n${last}`,
+    confirmReplace: (o, old, last) =>
+      `To install AIgentrica, these will be downloaded:\n• Node ${o.node}, from nodejs.org: about ${o.nodeMb} MB. It replaces copy ${old}, used only by AIgentrica\n• AIgentrica, from the npm registry (registry.npmjs.org): about ${o.packageMb} MB\nTo check that AIgentrica is authentic, Sigstore, a public signing service, is contacted too.\nThe files go in your user's .aigentrica folder and take about ${o.diskMb} MB. No administrator password is needed.\n${last}`,
+    confirmOnly: (o, version, last) =>
+      `To install AIgentrica, AIgentrica will be downloaded from the npm registry (registry.npmjs.org): about ${o.packageMb} MB.\nTo check that it is authentic, Sigstore, a public signing service, is contacted too.\nYour Node ${version} is fine and is not touched. No administrator password is needed.\n${last}`,
+    page: "Then a page opens in the browser: Claude Code does not change until you press “Install”.",
+    pressOk: "Press OK to download.",
+    cancel: "Cancel",
+    download: "Download",
+    close: "Close",
+    retry: "Try again",
+    waiting: "Downloading and checking…\nWhen it is done, the page opens in the browser by itself. On a slow network it can take a few minutes.",
+    keepOpen: "Do not close this window: it closes by itself when the page opens in the browser.",
+    gettingNode: (mb) => `Downloading Node from nodejs.org (about ${mb} MB)…`,
+    checking: "Checking the downloaded file…",
+    checked: "done",
+    extracting: "Extracting Node…",
+    gettingPackage: (mb) => `Downloading AIgentrica from the npm registry (about ${mb} MB)…`,
+    opening: "Opening the page in the browser…",
+    network: (site) => `${site} is not responding.\nCheck your internet connection and try again. Nothing changed.`,
+    mismatch: (site) =>
+      `The file downloaded from ${site} is not the expected one, so it was discarded. Nothing changed.\nTry again. If it happens again, stop and report it at github.com/flgisimone/aigentrica/issues.`,
+    disk: "Your user's .aigentrica folder cannot be written.\nAbout 500 MB of free space are needed. If there is enough space, an antivirus or the folder's permissions may be blocking it.",
+    busy: "Another installer window is already open and is downloading.\nWait for the page to open in the browser. If that window is gone, press Try again.",
+    nodeInUse:
+      "AIgentrica's copy of Node is in use and cannot be replaced. Nothing changed.\nClose Claude Code and AIgentrica's panel window, then press Try again. The panel turns off 15 minutes after it is closed; if you are in a hurry, restart the computer.",
+    admin: "The installer was started as administrator, but this is not needed: files created this way could not be changed later.\nPress OK, then open the file again with a double click.",
+    root: "AIgentrica Installer does not run with sudo. Open it from the Finder with a double click.",
+    noPage: "The page did not open in the browser.\nPress Try again to open it again.",
+    oldSystem: (system, minimum, version) => `AIgentrica needs ${system} ${minimum} or newer. This computer has ${version}.`,
+    windowsMinimum: "10 version 1809 (64-bit)",
+  },
+
   tokensave: {
     about: "tokensave (optional): a free program by other authors that indexes the code on your computer, so Claude reads only the parts it needs.",
     runIfYes: "If you say yes I run:",

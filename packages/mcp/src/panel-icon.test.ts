@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, st
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { BUNDLE_ID, CHECK_ENV, chromiumDefault, icoFrom, iconCheck, iconPath, infoPlist, macScript, makeIcon, removeIcon, windowCommand, windowOpener, type IconEnv, type Run } from "./panel-icon.ts";
+import { BUNDLE_ID, CHECK_ENV, chromiumDefault, icoFrom, iconCheck, iconPath, infoPlist, macScript, makeIcon, OLD_BUNDLE_ID, removeIcon, windowCommand, windowOpener, type IconEnv, type Run } from "./panel-icon.ts";
 import { T, TEXTS } from "./texts/index.ts";
 
 const posixOnly = { skip: process.platform === "win32" };
@@ -39,6 +39,8 @@ test("F151-08 (S151-06): the Mac script holds no token, address, version or acco
   assert.ok(!script.includes(tmpdir()) && !script.includes(process.env.HOME ?? "/nonexistent"));
   assert.equal(spawnSync("bash", ["-n"], { input: script }).status, 0, "bash syntax");
   assert.match(infoPlist(), new RegExp(`<string>${BUNDLE_ID.replaceAll(".", "\\.")}</string>`));
+  // F161-ARC-04: the native architecture first, so an Apple silicon Mac does not start the script under Rosetta.
+  assert.match(infoPlist(), /<key>LSArchitecturePriority<\/key><array><string>arm64<\/string><string>x86_64<\/string><\/array>/);
 });
 
 test("F151-08 (F151-ARC-04): the Mac script prefers nvm's default alias over the newest version", { skip: process.platform !== "darwin" }, () => {
@@ -94,7 +96,14 @@ test("F151-08: the Mac application, made, checked by doctor and removed after tc
     }
     writeFileSync(script, "#!/bin/bash\n", { mode: 0o755 });
     assert.deepEqual(iconCheck(home, e), { ok: false, text: T.doctor.iconBroken(app, T.doctor.iconOld) });
+    const resets = () => calls.filter(({ command }) => command === "tccutil").map(({ args }) => args.at(-1));
     makeIcon(home, e);
+    assert.deepEqual(resets(), [], "made again with the same id, macOS keeps the permissions");
+    // F161-ARC-04: over an icon of 2.19.0 the old id goes, with its permissions.
+    writeFileSync(join(app, "Contents", "Info.plist"), infoPlist().replace(BUNDLE_ID, OLD_BUNDLE_ID));
+    makeIcon(home, e);
+    assert.deepEqual(resets(), [OLD_BUNDLE_ID]);
+    assert.equal(readFileSync(join(app, "Contents", "Info.plist"), "utf8"), infoPlist());
     rmSync(join(home, ".aigentrica", "launcher", "start.mjs"));
     assert.deepEqual(iconCheck(home, e), { ok: false, text: T.doctor.iconBroken(app, T.doctor.iconNoLauncher) });
 

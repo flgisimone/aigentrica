@@ -38,7 +38,7 @@ aigentrica/
 ├── packages/mcp/        # the agents' MCP server (stdio), npm package @aigentrica/mcp with the ./catalog export: see packages/mcp/README.md
 ├── learn/               # the «Impara» lessons and glossary, in Italian and English
 ├── starter/             # the project template init copies
-├── scripts/             # command-line tools: stats, agent-text, study (library watcher)
+├── scripts/             # what builds the npm package and the installer, the library watcher (study), checks run by verify
 ├── .claude/agents/      # the same roles as Claude Code subagents, for working on this repository
 └── AGENTS.md, CONVENTIONS.md, CLAUDE.md, LIBRARY.md   # working rules and library format (in Italian)
 ```
@@ -58,7 +58,6 @@ Requirements: Node (version in `.nvmrc`) and npm.
 ```sh
 npm ci
 npm run verify    # typecheck, lint, tests: before every commit
-npm run stats     # npm downloads of @aigentrica/mcp and GitHub stars
 ```
 
 ## How we work

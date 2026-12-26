@@ -66,10 +66,13 @@ Work is split into phases, one at a time, listed in `plan/README.md` («Fasi» t
 | `starter/` | (F18) the project template that `aigentrica-mcp init` copies together with `agents/`, one folder per language with its subagents: only general rules, the stack parts «to fill in» |
 | `.claude/agents/` | the roles as subagents for working on this repository, in English; `init` copies those of `starter/<lang>/.claude/agents/` into new projects under their own name, so they name the project only in «of the AIgentrica project.» |
 | `installer/` | (F161) sources of the two files that install AIgentrica without a terminal; `scripts/installer-build.ts` builds them from the package's tarball. Contract with the page in `installer/README.md` |
+| `scripts/` | what builds, checks or publishes the package: `release-pack.ts` and `installer-build.ts` (`release.yml`), `study.ts` (`study.yml`), the checks of `verify` on the language and on `examples/` |
 | `examples/` | test cases and projects for measuring the agents; the archive of the measurement results is in the private repository since F59 |
 | `LIBRARY.md` | (F25) format of the library cards and of `sources.json`, source levels and study cycle |
 
 `plan/` (decisions and phases), `audit/` (findings) and `docs/` (reference material) have been in the private state repository `aigentrica-state` since F149, before that in the website repository since F56 (§2).
+
+**What goes in `scripts/`** (since F164). A file enters `scripts/` only if `npm run verify` or a workflow uses it. A tool that only whoever develops AIgentrica runs by hand (panel screenshots, the update trial, measurements, statistics) goes in `tools/` of `aigentrica-state`, where one file, `tools/aigentrica.ts`, imports the sources of `../aigentrica`. The published package gets no function written only for those tools. CI here does not see them: a change that renames or removes something in `packages/mcp/src/` or `scripts/` also runs `npm run verify` in `aigentrica-state`.
 
 The catalogue does not import Next, React or the browser (ESLint checks it): it must also serve the MCP server.
 

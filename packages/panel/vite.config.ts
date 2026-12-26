@@ -8,8 +8,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
-// `npm run dev`: the URL printed by `npm run panel-screenshots -- --serve`; the proxy adds the cookie and the Origin
-// that the panel server requires, so the page in Vite talks to a real server.
+// `PANEL_URL=<url> npm run dev`: the URL of a panel already running; the proxy adds the cookie and the Origin that the
+// panel server requires, so the page in Vite talks to a real server.
 // The SIL Open Font License asks that the licence travel with the fonts: one text file per font next to the bundle (the
 // server does not serve .txt files).
 const require = createRequire(import.meta.url);

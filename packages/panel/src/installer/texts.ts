@@ -57,6 +57,7 @@ const it = {
   retry: "Riprova",
   details: "Dettagli per chi ti aiuta",
   kept: "I passi già fatti restano: Riprova riparte da qui.",
+  oldKept: (version: string) => `Resta in uso la versione ${version}, che continua a funzionare.`,
   errors: {
     network: () => "Il registro npm non risponde. Controlla la connessione a internet e riprova.",
     signature: () => "La firma di AIgentrica non è valida, quindi non è stata installata. Riprova più tardi. Se succede ancora, segnalalo su GitHub.",
@@ -125,6 +126,7 @@ const en: typeof it = {
   retry: "Try again",
   details: "Details for whoever is helping you",
   kept: "The steps already done are kept: Try again goes on from here.",
+  oldKept: (version) => `Version ${version} stays in use and keeps working.`,
   errors: {
     network: () => "The npm registry is not responding. Check your internet connection and try again.",
     signature: () => "AIgentrica's signature is not valid, so it was not installed. Try again later. If it happens again, report it on GitHub.",

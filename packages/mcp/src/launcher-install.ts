@@ -11,6 +11,8 @@ import { clearStarts, copyLauncherCode, launcherPaths, privateDir, updateState, 
 import { readSettings, startVersion } from "./launcher/main.ts";
 import { cycleNpm, npmCli, oldNpm } from "./launcher/npm.ts";
 import { updateCycle } from "./launcher/updater.ts";
+import { compareVersions } from "./launcher/versions.ts";
+import { VERSION } from "./prompt.ts";
 import { privateNode, safeNode } from "./safe-node.ts";
 
 export { startScript } from "./via-launcher.ts";
@@ -117,14 +119,16 @@ export interface FirstVersion {
   message: string;
   /** The npm of this Node, too old for the automatic update (SEC-150-13): install registers the global folder's server. */
   oldNpm?: string;
+  /** This package is newer than `version`, but it could not be installed, for `message`: the older one stays in use. */
+  kept?: true;
 }
 
 /**
- * The version the launcher will run: the newest verified one already installed or, without one, the one the update
- * cycle installs now. install is a gesture of the user, like «Update now»: it skips the wait after publication, never
- * the verification (SEC-150-05), and runs even with autoUpdate off, because without a version nothing starts.
+ * The version the launcher will run: the newest verified one already installed or, without one or with one older than
+ * this package, the one the update cycle installs now. install is a gesture of the user, like «Update now»: it skips the
+ * wait after publication, never the verification (SEC-150-05), and runs even with autoUpdate off.
  */
-export async function firstVersion(home = homedir(), old = oldNpm()): Promise<FirstVersion> {
+export async function firstVersion(home = homedir(), old = oldNpm(), cycle = updateCycle): Promise<FirstVersion> {
   const paths = launcherPaths(home);
   if (old) {
     // Said in update.json too, so the global `aigentrica-mcp` runs itself and not a launcher that no longer updates.
@@ -137,9 +141,11 @@ export async function firstVersion(home = homedir(), old = oldNpm()): Promise<Fi
       clearStarts(state, found);
       if (OLD_NPM.test(state.inactive ?? "")) delete state.inactive;
     });
-    return { version: found, message: "already installed" };
+    if (compareVersions(found, VERSION) >= 0) return { version: found, message: "already installed" };
   }
   const settings = readSettings(join(paths.root, "config.json"), []);
-  const result = await updateCycle({ home, autoUpdate: true, waitHours: settings.waitHours, force: true, ...cycleNpm(paths, home), uid: process.getuid?.() });
-  return { version: startVersion(paths), message: result.message };
+  const result = await cycle({ home, autoUpdate: true, waitHours: settings.waitHours, force: true, ...cycleNpm(paths, home), uid: process.getuid?.() });
+  const version = startVersion(paths);
+  // «up to date»: the registry has nothing newer to give (this package was withdrawn, or runs from its source).
+  return { version, message: result.message, ...(found && version === found && result.message !== "up to date" ? { kept: true } : {}) };
 }

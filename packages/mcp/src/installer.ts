@@ -25,7 +25,7 @@ export const INSTALLER_HEADERS: Headers = { ...SECURITY_HEADERS, "Content-Securi
 
 /** What the page shows, sent at every change. */
 export interface InstallerView {
-  /** «already»: everything was in place at the start. «failed»: one of the first two steps; the others do not stop. */
+  /** «already»: everything was in place at the start. «failed»: one of the first two steps, unless an older version stays in use; the others do not stop. */
   phase: "checking" | "ready" | "running" | "failed" | "done" | "already";
   system: "mac" | "windows" | "other";
   lang: Lang;
@@ -139,7 +139,7 @@ export async function serveInstaller(options: InstallerOptions = {}): Promise<{ 
     busy = false;
     // Without its last word the child died: the step it was at has failed.
     const ended = view.steps.map((step): Step => (step.state === "running" || (line === undefined && step.id === "package" && step.state === "waiting") ? { id: step.id, state: "failed", error: "other" } : step));
-    const stopped = ended.some((step) => (step.id === "package" || step.id === "claude") && step.state !== "done" && step.state !== "there");
+    const stopped = ended.some((step) => (step.id === "package" || step.id === "claude") && step.state !== "done" && step.state !== "there" && !step.kept);
     show({ steps: ended, line: line ?? null, phase: stopped ? "failed" : "done" });
   }
 

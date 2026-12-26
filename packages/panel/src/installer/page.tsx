@@ -390,7 +390,8 @@ function Steps({
                   </FieldContent>
                 </Field>
               )}
-              {view.phase === "failed" && step.state === "failed" && (
+              {/* Two failed steps: the message of the one that stopped the installation. */}
+              {view.phase === "failed" && step.state === "failed" && !(step.kept && failedOf(view).length > 1) && (
                 <Reveal>
                   <Alert role="none" className="gap-3 border-destructive/50 bg-destructive/10 p-4">
                     <h4 ref={error} tabIndex={-1} className="font-medium break-words text-destructive outline-none">
@@ -449,6 +450,7 @@ function Outcome({ t, view, retry, open, close }: { t: PageTexts; view: Installe
             {failed.map((step) => (
               <div key={step.id} className="flex flex-col gap-3">
                 <h2 className="font-medium text-warn">{t.errors[step.error ?? "other"](step.folder ?? "")}</h2>
+                {step.kept && <p className={HINT}>{t.oldKept(step.kept)}</p>}
                 <Details t={t} text={step.detail} />
               </div>
             ))}

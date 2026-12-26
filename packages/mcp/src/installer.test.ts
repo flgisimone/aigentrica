@@ -129,6 +129,24 @@ test("The installation: one at a time, a failed step stops it, «Try again» goe
   }
 });
 
+test("A package that failed over an older version does not stop the installation", async () => {
+  const page = await open({
+    async work(work, said) {
+      if (work.do === "check") return said(checked({ steps: [{ id: "package", state: "waiting" }, ...steps("there").slice(1)] }));
+      said({ step: { id: "package", state: "failed", error: "network", detail: "", kept: "2.19.0" } });
+      said({ ended: null });
+    },
+  });
+  try {
+    await page.phase("ready");
+    await page.post("install", INSTALL);
+    await page.phase("done");
+    assert.equal((await page.view()).steps[0]!.kept, "2.19.0");
+  } finally {
+    page.close();
+  }
+});
+
 test("A child that dies: the step it was at has failed, and the page can try again", async () => {
   const page = await open({
     async work(work, said) {

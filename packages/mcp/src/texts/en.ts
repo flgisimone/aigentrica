@@ -270,6 +270,7 @@ export const en: Texts = {
     oldNpm: (npm: string) =>
       `This Node has npm ${npm}: the automatic update needs npm 11.12 (Node 24.15 or newer) to verify new versions. I register the server of npm's global folder, without automatic update. To update by hand: npx -y @aigentrica/mcp@latest install.`,
     launcherReady: (version: string) => `Launcher installed in ~/.aigentrica, with the verified version ${version}.`,
+    launcherKept: (version: string, kept: string, reason: string) => `Version ${version} was not installed (${reason}): ${kept} stays in use and keeps working. Run install again later.`,
     nodeUnstable: (node: string) =>
       `Node registered: ${node}, the version in use (with nvm there is no fixed path). If you remove this version of Node, AIgentrica does not start until you run install again; \`aigentrica-mcp doctor\` says so.`,
     autoUpdateOn:

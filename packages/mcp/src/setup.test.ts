@@ -222,6 +222,13 @@ test("F150-07 install: launcher placed from the global package, first version ve
   assert.doesNotMatch(output(), /Node registrato/);
 });
 
+test("install over an older version that could not be updated: it stays registered and the user reads why", async () => {
+  const { deps, output } = withLauncher({ first: { version: "2.13.0", message: "registry not reachable", kept: true } });
+  assert.equal(await runSetup("install", [], deps), 0);
+  assert.match(output(), /non è stata installata \(registry not reachable\): resta in uso la 2\.13\.0/);
+  assert.match(output(), /AIgentrica 2\.13\.0 registrato in Claude Code/);
+});
+
 test("F150-07 install: --no-auto-update goes to the launcher, never to the server of the global folder", async () => {
   const off = withLauncher({});
   assert.equal(await runSetup("install", ["--no-auto-update"], off.deps), 0);

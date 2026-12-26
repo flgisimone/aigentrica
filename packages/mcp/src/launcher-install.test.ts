@@ -4,9 +4,10 @@ import { tmpdir } from "node:os";
 import { join, posix, win32 } from "node:path";
 import { after, test } from "node:test";
 import { MIN_NPM, oldNpmReason } from "./launcher/contract.ts";
-import { launcherPaths, readState, writeState } from "./launcher/files.ts";
+import { launcherPaths, packageDir, readState, serverScript, versionDir, writeState } from "./launcher/files.ts";
 import { oldNpm } from "./launcher/npm.ts";
 import { firstVersion, nodeCandidates, placeLauncher, registeredNode, stableNode, type NodeProbe } from "./launcher-install.ts";
+import { VERSION } from "./prompt.ts";
 import { nodeWarning, SAFE_NODE, safeMinimum, safeNode } from "./safe-node.ts";
 import { startScript, viaLauncher } from "./via-launcher.ts";
 
@@ -94,6 +95,50 @@ test("SEC-150-13: an npm older than the one with --include-attestations is recog
   const first = await firstVersion(home, "10.9.9");
   assert.deepEqual([first.version, first.oldNpm], [undefined, "10.9.9"]);
   assert.equal(readState(launcherPaths(home)).inactive, oldNpmReason("10.9.9"));
+});
+
+/** A home with these versions installed and verified, as the update cycle leaves them. */
+function homeWith(name: string, ...versions: string[]) {
+  const paths = launcherPaths(join(tmp, name));
+  const integrity = `sha512-${"A".repeat(86)}==`;
+  const add = (version: string) => {
+    const dir = versionDir(paths, version);
+    mkdirSync(join(packageDir(dir), "dist", "mcp", "src"), { recursive: true, mode: 0o700 });
+    writeFileSync(join(packageDir(dir), "package.json"), JSON.stringify({ name: "@aigentrica/mcp", version }));
+    writeFileSync(serverScript(dir), "", { mode: 0o644 });
+    writeFileSync(join(dir, "node_modules", ".package-lock.json"), JSON.stringify({ packages: { "node_modules/@aigentrica/mcp": { integrity } } }));
+    const state = readState(paths);
+    state.installed[version] = { integrity, commit: "c".repeat(40), logIndex: "1", installedAt: "2026-12-26T00:00:00.000Z", requires: 1 };
+    writeState(paths, state);
+  };
+  mkdirSync(paths.root, { recursive: true, mode: 0o700 });
+  versions.forEach(add);
+  return { home: join(tmp, name), add };
+}
+
+test("install over an older version installs this one now; the same or a newer one stays (2.20.0 left the user at 2.19.0)", async () => {
+  const none = () => assert.fail("no update cycle");
+  const same = homeWith("casa-uguale", "2.13.0", VERSION);
+  assert.deepEqual(await firstVersion(same.home, "", none), { version: VERSION, message: "already installed" });
+  const newer = homeWith("casa-nuova", "999.0.0");
+  assert.deepEqual(await firstVersion(newer.home, "", none), { version: "999.0.0", message: "already installed" });
+
+  const older = homeWith("casa-vecchia", "2.13.0");
+  writeFileSync(join(older.home, ".aigentrica", "config.json"), JSON.stringify({ autoUpdate: false }));
+  const asked: unknown[] = [];
+  const first = await firstVersion(older.home, "", async (options) => {
+    asked.push([options.home, options.force, options.autoUpdate]);
+    older.add(VERSION);
+    return { installed: VERSION, message: `${VERSION} installed` };
+  });
+  assert.deepEqual(first, { version: VERSION, message: `${VERSION} installed` });
+  assert.deepEqual(asked, [[older.home, true, true]], "without the wait, with the automatic update off too");
+});
+
+test("install over an older version that cannot be updated keeps it and says so; «up to date» is no failure", async () => {
+  const { home } = homeWith("casa-tenuta", "2.13.0");
+  assert.deepEqual(await firstVersion(home, "", async () => ({ message: "registry not reachable" })), { version: "2.13.0", message: "registry not reachable", kept: true });
+  assert.deepEqual(await firstVersion(home, "", async () => ({ message: "up to date" })), { version: "2.13.0", message: "up to date" });
 });
 
 /** A built package with its launcher, as npm -g leaves it. */

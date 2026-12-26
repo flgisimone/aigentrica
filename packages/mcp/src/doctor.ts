@@ -7,7 +7,7 @@
 //   Its network requests: the version check (update.ts), off with --no-update-check or in the configuration, and since
 //   F143-03, only for a project registered with `projects github` and with a token saved, read-only calls to GitHub's
 //   API on its two repositories (githubChecks): visibility, the token's permissions, labels and open milestones.
-// - status summarises the project: version, language, panel and history, open phase, `check`, last saved sessions.
+// - status summarises the project: version, language, panel and history as they really are (F165, switches.ts), open phase, `check`, last saved sessions.
 //   It writes nothing (the history is read without pruning) and makes no request.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -37,6 +37,7 @@ import { findItems, itemsLang, pinnedVersion, type Item } from "./migrate.ts";
 import { registeredLang } from "./project-lang.ts";
 import { nodeWarning } from "./safe-node.ts";
 import { clientServers, registeredScopes } from "./setup.ts";
+import { choices, historyLine, panelLine, switchPanel } from "./switches.ts";
 import { connectCommand, localState, type TokensaveState } from "./tokensave.ts";
 import { startScript } from "./via-launcher.ts";
 import { lang, T } from "./texts/index.ts";
@@ -269,6 +270,18 @@ function commonChecks(home: string, platform: NodeJS.Platform): Check[] {
   return [readableByOthers(commonPath(home), platform) ? { level: "warn", text: d.configOpen(shownCommonPath), fix: `chmod 600 ${shownCommonPath}` } : { level: "ok", text: d.commonOk(shownCommonPath) }];
 }
 
+/** The panel and the history as they really are. F165 (R9): off by choice is information, never a problem. */
+function panelChecks({ home, panel, otherPanel: other }: DoctorDeps): Check[] {
+  const chosen = choices(home);
+  const out: Check[] = [];
+  if (other) out.push({ level: "warn", text: T.cli.panelOther(other, VERSION) });
+  if (chosen.panel !== "on") out.push({ level: "ok", text: panelLine(chosen) });
+  // Off by choice, it can still have been opened by hand.
+  if (!other && typeof panel === "number") out.push({ level: "ok", text: T.doctor.panelOn(panel) });
+  else if (!other && panel === null && chosen.panel === "on") out.push({ level: "ok", text: T.doctor.panelOff });
+  return [...out, { level: "ok", text: historyLine(chosen) }];
+}
+
 /** Every check, in order; nothing is written. */
 export function diagnose(deps: DoctorDeps): Check[] {
   const d = T.doctor;
@@ -311,8 +324,7 @@ export function diagnose(deps: DoctorDeps): Check[] {
   out.push(...commonChecks(deps.home, deps.platform));
 
   const isProject = existsSync(join(deps.root, "plan", "README.md")) || existsSync(join(deps.root, LINK_FILE));
-  if (deps.otherPanel) out.push({ level: "warn", text: T.cli.panelOther(deps.otherPanel, VERSION) });
-  else if (deps.panel !== undefined) out.push({ level: "ok", text: deps.panel === null ? d.panelOff : d.panelOn(deps.panel) });
+  out.push(...panelChecks(deps));
   if (isProject) projectChecks(deps.root, deps.folder ?? "", out, "config" in read ? read.config.lang : "", deps.home, command, items);
   else out.push({ level: "warn", text: d.noProject, fix: command(`init${deps.folder ? ` "${deps.folder}"` : ""} --existing`) });
   return out;
@@ -447,11 +459,11 @@ export function runStatus(args: string[], home = homedir()): number {
     return 2;
   }
   const s = T.status;
-  const config = savedConfig(home);
+  const chosen = choices(home);
   // F87-01: as the panel, the phase of the last backlog task, here from the saved sessions.
-  const plan = readPlan(root, config.history ? lastTaskId(root, home) : undefined);
+  const plan = readPlan(root, chosen.history === "on" ? lastTaskId(root, home) : undefined);
   const link = readCodeLink(root);
-  const lines = [s.head(VERSION, lang, config.panel, config.history), s.project(plan.name, root)];
+  const lines = [s.head(VERSION, lang), panelLine(chosen), historyLine(chosen), s.project(plan.name, root)];
   if (link) lines.push("path" in link ? s.code(link.path) : link.error);
   const open = plan.openPhase;
   if (open) lines.push(s.phase(open.title, open.status, open.tasks.filter((t) => t.done).length, open.tasks.length));
@@ -460,12 +472,10 @@ export function runStatus(args: string[], home = homedir()): number {
   if (others.length > 0) lines.push(s.alsoInProgress(others.join(", ")));
   const { errors, contradictions } = counts(checkProject(root));
   lines.push(errors + contradictions === 0 ? s.checkOk : s.checkIssues(errors, contradictions, npxCommand("check")));
-  if (!config.history) lines.push(s.historyOff);
-  else {
-    const sessions = savedSessions(root, home);
-    const last = sessions[0];
-    lines.push(last ? s.sessions(sessions.length, last.startedAt.slice(0, 16).replace("T", " "), last.calls, last.questions) : s.noSessions);
-  }
+  const sessions = savedSessions(root, home);
+  const last = sessions[0];
+  if (last) lines.push(s.sessions(sessions.length, last.startedAt.slice(0, 16).replace("T", " "), last.calls, last.questions));
+  else if (chosen.history === "on") lines.push(s.noSessions);
   process.stdout.write(`${lines.join("\n")}\n`);
   return 0;
 }
@@ -550,10 +560,11 @@ export async function runPanel(
   let handover = false;
   let icon: boolean | undefined;
   let window = false;
+  let turn: boolean | undefined;
   try {
     const { positionals, values } = parseArgs({
       args,
-      options: { lang: { type: "string" }, serve: { type: "boolean" }, handover: { type: "boolean" }, icon: { type: "boolean" }, "no-icon": { type: "boolean" }, window: { type: "boolean" } },
+      options: { lang: { type: "string" }, serve: { type: "boolean" }, handover: { type: "boolean" }, icon: { type: "boolean" }, "no-icon": { type: "boolean" }, window: { type: "boolean" }, on: { type: "boolean" }, off: { type: "boolean" } },
       allowPositionals: true,
     });
     if (positionals.length > 0 || (values.icon && values["no-icon"])) throw new Error();
@@ -561,11 +572,14 @@ export async function runPanel(
     handover = values.handover === true;
     icon = values.icon ? true : values["no-icon"] ? false : undefined;
     window = values.window === true;
+    turn = values.on ? true : values.off ? false : undefined;
+    if (turn !== undefined && Object.keys(values).some((key) => key !== "lang" && key !== (turn ? "on" : "off"))) throw new Error();
     root = realRoot(".");
   } catch {
     print(T.cli.panelUsage, true);
     return 2;
   }
+  if (turn !== undefined) return switchPanel(turn, home, print);
   if (serving) return serve(home, print, handover);
   if (icon !== undefined) return runIcon(icon, home, print);
   // F151-08: the icon's click (`--window`) has no terminal: a window of its own, and its errors shown (F151-ARC-02).

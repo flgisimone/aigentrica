@@ -2,16 +2,19 @@
 // computer after the client closes, in ~/.aigentrica/history/<project key>/, one JSON Lines file per session. Accepted
 // privacy requirements PRIV-HIST-01..11: nothing is sent and nothing goes back to the model (only the panel reads it);
 // folders 0700 and files 0600 outside the project, never in git; the project is a hash of its path, never the path;
-// closed schema; 90 days and 50 sessions per project plus a size cap, pruned at startup; `history --clear` deletes it.
+// closed schema; 90 days and 50 sessions per project plus a size cap, pruned at every server start, also with the panel or
+// the history off (PRIV-165-02); `history --clear` deletes it.
 // The path comes only from os.homedir(), as for config.json (SEC-CFG-01).
 import { createHash, randomUUID } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync, realpathSync, rmSync, type Stats } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, type Stats } from "node:fs";
 import { appendFile, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
-import { canUseConfig, configPath, readConfig } from "./config.ts";
+import { canUseConfig, configLockPath, configPath, type Config } from "./config.ts";
+import { readChoice, writeChoice } from "./history-choice.ts";
+import { takeLock } from "./local-files.ts";
 import type { Activity, Answer, Question } from "./panel.ts";
 import { T } from "./texts/index.ts";
 
@@ -124,6 +127,35 @@ export const newSessionId = (now = new Date()) => `${now.toISOString().slice(0, 
 
 /** With the Node permission model the history is written only if the folder is readable and writable (PRIV-HIST-08). */
 export const canUseHistory = (home = homedir()) => canUseConfig(join(historyDir(home), "x"));
+
+/**
+ * F165 (PRIV-165-01, PRIV-165-04): is this session recorded? With the page (`panel`), which says so, as before; without
+ * it only if the user chose it (history-choice.ts). The one answer for the server, the commands and the panel.
+ */
+export const historyActive = ({ history, panel }: Pick<Config, "history" | "panel">, home = homedir()): boolean =>
+  history && canUseHistory(home) && (panel || readChoice(join(home, ".aigentrica")) === "on");
+
+/**
+ * F165 (PRIV-165-01): true once per user, for whoever had the panel off before 2.21.0 and never chose the history. The
+ * caller gives the notice only after it is written that it was given; if it cannot be written, there is no notice.
+ */
+export function claimHistoryNotice(home = homedir()): boolean {
+  const dir = join(home, ".aigentrica");
+  if (!canUseHistory(home) || readChoice(dir)) return false;
+  let release: (() => void) | null = null;
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    release = takeLock(configLockPath(configPath(home)));
+    // Read again under the lock: another session, or `history --on`, may have written it meanwhile.
+    if (!release || readChoice(dir)) return false;
+    writeChoice(dir, "told");
+    return true;
+  } catch {
+    return false;
+  } finally {
+    release?.();
+  }
+}
 
 /** The lines of a session file that pass the schema; broken or unknown lines are skipped. */
 function readEvents(path: string): HistoryEvent[] {
@@ -261,9 +293,8 @@ export function projectHistory(key: string, home = homedir()): Pick<History, "se
   };
 }
 
-/** Opens this session's history for the project in `root`: prunes, then writes a new file at the first event. */
+/** Opens this session's history for the project in `root`: it writes a new file at the first event. The server prunes. */
 export function openHistory(root: string, home = homedir(), now = new Date(), id = newSessionId(now)): History {
-  pruneHistory(home, now.getTime());
   const dir = join(historyDir(home), projectKey(root));
   const path = join(dir, `${id}.jsonl`);
   let queue = Promise.resolve();
@@ -305,16 +336,20 @@ export function clearPreview(home: string, key?: string): { sessions: number; by
   return { sessions: files.length, bytes: files.reduce((sum, f) => sum + f.stat.size, 0), projects: dirs.length, dirs };
 }
 
-/** `history [--clear [--all] [--yes]]` (F82-05): the status, or what is deleted, and with --yes the deletion. */
+/** `history [--clear [--all] [--yes] | --off | --on]` (F82-05, F165-05): the status, what is deleted and with --yes the deletion, or the switch. */
 export async function runHistory(args: string[], home = homedir(), cwd = process.cwd()): Promise<number> {
-  let values: { clear?: boolean; all?: boolean; yes?: boolean };
+  let values: { clear?: boolean; all?: boolean; yes?: boolean; on?: boolean; off?: boolean };
   try {
-    ({ values } = parseArgs({ args, options: { lang: { type: "string" }, clear: { type: "boolean" }, all: { type: "boolean" }, yes: { type: "boolean" } } }));
+    ({ values } = parseArgs({ args, options: { lang: { type: "string" }, clear: { type: "boolean" }, all: { type: "boolean" }, yes: { type: "boolean" }, on: { type: "boolean" }, off: { type: "boolean" } } }));
     if ((values.all || values.yes) && !values.clear) throw new Error("--all and --yes only with --clear");
+    if ([values.clear, values.on, values.off].filter(Boolean).length > 1) throw new Error("one at a time");
   } catch {
     process.stderr.write(`${T.history.usage}\n`);
     return 2;
   }
+  // Imported here: switches.ts imports this module.
+  const { choices, historyLine, switchHistory } = await import("./switches.ts");
+  if (values.on || values.off) return switchHistory(values.on === true, home);
   const h = T.history;
   let key: string;
   try {
@@ -325,9 +360,7 @@ export async function runHistory(args: string[], home = homedir(), cwd = process
   }
   const mine = clearPreview(home, key);
   if (!values.clear) {
-    const read = readConfig(configPath(home));
-    const on = !("config" in read) || read.config.history;
-    process.stdout.write(`${h.status(on, shownHistoryPath, MAX_DAYS, MAX_SESSIONS, mine.sessions, clearPreview(home).sessions)}\n`);
+    process.stdout.write(`${historyLine(choices(home))}\n${h.saved(mine.sessions, clearPreview(home).sessions)}\n`);
     return 0;
   }
   const target = values.all ? clearPreview(home) : mine;

@@ -92,7 +92,7 @@ test("four read-only tools and eval, which writes only locally; no tool opens a 
 test("F143-04: the token rule in both languages: no token in the chat, the command for the user's own terminal", async () => {
   const it = await import("./texts/it.ts");
   const en = await import("./texts/en.ts");
-  const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", panel: false };
+  const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", panel: "none", report: false } as const;
   assert.match(en.TOKEN_RULE, /Never ask for or accept a GitHub token in the chat.+System › GitHub › «Save token».+their own terminal.+token set github.+revoke/);
   for (const [texts, rule] of [[it.it, it.TOKEN_RULE], [en.en, en.TOKEN_RULE]] as const) {
     assert.ok(texts.server.instructions(o).includes(rule));
@@ -100,13 +100,13 @@ test("F143-04: the token rule in both languages: no token in the chat, the comma
   }
 });
 
-test("server instructions within 4096 characters in both languages, with the panel (F35-R1)", async () => {
+test("server instructions within 4096 characters in both languages, with the panel on and off (F35-R1, F165)", async () => {
   // Claude Code (2.1.330) truncates a stdio server's instructions at 4096 characters, unless CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH:
   // the number is not documented, it comes from the client's code. ponytail: if Claude Code changes it, update it here.
   const { it } = await import("./texts/it.ts");
   const { en } = await import("./texts/en.ts");
-  const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", panel: true };
-  for (const texts of [it, en]) assert.ok(texts.server.instructions(o).length <= 4096, texts.locale);
+  const o = { agents: 56, departments: 5, codes: "AIBPD, AICA, AIPCA, AISA, AIWDA", example: "aibpd-01-business", exampleId: "AIBPD-01", report: true };
+  for (const texts of [it, en]) for (const panel of ["on", "off"] as const) assert.ok(texts.server.instructions({ ...o, panel }).length <= 4096, `${texts.locale} ${panel}`);
 });
 
 test("check: a project folder the server cannot read gives a clear error, without stopping it", { skip: uncheckedRealpath() }, async () => {
@@ -271,7 +271,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "common-settings.ts", "config.ts", "history.ts", "prompt.ts", "panel.ts", "app-frame.ts", "panel-api.ts", "panel-open.ts", "panel-pages.ts", "new-project.ts", "panel-process.ts", "plan-git.ts", "project-lang.ts", "questions.ts", "safe-node.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "settings-api.ts", "state.ts", "terminal.ts", "tokensave.ts", "update.ts", "usage.ts", "via-launcher.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "orchestration.ts", "catalog.ts", "common-settings.ts", "config.ts", "history.ts", "history-choice.ts", "prompt.ts", "panel.ts", "app-frame.ts", "panel-api.ts", "panel-open.ts", "panel-pages.ts", "new-project.ts", "panel-process.ts", "plan-git.ts", "project-lang.ts", "questions.ts", "safe-node.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "settings-api.ts", "state.ts", "terminal.ts", "tokensave.ts", "update.ts", "usage.ts", "via-launcher.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "launcher"));
     for (const file of ["contract.ts", "files.ts", "npm.ts", "versions.ts"]) copyFileSync(join(import.meta.dirname, "launcher", file), join(src, "launcher", file));
     mkdirSync(join(src, "texts"));

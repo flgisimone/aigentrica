@@ -1,4 +1,5 @@
-// The Design Studio's MCP tool (F108-04), registered by mcp-server.ts only with the panel; the work on design/ is in design.ts.
+// The Design Studio's MCP tool (F108-04), registered by mcp-server.ts with the panel, or with the panel off by the user's
+// choice (F165) to say that it needs it; the work on design/ is in design.ts.
 import { realpathSync } from "node:fs";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -10,7 +11,8 @@ export type ToolResult = { content: { type: "text"; text: string }[]; isError?: 
 
 /** What the tool uses of the server's session (mcp-server.ts). */
 interface DesignSession {
-  panel: Panel;
+  /** Undefined with the panel off by the user's choice: every action answers that the Studio needs it (F165). */
+  panel: Panel | undefined;
   /** How long a question waits for the user, in ms. */
   wait: number;
   panelMismatch(): string | null;
@@ -224,16 +226,16 @@ const ACTIONS: Record<Args["action"], (args: Args, call: Call) => ToolResult | P
 };
 
 /**
- * F108-04: the Design Studio's tool (design.ts). Only with the panel: the server asks the notice, the reviews and the
+ * F108-04: the Design Studio's tool (design.ts). It works only with the panel: the server asks the notice, the reviews and the
  * authorisation there itself, so what is recorded is the user's answer, never the model's word (ADR-04).
- * `ponytail:` without the panel there is no tool; the client's forms can be added if a client needs them.
+ * `ponytail:` without the panel it only says so; the client's forms can be added if a client needs them.
  */
 export function registerDesign(server: McpServer, { panel, wait, panelMismatch, toldMismatch, showPanel, remind }: DesignSession) {
   const d = T.design;
   const say: Call["say"] = (...lines) => remind(text(lines.filter(Boolean).join("\n")));
   /** No answer; with a panel of another version (F140-07) the notice says why, every time, as ask_user does. */
   const noAnswer = () => remind(text(d.noAnswer), toldMismatch() ?? undefined);
-  const chooser = (signal: AbortSignal): Call["choose"] => async (header, question, options) => {
+  const chooser = (panel: Panel, signal: AbortSignal): Call["choose"] => async (header, question, options) => {
     if (panelMismatch()) return undefined;
     showPanel();
     try {
@@ -254,8 +256,9 @@ export function registerDesign(server: McpServer, { panel, wait, panelMismatch, 
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     async (args, { signal }) => {
+      if (!panel) return remind(text(d.panelOff));
       try {
-        return await ACTIONS[args.action](args, { root: realpathSync(process.cwd()), choose: chooser(signal), say, noAnswer });
+        return await ACTIONS[args.action](args, { root: realpathSync(process.cwd()), choose: chooser(panel, signal), say, noAnswer });
       } catch (error) {
         if (error instanceof DesignError) return text(d.errors[error.code](error.detail, error.list.join(", ")), true);
         return text(d.errors["invalid-file"](`design/${args.project}`), true);

@@ -28,6 +28,8 @@ AIgentrica è un server MCP locale, solo stdio, scritto con l'SDK ufficiale, in 
 
 Un server può anche cambiare a sessione aperta e avvisare il client che la lista dei tool è nuova. Dalla fase F150 AIgentrica lo usa per aggiornarsi: il client rilegge i tool senza riconnettersi, mentre prompt e istruzioni del server passano alla versione nuova dalla sessione successiva.
 
+Uno strumento può restare in elenco anche quando la funzione che usa è spenta. Dalla fase F165 il pannello è facoltativo: se lo spegni, `ask_user` risponde al modello di farti la domanda in chat. Così le istruzioni già scritte nei tuoi progetti continuano a valere.
+
 Il README del pacchetto, [packages/mcp/README.md](../../packages/mcp/README.md), ha la tabella di cosa resta sul computer e cosa esce, tool per tool.
 
 La biblioteca del reparto software tiene aggiornata la nozione sulla specifica: [agents/ai_software_agency/it/library/01-mcp-2026-07-28.md](../../agents/ai_software_agency/it/library/01-mcp-2026-07-28.md), con data di verifica e scadenza. Nella fase F23 il server ha usato per la prima volta una richiesta di dati all'utente durante una chiamata, per proporre la valutazione di un agente: è proprio il meccanismo che la revisione 2026-07-28 sostituisce.

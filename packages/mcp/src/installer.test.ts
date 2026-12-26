@@ -18,7 +18,7 @@ const until = async (what: () => unknown, message: string) => {
   assert.fail(message);
 };
 const steps = (state: Step["state"]): Step[] => STEPS.map((id) => ({ id, state }));
-const checked = (change: object = {}): Said => ({ checked: { node: { version: "26.15.1", own: true }, claude: { inside: null }, lang: null, path: true, steps: steps("waiting"), ...change }, entry: { command: "secret-command" } });
+const checked = (change: object = {}): Said => ({ checked: { node: { version: "26.15.1", own: true }, claude: { inside: null }, lang: null, panel: null, path: true, command: "~/.local/bin/aigentrica-mcp", steps: steps("waiting"), ...change }, entry: { command: "secret-command" } });
 
 interface Reply {
   status: number;
@@ -63,7 +63,7 @@ async function open(options: InstallerOptions = {}) {
   const phase = (wanted: InstallerView["phase"]) => until(async () => (await view()).phase === wanted, `phase ${wanted}`);
   return { ...served, home, dir, urls, works, entered, cookie, get, post, view, phase };
 }
-const INSTALL = { lang: "it", addToPath: true };
+const INSTALL = { lang: "it", panel: true, addToPath: true };
 
 test("SEC-161-29: a one-time code for a cookie; without it, or from another Host or Origin, nothing", async () => {
   const page = await open();
@@ -84,7 +84,7 @@ test("SEC-161-29: a one-time code for a cookie; without it, or from another Host
     await page.phase("ready");
     assert.equal((await page.post("install", INSTALL, { origin: "http://evil.example" })).status, 403);
     assert.equal((await page.post("install", INSTALL, { "content-type": "text/plain" })).status, 415);
-    for (const body of [{}, { ...INSTALL, command: "rm" }, { lang: "fr", addToPath: true }, { lang: "it", addToPath: "yes" }]) assert.equal((await page.post("install", body)).status, 400);
+    for (const body of [{}, { ...INSTALL, command: "rm" }, { ...INSTALL, lang: "fr" }, { ...INSTALL, addToPath: "yes" }, { ...INSTALL, panel: "no" }, { lang: "it", addToPath: true }]) assert.equal((await page.post("install", body)).status, 400);
     assert.equal((await page.post("open", { path: "/" })).status, 400);
     assert.equal((await page.post("run", {})).status, 404);
     assert.equal((await page.get("/api/state")).status, 404, "no route of the panel");
@@ -112,7 +112,7 @@ test("The installation: one at a time, a failed step stops it, «Try again» goe
     assert.equal((await page.post("install", { ...INSTALL, lang: "en" })).status, 202);
     assert.deepEqual([(await page.view()).phase, (await page.view()).lang], ["running", "en"]);
     for (const [action, body] of [["install", INSTALL], ["open", {}], ["close", {}]] as const) assert.equal((await page.post(action, body)).status, 409, action);
-    assert.deepEqual(page.works.at(-1), { do: "install", lang: "en", addToPath: true, entry: { command: "secret-command" } });
+    assert.deepEqual(page.works.at(-1), { do: "install", lang: "en", panel: true, addToPath: true, entry: { command: "secret-command" } });
     go();
     await page.phase("failed");
     const stopped = await page.view();
@@ -127,6 +127,43 @@ test("The installation: one at a time, a failed step stops it, «Try again» goe
   } finally {
     page.close();
   }
+});
+
+test("F165-06: the panel's choice counts only at the first installation, and «Try again» keeps it", async () => {
+  let fail = true;
+  const page = await open({
+    async work(work, said) {
+      if (work.do === "check") return said(checked());
+      said({ step: { id: "package", state: "done" } });
+      said({ step: { id: "claude", state: fail ? "failed" : "done" } });
+      said({ ended: null });
+    },
+  });
+  const sent = () => page.works.flatMap((work) => (work.do === "install" ? [work.panel] : []));
+  try {
+    await page.phase("ready");
+    await page.post("install", { ...INSTALL, panel: false });
+    await page.phase("failed");
+    assert.deepEqual([(await page.view()).panel, (await page.view()).steps[3]], [false, { id: "icon", state: "skipped" }]);
+    fail = false;
+    await page.post("install", INSTALL);
+    await page.phase("done");
+    assert.deepEqual(sent(), [false, false]);
+  } finally {
+    page.close();
+  }
+  const registered = await open({ work: async (work, said) => said(work.do === "check" ? checked({ panel: true }) : { ended: null }) });
+  try {
+    await registered.phase("ready");
+    await registered.post("install", { ...INSTALL, panel: false });
+    await registered.phase("failed");
+    assert.equal((await registered.view()).panel, true);
+  } finally {
+    registered.close();
+  }
+  const off = await open({ work: async (_, said) => said(checked({ panel: false, steps: [...steps("there").slice(0, 3), { id: "icon", state: "skipped" }] })) });
+  await off.phase("already");
+  off.close();
 });
 
 test("A package that failed over an older version does not stop the installation", async () => {

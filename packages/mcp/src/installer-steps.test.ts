@@ -99,6 +99,16 @@ test("F161-15: the four steps on a new computer, and nothing to do the second ti
   assert.deepEqual(calls, []);
 });
 
+test("UX-161-23: the user's only Node, with a known vulnerability: the second time everything is there", onlyUnix, async () => {
+  const { e, now, go } = computer({ registeredNode: () => undefined });
+  await go();
+  assert.deepEqual(states(check(e).steps), ["there", "there", "there", "there"]);
+  // With a better Node to choose, or without the launcher, the registration is to be made again.
+  assert.equal(check({ ...e, stableNode: () => ({ node: "/better/node", stable: true }) }).steps[1]!.state, "waiting");
+  now.entry = { command: "/n/node", args: ["/other/start.mjs"] };
+  assert.equal(check(e).steps[1]!.state, "waiting");
+});
+
 test("SEC-161-29: a package that is not installed stops there, with its own message", async () => {
   for (const [message, error] of [
     ["registry not reachable", "network"],

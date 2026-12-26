@@ -253,12 +253,25 @@ function currentLang(e: StepsEnv, entry: unknown): Lang | null {
   return "config" in saved && isLang(saved.config.lang) ? saved.config.lang : null;
 }
 
+/**
+ * The Node of a registration that `install` would leave as it is. One `registeredNode` refuses, because of a known
+ * vulnerability, still counts when `install` would choose it again: the user has no better one (UX-161-23).
+ */
+function connectedNode(e: StepsEnv, entry: unknown): StableNode | undefined {
+  const good = e.registeredNode(entry);
+  if (good) return good;
+  const { command, args } = (entry ?? {}) as { command?: unknown; args?: unknown };
+  if (typeof command !== "string" || !Array.isArray(args) || args[0] !== startScript(launcherPaths(e.home))) return undefined;
+  const chosen = e.stableNode();
+  return chosen.node === command ? chosen : undefined;
+}
+
 /** What is there and what is missing; it changes nothing. */
 export function check(e: StepsEnv): Checked {
   const entry = e.entry();
   const claude = e.claude();
   const { foreign, inPath } = commandState(e.find);
-  const node = e.registeredNode(entry);
+  const node = connectedNode(e, entry);
   const step = (id: StepId, there: boolean): Step => ({ id, state: there ? "there" : "waiting" });
   return {
     // The Node running this page is also the one the installer's file chose.

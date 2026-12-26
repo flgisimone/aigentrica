@@ -294,6 +294,23 @@ test("F159-06: on Windows a missing program is told from a .cmd that fails with 
   }
 });
 
+test("SEC-161-35: on Windows a variable with % or \" reaches the program of npm's claude.cmd as it is", { skip: process.platform !== "win32" && "Windows only" }, () => {
+  const dir = mkdtempSync(join(tmpdir(), "aigentrica-shim-"));
+  const path = process.env.PATH;
+  try {
+    writeFileSync(join(dir, "cli.js"), "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
+    writeFileSync(join(dir, "aigentrica-shim.cmd"), '@"%~dp0\\cli.js" %*\r\n');
+    process.env.PATH = `${dir}${delimiter}${path}`;
+    const args = ["mcp", "add", "--env", 'PROXY=http://u:p%40"x@proxy', "--scope", "user"];
+    const ran = realRun("win32")("aigentrica-shim", args);
+    assert.equal(ran.status, 0);
+    assert.deepEqual(JSON.parse(ran.stdout), args);
+  } finally {
+    process.env.PATH = path;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("SEC-159-10: at the time limit a program that ignores SIGTERM is killed too", () => {
   const start = Date.now();
   const result = realRun(process.platform)(process.execPath, ["-e", "process.on('SIGTERM', () => {}); setTimeout(() => {}, 20_000)"], { timeout: 1_000 });

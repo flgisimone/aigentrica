@@ -109,7 +109,8 @@ export async function serveInstaller(options: InstallerOptions = {}): Promise<{ 
   /** What is there now; two requests together wait for the same check. */
   const look = () =>
     (checking ??= work({ do: "check" }, (said) => {
-      if (!("checked" in said)) return;
+      // An installation started meanwhile: what this check saw is already old (F161-QA-08).
+      if (busy || !("checked" in said)) return;
       const { lang: known, node, ...checked } = said.checked;
       entry ??= said.entry;
       const failed = checked.steps.some((step) => step.state === "failed");

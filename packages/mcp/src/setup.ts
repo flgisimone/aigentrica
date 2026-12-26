@@ -18,7 +18,7 @@
 import { spawnSync, type StdioOptions } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir, release } from "node:os";
-import { join, sep } from "node:path";
+import { join, sep, win32 } from "node:path";
 import type { FirstVersion, StableNode } from "./launcher-install.ts";
 import { parseArgs } from "node:util";
 import type { TokensaveDeps } from "./tokensave.ts";
@@ -88,6 +88,35 @@ export function cmdLine(command: string, args: string[]): string | undefined {
 }
 
 /**
+ * F129: npm installs `claude` on Windows as a claude.cmd shim (cmd-shim), which Node starts only through cmd.exe, and a
+ * cmd.exe line cannot carry a JSON entry (" and %). The shim's last line names the real program next to it: that one
+ * starts without a shell, so neither the entry nor the key reach a cmd.exe line (SEC-CFG-06), nor a registration's
+ * variable (SEC-161-35). A .js goes to this Node.
+ * ponytail: only npm's shim format (`"%dp0%\<file>" %*`, older `%~dp0`); any other .cmd keeps the cmd.exe fallback.
+ */
+export function shimTarget(command: string, args: string[], env: NodeJS.ProcessEnv = process.env, read = (path: string) => readFileSync(path, "utf8")): { command: string; args: string[] } | undefined {
+  if (!/^[A-Za-z0-9._-]+$/.test(command)) return undefined;
+  const pathKey = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
+  for (const dir of (pathKey ? (env[pathKey] ?? "") : "").split(";")) {
+    // Only absolute folders: a relative one (".") would read a claude.cmd from the user's project.
+    if (!win32.isAbsolute(dir)) continue;
+    let text: string;
+    try {
+      text = read(win32.join(dir, `${command}.cmd`));
+    } catch {
+      continue;
+    }
+    const target = /"%~?dp0%?\\([^"\r\n]+)"\s+%\*/.exec(text)?.[1];
+    if (!target) return undefined;
+    const file = win32.join(dir, target);
+    if (/\.[cm]?js$/i.test(file)) return { command: process.execPath, args: [file, ...args] };
+    if (/\.exe$/i.test(file)) return { command: file, args };
+    return undefined;
+  }
+  return undefined;
+}
+
+/**
  * Whether a command that failed through `cmd /c` does not exist. The code does not say it: `cmd /c` answers 1 for an
  * unknown command (9009 is only for the lines of a batch file), like many programs that fail, and its message is
  * translated. where.exe looks for it in the PATH alone, with the extensions of PATHEXT.
@@ -107,7 +136,13 @@ export function realRun(platform: NodeJS.Platform) {
     const missing = (direct.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
     if (!(missing && platform === "win32")) return { status: direct.status, stdout: direct.stdout ?? "", stderr: direct.stderr ?? "", missing };
     const line = cmdLine(command, args);
-    if (!line) return { status: null, stdout: "", stderr: "", missing: true };
+    if (!line) {
+      // SEC-161-35: `connect` has already removed the registration when a variable with " or % has to be written again.
+      const shim = shimTarget(command, args);
+      if (!shim) return { status: null, stdout: "", stderr: "", missing: true };
+      const viaShim = spawnSync(shim.command, shim.args, options);
+      return { status: viaShim.status, stdout: viaShim.stdout ?? "", stderr: viaShim.stderr ?? "" };
+    }
     const viaCmd = spawnSync("cmd.exe", ["/d", "/s", "/c", line], { ...options, windowsVerbatimArguments: true });
     return { status: viaCmd.status, stdout: viaCmd.stdout ?? "", stderr: viaCmd.stderr ?? "", missing: missingOnWindows(command, viaCmd.status) };
   };
@@ -314,7 +349,11 @@ function installGlobally(deps: SetupDeps, from: string | undefined, say: Say): s
 
 export type Connected = { state: "same" } | { state: "added"; replaced: boolean } | { state: "missing" } | { state: "refused"; detail: string };
 
-/** The variables of an entry, as options of `claude mcp add`: before --scope, because --env takes every word that follows it. */
+/**
+ * The variables of an entry, as options of `claude mcp add`: before --scope, because --env takes every word that follows it.
+ * ponytail: for the length of the command they are in the process arguments, visible to other users of the same computer
+ * (risk accepted by the user, SEC-161-36, as SEC-CFG-04 in client-config.ts).
+ */
 function envArgs(entry: unknown): string[] {
   const env = (entry as { env?: unknown } | null | undefined)?.env;
   if (typeof env !== "object" || env === null) return [];

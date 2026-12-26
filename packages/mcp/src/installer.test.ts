@@ -162,6 +162,36 @@ test("Without Claude Code nothing is installed; «Check again» finds it", async
   }
 });
 
+test("F161-QA-08: a check that ends after the installation has started does not write over its steps", async () => {
+  let checks = 0;
+  const late = Promise.withResolvers<void>();
+  const end = Promise.withResolvers<void>();
+  const page = await open({
+    work: async (job, said) => {
+      if (job.do === "check") {
+        if (++checks > 1) await late.promise;
+        return said(checked());
+      }
+      for (const step of steps("done")) said({ step });
+      await end.promise;
+      said({ ended: null });
+    },
+  });
+  try {
+    await page.phase("ready");
+    const again = page.get("/api/installer/state?check=1");
+    await until(() => checks === 2, "second check");
+    assert.equal((await page.post("install", INSTALL)).status, 202);
+    late.resolve();
+    const seen = JSON.parse((await again).text) as InstallerView;
+    assert.deepEqual([seen.phase, seen.steps], ["running", steps("done")]);
+    end.resolve();
+    await page.phase("done");
+  } finally {
+    page.close();
+  }
+});
+
 test("Everything in place: «already», with the updated Node; a panel that does not open leaves the page there", async () => {
   let problem: string | null = "no port";
   const page = await open({ nodeUpdated: true, work: async (work, said) => said(work.do === "check" ? checked({ steps: steps("there"), lang: "en" }) : { opened: problem }) });

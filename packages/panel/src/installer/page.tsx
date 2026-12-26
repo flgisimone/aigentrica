@@ -54,7 +54,8 @@ const failedOf = (view: InstallerView) => view.steps.filter((step) => step.state
 
 function headline(t: PageTexts, view: InstallerView): string {
   if (view.phase === "running") return t.running;
-  if (view.phase === "failed") return t.stopped;
+  // From a clone nothing has started: the page only says why it does not install (UX-161-22).
+  if (view.phase === "failed") return view.steps.some((step) => step.error === "source") ? t.title : t.stopped;
   if (view.phase === "done") return failedOf(view).length > 0 ? t.readyBut : t.ready;
   return view.phase === "already" ? t.already : t.title;
 }

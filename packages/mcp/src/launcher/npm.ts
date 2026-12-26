@@ -34,9 +34,12 @@ export function oldNpm(execPath: string = process.execPath, platform: NodeJS.Pla
 
 const WINDOWS_ENV = ["USERPROFILE", "APPDATA", "LOCALAPPDATA", "SystemRoot", "TEMP", "TMP"] as const;
 
-/** Only the variables npm needs to find the home folder; nothing else of the launcher's environment (SEC-150-10). */
+/**
+ * Only the variables npm needs to find the home folder; nothing else of the launcher's environment (SEC-150-10). npm would
+ * keep its compiled code in /tmp/node-compile-cache, a name another user of the computer can take first (F161-QA-05).
+ */
 export function npmEnv(home: string, from: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Record<string, string> {
-  const env: Record<string, string> = { HOME: home };
+  const env: Record<string, string> = { HOME: home, NODE_DISABLE_COMPILE_CACHE: "1" };
   if (platform === "win32") for (const key of WINDOWS_ENV) if (from[key]) env[key] = from[key];
   return env;
 }

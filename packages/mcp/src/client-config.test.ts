@@ -4,7 +4,8 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { clientWriter, runAsync, shimTarget, STITCH_TIMEOUT_MS, STITCH_URL, stitchScope, type Run } from "./client-config.ts";
+import { clientWriter, runAsync, STITCH_TIMEOUT_MS, STITCH_URL, stitchScope, type Run } from "./client-config.ts";
+import { shimTarget } from "./setup.ts";
 import type { RunResult, Scope } from "./setup.ts";
 
 const SENTINEL = "SENTINEL-KEY-0123456789";

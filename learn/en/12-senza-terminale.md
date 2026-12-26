@@ -23,15 +23,15 @@ AIgentrica's panel is a local page: it listens only on `127.0.0.1`, the address 
 
 On the computer, instead, you open it next to the desktop app or the terminal, as always. Since phase F128 the plan view has the «Resume in Claude Code» button. It composes the resume message from the plan: the phase in progress, its file and the first task to do. Then it puts it in a `claude-cli://open` link with the project folder. The code is in [resume.ts](../../packages/panel/src/lib/resume.ts).
 
-The link asks for two confirmations. Claude Code asks you to confirm the folder, and the message waits for your Enter. The panel does not write in your place and starts no process: it prepares the text you used to copy and paste after `/clear`. If the link opens nothing, Claude Code has not registered it yet: copy the message with the button next to it and paste it in a new session. The link for the desktop app is in the code but stays hidden until it has been tried.
-
-The link was tried with Claude Code 2.1.349 on macOS: Claude Code opens in the project folder, asks you to confirm it and shows the message without sending it.
+The link asks for two confirmations. Claude Code asks you to confirm the folder, and the message waits for your Enter. The panel does not write in your place and starts no process: it prepares the text you used to copy and paste after `/clear`. If the link opens nothing, Claude Code has not registered it yet: copy the message with the button next to it and paste it in a new session. The link for the desktop app is in the code but stays hidden until it has been tried. The link was tried with Claude Code 2.1.349 on macOS.
 
 Since phase F151 the panel opens without a terminal too. You run `aigentrica-mcp panel --icon` once: on macOS it makes the AIgentrica app in your Applications folder, on Windows a shortcut in the Start menu. A double click starts the panel and opens it, even with no Claude Code session. The code is in [panel-icon.ts](../../packages/mcp/src/panel-icon.ts). In Operations, «New session» opens Claude Code in the project folder with the same kind of link, with no message.
 
 Since phase F153 the terminal can live inside the panel. In the Dev Room you open your computer's shell in the project folder, type `claude` and sign in as you like; above it, in the same view, are the Design Studio and the agents' questions. The panel offers only the terminal: it starts no commands, does not type for you and does not save its text. The first terminal of a browser asks for a code that appears only in a window of your system, because whoever controls the page, a browser extension for example, would have a shell. The code is in [terminal.ts](../../packages/mcp/src/terminal.ts).
 
 Since phase F154 the Dev Room also shows the app you are building. You start it in that terminal and write its port in the panel: you see it beside the prototype, and it updates while Claude changes the code. Here too the panel only looks: it does not start the server or read its output, and accepts only addresses of your computer. The code is in [app-frame.ts](../../packages/mcp/src/app-frame.ts).
+
+Since phase F161 you do not need the terminal even to start. You download a file for Mac or Windows and press “Install” in a page of the browser, separate from the panel because it runs commands: it accepts only three operations and its process ends with the installation ([installer.ts](../../packages/mcp/src/installer.ts)). Then you create a new project from the panel: write name and folder and paste the commands yourself into the Dev Room's terminal.
 
 The panel does not become a chat: the work stays in Claude Code, which has the agent's loop, the permissions and your login. The lesson on [harness and method](11-harness.md) explains why.
 
@@ -41,7 +41,7 @@ The panel does not become a chat: the work stays in Claude Code, which has the a
 3. Type `/rc` and open the session from the phone, with the Claude app. Send a message and watch it appear on the computer.
 4. When a phase is in progress, press «Resume in Claude Code» in the panel: confirm the folder and read the message before pressing Enter.
 
-You do not have AIgentrica in the project yet? [Install it](/installa).
+You do not have AIgentrica in the project yet? [Download it](/scarica), or [install it from the terminal](/installa).
 
 ## Terms
 - [Remote Control](glossary.md#remote-control)

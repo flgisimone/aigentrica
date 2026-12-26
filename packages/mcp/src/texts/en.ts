@@ -1,5 +1,7 @@
 // English texts of the MCP server (F32), with the same shape as it.ts.
+import { COMMON_RULES, CONFIG_FORM } from "./settings.ts";
 import type { Texts } from "./it.ts";
+import type { Common } from "../common-settings.ts";
 import type { Arm, EvalResult } from "../eval.ts";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -38,6 +40,7 @@ export const en: Texts = {
     configInvalid: "Configuration not saved: the form had invalid data.",
     configBadSquad: (reason: string) => `Configuration not saved: ${reason}. Tell the user: they can try again with AIgentrica's configure command.`,
     configWriteFailed: (path: string, reason: string) => `Configuration not saved in ${path}: ${reason}.`,
+    configRefused: { changed: "the file changed, try again", busy: "another window is saving, try again", invalid: "invalid file", newer: "file of a newer AIgentrica version" },
     configSaved: (path: string) => `AIgentrica configuration saved in ${path}: it applies from the next session. Tell the user in one line.`,
     configDefaultsSaved: (path: string) =>
       `The user closed the configuration form: the default values were saved in ${path}, so the form will not appear again. They can be changed with AIgentrica's configure command.`,
@@ -82,6 +85,10 @@ export const en: Texts = {
         `The user wants to configure AIgentrica, but this client does not show forms. Current configuration: ${config}. ` +
         `Ask them what to change (lang: it, en or empty for the system language; agents: squad as in --agents, empty for all; panel, updateCheck, autoUpdate, history: true or false; terminal: false to remove the panel's terminal, otherwise left out; updateWaitHours: whole hours from 24 to 720) and write the JSON in ${path}, ` +
         `with the same keys and version 1. It applies from the next session. ${flagsNote}`,
+      noFormsPanel: (config: string, flagsNote: string) =>
+        `The user wants to configure AIgentrica, but this client does not show forms. Current configuration: ${config}. ` +
+        "Do not write the file yourself: the user changes the entries in the panel, All projects › Common settings (open it with open_panel). " +
+        `From there the panel's terminal can only be turned off: to turn it back on, open Claude Code in a terminal and type /mcp__aigentrica__configure; the form does not appear in the VS Code extension. ${flagsNote}`,
       formNotShown: (path: string, flagsNote: string) => `The form did not appear. The user can write ${path} by hand or use the server command options. ${flagsNote}`,
     },
 
@@ -234,25 +241,7 @@ export const en: Texts = {
     tooBig: "larger than 4 KB",
     badFormat: "invalid format",
     unreadable: "not readable",
-    form: {
-      lang: "Language",
-      langHelp: "Language of the server, agent and panel texts. A project's --lang (written by init) takes precedence.",
-      langNames: ["Italiano", "English"],
-      agents: "Squad",
-      agentsHelp: "Agent ids and department codes separated by commas, e.g. aisa,aiwda-08. Empty: all agents.",
-      panel: "Local panel",
-      panelHelp: "A page on this computer with phases, findings, agents in use and the choices to make.",
-      updateCheck: "New version notice",
-      updateCheckHelp: "At startup the server checks the npm registry for a newer version.",
-      autoUpdate: "Automatic update",
-      autoUpdateHelp: "Every 6 hours the launcher checks the npm registry and installs a newer version only after verifying its signatures and provenance; the new tools appear without reconnecting. Off: only the notice.",
-      updateWaitHours: "Wait after publication (hours)",
-      updateWaitHoursHelp: "A new version is installed automatically only this many hours after it was published: at least 24.",
-      history: "Session history",
-      historyHelp: "Agent calls, reports, questions and answers stay on this computer in ~/.aigentrica/history/ for 90 days and 50 sessions per project, read only by the panel. Nothing is sent.",
-      terminal: "Terminal in the panel",
-      terminalHelp: "The panel's Dev Room opens your computer's shell in a project's folder. Off: no terminal, and its files never run. Applies from the panel's restart.",
-    },
+    form: CONFIG_FORM.en,
     message: (path: string, fixed: boolean) =>
       [
         "Configure AIgentrica.",
@@ -305,6 +294,49 @@ export const en: Texts = {
       `Warning: AIgentrica is also registered with ${scope}, with a command that may differ. Claude Code uses the registration closest to the project (local, then project, then user). If you do not need it, remove it with: claude mcp remove ${name} --scope ${other}`,
     legacyRemoved: (scope: string) => `Removed the old «agentrica» registration (${scope}): AIgentrica is the new name of Agentrica.`,
     restart: "Restart Claude Code (or use /mcp) and check with: claude mcp list",
+    same: "AIgentrica was already registered in Claude Code with this command: the registration stays as it is.",
+    kept: (flags: string) => `Options of the previous registration kept: ${flags}. To remove them: claude mcp remove aigentrica --scope user, then run the command again.`,
+    /** F161-15, approved in F161-13. */
+    panelQuestion: "Create the icon and open the panel? [Y/n]",
+    iconByHand: "To create the icon: aigentrica-mcp panel --icon",
+    panelByHand: "To open the panel: aigentrica-mcp panel",
+  },
+
+  installer: {
+    confirmNode: (o, last) =>
+      `To install AIgentrica, these will be downloaded:\n• Node ${o.node}, the program it runs on, from nodejs.org: about ${o.nodeMb} MB\n• AIgentrica, from the npm registry (registry.npmjs.org): about ${o.packageMb} MB\nTo check that AIgentrica is authentic, Sigstore, a public signing service, is contacted too.\nThe files go in your user's .aigentrica folder and take about ${o.diskMb} MB. No administrator password is needed.\n${last}`,
+    confirmReplace: (o, old, last) =>
+      `To install AIgentrica, these will be downloaded:\n• Node ${o.node}, from nodejs.org: about ${o.nodeMb} MB. It replaces copy ${old}, used only by AIgentrica\n• AIgentrica, from the npm registry (registry.npmjs.org): about ${o.packageMb} MB\nTo check that AIgentrica is authentic, Sigstore, a public signing service, is contacted too.\nThe files go in your user's .aigentrica folder and take about ${o.diskMb} MB. No administrator password is needed.\n${last}`,
+    confirmOnly: (o, version, last) =>
+      `To install AIgentrica, AIgentrica will be downloaded from the npm registry (registry.npmjs.org): about ${o.packageMb} MB.\nTo check that it is authentic, Sigstore, a public signing service, is contacted too.\nYour Node ${version} is fine and is not touched. No administrator password is needed.\n${last}`,
+    page: "Then a page opens in the browser: Claude Code does not change until you press “Install”.",
+    pressOk: "Press OK to download.",
+    cancel: "Cancel",
+    download: "Download",
+    close: "Close",
+    retry: "Try again",
+    waiting: "Downloading and checking…\nWhen it is done, the page opens in the browser by itself. On a slow network it can take a few minutes.",
+    keepOpen: "Do not close this window: it closes by itself when the page opens in the browser.",
+    gettingNode: (mb) => `Downloading Node from nodejs.org (about ${mb} MB)…`,
+    checking: "Checking the downloaded file…",
+    checked: "done",
+    extracting: "Extracting Node…",
+    gettingPackage: (mb) => `Downloading AIgentrica from the npm registry (about ${mb} MB)…`,
+    opening: "Opening the page in the browser…",
+    network: (site) => `${site} is not responding.\nCheck your internet connection and try again. Nothing changed.`,
+    mismatch: (site) =>
+      `The file downloaded from ${site} is not the expected one, so it was discarded. Nothing changed.\nTry again. If it happens again, stop and report it at github.com/flgisimone/aigentrica/issues.`,
+    disk: "Your user's .aigentrica folder cannot be written.\nAbout 500 MB of free space are needed. If there is enough space, an antivirus or the folder's permissions may be blocking it.",
+    busy: "Another installer window is already open and is downloading.\nWait for the page to open in the browser. If that window is gone, press Try again.",
+    nodeInUse:
+      "AIgentrica's copy of Node is in use and cannot be replaced. Nothing changed.\nClose Claude Code and AIgentrica's panel window, then press Try again. The panel turns off 15 minutes after it is closed; if you are in a hurry, restart the computer.",
+    admin: "The installer was started as administrator, but this is not needed: files created this way could not be changed later.\nPress OK, then open the file again with a double click.",
+    root: "AIgentrica Installer does not run with sudo. Open it from the Finder with a double click.",
+    noPage: "The page did not open in the browser.\nPress Try again to open it again.",
+    oldSystem: (system, minimum, version) => `AIgentrica needs ${system} ${minimum} or newer. This computer has ${version}.`,
+    windowsMinimum: "10 version 1809 (64-bit)",
+    pageTitle: "Install AIgentrica",
+    pageLost: "This page is no longer connected to the installer. Open the downloaded file again: it goes on from where it was.",
   },
 
   tokensave: {
@@ -353,7 +385,18 @@ export const en: Texts = {
     commit: "Project created with @aigentrica/mcp init",
     commitFailed: "git: commit failed (set user.name and user.email), files left staged on main",
     committed: "git: initial commit on main, develop branch active",
-    usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--subagents] [--existing | --for <code>] [--no-reminder] [--no-confirm] [--no-stop-check]',
+    usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--[no-]subagents] [--existing | --for <code>] [--[no-]reminder] [--no-confirm] [--[no-]stop-check] [--no-common]',
+    /** F161-22: heading and introduction of the common rules in AGENTS.md (docs/f161-impostazioni-design.md). */
+    commonRules: COMMON_RULES.en,
+    commonBad: (path: string, why: string) => `no file written, ${path} cannot be used. To create the project without the common values and rules add --no-common. Reason: ${why}`,
+    both: (option: string) => `--${option} and --no-${option} do not go together: choose one`,
+    commonUsed: (path: string, { lang, subagents, reminder, stopCheck, rules }: Common) => {
+      const values = [
+        ...(lang === undefined ? [] : [`language ${lang}`]),
+        ...([["subagents", subagents], ["reminder", reminder], ["check at the end of the answer", stopCheck]] as const).flatMap(([name, on]) => (on === undefined ? [] : [`${name} ${on ? "yes" : "no"}`])),
+      ].join(", ");
+      return `common settings from ${path}: ${[values, rules === undefined ? "" : "common rules added at the end of AGENTS.md"].filter(Boolean).join("; ")}`;
+    },
     langRequired: "choose the project's language with --lang it or --lang en: without a terminal init does not ask for it and does not use the system's",
     forExisting: "--for and --existing do not go together: --for creates a new support folder, next to the code",
     forMissing: (code: string) => `--for: ${code} does not exist or is not a folder`,
@@ -394,6 +437,42 @@ export const en: Texts = {
     noPhases: "No phases yet: ask Claude to create them by reading the existing code. In that session only the phases with backlog and criteria are written, then `/clear`; each phase opens in a new session.",
     tokensaveIndex: (dir: string) => `tokensave: to create the index now run tokensave init in "${dir}"; otherwise it is created at the first Claude Code session, if the folder is a git repository`,
     tokensaveAbsent: "tokensave (optional) reduces the tokens when Claude reads the code: aigentrica-mcp install offers it",
+  },
+
+  /** F161-21: «Common settings» (docs/f161-impostazioni-design.md §4). */
+  settings: {
+    tooBig: "larger than 16 KB",
+    busy: "Another window is saving. Try again.",
+    parentLong: "The path is longer than 1024 bytes: choose another folder.",
+    squadUnknown: (value: string) => `${value} is not recognised. Use department codes or agent ids.`,
+    squadEmpty: "Type at least one department or agent, or choose «All agents».",
+    wait: (min: number, max: number) => `Type a whole number from ${min} to ${max}.`,
+    token: (line: number, service: string) => `Line ${line}: this looks like a ${service} token. Remove it.`,
+    privateKey: (line: number) => `Line ${line}: this looks like a private key. Remove it.`,
+    importsFile: (line: number) => `Line ${line}: an @ followed by text can load a file in every session. Write it between backticks, like \`@example\`. If it is in a code block, check that the block is closed.`,
+    invisible: (line: number, code: string) => `Line ${line}: it contains an invisible character (${code}). Type the line again by hand.`,
+    comment: (line: number) => `Line ${line}: it contains <!--, which opens a hidden comment. Remove it.`,
+    rulesLong: (over: number) => `The text is ${over} bytes over the 6,000 limit. Shorten it: the agents read it again in every session.`,
+  },
+
+  /** F161-04: «New project» in the panel (docs/f161-design.md §6). */
+  newProject: {
+    posix: "zsh or bash",
+    nameEmpty: "Type the project name.",
+    nameCharacter: (character: string) => `The name cannot contain ${character}. Use letters, digits, spaces and _ - . , ' ( ) +`,
+    nameInvisible: "The name contains an invisible character: type it again by hand.",
+    nameLong: (max: number) => `The name can have at most ${max} characters.`,
+    nameDots: "This name points to an existing folder: choose another one.",
+    nameReserved: (name: string) => `Windows reserves the name ${name}: choose another one.`,
+    nameEnd: "On Windows the name cannot end with a dot or a space.",
+    reserved: "This folder is reserved for AIgentrica: choose another one.",
+    folderInvisible: "The path contains an invisible character: choose another folder.",
+    owner: "Type a GitHub username or organisation, without spaces.",
+    repo: "Use only unaccented letters, digits and . _ -",
+    repoGit: "The repository name cannot end with .git.",
+    sameRepo: "The two repositories must have different names.",
+    pathCharacter: (character: string, shell: string) => `The path contains ${character}, which ${shell} interprets. Choose another shell.`,
+    tooLong: "The command is too long for cmd. Choose another shell.",
   },
 
   terminal: {
@@ -892,6 +971,10 @@ export const en: Texts = {
     title: (version: string) => `AIgentrica ${version}: installation check (changes nothing)`,
     nodeOk: (v: string) => `Node ${v}`,
     nodeOld: (v: string) => `Node ${v}: version 22 or later is needed.`,
+    nodeUnsafe: (v: string, min: string) => `Your Node ${v} has known security problems: ${min} or newer is needed.`,
+    fixNodeUnsafe: "update it the way you installed it, for example from nodejs.org or with nvm. AIgentrica does not touch it",
+    ownNodeUnsafe: (v: string, min: string) => `Node ${v} (AIgentrica's copy) has known security problems: ${min} or newer is needed.`,
+    fixOwnNode: "Download the installer again from https://aigentrica.it/en/download",
     fixNode: "install Node 22 or later from https://nodejs.org (or with nvm), then reopen the terminal",
     updateOk: (v: string) => `Version ${v}, the latest.`,
     updateOff: (v: string) => `Version ${v}; update check turned off.`,
@@ -907,6 +990,12 @@ export const en: Texts = {
     langSaved: (lang: string) => `Language: ${lang}, from the saved configuration (the project has no language of its own).`,
     langSystem: "The language follows the system: the model may switch between Italian and English.",
     fixLang: 'aigentrica-mcp projects lang <project name> en (or it), and the language line in AGENTS.md',
+    commonOk: (path: string) => `Common values and rules ${path} are valid.`,
+    commonBad: (path: string, reasons: readonly string[]) => `${path} is not valid, and aigentrica-mcp init stops: ${reasons.join(" ")}`,
+    fixCommon: (path: string) => `fix ${path}, or delete it and save again from the panel (Common settings)`,
+    commonNewer: (path: string) => `${path} is from a newer version of AIgentrica.`,
+    fixCommonNewer: "update AIgentrica",
+    dataOpen: "The ~/.aigentrica folder is open to other users of the computer: the common values and rules are not read.",
     configMissing: (path: string) => `No saved configuration (${path}): the defaults apply.`,
     configBad: (path: string, reason: string) => `Configuration ${path} cannot be read (${reason}): the server uses the defaults.`,
     fixConfig: (path: string) => `delete ${path} and answer the form again with the client's configure command`,
@@ -1034,20 +1123,22 @@ export const en: Texts = {
     nothing: "No AIgentrica data to copy in ~/.aigentrica/.",
     insideData: "The destination is inside ~/.aigentrica/: choose another folder.",
     failed: (reason: string) => `Copy failed (${reason}).`,
-    done: (dest: string, config: boolean, registry: boolean, evals: number, sessions: number, projects: number, size: string) =>
+    done: (dest: string, config: boolean, registry: boolean, common: boolean, evals: number, sessions: number, projects: number, size: string) =>
       [
         `Copied to ${dest} (${size}, readable only by your user):`,
         `- configuration: ${config ? "yes" : "no"}`,
         `- registry of projects: ${registry ? "yes" : "no"}`,
+        `- common values and rules: ${common ? "yes" : "no"}`,
         `- eval results: ${evals}`,
         `- history: ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}`,
         `To restore it: aigentrica-mcp backup --restore "${dest}"`,
       ].join("\n"),
     notBackup: (folder: string, marker: string) => `${folder} is not an AIgentrica backup (${marker} is missing).`,
-    dataPresent: (config: boolean, registry: boolean, evals: number, sessions: number) =>
-      `~/.aigentrica/ already holds data (configuration: ${config ? "yes" : "no"}, registry: ${registry ? "yes" : "no"}, eval: ${evals}, sessions: ${sessions}). With --force files with the same name are overwritten, the others stay.`,
-    restored: (config: boolean, registry: boolean, evals: number, sessions: number, projects: number) =>
-      `Restored to ~/.aigentrica/: configuration ${config ? "yes" : "no"}, registry of projects ${registry ? "yes" : "no"}, ${evals} eval ${evals === 1 ? "result" : "results"}, ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}. They apply from the next session.`,
+    dataPresent: (config: boolean, registry: boolean, common: boolean, evals: number, sessions: number) =>
+      `~/.aigentrica/ already holds data (configuration: ${config ? "yes" : "no"}, registry: ${registry ? "yes" : "no"}, common values: ${common ? "yes" : "no"}, eval: ${evals}, sessions: ${sessions}). With --force files with the same name are overwritten, the others stay.`,
+    restored: (config: boolean, registry: boolean, common: boolean, evals: number, sessions: number, projects: number) =>
+      `Restored to ~/.aigentrica/: configuration ${config ? "yes" : "no"}, registry of projects ${registry ? "yes" : "no"}, common values and rules ${common ? "yes" : "no"}, ${evals} eval ${evals === 1 ? "result" : "results"}, ${sessions} ${sessions === 1 ? "session" : "sessions"} of ${projects} ${projects === 1 ? "project" : "projects"}. They apply from the next session.`,
+    badCommon: "The backup's common values and rules are not valid and were not restored.",
     badConfig: "The backup's configuration is not valid and was not restored.",
     badRegistry: "The backup's registry of projects is not valid and was not restored: add the projects again with aigentrica-mcp projects add.",
   },

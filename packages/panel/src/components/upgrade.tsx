@@ -2,11 +2,13 @@
 // pinned version in Claude Code's configuration). With the launcher the sidebar shows «Restart with vX.Y.Z» or, when
 // something stopped the automatic update, a signal that leads to System, where AutoUpdateCard shows update.json and the
 // switch. Without the launcher «Update to vX.Y.Z» only gives the install command: the page writes no configuration.
-import { AlertTriangleIcon, ArrowUpCircleIcon, CheckIcon, CopyIcon, LoaderIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { AlertTriangleIcon, ArrowUpCircleIcon, CheckIcon, CopyIcon, ExternalLinkIcon, LoaderIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { usePanelContext } from "@/components/panel-context";
 import { panelRestarted } from "@/components/terminals";
 import { toast } from "@/components/toaster";
+import { UnsavedDialog } from "@/components/unsaved";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +18,7 @@ import { getJson, post } from "@/lib/api";
 import { termHeaders } from "@/lib/terminal";
 import { date, t, time } from "@/lib/i18n";
 import { href } from "@/lib/route";
+import { discardAll, unsaved } from "@/lib/settings-store";
 
 type Scope = "user" | "project" | "local";
 /** /api/client (F118-04): Stitch only since F150-09. */
@@ -34,6 +37,8 @@ export interface AutoUpdate {
   /** This Node's npm, too old for the automatic update (SEC-150-13): `install` updates by hand. */
   oldNpm: string | null;
   problem: boolean;
+  /** F161-15: this panel's Node, when it has known vulnerabilities; `own`: the copy AIgentrica's installer placed. */
+  node: { version: string; minimum: string; own: boolean } | null;
   launcher: {
     autoUpdate: boolean;
     updateCheck: boolean;
@@ -99,8 +104,12 @@ const RESTART_WAIT_MS = 20_000;
  * «Restart with vX.Y.Z» (F147-05): the panel starts the installed version with the same port and token and closes; the
  * page waits until the panel answers with that version, then reloads. No confirmation while nothing is lost; F153-08:
  * with open terminals the panel answers 409 with how many, and the page asks before restarting with `force`.
+ * F161-23: without `version` it is «Restart the panel» of the common settings, which may start this same version again;
+ * the page then waits until the panel works with the saved entries. Changes not saved there are asked about first.
  */
-export function RestartButton({ version }: { version: string }) {
+export function RestartButton({ version }: { version?: string }) {
+  const { panel } = usePanelContext();
+  const [unsavedAsk, setUnsavedAsk] = useState(false);
   const [step, setStep] = useState<"idle" | "restarting" | "lost">("idle");
   const [ask, setAsk] = useState<number | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
@@ -119,9 +128,15 @@ export function RestartButton({ version }: { version: string }) {
       return toast(t.restart.refused(reply.text || t.noResponse));
     }
     if (force) panelRestarted();
+    const to = (reply.json as { version: string }).version;
+    const back = async () =>
+      (await getJson<{ version: string }>("/api/state"))?.version === to && (to !== panel?.version || (await getJson<{ restart: boolean }>("/api/settings"))?.restart === false);
     for (const end = Date.now() + RESTART_WAIT_MS; Date.now() < end; ) {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
-      if ((await getJson<{ version: string }>("/api/state"))?.version === version) return location.reload();
+      if (await back()) {
+        discardAll();
+        return location.reload();
+      }
     }
     setStep("lost");
   };
@@ -137,14 +152,23 @@ export function RestartButton({ version }: { version: string }) {
       <Button
         variant="outline"
         size="sm"
-        title={t.restart.hint}
+        title={version ? t.restart.hint : undefined}
         disabled={busy}
-        className="h-7 justify-start gap-1.5 border-warn/50 text-warn hover:text-warn group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0"
-        onClick={() => void restart(false)}
+        className={version ? sidebarButton : undefined}
+        onClick={() => (unsaved().length > 0 ? setUnsavedAsk(true) : void restart(false))}
       >
         {busy ? <LoaderIcon aria-hidden className="animate-spin" /> : <RotateCwIcon aria-hidden />}
-        <span className="group-data-[collapsible=icon]:sr-only">{busy ? t.restart.restarting : t.restart.label(version)}</span>
+        <span className="group-data-[collapsible=icon]:sr-only">{busy ? t.restart.restarting : version ? t.restart.label(version) : t.settings.restart}</span>
       </Button>
+      <UnsavedDialog
+        restart
+        open={unsavedAsk}
+        onStay={() => setUnsavedAsk(false)}
+        onConfirm={() => {
+          setUnsavedAsk(false);
+          void restart(false);
+        }}
+      />
       <Dialog open={ask !== null} onOpenChange={(open) => !open && setAsk(null)}>
         <DialogContent initialFocus={cancel}>
           <DialogHeader>
@@ -206,20 +230,27 @@ function AutoNotice() {
   );
 }
 
-/** The sidebar under the version: «Update to vX.Y.Z» without the launcher, the signal of a problem with it, otherwise nothing. */
+/** A signal of the sidebar that leads to System, where the card says what to do. */
+function SystemSignal({ text, title }: { text: string; title?: string }) {
+  return (
+    <Button variant="outline" size="sm" className={sidebarButton} title={title} nativeButton={false} render={<a href={href("system")} />}>
+      <AlertTriangleIcon aria-hidden />
+      <span className="group-data-[collapsible=icon]:sr-only">{text}</span>
+    </Button>
+  );
+}
+
+/**
+ * The sidebar under the version: a problem with the automatic update first, then a Node to update (F161-15), then
+ * «Update to vX.Y.Z» without the launcher; otherwise nothing.
+ */
 export function UpdateSignal() {
   const update = useAutoUpdate();
   const [open, setOpen] = useState(false);
   if (!update) return null;
-  if (update.launcher) {
-    if (!update.problem) return update.launcher.autoUpdate ? <AutoNotice /> : null;
-    return (
-      <Button variant="outline" size="sm" className={sidebarButton} title={t.upgrade.problemHint} nativeButton={false} render={<a href={href("system")} />}>
-        <AlertTriangleIcon aria-hidden />
-        <span className="group-data-[collapsible=icon]:sr-only">{t.upgrade.problem}</span>
-      </Button>
-    );
-  }
+  if (update.problem) return <SystemSignal text={t.upgrade.problem} title={t.upgrade.problemHint} />;
+  if (update.node) return <SystemSignal text={t.nodeUpdate.signal} />;
+  if (update.launcher) return update.launcher.autoUpdate ? <AutoNotice /> : null;
   const { latest } = update;
   if (!latest) return null;
   return (
@@ -243,6 +274,32 @@ export function UpdateSignal() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/**
+ * System, at the top (SEC-161-23): this panel's Node has known vulnerabilities. A section with its heading, not an alert
+ * repeated at every opening (A11Y-161-34); it goes away by itself when Node is updated.
+ */
+export function NodeCard() {
+  const node = useAutoUpdate()?.node;
+  if (!node) return null;
+  const n = t.nodeUpdate;
+  return (
+    <Alert role="region" aria-labelledby="node-update" className="gap-3 border-warn/50 bg-warn/10 p-4 lg:col-span-2">
+      <h2 id="node-update" className="flex items-center gap-2 text-headline-md font-semibold text-warn">
+        <AlertTriangleIcon aria-hidden className="size-4 shrink-0" />
+        {n.head}
+      </h2>
+      <p>{(node.own ? n.own : n.user)(node.version, node.minimum)}</p>
+      {node.own && (
+        <Button className="justify-self-start" nativeButton={false} render={<a href={n.url} target="_blank" rel="noreferrer" />}>
+          {n.download}
+          <ExternalLinkIcon aria-hidden />
+          <span className="sr-only">{t.app.newTab}</span>
+        </Button>
+      )}
+    </Alert>
   );
 }
 

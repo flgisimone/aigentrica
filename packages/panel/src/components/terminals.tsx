@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent a
 import { CopyButton } from "@/components/common";
 import { DevRoomAnnouncer, DevRoomStrip, EmbeddedStudio, QuestionsColumn, StudioSheet } from "@/components/devroom";
 import { usePanelContext } from "@/components/panel-context";
+import { ResumeNewProject } from "@/components/resume-new-project";
 import { AppBrief } from "@/components/studio/app";
 import { StudioButton } from "@/components/studio/bar";
 import { useWide } from "@/components/studio/columns";
@@ -35,9 +36,12 @@ import { cn } from "@/lib/utils";
 
 type Phase = "starting" | "open" | "closed";
 interface Target {
-  project: string;
+  /** null: «New project» (F161-07), in the user's home, which the server chooses. */
+  project: string | null;
   projectName: string;
   shell?: string;
+  /** Opened by the page after «Continue», not by a click on the terminals: the focus stays on the steps (A11Y-161-05). */
+  quiet?: boolean;
 }
 interface PairState {
   target: Target;
@@ -69,6 +73,8 @@ let pairing: PairState | null = null;
 let pasteAsk: PasteAsk | null = null;
 /** F153-09: the terminal asked for before the notice of the first terminal was read (f153-design.md §4). */
 let warning: Target | null = null;
+/** The terminal to open once the notice has closed. */
+let agreed: Target | null = null;
 const webgl = hasWebgl();
 
 type Xterm = typeof import("@/lib/xterm");
@@ -101,6 +107,7 @@ class Session {
   constructor(target: Target, shell: TermShell) {
     this.target = target;
     this.shell = shell;
+    this.quiet = target.quiet === true;
     const { Terminal, FitAddon } = xterm!;
     this.fit = new FitAddon();
     this.term = new Terminal({ fontFamily: FONT, fontSize: 13, scrollback: 5000, cursorBlink: true, macOptionIsMeta: true, theme: THEME, screenReaderMode: currentPrefs().screenReader });
@@ -113,6 +120,14 @@ class Session {
 
   get label(): string {
     return `${this.shell.name} · ${this.target.projectName}`;
+  }
+
+  private quiet: boolean;
+  /** The view shows it: the keys go to it, but the first time after «Continue» (UX-161-05). */
+  shown(): void {
+    this.fitSoon();
+    if (this.phase !== "closed" && !this.quiet) this.term.focus();
+    this.quiet = false;
   }
 
   /** Puts the terminal in `host`: the first time it opens there and starts the shell, then it only moves. */
@@ -166,7 +181,8 @@ class Session {
     if (this.started) return;
     this.started = true;
     listen();
-    const reply = await openTerm(termKey(), { project: this.target.project, shell: this.shell.id, cols: this.term.cols, rows: this.term.rows });
+    const { project } = this.target;
+    const reply = await openTerm(termKey(), { ...(project === null ? { newProject: true } : { project }), shell: this.shell.id, cols: this.term.cols, rows: this.term.rows });
     const { id } = reply;
     if (!id) {
       if (reply.status === 403) void refreshStatus();
@@ -272,7 +288,7 @@ async function refreshStatus(): Promise<void> {
   }
 }
 
-/** Opens a terminal in a registered project: the pairing first if this browser is not paired yet (§4). */
+/** Opens a terminal in a registered project or for «New project»: the pairing first if this browser is not paired yet (§4). */
 export async function openTerminal(target: Target): Promise<void> {
   if (!status || status.off || !status.supported || status.blocked || !webgl || opened() >= MAX_TERMINALS) return;
   if (!currentPrefs().termWarned) {
@@ -302,6 +318,14 @@ export async function openTerminal(target: Target): Promise<void> {
   changed();
 }
 
+const newProjectSession = () => sessions.findLast((s) => s.target.project === null && s.phase !== "closed");
+/** The «New project» terminal (F161-07): the one already open, or a new one. Nothing is ever written in it. */
+export function openNewProject(quiet = false): void {
+  const open = newProjectSession();
+  if (open) select(open.key);
+  else void openTerminal({ project: null, projectName: t.steps.title, quiet });
+}
+
 function select(key: number): void {
   active = key;
   changed();
@@ -321,7 +345,7 @@ function closeSession(session: Session): void {
 function reopen(session: Session): void {
   const at = sessions.indexOf(session);
   if (at < 0 || opened() >= MAX_TERMINALS) return;
-  const fresh = new Session(session.target, session.shell);
+  const fresh = new Session({ ...session.target, quiet: false }, session.shell);
   sessions.splice(at, 1, fresh);
   session.dispose();
   active = fresh.key;
@@ -367,11 +391,18 @@ async function confirmCode(code: string): Promise<void> {
 }
 
 function answerWarning(go: boolean): void {
-  const target = warning;
+  if (!warning) return; // a second click while it closes
+  agreed = go ? warning : null;
   warning = null;
   if (go) setPrefs({ termWarned: true });
   changed();
-  if (go && target) void openTerminal(target);
+}
+
+/** UX-161-14: only now, or the pairing would open under the notice and lose the focus to the page as that closes. */
+function warningClosed(): void {
+  const target = agreed;
+  agreed = null;
+  if (target) void openTerminal(target);
 }
 
 function cancelPairing(): void {
@@ -407,6 +438,12 @@ const useTerms = () => useSyncExternalStore(subscribe, () => version);
 /** F153-09: the terminals open in the page, for the sidebar's Dev Room item. */
 export const useOpenTerminals = (): number => useSyncExternalStore(subscribe, opened);
 
+/** F161-07: what the steps of «New project» need to know: there can be no terminals here, and the shell of its own one. */
+export function useNewProjectTerminal(): { none: boolean; shell: TermShell | null } {
+  useTerms();
+  return { none: !webgl || (!!status && (status.off || !status.supported)), shell: newProjectSession()?.shell ?? null };
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // The components.
 
@@ -437,7 +474,7 @@ function WarnDialog() {
   const cancel = useRef<HTMLButtonElement>(null);
   const w = t.term.warn;
   return (
-    <Dialog open={!!warning} onOpenChange={(open) => !open && answerWarning(false)}>
+    <Dialog open={!!warning} onOpenChange={(open) => !open && answerWarning(false)} onOpenChangeComplete={(open) => !open && warningClosed()}>
       <DialogContent className="sm:max-w-lg" initialFocus={cancel}>
         <DialogHeader>
           <DialogTitle>{w.title}</DialogTitle>
@@ -486,6 +523,8 @@ function PairForm({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const [late, setLate] = useState(false);
   const state = pairing;
   const since = state?.since;
+  // UX-161-14: a new code makes a new form, and the field or the button that had the focus is gone.
+  useEffect(() => input.current?.focus(), [input]);
   useEffect(() => {
     if (!since) return;
     const timer = setTimeout(() => setLate(true), 60_000);
@@ -581,9 +620,7 @@ function Surface({ session, visible }: { session: Session; visible: boolean }) {
     return () => observer.disconnect();
   }, [session]);
   useEffect(() => {
-    if (!visible) return;
-    session.fitSoon();
-    if (session.phase !== "closed") session.term.focus();
+    if (visible) session.shown();
   }, [visible, session]);
   // SEC-154-08: once clicked, the code of a framed app or prototype can take the focus by itself and read what is typed
   // here, so the terminal takes it back. With the pointer in a frame the page has nothing hovered, or still what it crossed
@@ -605,8 +642,9 @@ function Surface({ session, visible }: { session: Session; visible: boolean }) {
 
 /** «+ New terminal»: a click opens the default shell in the project in use; the arrow chooses project and shell. */
 function NewTerminal({ disabled }: { disabled: boolean }) {
-  const { panel, project } = usePanelContext();
-  const projects = (panel?.projects ?? []).filter((p) => !p.missing);
+  const { panel, project, creating } = usePanelContext();
+  // UX-161-03: during «New project» its terminal comes first, also with no project registered.
+  const projects = [...(creating ? [{ id: "", name: t.steps.title }] : []), ...(panel?.projects ?? []).filter((p) => !p.missing)];
   const current = projects.find((p) => p.id === project) ?? projects[0];
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState({ project: "", shell: "" });
@@ -614,7 +652,7 @@ function NewTerminal({ disabled }: { disabled: boolean }) {
   const off = disabled || full || !current;
   const go = (projectId: string, shellId?: string) => {
     const p = projects.find((x) => x.id === projectId);
-    if (p) void openTerminal({ project: p.id, projectName: p.name, ...(shellId ? { shell: shellId } : {}) });
+    if (p) void openTerminal({ project: p.id || null, projectName: p.name, ...(shellId ? { shell: shellId } : {}) });
   };
   const button = (
     <Button size="sm" disabled={off} onClick={() => current && go(current.id)} className="rounded-r-none">
@@ -695,7 +733,9 @@ function Tabs() {
     document.querySelector<HTMLElement>(`[data-term-tab="${s.key}"]`)?.focus();
   };
   return (
-    <div role="tablist" aria-label={t.term.tabs} className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+    <div className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto">
+      {/* A tablist holds only tabs: it owns them from here, the × buttons stay out of it. */}
+      <div role="tablist" aria-label={t.term.tabs} aria-owns={sessions.map((s) => `term-tab-${s.key}`).join(" ") || undefined} className="absolute" />
       {sessions.map((s, i) => {
         const selected = s.key === active;
         return (
@@ -805,6 +845,107 @@ function SplitHandle({ height, setHeight, box }: { height: number; setHeight: (h
   );
 }
 
+/** The terminals themselves: tabs, the one in view, the way out; `empty`, what the empty area says and offers. */
+function TerminalPane({ blocked, tools, empty, className = "min-h-0" }: { blocked: boolean; tools?: ReactNode; empty?: ReactNode; className?: string }) {
+  const prefs = usePrefs();
+  const current = sessions.find((s) => s.key === active);
+  return (
+    <>
+      <div className="flex items-center gap-2 border-b p-1.5">
+        <Tabs />
+        <NewTerminal disabled={blocked} />
+        {tools}
+      </div>
+      <div className={cn("relative flex-1 bg-[#0b0d14]", className)}>
+        {sessions.length === 0 && (
+          <div className="absolute inset-0 grid place-items-center p-6 text-center">
+            <div className="flex flex-col items-center gap-1">
+              <p className="text-body-md text-neutral-200">{t.term.emptyTitle}</p>
+              {empty ?? <p className="text-body-sm text-neutral-400">{t.term.emptyText}</p>}
+            </div>
+          </div>
+        )}
+        {sessions.map((s) => (
+          <div key={s.key} id={`term-panel-${s.key}`} role="tabpanel" aria-labelledby={`term-tab-${s.key}`} hidden={s.key !== active} className="absolute inset-0">
+            <Surface session={s} visible={s.key === active} />
+            {s.phase === "starting" && (
+              <p role="status" className="absolute top-2 right-3 z-10 flex items-center gap-2 text-body-sm text-neutral-400">
+                <Spinner aria-hidden />
+                {t.term.starting}
+              </p>
+            )}
+          </div>
+        ))}
+        {current?.phase === "closed" && (
+          <div className="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black/70 px-3 py-2 text-body-sm text-neutral-200">
+            <span role="status">{current.code !== null ? t.term.closed(current.code) : current.note}</span>
+            <Button size="sm" variant="secondary" disabled={opened() >= MAX_TERMINALS} onClick={() => reopen(current)}>
+              {t.term.reopen}
+            </Button>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-1.5 text-body-sm text-muted-foreground">
+        <span>{t.term.leave}</span>
+        <Label className="flex items-center gap-2 font-normal">
+          <Switch checked={prefs.screenReader} onCheckedChange={(on) => setScreenReader(on)} />
+          {t.term.screenReader}
+        </Label>
+      </div>
+    </>
+  );
+}
+
+/** Why there are no terminals here, or null; `extra`, a line under it. Shared by the Dev Room and «New project». */
+function terminalState(extra?: ReactNode): ReactNode {
+  if (status === undefined)
+    return (
+      <p role="status" className="flex items-center gap-2 text-body-sm text-muted-foreground">
+        <Spinner aria-hidden />
+        {t.term.checking}
+      </p>
+    );
+  if (status === null) return <State title={t.term.noAnswer}>{t.term.retrying}</State>;
+  if (status.off)
+    return (
+      <State title={t.term.off}>
+        <p>{t.term.offHow}</p>
+        <CopyButton text={CONFIGURE} label={t.term.copyCommand} />
+        {extra}
+      </State>
+    );
+  return !status.supported || !webgl ? <State title={status.supported ? t.term.noWebgl : t.term.linux}>{extra}</State> : null;
+}
+
+/** The terminals beside the steps of «New project» (F161-07), or why there are none and what to do with the commands. */
+export function NewProjectTerminals() {
+  useTerms();
+  const none = terminalState(<p>{t.steps.noTerminal}</p>);
+  if (none || !status || status.off) return <div className="p-4">{none}</div>;
+  return (
+    <div className="flex flex-1 flex-col">
+      {status.blocked && (
+        <div className="p-3">
+          <State title={t.term.pair.blocked} />
+        </div>
+      )}
+      <TerminalPane
+        blocked={status.blocked}
+        // A11Y-161-10: with a long strip above, or at 400%, the view scrolls and the terminal keeps its height.
+        className="min-h-44"
+        empty={
+          <>
+            <p className="text-body-sm text-neutral-400">{t.steps.home}</p>
+            <Button size="sm" variant="secondary" className="mt-2" disabled={status.blocked} onClick={() => openNewProject()}>
+              {t.steps.openTerminal}
+            </Button>
+          </>
+        }
+      />
+    </div>
+  );
+}
+
 /**
  * The Dev Room (F153-07, F153-09): header with «Design Studio», the strip of questions and revisions, the terminals and
  * their states; the studio opens over it. It fills the height the page leaves (App.tsx), so a banner above shrinks the
@@ -825,6 +966,7 @@ export function DevRoom() {
         {t.views.devroom}
       </h1>
       <DevRoomAnnouncer />
+      <ResumeNewProject className="border-b px-3 py-1.5" />
     </>
   );
   const studio = <StudioSheet />;
@@ -867,23 +1009,8 @@ export function DevRoom() {
       {studio}
     </>
   );
-  if (status === undefined)
-    return state(
-      <p role="status" className="flex items-center gap-2 text-body-sm text-muted-foreground">
-        <Spinner aria-hidden />
-        {t.term.checking}
-      </p>,
-    );
-  if (status === null) return state(<State title={t.term.noAnswer}>{t.term.retrying}</State>);
-  if (status.off)
-    return state(
-      <State title={t.term.off}>
-        <p>{t.term.offHow}</p>
-        <CopyButton text={CONFIGURE} label={t.term.copyCommand} />
-      </State>,
-    );
-  if (!status.supported || !webgl) return state(<State title={status.supported ? t.term.noWebgl : t.term.linux} />);
-  const current = sessions.find((s) => s.key === active);
+  const none = terminalState();
+  if (none || !status || status.off) return state(none);
   return (
     <>
       {header}
@@ -903,70 +1030,37 @@ export function DevRoom() {
           {!isWide && top}
           {above && <SplitHandle height={height} setHeight={setHeight} box={box} />}
           <div className={cn("flex min-h-0 flex-col", above ? "shrink-0" : "flex-1")} style={above ? /* a lower window shrinks a saved height: the studio keeps STUDIO_MIN above the handle */ { height, minHeight: TERM_MIN, maxHeight: `calc(100% - ${STUDIO_MIN + HANDLE}px)` } : undefined}>
-            <div className="flex items-center gap-2 border-b p-1.5">
-              <Tabs />
-              <NewTerminal disabled={status.blocked} />
-              {isWide && !above && (
+            <TerminalPane
+              blocked={status.blocked}
+              tools={
                 <>
-                  <AppBrief />
-                  <StudioButton size="sm" />
-                </>
-              )}
-              {isWide && (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={prefs.termMax ? t.devroom.termRestore : t.devroom.termMax}
-                        aria-pressed={prefs.termMax}
-                        onClick={() => setPrefs({ termMax: !prefs.termMax })}
-                      />
-                    }
-                  >
-                    {prefs.termMax ? <Minimize2Icon aria-hidden /> : <Maximize2Icon aria-hidden />}
-                  </TooltipTrigger>
-                  <TooltipContent>{prefs.termMax ? t.devroom.termRestore : t.devroom.termMax}</TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-            <div className="relative min-h-0 flex-1 bg-[#0b0d14]">
-              {sessions.length === 0 && (
-                <div className="absolute inset-0 grid place-items-center p-6 text-center">
-                  <div className="flex flex-col gap-1">
-                    <p className="text-body-md text-neutral-200">{t.term.emptyTitle}</p>
-                    <p className="text-body-sm text-neutral-400">{t.term.emptyText}</p>
-                  </div>
-                </div>
-              )}
-              {sessions.map((s) => (
-                <div key={s.key} id={`term-panel-${s.key}`} role="tabpanel" aria-labelledby={`term-tab-${s.key}`} hidden={s.key !== active} className="absolute inset-0">
-                  <Surface session={s} visible={s.key === active} />
-                  {s.phase === "starting" && (
-                    <p role="status" className="absolute top-2 right-3 z-10 flex items-center gap-2 text-body-sm text-neutral-400">
-                      <Spinner aria-hidden />
-                      {t.term.starting}
-                    </p>
+                  {isWide && !above && (
+                    <>
+                      <AppBrief />
+                      <StudioButton size="sm" />
+                    </>
                   )}
-                </div>
-              ))}
-              {current?.phase === "closed" && (
-                <div className="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black/70 px-3 py-2 text-body-sm text-neutral-200">
-                  <span role="status">{current.code !== null ? t.term.closed(current.code) : current.note}</span>
-                  <Button size="sm" variant="secondary" disabled={opened() >= MAX_TERMINALS} onClick={() => reopen(current)}>
-                    {t.term.reopen}
-                  </Button>
-                </div>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-1.5 text-body-sm text-muted-foreground">
-              <span>{t.term.leave}</span>
-              <Label className="flex items-center gap-2 font-normal">
-                <Switch checked={prefs.screenReader} onCheckedChange={(on) => setScreenReader(on)} />
-                {t.term.screenReader}
-              </Label>
-            </div>
+                  {isWide && (
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={prefs.termMax ? t.devroom.termRestore : t.devroom.termMax}
+                            aria-pressed={prefs.termMax}
+                            onClick={() => setPrefs({ termMax: !prefs.termMax })}
+                          />
+                        }
+                      >
+                        {prefs.termMax ? <Minimize2Icon aria-hidden /> : <Maximize2Icon aria-hidden />}
+                      </TooltipTrigger>
+                      <TooltipContent>{prefs.termMax ? t.devroom.termRestore : t.devroom.termMax}</TooltipContent>
+                    </Tooltip>
+                  )}
+                </>
+              }
+            />
           </div>
         </section>
         {isWide && <QuestionsColumn />}

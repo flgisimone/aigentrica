@@ -38,8 +38,9 @@ import { XIcon } from "lucide-react";
  * they are read again; selection, zoom and pan live in the address and in memory, so they stay.
  */
 export function useDesigns() {
-  const { state } = usePanelContext();
-  const designs = useResource<DesignView[]>("/api/design", true);
+  const { state, project } = usePanelContext();
+  // Without a project (F161-07, «New project») there are no designs to ask for.
+  const designs = useResource<DesignView[]>("/api/design", project !== "");
   const { reload } = designs;
   const designAt = state?.designAt;
   const seenAt = useRef(designAt);

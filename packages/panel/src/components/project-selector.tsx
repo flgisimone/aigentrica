@@ -26,12 +26,12 @@ interface Row {
 }
 
 export function ProjectSelector() {
-  const { panel, project, route } = usePanelContext();
+  const { panel, project, route, creating } = usePanelContext();
   const [open, setOpen] = useState(false);
   const { state: sidebar, isMobile } = useSidebar();
   const projects = panel?.projects ?? [];
   const current = projects.find((p) => p.id === project);
-  const name = current?.name ?? t.ws.allProjects;
+  const name = current?.name ?? (creating ? t.steps.title : t.ws.allProjects);
   const others = (panel?.questions ?? []).filter((q) => q.project !== project).length;
   // Choosing a project keeps the view when it is one of a project; the Workspace and System lead to Operations.
   const keep: View = ([...PROJECT_VIEWS, "overview", "activity", "agents", "conversation", "decisions", "usage", "quality"] as View[]).includes(route.view) ? route.view : "overview";

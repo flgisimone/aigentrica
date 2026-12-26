@@ -9,7 +9,9 @@ import { post } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { type PanelQuestion } from "@/lib/model";
 import { motionReduced } from "@/lib/prefs";
-import { href, parseHash, parseInspect, setProject, studioAlias, withInspect, type Inspect, type Route } from "@/lib/route";
+import { holdLeaving } from "@/lib/settings-store";
+import { usePreparation } from "@/lib/preparation";
+import { href, isNewProject, parseHash, parseInspect, setProject, studioAlias, withInspect, type Inspect, type Route } from "@/lib/route";
 
 export interface AnswerDraft {
   choices: string[];
@@ -42,16 +44,20 @@ interface Ctx extends PanelData {
   sendAnswer: (question: PanelQuestion) => Promise<string | null>;
   /** The project of the address (F140-06): "" in the Workspace and before the default one is chosen. */
   project: string;
+  /** The Dev Room of «New project» (F161-07), without a project. */
+  creating: boolean;
   closed: Closed[];
   /** Forms are disabled while the session is not connected (F66-UX-05). */
   offline: boolean;
   /** F151-06: «Add project» is open; a single Dialog at the root, since the selector and the phone menu close as it opens. */
   addingProject: boolean;
-  /** Opens it; `from` takes the focus back when it closes, if it is still on the page (A151-05). */
-  openAddProject: (from: HTMLElement | null) => void;
+  /** Opens it; `from` takes the focus back when it closes, if it is still on the page (A151-05); `folder`, already written. */
+  openAddProject: (from: HTMLElement | null, folder?: string) => void;
   closeAddProject: () => void;
   /** The control that opened «Add project». */
   addFrom: HTMLElement | null;
+  /** The folder it opens with, "" for none. */
+  addFolder: string;
 }
 
 const PanelContext = createContext<Ctx | null>(null);
@@ -95,12 +101,15 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   const [answers, setAnswers] = useState<Record<string, AnswerDraft>>({});
   const [closed, setClosed] = useState<Closed[]>([]);
   const [known, setKnown] = useState<PanelQuestion[] | null>(null);
-  const [adding, setAdding] = useState<{ from: HTMLElement | null } | null>(null);
+  // `from` stays after the closing: the Dialog asks where the focus goes back once it is already closed.
+  const [adding, setAdding] = useState<{ open: boolean; from: HTMLElement | null; folder: string }>({ open: false, from: null, folder: "" });
 
   useEffect(() => {
     let view = parseHash(location.hash).view;
     const onHash = () => {
       const next = parseHash(currentHash());
+      // F161-23: with changes not saved in «Common settings» the view stays until the user answers (unsaved.tsx).
+      if (holdLeaving(next.view === "workspace" && next.sub === "settings")) return;
       // F153-12: the address when the change applies, not when it arrived. A view transition applies it later, after the
       // hashchange of a location.replace (the studio's alias, the default project) that a stale address would undo.
       const update = () =>
@@ -124,13 +133,21 @@ export function PanelProvider({ children }: { children: ReactNode }) {
   // §1.3: without a project in the address, the only project of the registry, else the last one chosen here, else the
   // Workspace. The address is replaced, so Back does not return to the address without a project.
   const projects = data.panel?.projects;
+  const creating = isNewProject(route);
+  const prepared = usePreparation().form !== null;
   useEffect(() => {
     if (!projects || route.view === "workspace" || route.params.get("project")) return;
+    // UX-161-01: «New project» has no project yet. Without a preparation (another window's address, or one just ended) it
+    // leads to the Workspace, unless the page is already going elsewhere («Open the project»).
+    if (creating) {
+      if (!prepared && isNewProject(parseHash(location.hash))) location.replace(href("workspace"));
+      return;
+    }
     const known = (id: string) => projects.some((p) => p.id === id);
     const pick = projects.length === 1 ? projects[0]!.id : known(lastProject()) ? lastProject() : "";
     const params = Object.fromEntries(route.params);
     location.replace(pick ? href(route.view, route.sub, { ...params, project: pick }) : href("workspace"));
-  }, [projects, route]);
+  }, [projects, route, creating, prepared]);
   // F140-IA-05: an id not in the registry leads to the Workspace's Overview, which says so; the address is replaced.
   const unknown = data.panel?.unknown === true;
   useEffect(() => {
@@ -196,11 +213,13 @@ export function PanelProvider({ children }: { children: ReactNode }) {
     sendAnswer,
     closed,
     project,
+    creating,
     offline: data.link !== "live",
-    addingProject: adding !== null,
-    openAddProject: (from) => setAdding({ from }),
-    closeAddProject: () => setAdding(null),
-    addFrom: adding?.from ?? null,
+    addingProject: adding.open,
+    openAddProject: (from, folder = "") => setAdding({ open: true, from, folder }),
+    closeAddProject: () => setAdding((a) => ({ ...a, open: false })),
+    addFrom: adding.from,
+    addFolder: adding.folder,
   };
   return <PanelContext.Provider value={value}>{children}</PanelContext.Provider>;
 }

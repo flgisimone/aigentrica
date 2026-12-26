@@ -233,6 +233,14 @@ test("F161-11: on Windows a .cmd and a script for Git Bash, with the home as a v
   assert.throws(() => commandFiles("win32", "C:\\Users\\ada", "D:\\più\\node.exe"), /cmd cannot read/);
 });
 
+test("F161-QA-04: on Windows the command of an accented user is this installer's, another one in the PATH is not", () => {
+  const home = "C:\\Users\\Zoë";
+  const own = `${home}\\.local\\bin`;
+  const state = (path: string, files: string[]) => commandState({ platform: "win32", env: { PATH: path }, home, runs: (file) => files.includes(file), list: () => [], output: () => assert.fail("no program") });
+  assert.deepEqual(state(`C:\\Windows;${own}`, [`${own}\\aigentrica-mcp.cmd`]), { foreign: false, inPath: true });
+  assert.deepEqual(state("C:\\npm", ["C:\\npm\\aigentrica-mcp.cmd"]), { foreign: true, inPath: false });
+});
+
 test("F161-11: the real Windows command starts from cmd with its arguments", { skip: !windows && "Windows only" }, () => {
   const home = mkdtempSync(join(tmp, "Zoë è-"));
   const start = join(home, ".aigentrica", "launcher", "start.mjs");

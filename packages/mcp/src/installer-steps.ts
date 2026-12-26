@@ -7,7 +7,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, writeFi
 import { homedir } from "node:os";
 import { delimiter, dirname, join, posix, win32 } from "node:path";
 import { configPath, DEFAULTS, readConfig, updateConfig } from "./config.ts";
-import { askShell, findClaude, realEnv, type FindEnv, type FoundClaude } from "./find-claude.ts";
+import { askShell, findClaude, onWindowsPath, realEnv, type FindEnv, type FoundClaude } from "./find-claude.ts";
 import { launcherPaths, readState } from "./launcher/files.ts";
 import { startVersion } from "./launcher/main.ts";
 import { firstVersion, placeLauncher, registeredNode, stableNode, startScript, type FirstVersion, type StableNode } from "./launcher-install.ts";
@@ -188,7 +188,7 @@ export function commandState(e: FindEnv): { foreign: boolean; inPath: boolean } 
   let found: string[];
   let folders: string[];
   if (windows) {
-    found = e.output(win32.join(e.env.SystemRoot ?? "C:\\Windows", "System32", "where.exe"), [`$PATH:${NAME}`]).split(/\r?\n/);
+    found = onWindowsPath(e, NAME);
     folders = (e.env.PATH ?? e.env.Path ?? "").split(";");
   } else {
     const lines = askShell(e, `command -v ${NAME}; printf '\\n%s' "$PATH"`).split("\n");

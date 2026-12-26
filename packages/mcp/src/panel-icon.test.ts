@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { BUNDLE_ID, CHECK_ENV, chromiumDefault, icoFrom, iconCheck, iconPath, infoPlist, macScript, makeIcon, OLD_BUNDLE_ID, removeIcon, windowCommand, windowOpener, type IconEnv, type Run } from "./panel-icon.ts";
+import { BUNDLE_ID, CHECK_ENV, chromiumDefault, icoFrom, iconCheck, iconPath, infoPlist, macScript, makeIcon, OLD_BUNDLE_ID, powershell, realIcon, removeIcon, windowCommand, windowOpener, type IconEnv, type Run } from "./panel-icon.ts";
 import { T, TEXTS } from "./texts/index.ts";
 
 const posixOnly = { skip: process.platform === "win32" };
@@ -134,7 +134,7 @@ test("F151-08: no icon without the launcher, nor on Linux", () => {
 test("F151-08: the Windows shortcut, minimised, to node.exe with start.mjs, values never in the command", () => {
   const home = tempHome();
   try {
-    const { calls, run } = recorder((_, args) => ({ status: 0, stdout: args.at(-1)?.endsWith("$l.TargetPath") ? "C:\\node\\node.exe\r\n" : "" }));
+    const { calls, run } = recorder((_, args) => ({ status: 0, stdout: args.at(-1)?.includes("ToBase64String") ? `${Buffer.from("C:\\Zoë\\node.exe").toString("base64")}\r\n` : "" }));
     // ProgramFiles without Node: on Windows the real one would be found.
     const e: IconEnv = { home, platform: "win32", env: { APPDATA: join(home, "Roaming"), ProgramFiles: join(home, "Programs"), SystemRoot: "D:\\Win" }, run };
     const made = makeIcon(home, e);
@@ -153,12 +153,28 @@ test("F151-08: the Windows shortcut, minimised, to node.exe with start.mjs, valu
     const link = iconPath(e) as string;
     mkdirSync(join(link, ".."), { recursive: true });
     writeFileSync(link, "");
-    assert.deepEqual(iconCheck(home, e, () => ({ execPath: "C:\\node\\node.exe", version: "24.1.0" })), { ok: true, text: T.doctor.iconOk(link, "C:\\node\\node.exe") });
-    assert.deepEqual(iconCheck(home, e, () => ({ execPath: "C:\\node\\node.exe", version: "20.1.0" })), { ok: false, text: T.doctor.iconBroken(link, T.doctor.iconNode("C:\\node\\node.exe")) });
+    assert.deepEqual(iconCheck(home, e, () => ({ execPath: "C:\\node\\node.exe", version: "24.1.0" })), { ok: true, text: T.doctor.iconOk(link, "C:\\Zoë\\node.exe") });
+    assert.deepEqual(iconCheck(home, e, () => ({ execPath: "C:\\node\\node.exe", version: "20.1.0" })), { ok: false, text: T.doctor.iconBroken(link, T.doctor.iconNode("C:\\Zoë\\node.exe")) });
     assert.equal(removeIcon(home, e), link);
     assert.ok(!existsSync(link) && !existsSync(join(home, ".aigentrica", "icon.ico")));
   } finally {
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("F161-QA-04: a real Windows shortcut to a Node in an accented folder works for doctor", { skip: process.platform !== "win32" }, () => {
+  const home = join(realpathSync.native(tempHome()), "Zoë");
+  try {
+    const e: IconEnv = { ...realIcon(home), env: { ...process.env, APPDATA: join(home, "Roaming") } };
+    const link = iconPath(e) as string;
+    const node = join(home, "node.exe");
+    for (const dir of [join(link, ".."), join(home, ".aigentrica", "launcher")]) mkdirSync(dir, { recursive: true });
+    writeFileSync(join(home, ".aigentrica", "launcher", "start.mjs"), "");
+    copyFileSync(process.execPath, node);
+    powershell(e, "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:AIGENTRICA_LINK); $l.TargetPath = $env:AIGENTRICA_NODE; $l.Save()", { LINK: link, NODE: node });
+    assert.deepEqual(iconCheck(home, e), { ok: true, text: T.doctor.iconOk(link, node) });
+  } finally {
+    rmSync(join(home, ".."), { recursive: true, force: true });
   }
 });
 

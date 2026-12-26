@@ -45,8 +45,8 @@ test("the launcher's modules import only node:* and each other, and the package 
 
 test("SEC-150-10: npm gets only the home folder from the environment, never NODE_OPTIONS, npm_config_* or a proxy", () => {
   const env = { HOME: "/h", PATH: "/bin", NODE_OPTIONS: "--require /evil.js", npm_config_registry: "https://evil.test/", npm_config_ignore_scripts: "false", HTTPS_PROXY: "http://p", NODE_EXTRA_CA_CERTS: "/ca.pem", USERPROFILE: "C:\\Users\\a", APPDATA: "C:\\a" };
-  assert.deepEqual(npmEnv("/h", env, "darwin"), { HOME: "/h" });
-  assert.deepEqual(npmEnv("C:\\Users\\a", env, "win32"), { HOME: "C:\\Users\\a", USERPROFILE: "C:\\Users\\a", APPDATA: "C:\\a" });
+  assert.deepEqual(npmEnv("/h", env, "darwin"), { HOME: "/h", NODE_DISABLE_COMPILE_CACHE: "1" });
+  assert.deepEqual(npmEnv("C:\\Users\\a", env, "win32"), { HOME: "C:\\Users\\a", NODE_DISABLE_COMPILE_CACHE: "1", USERPROFILE: "C:\\Users\\a", APPDATA: "C:\\a" });
 });
 
 test("SEC-150-02, SEC-150-10: the spawned npm: node + npm-cli.js, no shell, empty private configuration, fixed registry, no scripts", async () => {
@@ -68,7 +68,7 @@ test("SEC-150-02, SEC-150-10: the spawned npm: node + npm-cli.js, no shell, empt
   assert.equal(command, "/node");
   assert.equal(args[0], "/npm-cli.js");
   assert.equal(options.shell, false);
-  assert.deepEqual(options.env, { HOME: h.dir });
+  assert.deepEqual(options.env, { HOME: h.dir, NODE_DISABLE_COMPILE_CACHE: "1" });
   const flag = (name: string) => args[args.indexOf(name) + 1];
   assert.equal(flag("--registry"), REGISTRY);
   assert.equal(flag("--userconfig"), h.paths.userconfig);

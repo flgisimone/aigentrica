@@ -206,8 +206,9 @@ export function iconCheck(home: string, e: IconEnv = realIcon(home), probe = pro
     const node = e.run(script, [], { HOME: home, [CHECK_ENV]: "1" }).stdout?.trim();
     return node ? { ok: true, text: T.doctor.iconOk(path, node) } : broken(T.cli.iconNoNode);
   }
-  const read = powershell(e, "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:AIGENTRICA_LINK); $l.TargetPath", { LINK: path });
-  const node = read.stdout?.trim() ?? "";
+  // In base64: PowerShell writes with the console's characters, and an accented user's name would not come back (F161-QA-04).
+  const read = powershell(e, "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($env:AIGENTRICA_LINK); [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($l.TargetPath))", { LINK: path });
+  const node = Buffer.from(read.stdout ?? "", "base64").toString("utf8");
   const version = node ? probe(node)?.version : undefined;
   if (!version || Number(version.split(".")[0]) < 22) return broken(T.doctor.iconNode(node));
   return { ok: true, text: T.doctor.iconOk(path, node) };

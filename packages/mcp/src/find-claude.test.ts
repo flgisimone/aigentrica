@@ -39,12 +39,10 @@ test("SEC-161-31: from the login shell only an absolute path between the two mar
   assert.equal(ask(() => ""), undefined, "a shell that did not answer in time");
 });
 
-test("SEC-161-31: on Windows where.exe by its full path, only programs Windows starts", () => {
-  const scoop = "C:\\Users\\ada\\scoop\\shims\\claude.exe";
-  let asked: unknown;
-  const e = fake("win32", [scoop, "C:\\tools\\claude"], { output: (command, args) => ((asked = [command, args]), `C:\\tools\\claude\r\n${scoop}\r\n`) });
+test("SEC-161-31, F161-QA-04: on Windows from the PATH's absolute folders, accents included, only programs Windows starts", () => {
+  const scoop = "C:\\Users\\Zoë\\scoop\\shims\\claude.exe";
+  const e = fake("win32", [scoop, "C:\\tools\\claude", "claude.exe", "bin\\claude.exe"], { env: { Path: ";.;bin;C:\\tools;C:\\Users\\Zoë\\scoop\\shims" }, output: () => assert.fail("no program") });
   assert.equal(findClaude(e)?.path, scoop);
-  assert.deepEqual(asked, ["C:\\Windows\\System32\\where.exe", ["$PATH:claude"]]);
 });
 
 test("UX-161-16: without the command, the newest copy inside the editor's extension, then in Claude's application", () => {

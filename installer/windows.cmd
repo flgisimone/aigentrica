@@ -54,9 +54,12 @@ $Holder = $null
 $Owned = $false
 $Why = $null
 
-# A window of the system above the others; the answer is the name of the button.
+# A window of the system above the others; the answer is the name of the button. Its invisible owner is shown and activated
+# first: otherwise, after the first question, the keyboard stays with the console (F161-QA-03).
 function Ask([string]$Text, [string]$Buttons, [string]$Icon) {
-  $top = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false }
+  $top = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true; ShowInTaskbar = $false; Opacity = 0 }
+  $top.Show()
+  $top.Activate()
   try { "$([System.Windows.Forms.MessageBox]::Show($top, $Text, 'AIgentrica Installer', $Buttons, $Icon))" } finally { $top.Dispose() }
 }
 

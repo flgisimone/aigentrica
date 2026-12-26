@@ -309,6 +309,11 @@ test("F140-06 panel: the single panel opened on the nearest registered project, 
     assert.equal(await runPanel([], home, async (url) => (opened.push(url), true), print, async () => info), 0);
     // F151-11: a one-time code in the address, never the token.
     assert.match(opened.pop()!, at(projectKey(realpathSync.native(sub))));
+    // F161-QA-06: the icon and the installer open it from the home folder, which is no project to look for.
+    process.chdir(home);
+    assert.equal(await runPanel([], home, async (url) => (opened.push(url), true), print, async () => info), 0);
+    assert.match(opened.pop()!, at(""));
+    process.chdir(sub);
     chmodSync(join(home, ".aigentrica"), 0o700);
     assert.ok("added" in addProject(root, "Prova", home));
     assert.equal(await runPanel([], home, async (url) => (opened.push(url), false), print, async () => info), 0);

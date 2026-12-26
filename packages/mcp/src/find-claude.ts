@@ -65,15 +65,22 @@ function knownPaths({ platform, env, home }: FindEnv): string[] {
 }
 
 /**
+ * The programs with that name in the PATH's folders, never in the current one. Without where.exe, whose answer loses the
+ * accents of a user's name (F161-QA-04). Only what Windows starts: npm also writes a `claude` without extension, for Git Bash.
+ */
+export const onWindowsPath = (e: Pick<FindEnv, "env" | "runs">, name: string): string[] =>
+  (e.env.PATH ?? e.env.Path ?? "")
+    .split(";")
+    .filter((dir) => win32.isAbsolute(dir))
+    .flatMap((dir) => [".exe", ".cmd"].map((ext) => win32.join(dir, name + ext)))
+    .filter((path) => e.runs(path));
+
+/**
  * SEC-161-31: the login shell also prints whatever the user's profile prints, so the answer is only what stands between
  * two random marks, and only an absolute path: an alias or a function is not one.
  */
 function fromShell(e: FindEnv): string[] {
-  if (e.platform === "win32") {
-    const where = win32.join(e.env.SystemRoot ?? "C:\\Windows", "System32", "where.exe");
-    // «$PATH:» leaves out the current folder; npm also writes a `claude` without extension, for Git Bash.
-    return e.output(where, ["$PATH:claude"]).split(/\r?\n/).filter((path) => win32.isAbsolute(path) && /\.(?:exe|cmd)$/i.test(path));
-  }
+  if (e.platform === "win32") return onWindowsPath(e, "claude");
   const answer = askShell(e, "command -v claude").trim();
   return posix.isAbsolute(answer) && !/[\r\n]/.test(answer) ? [answer] : [];
 }

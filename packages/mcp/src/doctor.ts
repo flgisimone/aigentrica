@@ -500,14 +500,17 @@ async function serve(home: string, print: (line: string, error?: boolean) => unk
   return 0;
 }
 
-/** The id of the registered project of `root` or of the nearest folder above it; else `root`'s own (an unregistered folder). */
+/**
+ * The id of the registered project of `root` or of the nearest folder above it; else `root`'s own (an unregistered folder).
+ * Empty, the page's first view, from the home folder, where the icon and the installer open the panel (F161-QA-06).
+ */
 function nearestProject(root: string, home: string): string {
   const registry = readRegistry(home);
   const projects = "projects" in registry ? registry.projects : [];
   for (let dir = root; ; dir = dirname(dir)) {
     const found = projects.find((p) => p.root === dir);
     if (found) return found.id;
-    if (dirname(dir) === dir) return projectKey(root);
+    if (dirname(dir) === dir) return root === realRoot(home) ? "" : projectKey(root);
   }
 }
 

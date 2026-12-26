@@ -84,6 +84,8 @@ claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.19.0
 
 Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.19.0`.
 
+**Codex**: vedi la [guida alla configurazione di Codex](../../learn/codex.md) (in inglese).
+
 **Altri client MCP**: aggiungi il server alla configurazione del client, di solito un file JSON come questo:
 
 ```json
@@ -685,7 +687,7 @@ Le regole chiedono di lanciare [`check`](#pannello-locale) dopo aver scritto in 
 - Non chiama modelli e non manda nulla: dalla 2.13.0 esegue `aigentrica-mcp`, installato da [`install`](#installazione), che esegue la versione in uso, senza versioni nelle impostazioni del progetto (fino alla 2.12 `npx` con una versione fissata: la cambia [`migrate`](#progetti-delle-versioni-precedenti)). Un guasto (cartella o input illeggibili) non blocca mai la risposta.
 - `--no-stop-check` lo lascia fuori; per toglierlo dopo, cancellalo da `hooks.Stop`. Con `--existing` o `--for` e un `.claude/settings.json` già presente, `init` lo aggiunge a `hooks.Stop` tenendo i tuoi hook e il resto del file; non lo ripete se c'è già, a qualsiasi versione.
 - Claude Code segna la risposta bloccata con l'avviso «stop hook problem»: è il blocco che funziona, non un guasto.
-- È un hook di Claude Code: gli altri client non lo eseguono.
+- `init` configura questo hook per Claude Code. In Codex segui la [configurazione manuale dello Stop hook](../../learn/codex.md#confirm-changes-and-review-the-stop-hook) (in inglese). Consideralo consultivo.
 
 ### Progetto già avviato
 

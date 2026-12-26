@@ -86,6 +86,8 @@ claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.19.0
 
 On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.19.0`.
 
+**Codex**: see the [Codex setup guide](../../learn/codex.md).
+
 **Other MCP clients**: add the server to the client configuration, usually a JSON file like this:
 
 ```json
@@ -687,7 +689,7 @@ The rules ask to run [`check`](#local-panel) after writing in `plan/` or `audit/
 - It calls no models and sends nothing: from 2.13.0 it runs `aigentrica-mcp`, installed by [`install`](#installation), which runs the version in use, with no version in the project's settings (until 2.12 `npx` with a pinned version: [`migrate`](#projects-of-earlier-versions) changes it). A failure (folder or input not readable) never blocks the answer.
 - `--no-stop-check` leaves it out; to remove it later, delete it from `hooks.Stop`. With `--existing` or `--for` and a `.claude/settings.json` already there, `init` adds it to `hooks.Stop`, keeping your hooks and the rest of the file; it does not repeat it if it is already there, at any version.
 - Claude Code marks the blocked answer with a «stop hook problem» notice: it is the block working, not a failure.
-- It is a Claude Code hook: other clients do not run it.
+- `init` configures this hook for Claude Code. In Codex, follow the [manual Stop hook setup](../../learn/codex.md#confirm-changes-and-review-the-stop-hook). Treat it as advisory.
 
 ### Existing project
 

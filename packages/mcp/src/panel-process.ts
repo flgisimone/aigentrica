@@ -17,7 +17,7 @@ import { loadCatalog } from "./catalog.ts";
 import { clientWriter, runAsync } from "./client-config.ts";
 import { configPath, DEFAULTS, readConfig, type Config } from "./config.ts";
 import { readResults } from "./eval.ts";
-import { canUseHistory } from "./history.ts";
+import { historyActive } from "./history.ts";
 import { launcherPaths, markInUse, serverScript, unmarkInUse, versionDir } from "./launcher/files.ts";
 import { pidAlive, portAnswers, safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { admit, pageFiles, readBody, SECURITY_HEADERS, send, type CatalogEntry, type Gate } from "./panel.ts";
@@ -27,6 +27,7 @@ import { dataDir } from "./projects.ts";
 import { VERSION } from "./prompt.ts";
 import { clearEnded, pendingQuestions, QUESTION_VERSIONS, writeAnswer } from "./questions.ts";
 import { saveCommon, saveConfig, settingsView } from "./settings-api.ts";
+import { fixedEntries } from "./setup.ts";
 import { liveSessions, PACKAGE_VERSION, SESSION_VERSIONS } from "./sessions.ts";
 import { OpenSchema, panelPages, SeenSchema, type Pages, type PageTimes } from "./panel-pages.ts";
 import { panelTerminal, type TerminalOptions } from "./terminal.ts";
@@ -472,7 +473,7 @@ export async function servePanel(home = homedir(), options: ServeOptions = {}): 
   const ctx: ApiContext = {
     home,
     catalog: options.catalog ?? directory(loadCatalog(lang)),
-    historyOn: options.historyOn ?? (config.history && canUseHistory(home)),
+    historyOn: options.historyOn ?? historyActive({ ...config, ...fixedEntries(home) }, home),
     latest: () => latest,
     update: () => (latest ? updateMessage(VERSION, latest, kind) : undefined),
     installed,

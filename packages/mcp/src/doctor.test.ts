@@ -239,7 +239,7 @@ test("status: version, open phase with its tasks, check and the last session, wi
   const before = readdirSync(home, { recursive: true }).sort();
   const run = await output(() => runStatus([root], home));
   assert.equal(run.code, 0);
-  assert.match(run.text, new RegExp(`AIgentrica ${VERSION.replace(/\./g, "\\.")} · lingua it · pannello acceso · storico acceso`));
+  assert.match(run.text, new RegExp(`AIgentrica ${VERSION.replace(/\./g, "\\.")} · lingua it\\nPannello: acceso\\nCronologia: accesa, in ~/\\.aigentrica/history/`));
   assert.match(run.text, /Fase aperta: F0 .*: 0 di \d+ attività fatte\./);
   assert.match(run.text, /check: nessun problema\./);
   assert.match(run.text, /Sessioni salvate: 1; l'ultima del 2026-01-02 10:00 UTC, 1 chiamata, 0 domande\./);
@@ -279,7 +279,7 @@ test("status (F87-01): with two phases in progress, the one of the last task_id 
 test("status: history off in the configuration", async () => {
   const { home, root } = place();
   write(join(home, ".aigentrica", "config.json"), JSON.stringify({ version: 1, history: false }), 0o600);
-  assert.match((await output(() => runStatus([root], home))).text, /Storico delle sessioni spento\./);
+  assert.match((await output(() => runStatus([root], home))).text, /Cronologia: spenta\./);
 });
 
 /** A port free right now, for a real panel (F151-11: the opening code is asked to it). */

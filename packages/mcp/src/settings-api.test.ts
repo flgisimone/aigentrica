@@ -10,7 +10,8 @@ import { setAutoUpdate } from "./auto-update.ts";
 import { commonPath, type Common } from "./common-settings.ts";
 import { configLockPath, configPath, DEFAULTS, readConfig, writeConfig, type Config } from "./config.ts";
 import { type Handover, servePanel } from "./panel-process.ts";
-import { fixedEntries, saveCommon, saveConfig, settingsView } from "./settings-api.ts";
+import { saveCommon, saveConfig, settingsView } from "./settings-api.ts";
+import { fixedEntries } from "./setup.ts";
 
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-settings-")));
 after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));

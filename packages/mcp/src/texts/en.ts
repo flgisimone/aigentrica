@@ -34,6 +34,15 @@ export const en: Texts = {
     panelSkipped: (reason: string) => `panel not started (${reason}), the server continues without it`,
     otherPanel: (panel: string, session: string) =>
       `Notice for the user: the panel running on this computer is AIgentrica ${panel} and does not work with this session (${session}). Update @aigentrica/mcp to the same version and reconnect AIgentrica in every Claude Code session (/mcp › reconnect); the old panel closes by itself 15 minutes after its last session, once its pages are closed too. Until then the choices are asked in the terminal.`,
+    /** F165: the panel is off by the user's choice; the model reads these answers (docs/f165-testi.md §7 and §8). */
+    panelOff: {
+      askUser:
+        "The panel is off by the user's choice: ask the question yourself, now, in the chat. Use the client's choice menu if it has one (AskUserQuestion in Claude Code); otherwise write the question with numbered options. Same options, the recommended one first. Then wait for the answer: do not choose for the user.",
+      openPanel:
+        "The panel is off by the user's choice and was not opened. If the user wants to see it, they can open it once with `aigentrica-mcp panel` in the project's terminal or turn it back on with `aigentrica-mcp panel --on`.",
+    },
+    historyNews:
+      "AIgentrica news to tell the user, once: agent calls and reports can now be saved with the panel off too, only on this computer and for 90 days at most. Nothing has been saved so far while the panel was off, and it stays that way until the user runs `aigentrica-mcp history --on`. Do not run it yourself.",
     panelClosed:
       "Notice for the user, to pass on once: the panel page was closed (the panel stays on). To reopen it without asking Claude: `!aigentrica-mcp panel` in Claude Code, or `aigentrica-mcp panel` from the project's terminal.",
     configClosed: "The user closed the configuration form: nothing changes.",
@@ -44,7 +53,7 @@ export const en: Texts = {
     configSaved: (path: string) => `AIgentrica configuration saved in ${path}: it applies from the next session. Tell the user in one line.`,
     configDefaultsSaved: (path: string) =>
       `The user closed the configuration form: the default values were saved in ${path}, so the form will not appear again. They can be changed with AIgentrica's configure command.`,
-    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: boolean; code?: string | undefined }) =>
+    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: "on" | "off" | "none"; report: boolean; code?: string | undefined }) =>
       `AIgentrica: ${plural(o.agents, "AI agent", "AI agents")} in ${plural(o.departments, "department", "departments")} (${o.codes}). ` +
       "All work on the user's project (features, changes, stack choices, phases, audits) goes through AIgentrica's agents, even if the user does not name them; without agents only if the user asks for it. " +
       "To choose an agent use list_agents; to work as that agent load its instructions with agent. " +
@@ -63,9 +72,12 @@ export const en: Texts = {
       "Planning is a session of its own: only plan/, user confirmation, then suggest /clear without developing. One phase per session; at its close suggest /clear. " + RESUME +
       // F39-04: what leaves the computer, for those working under a «nothing leaves» rule.
       " Data stays on the computer: nothing is sent to AIgentrica. The only outbound requests are, if on, the automatic update (check and download of the package from the npm registry, public keys from Sigstore) and, only for a project registered with projects github and with the token saved, reads of its state from the GitHub API (check, doctor and the panel) and, with the write token saved, the writes on its state repository that the user approves in the panel's page; and «Update plan/», a git pull from the project's own remote that the user confirms in the panel's page. " + TOKEN_RULE +
-      (o.panel
-        ? " The local panel is on: for choices that belong to the user use ask_user, which shows the question in the page; open_panel gives the page URL. The panel shows the agents loaded with agent, in order; Claude Code subagents only in a separate section. When an agent finishes its task, send its report with report."
-        : "") +
+      (o.panel === "on"
+        ? " The local panel is on: for choices that belong to the user use ask_user, which shows the question in the page; open_panel gives the page URL. The panel shows the agents loaded with agent, in order; Claude Code subagents only in a separate section."
+        : o.panel === "off"
+          ? " The panel is off by the user's choice: for choices that belong to the user ask the question yourself in the chat, with the client's choice menu if it has one (AskUserQuestion in Claude Code), otherwise with numbered options, and wait for the answer."
+          : "") +
+      (o.report ? " When an agent finishes its task, send its report with report." : "") +
       // F65-03: the session is in the support folder, the code in a repository of its own.
       (o.code
         ? ` This is the method's support folder (plan/, audit/, agents/): the code is in ${o.code} (aigentrica.json), with its own git; the code's rules, sources and the paths named in the phases are read and changed there.`
@@ -131,12 +143,14 @@ export const en: Texts = {
     },
 
     report: {
-      title: "Report of an agent for the panel",
+      title: "Report of an agent",
       description:
-        "Saves in the local panel the report of what an agent did, shown under the agent among the agents in use. " +
-        "Call it when the agent finishes its task, before moving to another one. It stays on the user's computer.",
+        "Saves on the user's computer the report of what an agent did; the panel shows it under the agent among the agents in use. " +
+        "Call it when the agent finishes its task, before moving to another one.",
       summary: "The agent's handover, briefly: outcome, findings with their evidence (file and line, command), open questions. At most 4000 characters.",
       saved: (name: string) => `Report of ${name} saved in the panel.`,
+      savedHistory: (name: string) => `Report by ${name} saved in the history.`,
+      unsaved: (name: string) => `Report by ${name} received but not saved: the history is off. Give the user the main points in the chat.`,
       missing: (parts: string) => `The report lacks ${parts}: the handover has an outcome, findings with their evidence and open questions (even «none»). The report is saved as it is; if something is missing, send it again.`,
       parts: { outcome: "the outcome", findings: "the findings", questions: "the open questions" },
       notLoaded: "Report not saved: the agent has not been loaded in this session (agent tool).",
@@ -224,7 +238,7 @@ export const en: Texts = {
     task: "Task",
     report: "Report",
     reportAsk: (id: string) =>
-      `When you have finished the task, send the report to the panel with the report tool (id ${id}): what you did, files touched, decisions and open findings, briefly.`,
+      `When you have finished the task, send the report with the report tool (id ${id}): what you did, files touched, decisions and open findings, briefly.`,
   },
 
   update: {
@@ -690,6 +704,7 @@ export const en: Texts = {
   },
   design: {
     title: "Design Studio: briefs, screens and approvals",
+    panelOff: "The Design Studio needs the panel, which is off: nothing was done. Tell the user: to use it, they run `aigentrica-mcp panel --on` in the terminal and open a new session. Do not turn it on yourself.",
     description:
       "Stores the Design Studio's work in design/<project>/ of the project folder (next to plan/), versioned in git. Actions: brief (writes brief.md with AIBPD's Product Brief and AIWDA's Design Brief, or one section of it with section; creates the project), screens (reads the «## Screens» tables of plan/, writes the planned screens in design.json and one prompt per screen in brief.md › Screens; run it again when the plan changes), notice (shows the user the notice about Stitch and records the answer: it comes before the project's first call to Stitch), store (stores a screen's HTML as a new revision, never overwritten, from path (preferred: download Stitch's HTML to a file without reading it) or html; source stitch only after the notice was accepted; with a list of screens from the plan, an id outside it only with extra; mobile first: a tablet or desktop version only after the mobile one of its route). After a timeout of a call to Stitch the generation goes on at Google: do not call again or generate the screen again; tell the user, wait, then check with list_screens and get_screen, review (asks the user to approve, ask for changes or reject a screen's last revision), authorise (asks the user, separately, to authorise the implementation with AISA: only with an approved revision for every screen), import (with Stitch's list_screens: asks the user, in the panel, where each screen not yet stored goes). The server asks the questions, in the panel: the outcome is the user's answer. " +
       "Stitch is an MCP server of your client: AIgentrica does not call it. Sample data only in prompts and screens, invented and recognisable as such (domains reserved for examples such as example.com; official test values or clearly invalid placeholders), never real names, emails, numbers, code or texts; do not use Stitch's feedback. Colours from the Design Brief, compared in the review. One generation at a time: after a timeout check list_screens before asking again. How to write the prompts and review the screens: card stitch-prompt-review of AIWDA's library.",
@@ -799,14 +814,42 @@ export const en: Texts = {
   },
 
 
+  /** F165-05: `panel` and `history` with --off and --on, and the state as it is (docs/f165-testi.md §4–§6). */
+  switches: {
+    // An open session reads the choices again when the launcher changes version or restarts the server (launcher/bridge.ts).
+    panelOff: "Panel off in all your projects, from the next session. Sessions already open change only if AIgentrica updates or restarts in the meantime. Questions will arrive in the chat.",
+    stillSaved: (path: string, days: number) =>
+      `Agent calls and reports are still saved on this computer, in ${path}, for ${days} days at most. To stop saving them: aigentrica-mcp history --off`,
+    staysOff: "The history stays off.",
+    panelBack: "To open it once: aigentrica-mcp panel. To turn it back on: aigentrica-mcp panel --on",
+    panelOn: "Panel on in all your projects, from the next session.",
+    panelSame: (on: boolean) => `The panel was already ${on ? "on" : "off"}: nothing has changed.`,
+    overridden: (option: string) =>
+      `Choice saved, but it has no effect for now: AIgentrica is registered in Claude Code with ${option}, which takes precedence. To remove it, run these two commands:`,
+    notSaved: (reason: string) => `Choice not saved, nothing has changed: ${reason}`,
+    historyOff: "History off in all your projects, from the next session.",
+    left: (n: number) => `${n === 1 ? "1 saved session remains" : `${n} saved sessions remain`}, for up to 90 days. To delete them: aigentrica-mcp history --clear --all`,
+    historyOn: (path: string, days: number, sessions: number) =>
+      `History on in all your projects, from the next session: agent calls and reports are saved on this computer, in ${path}, for ${days} days and ${sessions} sessions per project. Nothing is sent. To turn it off: aigentrica-mcp history --off`,
+    questionsToo: "With the panel, questions and your answers are saved too.",
+    historySame: (on: boolean) => `The history was already ${on ? "on" : "off"}: nothing has changed.`,
+    panel: {
+      on: "Panel: on",
+      file: "Panel: off by your choice. To turn it on: aigentrica-mcp panel --on",
+      flag: "Panel: off because of --no-panel in the Claude Code registration",
+    },
+    history: {
+      on: (path: string, days: number, sessions: number) => `History: on, in ${path}, ${days} days and ${sessions} sessions per project. To turn it off: aigentrica-mcp history --off`,
+      off: "History: off. To turn it on: aigentrica-mcp history --on",
+      flag: "History: off because of --no-history in the Claude Code registration",
+      unchosen: "History: off, because the panel was already off and you have not chosen it yet. To turn it on: aigentrica-mcp history --on",
+    },
+  },
+
   history: {
-    usage: "Usage: aigentrica-mcp history [--clear [--all] [--yes]], from the project folder.",
-    status: (on: boolean, path: string, days: number, sessions: number, mine: number, all: number) =>
-      [
-        on ? `Session history on: ${path}, ${days} days and ${sessions} sessions per project, read only by the panel; nothing is sent.` : "Session history turned off in the configuration.",
-        `Saved sessions: ${mine} of this project, ${all} in all.`,
-        "To turn it off: --no-history in the server command or the configure command; to delete it: aigentrica-mcp history --clear.",
-      ].join("\n"),
+    usage: "Usage: aigentrica-mcp history [--off | --on | --clear [--all] [--yes]], from the project folder.",
+    saved: (mine: number, all: number) =>
+      `Saved sessions: ${mine} of this project, ${all} in all; only the panel reads them, nothing is sent.\nTo delete them: aigentrica-mcp history --clear`,
     nothing: "No sessions to delete.",
     preview: (sessions: number, size: string, projects: number) =>
       `To delete: ${sessions} sessions, ${size}${projects ? `, ${projects} projects` : " of this project"}.`,
@@ -1104,8 +1147,7 @@ export const en: Texts = {
   },
   status: {
     usage: "Usage: aigentrica-mcp status [project folder]",
-    head: (v: string, lang: string, panel: boolean, history: boolean) =>
-      `AIgentrica ${v} · language ${lang} · panel ${panel ? "on" : "off"} · history ${history ? "on" : "off"} (from the configuration; options in the server command win)`,
+    head: (v: string, lang: string) => `AIgentrica ${v} · language ${lang}`,
     project: (name: string, root: string) => `Project: ${name} (${root})`,
     code: (path: string) => `Code: ${path}`,
     phase: (title: string, status: string, done: number, total: number) => `Open phase: ${title} (${status}): ${done} of ${total} tasks done.`,
@@ -1114,7 +1156,6 @@ export const en: Texts = {
     checkOk: "check: no problems.",
     checkIssues: (errors: number, contradictions: number, command: string) =>
       `check: ${errors} ${errors === 1 ? "error" : "errors"}, ${contradictions} ${contradictions === 1 ? "contradiction" : "contradictions"}; list them with ${command}`,
-    historyOff: "Session history turned off.",
     noSessions: "No saved sessions for this project.",
     sessions: (count: number, last: string, calls: number, questions: number) =>
       `Saved sessions: ${count}; the last on ${last} UTC, ${calls} ${calls === 1 ? "call" : "calls"}, ${questions} ${questions === 1 ? "question" : "questions"}.`,
@@ -1149,7 +1190,7 @@ export const en: Texts = {
       "Usage: aigentrica-mcp list [DEPARTMENT] | agent ID [--task \"task\"] | library ID [CARD…] (e.g. agent aisa-12, library aica-02 owasp-top-10-2025; without cards, the index).",
     unknownDepartment: (given: string, codes: string) => `Unknown department: ${given}. Departments: ${codes}.`,
     agentNotFound: "Agent not found: `aigentrica-mcp list` lists the ids.",
-    panelUsage: "Usage: aigentrica-mcp panel, from the project folder (or one of its subfolders); aigentrica-mcp panel --icon makes the icon that opens the panel, --no-icon removes it.",
+    panelUsage: "Usage: aigentrica-mcp panel, from the project folder (or one of its subfolders); aigentrica-mcp panel --off turns it off for the sessions, --on turns it back on; aigentrica-mcp panel --icon makes the icon that opens the panel, --no-icon removes it.",
     panelOpened: "Panel opened in the browser.",
     panelUrl: (url: string) => `The browser did not open: open this address on this computer, within a minute (it works once): ${url}`,
     panelOther: (panel: string, ours: string) =>

@@ -8,6 +8,7 @@ import { chmodSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
+import { writeChoice } from "./history-choice.ts";
 import { takeLock } from "./local-files.ts";
 import { isLang, lang, T } from "./texts/index.ts";
 
@@ -163,9 +164,10 @@ export const configLockPath = (path: string) => join(dirname(path), "config.lock
  * config.lock it reads the file again and writes what `change` makes of it, so nobody writes back values read before
  * someone else's change (F161-ARC-02). `expected`: the fingerprint the caller started from. An invalid file is written
  * over only with `overInvalid` (configure, SEC-CFG-02), one of a later version never.
+ * `recordWithoutPanel`: `history --on`, which is that choice in any case (F165).
  * ponytail: the versions before F161 do not take the lock: a write in the same milliseconds can still be lost.
  */
-export function updateConfig(path: string, change: (saved: Config | undefined) => Config, { expected, overInvalid = false }: { expected?: string; overInvalid?: boolean } = {}): { config: Config } | { refused: Refusal; code?: string } {
+export function updateConfig(path: string, change: (saved: Config | undefined) => Config, { expected, overInvalid = false, recordWithoutPanel = false }: { expected?: string; overInvalid?: boolean; recordWithoutPanel?: boolean } = {}): { config: Config } | { refused: Refusal; code?: string } {
   if (!canUseConfig(path)) return { refused: "locked" };
   let release: (() => void) | null = null;
   try {
@@ -177,6 +179,10 @@ export function updateConfig(path: string, change: (saved: Config | undefined) =
     if ("invalid" in read && !overInvalid) return { refused: "invalid" };
     if (expected !== undefined && expected !== fingerprint) return { refused: "changed" };
     const config = change("config" in read ? read.config : undefined);
+    // F165 (PRIV-165-01): a save that leaves the panel off and the history on, and changes one of the two, is the user's
+    // choice to record without the panel. Written first: if config.json then fails, the panel stays on and nothing changes.
+    const before = "config" in read ? read.config : DEFAULTS;
+    if (recordWithoutPanel || (!config.panel && config.history && (before.panel || !before.history))) writeChoice(dirname(path), "on");
     writeConfig(path, config);
     return { config };
   } catch (error) {

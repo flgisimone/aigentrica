@@ -7,12 +7,12 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import { loadCatalog } from "./catalog.ts";
 import { COMMON_FILE, commonProblems, readCommon, type Common, type CommonErrors, type CommonRead } from "./common-settings.ts";
-import { canUseConfig, configPath, DEFAULTS, MAX_AGENTS, MAX_WAIT_HOURS, MIN_WAIT_HOURS, readConfigFile, serverFlags, updateConfig, type Config, type Refusal } from "./config.ts";
+import { canUseConfig, configPath, DEFAULTS, MAX_AGENTS, MAX_WAIT_HOURS, MIN_WAIT_HOURS, readConfigFile, updateConfig, type Config, type Refusal } from "./config.ts";
 import { safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { parentFolder } from "./new-project.ts";
 import { dataDir } from "./projects.ts";
 import { selectSquad } from "./prompt.ts";
-import { clientServers, entryArgs } from "./setup.ts";
+import { fixedEntries } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
 
 type State = "ok" | "missing" | "invalid" | "newer" | "locked";
@@ -49,21 +49,6 @@ function closed(dir: string): boolean {
     return safeDir(dir);
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === "ENOENT";
-  }
-}
-
-/**
- * The entries fixed by the command registered in Claude Code for the user, read as the server reads them. Not seen: a
- * registration inside one project, other clients, CLAUDE_CONFIG_DIR (the page says so). A command the server would
- * refuse fixes nothing.
- */
-export function fixedEntries(home: string): Partial<Config> {
-  try {
-    const flags = serverFlags(entryArgs(clientServers(home, home).user.aigentrica));
-    // Without the check there is nothing to install (launcher/main.ts).
-    return flags.updateCheck === false ? { ...flags, autoUpdate: false } : flags;
-  } catch {
-    return {};
   }
 }
 

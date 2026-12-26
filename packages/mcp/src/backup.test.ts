@@ -144,6 +144,23 @@ test("backup and restore carry the registry of projects; an invalid one in the b
   assert.match(skipped.out, /registro dei progetti della copia non è valido/);
 });
 
+test("backup and restore carry the history's choice; an invalid one is skipped, and alone it does not stop a restore (F165)", () => {
+  const h = home();
+  const choice = '{"version":1,"withoutPanel":"on"}\n';
+  write(join(h, ".aigentrica", "history-choice.json"), choice);
+  const dest = join(temp, `dest${n}`);
+  quiet(() => runBackup([dest], h, NOW));
+  const folder = join(dest, backupName(NOW));
+  const fresh = home(false);
+  write(join(fresh, ".aigentrica", "history-choice.json"), '{"version":1,"withoutPanel":"told"}');
+  assert.equal(quiet(() => runBackup(["--restore", folder], fresh)).result, 0);
+  assert.equal(readFileSync(join(fresh, ".aigentrica", "history-choice.json"), "utf8"), choice);
+  write(join(folder, "history-choice.json"), "{}");
+  const other = home(false);
+  assert.equal(quiet(() => runBackup(["--restore", folder], other)).result, 0);
+  assert.equal(existsSync(join(other, ".aigentrica", "history-choice.json")), false);
+});
+
 test("backup and restore carry the common values and rules; ones the page would refuse are skipped (F161-21, SEC-161-18)", () => {
   const h = home();
   const common = `${JSON.stringify({ version: 1, lang: "it", rules: "Astro" })}\n`;

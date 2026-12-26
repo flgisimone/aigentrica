@@ -45,6 +45,15 @@ export const it = {
     panelSkipped: (reason: string) => `pannello non avviato (${reason}), il server continua senza`,
     otherPanel: (panel: string, session: string) =>
       `Avviso per l'utente: il pannello acceso su questo computer è AIgentrica ${panel} e non funziona con questa sessione (${session}). Aggiorna @aigentrica/mcp alla stessa versione e riconnetti AIgentrica in ogni sessione di Claude Code (/mcp › riconnetti); il pannello vecchio si chiude da solo 15 minuti dopo la sua ultima sessione, se chiudi anche le sue pagine. Fino ad allora le scelte si chiedono nel terminale.`,
+    /** F165: il pannello è spento per scelta dell'utente; le risposte le legge il modello (docs/f165-testi.md §7 e §8). */
+    panelOff: {
+      askUser:
+        "Il pannello è spento per scelta dell'utente: fai tu la domanda, adesso, in chat. Usa il menu delle scelte del client, se c'è (in Claude Code AskUserQuestion); altrimenti scrivi la domanda con le opzioni numerate. Stesse opzioni, la consigliata per prima. Poi aspetta la risposta: non scegliere al posto dell'utente.",
+      openPanel:
+        "Il pannello è spento per scelta dell'utente e non è stato aperto. Se l'utente vuole vederlo, può aprirlo una volta con `aigentrica-mcp panel` nel terminale del progetto o riaccenderlo con `aigentrica-mcp panel --on`.",
+    },
+    historyNews:
+      "Novità di AIgentrica da dire all'utente, una volta sola: ora chiamate agli agenti e resoconti si possono salvare anche con il pannello spento, solo su questo computer e per 90 giorni al massimo. Finora non è stato salvato niente e resta così, finché l'utente non esegue `aigentrica-mcp history --on`. Non eseguirlo tu.",
     panelClosed:
       "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!aigentrica-mcp panel` in Claude Code, o `aigentrica-mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
@@ -55,7 +64,7 @@ export const it = {
     configSaved: (path: string) => `Configurazione di AIgentrica salvata in ${path}: vale dalla prossima sessione. Dillo all'utente in una riga.`,
     configDefaultsSaved: (path: string) =>
       `L'utente ha chiuso il modulo della configurazione: salvati i valori predefiniti in ${path}, il modulo non ricompare. Si cambiano con il comando configure di AIgentrica.`,
-    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: boolean; code?: string | undefined }) =>
+    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: "on" | "off" | "none"; report: boolean; code?: string | undefined }) =>
       `AIgentrica: ${plural(o.agents, "agente IA", "agenti IA")} in ${plural(o.departments, "reparto", "reparti")} (${o.codes}). ` +
       "Ogni lavoro sul progetto dell'utente (funzioni, modifiche, scelte di stack, fasi, audit) passa dagli agenti di AIgentrica, anche se l'utente non li nomina; senza agenti solo se l'utente lo chiede. " +
       "Per scegliere un agente usa list_agents; per lavorare come quell'agente carica le sue istruzioni con agent. " +
@@ -74,9 +83,12 @@ export const it = {
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
       " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, l'aggiornamento automatico (controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello; e «Aggiorna plan/», un git pull dal remoto del progetto che l'utente conferma nella pagina del pannello. " + TOKEN_RULE +
-      (o.panel
-        ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte. Quando un agente finisce il suo compito, manda il suo resoconto con report."
-        : "") +
+      (o.panel === "on"
+        ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte."
+        : o.panel === "off"
+          ? " Il pannello è spento per scelta dell'utente: per le scelte che spettano all'utente fai tu la domanda in chat, con il menu delle scelte del client, se c'è (in Claude Code AskUserQuestion), altrimenti con le opzioni numerate, e aspetta la risposta."
+          : "") +
+      (o.report ? " Quando un agente finisce il suo compito, manda il suo resoconto con report." : "") +
       // F65-03: la sessione è nella cartella d'appoggio, il codice in un repository a sé.
       (o.code
         ? ` Questa è la cartella d'appoggio del metodo (plan/, audit/, agents/): il codice è in ${o.code} (aigentrica.json), con il suo git; regole del codice, sorgenti e percorsi citati nelle fasi si leggono e si modificano lì.`
@@ -142,12 +154,14 @@ export const it = {
     },
 
     report: {
-      title: "Resoconto di un agente per il pannello",
+      title: "Resoconto di un agente",
       description:
-        "Salva nel pannello locale il resoconto di ciò che un agente ha fatto, mostrato sotto l'agente fra gli agenti in uso. " +
-        "Chiamalo quando l'agente finisce il suo compito, prima di passare a un altro. Resta sul computer dell'utente.",
+        "Salva sul computer dell'utente il resoconto di ciò che un agente ha fatto; il pannello lo mostra sotto l'agente fra gli agenti in uso. " +
+        "Chiamalo quando l'agente finisce il suo compito, prima di passare a un altro.",
       summary: "Il passaggio di consegne dell'agente, in breve: esito, rilievi con l'evidenza (file e riga, comando), domande aperte. Al più 4000 caratteri.",
       saved: (name: string) => `Resoconto di ${name} salvato nel pannello.`,
+      savedHistory: (name: string) => `Resoconto di ${name} salvato nella cronologia.`,
+      unsaved: (name: string) => `Resoconto di ${name} ricevuto ma non salvato: la cronologia è spenta. Riporta l'essenziale all'utente in chat.`,
       missing: (parts: string) => `Nel resoconto non trovo ${parts}: il passaggio di consegne ha esito, rilievi con l'evidenza e domande aperte (anche «nessuno»). Il resoconto è salvato com'è; se manca qualcosa, rimandalo.`,
       parts: { outcome: "l'esito", findings: "i rilievi", questions: "le domande aperte" },
       notLoaded: "Resoconto non salvato: l'agente non è stato caricato in questa sessione (tool agent).",
@@ -235,7 +249,7 @@ export const it = {
     task: "Compito",
     report: "Resoconto",
     reportAsk: (id: string) =>
-      `Quando hai finito il compito, manda il resoconto al pannello con il tool report (id ${id}): cosa hai fatto, file toccati, decisioni e rilievi aperti, in breve.`,
+      `Quando hai finito il compito, manda il resoconto con il tool report (id ${id}): cosa hai fatto, file toccati, decisioni e rilievi aperti, in breve.`,
   },
 
   update: {
@@ -707,6 +721,7 @@ export const it = {
   },
   design: {
     title: "Design Studio: brief, schermate e approvazioni",
+    panelOff: "Il Design Studio ha bisogno del pannello, che è spento: non è stato fatto niente. Dillo all'utente: per usarlo esegue `aigentrica-mcp panel --on` nel terminale e apre una sessione nuova. Non accenderlo tu.",
     description:
       "Archivia il lavoro del Design Studio in design/<progetto>/ della cartella del progetto (accanto a plan/), versionato in git. Azioni: brief (scrive brief.md con Product Brief di AIBPD e Design Brief di AIWDA, o una sua sezione con section; crea il progetto), screens (legge le tabelle «## Schermate» di plan/, scrive le schermate del piano in design.json e un prompt per schermata in brief.md › Schermate; rilancialo quando il piano cambia), notice (mostra all'utente l'avviso su Stitch e registra la risposta: va fatta prima della prima chiamata a Stitch del progetto), store (archivia l'HTML di una schermata come nuova revisione, mai sovrascritta, da path (da preferire: scarica l'HTML di Stitch in un file senza leggerlo) o da html; source stitch solo dopo l'avviso accettato; con un elenco di schermate dal piano, un id fuori elenco solo con extra; prima il mobile: una versione tablet o desktop solo dopo quella mobile della sua rotta). Dopo un timeout di una chiamata a Stitch la generazione prosegue da Google: non richiamare né rigenerare la schermata; dillo all'utente, attendi, poi controlla con list_screens e get_screen, review (chiede all'utente di approvare, chiedere modifiche o rifiutare l'ultima revisione di una schermata), authorise (chiede all'utente, separatamente, di autorizzare l'implementazione con AISA: solo con una revisione approvata per ogni schermata), import (con list_screens di Stitch: chiede all'utente, nel pannello, dove va ogni schermata non ancora archiviata). Le domande le fa il server, nel pannello: l'esito è la risposta dell'utente. " +
       "Stitch è un server MCP del tuo client: AIgentrica non lo chiama. Nei prompt e nelle schermate solo dati d'esempio, inventati e riconoscibili come tali (domini riservati agli esempi come example.com; valori di prova ufficiali o segnaposto chiaramente non validi), mai nomi, email, numeri, codice o testi veri; non usare il feedback di Stitch. Colori dal Design Brief, confrontati in revisione. Una generazione per volta: dopo un timeout controllare list_screens prima di chiedere di nuovo. Come scrivere i prompt e rivedere le schermate: scheda stitch-prompt-review della biblioteca di AIWDA.",
@@ -816,14 +831,42 @@ export const it = {
   },
 
 
+  /** F165-05: `panel` e `history` con --off e --on, e lo stato effettivo (docs/f165-testi.md §4–§6). */
+  switches: {
+    // Una sessione aperta rilegge le scelte quando il lanciatore cambia versione o riavvia il server (launcher/bridge.ts).
+    panelOff: "Pannello spento in tutti i tuoi progetti, dalla prossima sessione. Quelle già aperte cambiano solo se nel frattempo AIgentrica si aggiorna o si riavvia. Le domande arriveranno in chat.",
+    stillSaved: (path: string, days: number) =>
+      `Chiamate agli agenti e resoconti si salvano ancora su questo computer, in ${path}, per ${days} giorni al massimo. Per non salvarli: aigentrica-mcp history --off`,
+    staysOff: "La cronologia resta spenta.",
+    panelBack: "Per aprirlo una volta: aigentrica-mcp panel. Per riaccenderlo: aigentrica-mcp panel --on",
+    panelOn: "Pannello acceso in tutti i tuoi progetti, dalla prossima sessione.",
+    panelSame: (on: boolean) => `Il pannello era già ${on ? "acceso" : "spento"}: non è cambiato niente.`,
+    overridden: (option: string) =>
+      `Scelta salvata, ma per ora non ha effetto: AIgentrica è registrata in Claude Code con ${option}, che vale di più. Per toglierla esegui questi due comandi:`,
+    notSaved: (reason: string) => `Scelta non salvata, non è cambiato niente: ${reason}`,
+    historyOff: "Cronologia spenta in tutti i tuoi progetti, dalla prossima sessione.",
+    left: (n: number) => `${n === 1 ? "Resta 1 sessione già salvata" : `Restano ${n} sessioni già salvate`}, fino a 90 giorni. Per cancellarle: aigentrica-mcp history --clear --all`,
+    historyOn: (path: string, days: number, sessions: number) =>
+      `Cronologia accesa in tutti i tuoi progetti, dalla prossima sessione: chiamate agli agenti e resoconti si salvano su questo computer, in ${path}, per ${days} giorni e ${sessions} sessioni per progetto. Niente viene inviato. Per spegnerla: aigentrica-mcp history --off`,
+    questionsToo: "Con il pannello si salvano anche le domande e le tue risposte.",
+    historySame: (on: boolean) => `La cronologia era già ${on ? "accesa" : "spenta"}: non è cambiato niente.`,
+    panel: {
+      on: "Pannello: acceso",
+      file: "Pannello: spento per tua scelta. Per accenderlo: aigentrica-mcp panel --on",
+      flag: "Pannello: spento da --no-panel nella registrazione di Claude Code",
+    },
+    history: {
+      on: (path: string, days: number, sessions: number) => `Cronologia: accesa, in ${path}, ${days} giorni e ${sessions} sessioni per progetto. Per spegnerla: aigentrica-mcp history --off`,
+      off: "Cronologia: spenta. Per accenderla: aigentrica-mcp history --on",
+      flag: "Cronologia: spenta da --no-history nella registrazione di Claude Code",
+      unchosen: "Cronologia: spenta, perché il pannello era già spento e non l'hai ancora scelta. Per accenderla: aigentrica-mcp history --on",
+    },
+  },
+
   history: {
-    usage: "Uso: aigentrica-mcp history [--clear [--all] [--yes]], dalla cartella del progetto.",
-    status: (on: boolean, path: string, days: number, sessions: number, mine: number, all: number) =>
-      [
-        on ? `Storico delle sessioni acceso: ${path}, ${days} giorni e ${sessions} sessioni per progetto, letto solo dal pannello; nulla viene inviato.` : "Storico delle sessioni spento nella configurazione.",
-        `Sessioni salvate: ${mine} di questo progetto, ${all} in tutto.`,
-        "Per spegnerlo: --no-history nel comando del server o il comando configure; per cancellarlo: aigentrica-mcp history --clear.",
-      ].join("\n"),
+    usage: "Uso: aigentrica-mcp history [--off | --on | --clear [--all] [--yes]], dalla cartella del progetto.",
+    saved: (mine: number, all: number) =>
+      `Sessioni salvate: ${mine} di questo progetto, ${all} in tutto; le legge solo il pannello, niente viene inviato.\nPer cancellarle: aigentrica-mcp history --clear`,
     nothing: "Nessuna sessione da cancellare.",
     preview: (sessions: number, size: string, projects: number) =>
       `Da cancellare: ${sessions} sessioni, ${size}${projects ? `, ${projects} progetti` : " di questo progetto"}.`,
@@ -1123,8 +1166,7 @@ export const it = {
   },
   status: {
     usage: "Uso: aigentrica-mcp status [cartella del progetto]",
-    head: (v: string, lang: string, panel: boolean, history: boolean) =>
-      `AIgentrica ${v} · lingua ${lang} · pannello ${panel ? "acceso" : "spento"} · storico ${history ? "acceso" : "spento"} (dalla configurazione; le opzioni nel comando del server prevalgono)`,
+    head: (v: string, lang: string) => `AIgentrica ${v} · lingua ${lang}`,
     project: (name: string, root: string) => `Progetto: ${name} (${root})`,
     code: (path: string) => `Codice: ${path}`,
     phase: (title: string, status: string, done: number, total: number) => `Fase aperta: ${title} (${status}): ${done} di ${total} attività fatte.`,
@@ -1133,7 +1175,6 @@ export const it = {
     checkOk: "check: nessun problema.",
     checkIssues: (errors: number, contradictions: number, command: string) =>
       `check: ${errors} ${errors === 1 ? "errore" : "errori"}, ${contradictions} ${contradictions === 1 ? "contraddizione" : "contraddizioni"}; l'elenco con ${command}`,
-    historyOff: "Storico delle sessioni spento.",
     noSessions: "Nessuna sessione salvata per questo progetto.",
     sessions: (count: number, last: string, calls: number, questions: number) =>
       `Sessioni salvate: ${count}; l'ultima del ${last} UTC, ${calls} ${calls === 1 ? "chiamata" : "chiamate"}, ${questions} ${questions === 1 ? "domanda" : "domande"}.`,
@@ -1168,7 +1209,7 @@ export const it = {
       "Uso: aigentrica-mcp list [REPARTO] | agent ID [--task \"compito\"] | library ID [SCHEDA…] (es. agent aisa-12, library aica-02 owasp-top-10-2025; senza schede, l'indice).",
     unknownDepartment: (given: string, codes: string) => `Reparto sconosciuto: ${given}. Reparti: ${codes}.`,
     agentNotFound: "Agente non trovato: `aigentrica-mcp list` elenca gli id.",
-    panelUsage: "Uso: aigentrica-mcp panel, dalla cartella del progetto (o da una sua sottocartella); aigentrica-mcp panel --icon crea l'icona che apre il pannello, --no-icon la toglie.",
+    panelUsage: "Uso: aigentrica-mcp panel, dalla cartella del progetto (o da una sua sottocartella); aigentrica-mcp panel --off lo spegne per le sessioni, --on lo riaccende; aigentrica-mcp panel --icon crea l'icona che apre il pannello, --no-icon la toglie.",
     panelOpened: "Pannello aperto nel browser.",
     panelUrl: (url: string) => `Il browser non si è aperto: apri questo indirizzo su questo computer, entro un minuto (funziona una volta): ${url}`,
     panelOther: (panel: string, ours: string) =>

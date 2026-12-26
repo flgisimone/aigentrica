@@ -22,7 +22,7 @@ import { join, sep, win32 } from "node:path";
 import type { FirstVersion, StableNode } from "./launcher-install.ts";
 import { parseArgs } from "node:util";
 import type { TokensaveDeps } from "./tokensave.ts";
-import { serverFlags } from "./config.ts";
+import { serverFlags, type Config } from "./config.ts";
 import { VERSION } from "./prompt.ts";
 import { isLang, lang, T } from "./texts/index.ts";
 import { installKind } from "./update.ts";
@@ -247,6 +247,31 @@ export function entryArgs(entry: unknown): string[] {
 }
 
 /**
+ * The entries fixed by the command registered in Claude Code for the user, read as the server reads them. Not seen: a
+ * registration inside one project, other clients, CLAUDE_CONFIG_DIR (the page says so). A command the server would
+ * refuse fixes nothing.
+ */
+export function fixedEntries(home: string): Partial<Config> {
+  try {
+    const flags = serverFlags(entryArgs(clientServers(home, home).user.aigentrica));
+    // Without the check there is nothing to install (launcher/main.ts).
+    return flags.updateCheck === false ? { ...flags, autoUpdate: false } : flags;
+  } catch {
+    return {};
+  }
+}
+
+/** The options in groups: each with its value, if it takes one. */
+function optionPairs(args: readonly string[]): string[][] {
+  const pairs: string[][] = [];
+  for (const arg of args) {
+    if (arg.startsWith("--")) pairs.push([arg]);
+    else pairs.at(-1)?.push(arg);
+  }
+  return pairs;
+}
+
+/**
  * UX-161-19: the options of the registration there is, with `given` in place of the same ones; those the server would
  * refuse are all left out. `--panel` and `--no-panel` are the same option.
  */
@@ -258,13 +283,8 @@ export function mergeFlags(entry: unknown, given: readonly string[]): string[] {
     return [...given];
   }
   const name = (flag: string) => flag.split("=")[0]!.replace("--no-panel", "--panel");
-  const pairs: string[][] = [];
-  for (const arg of kept) {
-    if (arg.startsWith("--")) pairs.push([arg]);
-    else pairs.at(-1)?.push(arg);
-  }
   const taken = new Set(["--no-ratings", ...given.filter((arg) => arg.startsWith("--")).map(name)]);
-  return [...pairs.filter(([flag]) => !taken.has(name(flag!))).flat(), ...given];
+  return [...optionPairs(kept).filter(([flag]) => !taken.has(name(flag!))).flat(), ...given];
 }
 
 /** The command the client starts the server with. */
@@ -273,6 +293,15 @@ export function serverCommand(mode: "add" | "install", platform: NodeJS.Platform
   const npx = ["npx", "-y", PACKAGE, ...flags];
   return platform === "win32" ? ["cmd", "/c", ...npx] : npx;
 }
+
+/**
+ * F165-05: the two commands that take `option` out of the registration for the user, keeping its other options.
+ * ponytail: the variables of the entry (`env`) are lost with it; to write in the message if someone has any.
+ */
+export const withoutOption = (home: string, option: string): string[] => {
+  const kept = optionPairs(entryArgs(clientServers(home, home).user[NAME])).filter(([flag]) => flag !== option && flag !== "--no-ratings");
+  return [`claude mcp remove ${NAME} --scope user`, shown(["aigentrica-mcp", "install", ...kept.flat()])];
+};
 
 /** The command to type in the terminal, for the messages: the arguments with spaces in quotes. */
 const shown = (args: string[]) => args.map((arg) => (/[\s"]/.test(arg) ? `"${arg}"` : arg)).join(" ");
@@ -300,6 +329,8 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
       // ponytail: accepted and dropped since F120 (2.2.0), like the server does; to remove at 3.0.
       "no-ratings": { type: "boolean" },
       "no-update-check": { type: "boolean" },
+      // F165-05: as the server accepts it, so the command that rewrites a registration with it works.
+      "no-history": { type: "boolean" },
       // ponytail: --from installs from an npm pack .tgz, to try install before the release (F23-10).
       from: { type: "string" },
       // F150-07: the launcher's flag (ADR D10), and the replacement of a registration from a clone.
@@ -326,6 +357,7 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
   if (values.panel) flags.push("--panel");
   if (values["no-panel"]) flags.push("--no-panel");
   if (values["no-update-check"]) flags.push("--no-update-check");
+  if (values["no-history"]) flags.push("--no-history");
   if (values["no-auto-update"]) flags.push("--no-auto-update");
   return { flags, from: values.from, force: values.force ?? false, tokensave: values["no-tokensave"] ? false : values.tokensave };
 }

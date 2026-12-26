@@ -1,7 +1,7 @@
 // `backup` (F83): copies AIgentrica's local data, ~/.aigentrica/ (configuration, registry of projects, eval results, session history), into a
 // dated folder readable only by the user, and `backup --restore <folder>` puts it back. Choices of the user (2026-12-06):
 // a plain folder, no compressed archive (Node has no tar and no dependency is added), restore as a command.
-// Only known files move, in both directions: config.json, projects.json (F140-09), new-projects.json (F161-21), eval/<name>.json, history/<key>/<session>.jsonl, regular files
+// Only known files move, in both directions: config.json, projects.json (F140-09), new-projects.json (F161-21), history-choice.json (F165, with the configuration), eval/<name>.json, history/<key>/<session>.jsonl, regular files
 // (links are not followed) within the size caps; a name is matched against a pattern, never used as a free path, so
 // nothing is written outside the destination. Restore refuses when ~/.aigentrica already holds data, unless --force,
 // which overwrites files with the same name and leaves the others. No network, no models.
@@ -11,6 +11,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { COMMON_FILE, MAX_COMMON_BYTES, parseCommon } from "./common-settings.ts";
 import { configLockPath, configPath, MAX_CONFIG_BYTES, parseConfig } from "./config.ts";
+import { CHOICE_FILE, MAX_CHOICE_BYTES, parseChoice } from "./history-choice.ts";
 import { KEY, MAX_SESSION_BYTES, SESSION } from "./history.ts";
 import { takeLock } from "./local-files.ts";
 import { MAX_REGISTRY_BYTES, validRegistry } from "./projects.ts";
@@ -24,7 +25,7 @@ const EVAL_NAME = /^[A-Za-z0-9._-]{1,200}\.json$/;
 const MAX_EVAL_BYTES = 1_000_000;
 
 export interface Item {
-  kind: "config" | "registry" | "common" | "eval" | "history";
+  kind: "config" | "choice" | "registry" | "common" | "eval" | "history";
   /** Path segments below the data folder, each matched against its pattern. */
   parts: string[];
   bytes: number;
@@ -62,6 +63,7 @@ export function listItems(base: string): Item[] {
     if (bytes !== undefined) items.push({ kind, parts, bytes });
   };
   add("config", ["config.json"], MAX_CONFIG_BYTES);
+  add("choice", [CHOICE_FILE], MAX_CHOICE_BYTES);
   add("registry", ["projects.json"], MAX_REGISTRY_BYTES);
   add("common", [COMMON_FILE], MAX_COMMON_BYTES);
   for (const name of names(join(base, "eval"), EVAL_NAME, false)) add("eval", ["eval", name], MAX_EVAL_BYTES);
@@ -156,7 +158,8 @@ export function restoreBackup(folder: string, home: string, force: boolean): num
     process.stderr.write(`${b.notBackup(folder, MARKER)}\n`);
     return 1;
   }
-  const present = listItems(dataDir(home));
+  // F165: the notice already given is not data of the user's: alone it does not stop a restore.
+  const present = listItems(dataDir(home)).filter((item) => item.kind !== "choice");
   if (present.length > 0 && !force) {
     const t = totals(present);
     process.stderr.write(`${b.dataPresent(t.config, t.registry, t.common, t.evals, t.sessions)}\n`);
@@ -164,6 +167,7 @@ export function restoreBackup(folder: string, home: string, force: boolean): num
   }
   const items = listItems(source).filter((item) => {
     if (item.kind === "config") return parseConfig(readFileSync(join(source, "config.json"), "utf8")) !== undefined;
+    if (item.kind === "choice") return parseChoice(readFileSync(join(source, CHOICE_FILE), "utf8")) !== undefined;
     // SEC-161-18: the same checks as a save, so a copy changed by hand does not bring rules the page would refuse.
     if (item.kind === "common") return "values" in parseCommon(readFileSync(join(source, COMMON_FILE), "utf8"));
     if (item.kind !== "registry") return true;

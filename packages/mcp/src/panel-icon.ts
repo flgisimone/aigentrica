@@ -123,11 +123,10 @@ export function icoFrom(png: Buffer): Buffer {
 }
 
 /** The .icns from the package's PNG, with the system's sips and iconutil; false if they fail (the app keeps a plain icon). */
-export function makeIcns(to: string, run: Run): boolean {
+export function makeIcns(to: string, run: Run, png = join(PAGE, "icon-512.png")): boolean {
   const set = join(mkdtempSync(join(tmpdir(), "aigentrica-icon-")), "AIgentrica.iconset");
   try {
     mkdirSync(set);
-    const png = join(PAGE, "icon-512.png");
     for (const size of [16, 32, 128, 256]) {
       for (const [scale, name] of [[1, `icon_${size}x${size}.png`], [2, `icon_${size}x${size}@2x.png`]] as const) {
         if (run("sips", ["-z", String(size * scale), String(size * scale), png, "--out", join(set, name)]).status !== 0) return false;

@@ -39,7 +39,9 @@ if (process.platform === "darwin") {
     for (const dir of ["MacOS", "Resources"]) mkdirSync(join(contents, dir), { recursive: true });
     writeFileSync(join(contents, "Info.plist"), macPlist(version));
     writeFileSync(join(contents, "Resources", "installer.sh"), macInstaller(input));
-    if (!makeIcns(join(contents, "Resources", "AIgentrica.icns"), (command, args) => spawnSync(command, args, { encoding: "utf8" }))) stop("the icon was not made");
+    // The panel's source image: the copy in src/page exists only after a build, which the release job does not do.
+    const png = join(import.meta.dirname, "..", "packages", "panel", "public", "icon-512.png");
+    if (!makeIcns(join(contents, "Resources", "AIgentrica.icns"), (command, args) => spawnSync(command, args, { encoding: "utf8" }), png)) stop("the icon was not made");
     // Older than Node's minimum on purpose: on such a Mac the installer still starts, and says what is missing.
     run("clang", ["-Os", "-Wall", "-Werror", "-arch", "arm64", "-arch", "x86_64", "-mmacosx-version-min=11.0", "-o", program, join(import.meta.dirname, "..", "installer", "launcher.c")]);
     run("codesign", ["--force", "--sign", "-", join(temp, APP)]);

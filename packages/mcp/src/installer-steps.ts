@@ -31,6 +31,8 @@ export interface Step {
   folder?: string;
   /** What a program said, in its language: shown closed, as text. */
   detail?: string;
+  /** On a failed «package»: the older version that stays in use, so the other steps go on. */
+  kept?: string;
 }
 
 /** What the page shows before «Install». */
@@ -61,7 +63,7 @@ export interface StepsEnv {
   registered(name: string): Scope[];
   /** The launcher's version that would run, if the launcher is in place. */
   version(): string | undefined;
-  /** Places the launcher and installs its first verified version. */
+  /** Places the launcher and installs its first verified version, or this one over an older one. */
   install(): Promise<FirstVersion>;
   /** The Node of a registration that works, and the one for a new registration. */
   registeredNode(entry: unknown): StableNode | undefined;
@@ -107,7 +109,7 @@ export function realSteps(home = homedir()): StepsEnv {
       placeLauncher(PACKAGE_ROOT, paths);
       for (let turn = 0; ; turn++) {
         const first = await firstVersion(home);
-        if (first.version || turn === TURNS || first.message !== "another launcher is checking") return first;
+        if (turn === TURNS || first.message !== "another launcher is checking") return first;
         await new Promise((resolve) => setTimeout(resolve, TURN_MS));
       }
     },
@@ -266,6 +268,12 @@ function connectedNode(e: StepsEnv, entry: unknown): StableNode | undefined {
   return chosen.node === command ? chosen : undefined;
 }
 
+/** The launcher has this installer's version or a newer one. */
+function packageThere(e: StepsEnv): boolean {
+  const version = e.version();
+  return version !== undefined && !isNewer(VERSION, version);
+}
+
 /** What is there and what is missing; it changes nothing. */
 export function check(e: StepsEnv): Checked {
   const entry = e.entry();
@@ -280,7 +288,7 @@ export function check(e: StepsEnv): Checked {
     lang: currentLang(e, entry),
     path: !foreign && !inPath,
     steps: [
-      step("package", e.version() !== undefined),
+      step("package", packageThere(e)),
       fromSource(entry) ? { id: "claude", state: "failed", error: "source" } : step("claude", node !== undefined),
       step("command", foreign || (node !== undefined && commandInPlace(e, node.node))),
       step("icon", e.icon()),
@@ -313,23 +321,32 @@ function flagsFor(e: StepsEnv, entry: unknown, lang: Lang): string[] {
   return "config" in updateConfig(path, (config) => ({ ...DEFAULTS, ...config, lang })) ? others : withLang;
 }
 
+/** The first step: this version, or an error that names the older one still in use. */
+async function packageStep(e: StepsEnv, tell: (step: Step) => void): Promise<void> {
+  tell({ id: "package", state: "running" });
+  if (packageThere(e)) return tell({ id: "package", state: "there" });
+  const failed = (error: StepError, detail: string) => {
+    const kept = e.version();
+    tell({ id: "package", state: "failed", error, detail: plain(detail), ...(error === "disk" ? { folder: join(e.home, ".aigentrica") } : {}), ...(kept ? { kept } : {}) });
+  };
+  const old = e.version();
+  try {
+    const first = await e.install();
+    if (!first.version || first.kept) failed(packageError(first.message), first.message);
+    else tell({ id: "package", state: first.version === old ? "there" : "done" });
+  } catch (error) {
+    failed("disk", reason(error));
+  }
+}
+
 /** Runs the steps from the first one not done, telling each change; gives the PATH line the user has to add, if any. */
 export async function install(e: StepsEnv, job: Job, tell: (step: Step) => void): Promise<string | undefined> {
   const now = e.entry();
   if (fromSource(now)) return void tell({ id: "claude", state: "failed", error: "source" });
 
-  tell({ id: "package", state: "running" });
-  if (e.version()) tell({ id: "package", state: "there" });
-  else {
-    const failed = (error: StepError, detail: string) => tell({ id: "package", state: "failed", error, detail: plain(detail), ...(error === "disk" ? { folder: join(e.home, ".aigentrica") } : {}) });
-    try {
-      const first = await e.install();
-      if (!first.version) return void failed(packageError(first.message), first.message);
-    } catch (error) {
-      return void failed("disk", reason(error));
-    }
-    tell({ id: "package", state: "done" });
-  }
+  await packageStep(e, tell);
+  // An older version that works does not stop the other steps.
+  if (!e.version()) return;
 
   tell({ id: "claude", state: "running" });
   const start = startScript(launcherPaths(e.home));

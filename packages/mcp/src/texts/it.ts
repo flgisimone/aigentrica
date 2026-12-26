@@ -281,6 +281,7 @@ export const it = {
     oldNpm: (npm: string) =>
       `Questo Node ha npm ${npm}: l'aggiornamento automatico ha bisogno di npm 11.12 (Node 24.15 o più recente) per verificare le versioni nuove. Registro il server della cartella globale di npm, senza aggiornamento automatico. Per aggiornare a mano: npx -y @aigentrica/mcp@latest install.`,
     launcherReady: (version: string) => `Lanciatore installato in ~/.aigentrica, con la versione verificata ${version}.`,
+    launcherKept: (version: string, kept: string, reason: string) => `La versione ${version} non è stata installata (${reason}): resta in uso la ${kept}, che continua a funzionare. Rilancia install più tardi.`,
     nodeUnstable: (node: string) =>
       `Node registrato: ${node}, la versione in uso (con nvm non c'è un percorso fisso). Se togli questa versione di Node, AIgentrica non parte finché non rilanci install; \`aigentrica-mcp doctor\` lo segnala.`,
     autoUpdateOn:

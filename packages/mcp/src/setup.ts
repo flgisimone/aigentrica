@@ -430,6 +430,7 @@ async function launcherCommand(deps: SetupDeps, root: string, flags: string[], s
     return undefined;
   }
   say(T.setup.launcherReady(setup.first.version));
+  if (setup.first.kept) say(T.setup.launcherKept(VERSION, setup.first.version, setup.first.message.replace(/\p{Cc}/gu, " ")));
   if (!setup.node.stable) say(T.setup.nodeUnstable(setup.node.node));
   say(flags.includes("--no-auto-update") ? T.setup.autoUpdateOff : T.setup.autoUpdateOn);
   return { command: [setup.node.node, setup.start, ...flags], version: setup.first.version };

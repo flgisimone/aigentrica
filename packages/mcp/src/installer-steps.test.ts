@@ -7,6 +7,7 @@ import { delimiter, dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { configPath, readConfig, updateConfig, DEFAULTS } from "./config.ts";
 import { addMacPath, addWindowsPath, check, commandFiles, commandState, install, openPanel, packageError, PATH_LINE, plain, type Job, type Step, type StepsEnv } from "./installer-steps.ts";
+import { VERSION } from "./prompt.ts";
 import type { RunResult } from "./setup.ts";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-installer-")));
@@ -58,7 +59,7 @@ function computer(change: Partial<StepsEnv> = {}, answers: (args: string[]) => R
     entry: () => now.entry,
     registered: () => [],
     version: () => now.version,
-    install: async () => ((now.version = "2.20.0"), { version: "2.20.0", message: "" }),
+    install: async () => ((now.version = VERSION), { version: VERSION, message: "" }),
     registeredNode: (entry) => ((entry as Entry | undefined)?.args[0] === start ? { node: (entry as Entry).command, stable: true } : undefined),
     stableNode: () => ({ node: "/n/node", stable: true }),
     icon: () => now.icon,
@@ -124,6 +125,36 @@ test("SEC-161-29: a package that is not installed stops there, with its own mess
   const full = computer({ install: () => Promise.reject(new Error("ENOSPC: no space left on device")) });
   assert.deepEqual((await full.go()).told.at(-1), { id: "package", state: "failed", error: "disk", detail: "ENOSPC: no space left on device", folder: join(full.home, ".aigentrica") });
   assert.equal(packageError("~/.aigentrica is not a private folder of this user"), "disk");
+});
+
+test("An older version already there: this one is installed over it; a newer one stays", onlyUnix, async () => {
+  const { e, now, go } = computer();
+  await go();
+  now.version = "2.19.0";
+  assert.deepEqual(states(check(e).steps), ["waiting", "there", "there", "there"], "the page offers «Install», not «already installed»");
+  assert.deepEqual((await go()).ended, { package: "done", claude: "there", command: "there", icon: "there" });
+  assert.equal(now.version, VERSION);
+  now.version = "999.0.0";
+  assert.equal(check(e).steps[0]!.state, "there");
+  assert.equal((await go()).ended.package, "there");
+  assert.equal(now.version, "999.0.0");
+});
+
+test("An older version that cannot be updated stays in use, is named, and the other steps go on", onlyUnix, async () => {
+  for (const [work, error, detail] of [
+    [async () => ({ version: "2.19.0", message: "registry not reachable", kept: true as const }), "network", "registry not reachable"],
+    [() => Promise.reject(new Error("ENOSPC")), "disk", "ENOSPC"],
+  ] as const) {
+    const { home, now, go } = computer({ install: work });
+    now.version = "2.19.0";
+    const { told, ended } = await go();
+    assert.deepEqual(told[1], { id: "package", state: "failed", error, detail, ...(error === "disk" ? { folder: join(home, ".aigentrica") } : {}), kept: "2.19.0" });
+    assert.deepEqual(ended, { package: "failed", claude: "done", command: "done", icon: "done" });
+  }
+  // The registry has nothing newer than the version there: nothing is missing.
+  const { now, go } = computer({ install: async () => ({ version: "2.19.0", message: "up to date" }) });
+  now.version = "2.19.0";
+  assert.equal((await go()).ended.package, "there");
 });
 
 test("UX-161-19: a refused registration stops there; «Try again» still has the options and variables it removed", async () => {

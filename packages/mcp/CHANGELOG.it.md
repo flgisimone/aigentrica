@@ -2,6 +2,11 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.20.2 — 2026-12-26
+
+### Corretto
+- **`install` sopra una versione più vecchia.** Con una versione già installata, `install` e l'installatore tenevano quella: la nuova arrivava solo con l'aggiornamento automatico, 24 ore dopo la pubblicazione, o mai con l'automatico spento. Ora installano subito la nuova, con gli stessi controlli. Se lo scaricamento o un controllo non riesce, resta in uso la vecchia e leggi il motivo. Dalla 2.19.0, 2.20.0 o 2.20.1 puoi anche lanciare `aigentrica-mcp update`. [#92](https://github.com/flgisimone/aigentrica/issues/92).
+
 ## 2.20.1 — 2026-12-26
 
 ### Cambiato

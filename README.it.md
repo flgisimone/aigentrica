@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.20.1 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)). Chi non usa il terminale scarica l'installatore per Mac o Windows da [aigentrica.it/it/scarica](https://aigentrica.it/it/scarica).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.20.2 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)). Chi non usa il terminale scarica l'installatore per Mac o Windows da [aigentrica.it/it/scarica](https://aigentrica.it/it/scarica).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.

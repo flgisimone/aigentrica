@@ -23,7 +23,7 @@ Il server non chiama modelli, non usa chiavi API e non paga inferenza. Compone i
 
 Nei termini di «agente = modello + harness», AIgentrica non è un harness: il ciclo di ragionamento, azione e osservazione, gli strumenti, la sandbox, i permessi e la compattazione del contesto sono del client (Claude Code). AIgentrica è lo strato di metodo e governance sopra quell'harness: i ruoli, l'ordine in cui lavorano, il piano con le fasi, i controlli senza modelli e le conferme che dà l'utente. Dove il client lo permette, le conferme non sono solo testo: `init` scrive [regole di conferma](#conferme) che Claude Code fa rispettare.
 
-Quanto testo restituisce il server, per agente e per componente (regole comuni, ruolo, biblioteca…): `npm run -s agent-text -- --sizes` in un clone del repository. I byte sono misurati, i token stimati (byte / 4).
+Per sapere quanto è lungo il testo di un agente, conta i byte che il server restituisce: `aigentrica-mcp agent AISA-02 | wc -c`. Divisi per quattro danno una stima approssimativa dei token.
 
 ### Cosa resta sul computer
 

@@ -14,15 +14,6 @@ export function safeDir(dir: string): boolean {
   return stat.uid === process.getuid?.() && (stat.mode & 0o077) === 0;
 }
 
-/** safeDir that answers false instead of throwing for a missing folder. */
-export function isSafeDir(dir: string): boolean {
-  try {
-    return safeDir(dir);
-  } catch {
-    return false;
-  }
-}
-
 /** Creates the folder 0700 if missing, then requires it safe. */
 export function privateDir(dir: string): boolean {
   mkdirSync(dir, { recursive: true, mode: 0o700 });

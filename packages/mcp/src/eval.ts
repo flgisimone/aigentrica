@@ -382,7 +382,7 @@ export function judgeOrchestration(session: string, panel: boolean, who: Declare
     throw new EvalError(`${session}: ${(e as NodeJS.ErrnoException).code ?? String(e)}`);
   }
   if (!file.startsWith(projects + sep) || !file.endsWith(".jsonl")) throw new EvalError(T.eval.notSession(session));
-  // ponytail: the variant with subagents asked by the user (C1 allowed) stays in `npm run orchestration -- --subagents-asked`.
+  // ponytail: always the case's request, which asks for no subagents; a session where the user asked for them fails C1.
   const calls = toolCalls(readFileSync(file, "utf8").split("\n"));
   const checks = [...checkOrchestration(calls), { id: "C7", criterion: "Panel updated", ok: panel, detail: T.eval.panelDeclared }];
   const result: EvalResult = {

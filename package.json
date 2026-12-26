@@ -9,15 +9,9 @@
     "typecheck": "tsc -p packages/catalog && tsc -p packages/mcp && tsc -p packages/panel && tsc -p .",
     "lint": "eslint",
     "test": "node --test packages/catalog/src/*.test.ts packages/mcp/src/*.test.ts packages/mcp/src/launcher/*.test.ts packages/panel/src/lib/*.test.ts scripts/*.test.ts",
-    "stats": "node scripts/stats.ts",
     "study": "node scripts/study.ts",
     "build:panel": "npm run build -w @aigentrica/panel",
-    "verify": "npm run build:panel && npm run typecheck && npm run lint && npm test",
-    "agent-text": "node scripts/agent-text.ts",
-    "orchestration": "node scripts/orchestration.ts",
-    "tool-chains": "node scripts/tool-chains.ts",
-    "panel-screenshots": "node scripts/panel-screenshots.ts",
-    "prova:aggiornamento": "node scripts/prova-aggiornamento.ts"
+    "verify": "npm run build:panel && npm run typecheck && npm run lint && npm test"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

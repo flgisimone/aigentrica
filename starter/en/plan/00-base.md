@@ -9,7 +9,7 @@
 
 ## Proposals to confirm
 
-<!-- When the phase opens the software director proposes them (AISA-01, with AIgentrica's `agent` tool) and they are decided with the user with `ask_user`, in the panel. -->
+<!-- When the phase opens the software director proposes them (AISA-01, with AIgentrica's `agent` tool) and they are decided with the user with `ask_user`. -->
 
 - Stack and dependency versions (current stable, pinned exactly).
 - Active agencies for this project (AGENTS.md, «Agencies»).

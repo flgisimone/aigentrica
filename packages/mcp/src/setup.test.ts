@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { VERSION } from "./prompt.ts";
-import { clientServers, cmdLine, fromSource, mergeFlags, realRun, registeredScopes, runSetup, serverCommand, type LauncherSetup, type RunResult, type SetupDeps } from "./setup.ts";
+import { clientServers, cmdLine, fromSource, mergeFlags, realRun, registeredScopes, runSetup, serverCommand, type LauncherSetup, type PanelDeps, type RunResult, type SetupDeps } from "./setup.ts";
 import { lang, T } from "./texts/index.ts";
 
 const PKG = `@aigentrica/mcp@${VERSION}`;
@@ -351,19 +351,99 @@ test("UX-161-19: mergeFlags: what is given wins, --panel and --no-panel are one 
   for (const other of [undefined, null, { command: "sh", args: ["-c", "x"] }, { args: [1] }]) assert.deepEqual(mergeFlags(other, []), []);
 });
 
-test("R-161-24: install ends by offering the icon and the panel, by the version just registered", async () => {
-  const last = async (panel: NonNullable<SetupDeps["panel"]>) => {
-    const { deps, calls, output } = withLauncher({});
-    deps.panel = panel;
-    assert.equal(await runSetup("install", [], deps), 0);
-    return { ran: calls.filter(([, , command]) => command === "panel"), output: output() };
+/** The last step of install, with the panel's part of the computer faked; `entry`: the registration before. */
+async function lastStep(panel: Partial<PanelDeps>, { entry, args = [] }: { entry?: unknown; args?: string[] } = {}) {
+  const { deps, calls, output } = withLauncher({});
+  const asked: string[] = [];
+  let saved = 0;
+  const { ask, ...others } = panel;
+  deps.userEntry = () => entry;
+  deps.panel = {
+    icon: true,
+    isOff: async () => false,
+    turnOff: async () => ++saved > 0,
+    ...others,
+    ...(ask && { ask: (question: string) => (asked.push(question), ask(question)) }),
   };
-  const node = ["/opt/homebrew/bin/node", START, "panel"];
-  assert.deepEqual((await last({ icon: true, ask: async () => true })).ran, [[...node, "--icon", "--lang", lang], [...node, "--lang", lang]]);
-  assert.deepEqual((await last({ icon: true, ask: async () => false })).ran, []);
-  const noTerminal = await last({ icon: true });
+  assert.equal(await runSetup("install", args, deps), 0);
+  return { ran: calls.filter(([, , command]) => command === "panel"), asked, saved, output: output() };
+}
+const REGISTERED = { command: "/opt/homebrew/bin/node", args: [START] };
+const PANEL = ["/opt/homebrew/bin/node", START, "panel"];
+const BOTH = [[...PANEL, "--icon", "--lang", lang], [...PANEL, "--lang", lang]];
+
+test("R-161-24: install ends by offering the icon and the panel, by the version just registered", async () => {
+  const t = T.setup;
+  const yes = await lastStep({ ask: async () => true }, { entry: REGISTERED });
+  assert.deepEqual([yes.ran, yes.asked], [BOTH, [t.panelQuestion]]);
+  assert.deepEqual((await lastStep({ ask: async () => false }, { entry: REGISTERED })).ran, []);
+  const noTerminal = await lastStep({});
   assert.deepEqual(noTerminal.ran, []);
-  assert.ok(noTerminal.output.includes(T.setup.iconByHand) && noTerminal.output.includes(T.setup.panelByHand));
-  const linux = await last({ icon: false, ask: async () => assert.fail("no question without an icon") });
-  assert.ok(!linux.output.includes(T.setup.iconByHand) && linux.output.includes(T.setup.panelByHand));
+  for (const line of [t.iconByHand, t.panelByHand, t.panelIsOn]) assert.ok(noTerminal.output.includes(line), line);
+  const linux = await lastStep({ icon: false, ask: async () => assert.fail("no question without an icon") }, { entry: REGISTERED });
+  assert.ok(!linux.output.includes(t.iconByHand) && linux.output.includes(t.panelByHand));
+});
+
+test("F165-06: the first installation asks once whether to use the panel; a «no» is saved, without icon or page", async () => {
+  const t = T.setup;
+  const yes = await lastStep({ ask: async () => true });
+  assert.deepEqual([yes.ran, yes.asked, yes.saved], [BOTH, [t.panelUse], 0]);
+  assert.ok(yes.output.includes("~/.aigentrica/history/") && yes.output.includes("90"), "what is saved is said before the choice");
+
+  const no = await lastStep({ ask: async () => false });
+  assert.deepEqual([no.ran, no.asked, no.saved], [[], [t.panelUse], 1]);
+  assert.ok(no.output.endsWith(`${t.panelOff}\n`));
+
+  // Ctrl-C is not a choice; a choice that cannot be saved is not announced.
+  const nobody = await lastStep({ ask: async () => undefined });
+  assert.deepEqual([nobody.ran, nobody.saved], [[], 0]);
+  assert.ok(nobody.output.endsWith(`${t.panelIsOn}\n`));
+  const refused = await lastStep({ ask: async () => false, turnOff: async (say) => (say("not saved"), false) });
+  assert.ok(refused.output.endsWith("not saved\n"));
+
+  const linux = await lastStep({ icon: false, ask: async () => true });
+  assert.deepEqual([linux.ran, linux.asked], [[], [t.panelUse]]);
+  assert.ok(linux.output.endsWith(`${t.panelByHand}\n`));
+});
+
+test("F165-06: a choice already made is not asked again", async () => {
+  const t = T.setup;
+  const never = async () => assert.fail("no question");
+  for (const entry of [undefined, REGISTERED]) {
+    const off = await lastStep({ ask: never, isOff: async () => true }, { entry });
+    assert.deepEqual(off.ran, []);
+    assert.ok(off.output.endsWith(`${t.panelStaysOff}\n`));
+  }
+  assert.deepEqual((await lastStep({ ask: async () => true }, { args: ["--panel"] })).asked, [t.panelQuestion]);
+});
+
+test("F165-07: install --drop takes one option out of the registration; the others and its variables stay, the panel is not asked again", async () => {
+  const entry = { command: "/opt/homebrew/bin/node", args: [START, "--lang", "it", "--no-panel", "--no-history"], env: { HTTPS_PROXY: "http://proxy:8080" } };
+  const { deps, calls, output } = withLauncher({});
+  deps.userEntry = () => entry;
+  const asked: string[] = [];
+  deps.panel = { icon: true, isOff: async () => false, turnOff: async () => assert.fail("nothing to turn off"), ask: async (question) => (asked.push(question), false) };
+  assert.equal(await runSetup("install", ["--drop", "no-panel"], deps), 0);
+  assert.deepEqual(calls.at(-1), ["claude", "mcp", "add", "--env", "HTTPS_PROXY=http://proxy:8080", "--scope", "user", "aigentrica", "--", "/opt/homebrew/bin/node", START, "--lang", "it", "--no-history"]);
+  assert.ok(output().includes(T.setup.dropped("--no-panel")));
+  assert.deepEqual(asked, [T.setup.panelQuestion], "not «Do you want to use the panel?»: AIgentrica was already registered");
+
+  // An option that is not there: said, and the registration stays as it is.
+  const same = withLauncher({});
+  same.deps.userEntry = () => entry;
+  assert.equal(await runSetup("install", ["--drop", "panel"], same.deps), 0);
+  assert.ok(same.output().includes(T.setup.notThere("--panel")) && same.output().includes(T.setup.same));
+  assert.ok(!same.calls.some(([command]) => command === "claude"));
+
+  // An option with its value, in both forms.
+  for (const lang of [["--lang", "it"], ["--lang=it"]]) assert.deepEqual(mergeFlags({ command: "node", args: [START, ...lang, "--no-panel"] }, [], ["--lang"]), ["--no-panel"]);
+
+  // Only install, only the server's options.
+  const names = "lang, agents, panel, no-panel, no-history, no-update-check, no-auto-update";
+  for (const [mode, args, said] of [["install", ["--drop", "force"], T.setup.badDrop(names)], ["add", ["--drop", "no-panel"], T.setup.onlyInstall]] as const) {
+    const wrong = withLauncher({});
+    assert.equal(await runSetup(mode, [...args], wrong.deps), 1);
+    assert.ok(wrong.output().includes(said));
+    assert.deepEqual(wrong.calls, []);
+  }
 });

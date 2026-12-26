@@ -31,7 +31,9 @@ export interface InstallerView {
   lang: Lang;
   node: Checked["node"] & { updated: boolean };
   claude: Checked["claude"];
+  panel: Checked["panel"];
   path: boolean;
+  command: string;
   steps: Step[];
   /** The line for the user's shell, when its file was not touched (SEC-161-27). */
   line: string | null;
@@ -41,7 +43,7 @@ export type Work = { do: "check" } | ({ do: "install" } & Job) | { do: "open"; l
 /** `entry` stays in this process and in its child: the page never gets the registered command. */
 export type Said = { step: Step } | { checked: Checked; entry: unknown } | { ended: string | null } | { opened: string | null };
 
-const InstallSchema = z.strictObject({ lang: z.enum(["it", "en"]), addToPath: z.boolean() });
+const InstallSchema = z.strictObject({ lang: z.enum(["it", "en"]), panel: z.boolean(), addToPath: z.boolean() });
 const EmptySchema = z.strictObject({});
 
 export interface InstallerOptions {
@@ -78,7 +80,7 @@ async function runWork(home: string): Promise<number> {
   return 0;
 }
 
-const EMPTY: Checked = { node: { version: process.versions.node, own: false }, claude: null, lang: null, path: false, steps: STEPS.map((id) => ({ id, state: "waiting" })) };
+const EMPTY: Checked = { node: { version: process.versions.node, own: false }, claude: null, lang: null, panel: null, path: false, command: "aigentrica-mcp", steps: STEPS.map((id) => ({ id, state: "waiting" })) };
 
 export async function serveInstaller(options: InstallerOptions = {}): Promise<{ port: number; closed: Promise<void>; close(): void }> {
   const { home = homedir(), work = inChild, browser = openBrowser, idleMs = IDLE_MS, watchMs = WATCH_MS } = options;
@@ -114,7 +116,7 @@ export async function serveInstaller(options: InstallerOptions = {}): Promise<{ 
       const { lang: known, node, ...checked } = said.checked;
       entry ??= said.entry;
       const failed = checked.steps.some((step) => step.state === "failed");
-      const there = checked.steps.every((step) => step.state === "there");
+      const there = checked.steps.every((step) => step.state === "there" || step.state === "skipped");
       show({ ...checked, node: { ...node, updated: view.node.updated }, lang: known ?? view.lang, phase: failed ? "failed" : there ? "already" : "ready" });
     }).finally(() => {
       checking = undefined;
@@ -122,12 +124,14 @@ export async function serveInstaller(options: InstallerOptions = {}): Promise<{ 
       if (view.phase === "checking") show({ phase: "ready" });
     }));
 
-  async function run(job: Omit<Job, "entry">): Promise<void> {
+  async function run(asked: Omit<Job, "entry">): Promise<void> {
     busy = true;
+    // The page chooses only at the first installation, and «Try again» keeps that choice.
+    const job = { ...asked, panel: view.panel ?? asked.panel };
     const before = new Map(view.steps.map((step) => [step.id, step.state]));
-    const steps = view.steps.map(({ id, state }): Step => ({ id, state: state === "done" || state === "there" ? state : "waiting" }));
+    const steps = view.steps.map(({ id, state }): Step => ({ id, state: id === "icon" && !job.panel ? "skipped" : state === "done" || state === "there" ? state : "waiting" }));
     // An unticked box stays so for «Try again», also after the page is loaded again.
-    show({ phase: "running", lang: job.lang, steps, line: null, path: view.path && job.addToPath });
+    show({ phase: "running", lang: job.lang, steps, line: null, panel: job.panel, path: view.path && job.addToPath });
     let line: string | null | undefined;
     await work({ do: "install", ...job, entry }, (said) => {
       if ("ended" in said) line = said.ended;

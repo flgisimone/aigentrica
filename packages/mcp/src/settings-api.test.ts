@@ -10,7 +10,9 @@ import { setAutoUpdate } from "./auto-update.ts";
 import { commonPath, type Common } from "./common-settings.ts";
 import { configLockPath, configPath, DEFAULTS, readConfig, writeConfig, type Config } from "./config.ts";
 import { type Handover, servePanel } from "./panel-process.ts";
-import { fixedEntries, saveCommon, saveConfig, settingsView } from "./settings-api.ts";
+import { saveCommon, saveConfig, settingsView } from "./settings-api.ts";
+import { readChoice } from "./history-choice.ts";
+import { fixedEntries } from "./setup.ts";
 
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-settings-")));
 after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
@@ -195,6 +197,11 @@ test("the panel restarts into the same version when the entries it read at its s
     // The panel does not use the team: nothing to restart for.
     await at("/api/settings/config", { fingerprint: (await view()).config.fingerprint, changes: { agents: "aisa" } });
     assert.equal((await view()).restart, false);
+    // F165-07: the history counts as it really is, with the option of the command too.
+    register(h, ["/x/.aigentrica/launcher/start.mjs", "--no-history"]);
+    assert.equal((await view()).restart, true);
+    register(h, ["/x/.aigentrica/launcher/start.mjs"]);
+    assert.equal((await view()).restart, false);
     const reply = await at("/api/settings/config", { fingerprint: (await view()).config.fingerprint, changes: { terminal: false } });
     assert.equal(reply.status, 200);
     assert.equal((await view()).restart, true);
@@ -204,4 +211,24 @@ test("the panel restarts into the same version when the entries it read at its s
   } finally {
     await served.close();
   }
+});
+
+test("F165-07: the page knows a history never chosen with the panel off; turning it on there is the choice (PRIV-165-01, PRIV-165-04)", () => {
+  const h = home();
+  const unchosen = () => settingsView(h, false).config.historyUnchosen;
+  assert.equal(unchosen(), false, "with the panel the history is on");
+  writeConfig(configPath(h), { ...DEFAULTS, panel: false });
+  assert.equal(unchosen(), true);
+  // A save of something else is not a choice.
+  assert.equal(config(h, { lang: "en" }).status, 200);
+  assert.deepEqual([unchosen(), readChoice(join(h, ".aigentrica"))], [true, undefined]);
+  assert.equal(config(h, { history: true }).status, 200);
+  assert.deepEqual([unchosen(), readChoice(join(h, ".aigentrica"))], [false, "on"]);
+
+  // Off because of the command, and off in the file: the second is a choice already.
+  const flag = home();
+  register(flag, ["/x/.aigentrica/launcher/start.mjs", "--no-panel"]);
+  assert.equal(settingsView(flag, false).config.historyUnchosen, true);
+  writeConfig(configPath(flag), { ...DEFAULTS, history: false });
+  assert.equal(settingsView(flag, false).config.historyUnchosen, false);
 });

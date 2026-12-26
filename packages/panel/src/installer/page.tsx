@@ -1,8 +1,8 @@
 // The installer's page (F161-15), in the states approved in F161-13 (aigentrica-state docs/f161-installatore-design.md
 // §3 and §6). The server decides everything and tells it with one event (`InstallerView`); here only the language, the
-// box of the PATH and whether this page is still connected.
-import { AlertTriangleIcon, CircleAlertIcon, CircleCheckIcon, CircleIcon, ExternalLinkIcon, LoaderIcon } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+// boxes of the PATH and of the panel (F165-06) and whether this page is still connected.
+import { AlertTriangleIcon, CircleAlertIcon, CircleCheckIcon, CircleIcon, CircleMinusIcon, ExternalLinkIcon, LoaderIcon } from "lucide-react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BrandMark, Wordmark } from "@/components/common";
 import { Reveal } from "@/components/reveal";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -72,6 +72,7 @@ const STATE = {
   running: { Icon: LoaderIcon, color: "text-brand" },
   done: { Icon: CircleCheckIcon, color: "text-ok" },
   there: { Icon: CircleCheckIcon, color: "text-ok" },
+  skipped: { Icon: CircleMinusIcon, color: "text-muted-foreground" },
   failed: { Icon: CircleAlertIcon, color: "text-destructive" },
 } satisfies Record<Step["state"], unknown>;
 
@@ -100,6 +101,43 @@ function Details({ t, text }: { t: PageTexts; text: string | undefined }) {
   );
 }
 
+/** A text with a command to type in it: a line never ends inside one of its words, as in «--» and «off». */
+function WithCommand({ text, command }: { text: string; command: string }) {
+  const [before, after] = text.split(command) as [string, string];
+  return (
+    <>
+      {before}
+      <code className="font-mono text-mono-md">
+        {command.split(" ").map((word, i) => (
+          <Fragment key={word}>
+            {i > 0 && " "}
+            <span className="inline-block max-w-full break-words">{word}</span>
+          </Fragment>
+        ))}
+      </code>
+      {after}
+    </>
+  );
+}
+
+/** A box of a step, with what it does under it. */
+function Choice({ label, on, set, children }: { label: string; on: boolean; set: (on: boolean) => void; children: ReactNode }) {
+  const box = useId();
+  return (
+    <Field orientation="horizontal" className="items-start">
+      <Checkbox id={box} checked={on} onCheckedChange={set} aria-describedby={`${box}-hint`} className="mt-0.5" />
+      <FieldContent>
+        <FieldLabel htmlFor={box} className="font-normal">
+          {label}
+        </FieldLabel>
+        <div id={`${box}-hint`} className="flex flex-col gap-1.5">
+          {children}
+        </div>
+      </FieldContent>
+    </Field>
+  );
+}
+
 const Actions = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap items-center gap-2">{children}</div>;
 
 export function InstallerPage() {
@@ -107,6 +145,7 @@ export function InstallerPage() {
   const { view, lost } = useView(end !== null);
   const [chosen, setChosen] = useState<Lang | null>(null);
   const [toPath, setToPath] = useState(true);
+  const [usePanel, setUsePanel] = useState(true);
   const [said, setSaid] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
   const error = useRef<HTMLHeadingElement>(null);
@@ -160,7 +199,9 @@ export function InstallerPage() {
     if (reply?.ok) setEnd(action === "open" ? "opened" : "closed");
     return reply;
   };
-  const install = () => void post("install", { lang, addToPath: view?.path === true && toPath });
+  const install = () => void post("install", { lang, panel: view?.panel ?? usePanel, addToPath: view?.path === true && toPath });
+  // By its path where the terminal does not find it by name: the box unticked, or a line still to add by hand.
+  const command = view?.path && toPath && !view.line ? "aigentrica-mcp" : (view?.command ?? "aigentrica-mcp");
   const close = (
     <Button variant="outline" size="lg" onClick={() => void finish("close")}>
       {t.close}
@@ -192,10 +233,10 @@ export function InstallerPage() {
           ) : (
             <>
               {missing && <ClaudeMissing t={t} checkAgain={checkAgain} say={setSaid} />}
-              {(view.phase === "done" || view.phase === "already") && <Outcome t={t} view={view} retry={install} open={() => finish("open")} close={close} />}
+              {(view.phase === "done" || view.phase === "already") && <Outcome t={t} view={view} command={command} retry={install} open={() => finish("open")} close={close} />}
               {view.phase === "ready" && <Needed t={t} view={view} />}
               {view.phase !== "already" && (
-                <Steps t={t} view={view} error={error} retry={install} close={close} toPath={toPath} setToPath={setToPath}>
+                <Steps t={t} view={view} error={error} retry={install} close={close} command={command} toPath={toPath} setToPath={setToPath} usePanel={usePanel} setUsePanel={setUsePanel}>
                   {view.phase === "ready" && (
                     <Actions>
                       <Button size="lg" disabled={missing} focusableWhenDisabled aria-describedby={missing ? "claude-first" : undefined} className="data-disabled:cursor-not-allowed data-disabled:opacity-50" onClick={install}>
@@ -344,8 +385,11 @@ function Steps({
   error,
   retry,
   close,
+  command,
   toPath,
   setToPath,
+  usePanel,
+  setUsePanel,
   children,
 }: {
   t: PageTexts;
@@ -353,11 +397,13 @@ function Steps({
   error: RefObject<HTMLHeadingElement | null>;
   retry: () => void;
   close: ReactNode;
+  command: string;
   toPath: boolean;
   setToPath: (on: boolean) => void;
+  usePanel: boolean;
+  setUsePanel: (on: boolean) => void;
   children: ReactNode;
 }) {
-  const box = useId();
   const ready = view.phase === "ready";
   return (
     <Card>
@@ -373,22 +419,24 @@ function Steps({
               <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                 <div className="min-w-0 flex-[1_1_16rem]">
                   <h3 className="text-sm font-medium">{t.steps[step.id].title}</h3>
-                  <p className={HINT}>{t.steps[step.id].hint(view.system)}</p>
+                  <p className={HINT}>{t.steps[step.id].hint}</p>
                   {step.id === "command" && step.state === "there" && <p className={HINT}>{t.commandThere}</p>}
                 </div>
                 {/* Before the installation only what is already there has a state. */}
                 {!(ready && step.state === "waiting") && <StepState t={t} state={step.state} />}
               </div>
               {ready && step.id === "command" && view.path && (
-                <Field orientation="horizontal" className="items-start">
-                  <Checkbox id={box} checked={toPath} onCheckedChange={setToPath} aria-describedby={`${box}-hint`} className="mt-0.5" />
-                  <FieldContent>
-                    <FieldLabel htmlFor={box} className="font-normal">
-                      {t.path}
-                    </FieldLabel>
-                    <FieldDescription id={`${box}-hint`}>{t.pathHint(view.system)}</FieldDescription>
-                  </FieldContent>
-                </Field>
+                <Choice label={t.path} on={toPath} set={setToPath}>
+                  <FieldDescription>{t.pathHint(view.system)}</FieldDescription>
+                </Choice>
+              )}
+              {ready && step.id === "icon" && view.panel === null && (
+                <Choice label={t.usePanel} on={usePanel} set={setUsePanel}>
+                  <FieldDescription className="nth-last-2:mt-0">{t.usePanelHint(view.system)}</FieldDescription>
+                  <FieldDescription>
+                    <WithCommand text={t.saved(command)} command={`${command} history --off`} />
+                  </FieldDescription>
+                </Choice>
               )}
               {/* Two failed steps: the message of the one that stopped the installation. */}
               {view.phase === "failed" && step.state === "failed" && !(step.kept && failedOf(view).length > 1) && (
@@ -420,7 +468,7 @@ function Steps({
   );
 }
 
-function Outcome({ t, view, retry, open, close }: { t: PageTexts; view: InstallerView; retry: () => void; open: () => Promise<Response | null>; close: ReactNode }) {
+function Outcome({ t, view, command, retry, open, close }: { t: PageTexts; view: InstallerView; command: string; retry: () => void; open: () => Promise<Response | null>; close: ReactNode }) {
   const [opening, setOpening] = useState<"idle" | "busy" | { detail: string }>("idle");
   const problem = useRef<HTMLHeadingElement>(null);
   const failed = failedOf(view);
@@ -438,7 +486,13 @@ function Outcome({ t, view, retry, open, close }: { t: PageTexts; view: Installe
     <Card>
       <CardContent className="flex flex-col gap-4">
         <p>{view.phase === "done" ? t.restart : view.node.updated ? t.nodeUpdated(view.node.version) : t.alreadyText}</p>
-        {!failed.some((step) => step.id === "icon") && <p className={HINT}>{t.iconWhere(view.system)}</p>}
+        {view.panel === false ? (
+          <p className={HINT}>
+            <WithCommand text={t.panelOff(command)} command={`${command} panel --on`} />
+          </p>
+        ) : (
+          !failed.some((step) => step.id === "icon") && <p className={HINT}>{t.iconWhere(view.system)}</p>
+        )}
         {view.line && (
           <div className="flex flex-col gap-2">
             <p>{t.pathByHand}</p>
@@ -472,10 +526,12 @@ function Outcome({ t, view, retry, open, close }: { t: PageTexts; view: Installe
           </Reveal>
         )}
         <Actions>
-          <Button size="lg" disabled={opening === "busy"} focusableWhenDisabled onClick={() => void openPanel()}>
-            {opening === "busy" && <LoaderIcon aria-hidden className="animate-spin" />}
-            {t.open}
-          </Button>
+          {view.panel !== false && (
+            <Button size="lg" disabled={opening === "busy"} focusableWhenDisabled onClick={() => void openPanel()}>
+              {opening === "busy" && <LoaderIcon aria-hidden className="animate-spin" />}
+              {t.open}
+            </Button>
+          )}
           {close}
         </Actions>
       </CardContent>

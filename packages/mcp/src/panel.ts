@@ -85,7 +85,14 @@ export interface CatalogEntry {
  */
 export type Opened = "opened" | { address: string } | "page" | "shown" | "opening" | null;
 
-/** F140-06: the session's side of the panel: its calls go to the history, its questions to files. */
+/** F165: the agents of this session, with the panel or without: calls and reports go to the history, if it is on. */
+export interface Session {
+  record(activity: Omit<Activity, "time" | "report" | "reportedAt">): void;
+  /** The report of the last call to agent `id`; «unknown» if the agent was not loaded in this session. */
+  report(id: string, summary: string): "saved" | "unsaved" | "unknown";
+}
+
+/** F140-06: the session's side of the page: its questions go to files, and to the same history. */
 export interface Panel {
   /**
    * F151-11, F158: asks the single panel to open on this project, starting it if it is not running; the panel decides
@@ -94,9 +101,6 @@ export interface Panel {
   open(auto?: boolean): Promise<Opened>;
   /** Writes the question for the single panel and waits for its answer; with `signal` aborted the question goes. */
   ask(question: QuestionInput, signal: AbortSignal, options?: AskOptions): Promise<Answer>;
-  record(activity: Omit<Activity, "time" | "report" | "reportedAt">): void;
-  /** The report of the last call to agent `id`; false if the agent was not loaded in this session. */
-  report(id: string, summary: string): boolean;
   /** A page of the single panel is open (panel.json `viewers`). */
   hasViewers(): boolean;
   /** F122-05: a page was open and none is any more (the notice with the command to reopen it). */
@@ -340,6 +344,22 @@ export function changedAt(root: string, folder: "plan" | "design"): number {
     return 0;
   }
 }
+/** F165: what the session records. Without `history` nothing is written, but report still accepts only loaded agents. */
+export function agentSession(history: History | undefined): Session {
+  const loaded = new Set<string>();
+  return {
+    record({ id, codeName, role, department, director, task, taskId }) {
+      loaded.add(id);
+      history?.append({ type: "call", agent: { id, codeName, role, department, director }, task, ...(taskId ? { taskId } : {}) });
+    },
+    report(id, summary) {
+      if (!loaded.has(id)) return "unknown";
+      history?.append({ type: "report", id, report: summary });
+      return history ? "saved" : "unsaved";
+    },
+  };
+}
+
 /**
  * F140-06: the session's side of the panel. `history` is undefined with the history off: then the single panel shows the
  * session and its questions only (the user's choice, 2026-12-19). `panel` gives the live panel, starting it if needed.
@@ -351,8 +371,6 @@ export function sessionPanel(
   viewers: () => number = () => panelViewers(files.home),
   browser: (url: string) => Promise<boolean> = openBrowser,
 ): Panel {
-  // The agents loaded in this session: report accepts only them, as before F140-06. The calls are in the history.
-  const loaded = new Set<string>();
   let viewed = false;
   return {
     async open(auto = false) {
@@ -376,16 +394,6 @@ export function sessionPanel(
         history?.append({ type: "answer", qid: id, choices: answer.choices, note: answer.note });
         return answer;
       });
-    },
-    record(entry) {
-      loaded.add(entry.id);
-      const { id, codeName, role, department, director, task, taskId } = entry;
-      history?.append({ type: "call", agent: { id, codeName, role, department, director }, task, ...(taskId ? { taskId } : {}) });
-    },
-    report(id, summary) {
-      if (!loaded.has(id)) return false;
-      history?.append({ type: "report", id, report: summary });
-      return true;
     },
     hasViewers: () => viewers() > 0,
     closedAfterViewing() {

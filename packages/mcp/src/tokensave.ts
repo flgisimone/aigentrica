@@ -34,7 +34,7 @@ export interface TokensaveDeps {
   /** process.umask: sets the mask and returns the previous one. */
   umask(mask: number): number;
   /** The yes/no question; absent without an interactive terminal. */
-  ask?: ((question: string) => Promise<boolean>) | undefined;
+  ask?: ((question: string) => Promise<boolean | undefined>) | undefined;
 }
 
 export type TokensaveState = { kind: "connected" | "unconnected"; version: string } | { kind: "absent" | "silent" | "other" };
@@ -105,16 +105,16 @@ export interface Prompt {
   close(): void;
 }
 
-/** Yes only for a written yes. Ctrl-C and Ctrl-D reject the question or, with other versions of Node, only close it: both are a no. */
-export async function askYes(question: string, prompt: Prompt = createInterface({ input: process.stdin, output: process.stdout }), byDefault = false): Promise<boolean> {
+/** Yes only for a written yes. Ctrl-C and Ctrl-D reject the question or, with other versions of Node, only close it: both are no answer, undefined. */
+export async function askYes(question: string, prompt: Prompt = createInterface({ input: process.stdin, output: process.stdout }), byDefault = false): Promise<boolean | undefined> {
   try {
     const answer = await new Promise<string | undefined>((resolve) => {
       prompt.once("close", () => resolve(undefined));
       prompt.question(`${question} `).then(resolve, () => resolve(undefined));
     });
     // Nobody pressed Enter: the next line would continue the question's.
-    if (answer === undefined) process.stdout.write("\n");
-    return answer !== undefined && ((byDefault && answer.trim() === "") || /^(s|si|sì|y|yes)$/i.test(answer.trim()));
+    if (answer === undefined) return void process.stdout.write("\n");
+    return (byDefault && answer.trim() === "") || /^(s|si|sì|y|yes)$/i.test(answer.trim());
   } finally {
     prompt.close();
   }

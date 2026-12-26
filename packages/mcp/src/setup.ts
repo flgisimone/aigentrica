@@ -12,7 +12,8 @@
 // If Node ≥ 22, npm or claude are missing, it says so and prints the commands to run by hand.
 // Since F159 install then offers tokensave (tokensave.ts): --tokensave is a yes, --no-tokensave skips it.
 // Since F161-15 a registration that is already right is not touched, one to replace keeps its options (UX-161-19), and
-// install ends by offering the panel's icon (R-161-24). The installer's page (installer-steps.ts) registers from here too.
+// install ends by offering the panel's icon (R-161-24). Since F165-06 the first installation asks there whether to use the
+// panel at all; a choice already made is not asked again. The installer's page (installer-steps.ts) registers from here too.
 // If AIgentrica is also registered in another scope, it says so after the registration (F30-08): Claude Code uses the
 // one closest to the project and the user would see two different commands.
 import { spawnSync, type StdioOptions } from "node:child_process";
@@ -22,7 +23,8 @@ import { join, sep, win32 } from "node:path";
 import type { FirstVersion, StableNode } from "./launcher-install.ts";
 import { parseArgs } from "node:util";
 import type { TokensaveDeps } from "./tokensave.ts";
-import { serverFlags } from "./config.ts";
+import { serverFlags, type Config } from "./config.ts";
+import { MAX_DAYS, shownHistoryPath } from "./history.ts";
 import { VERSION } from "./prompt.ts";
 import { isLang, lang, T } from "./texts/index.ts";
 import { installKind } from "./update.ts";
@@ -64,7 +66,17 @@ export interface SetupDeps {
   /** F159: the optional tokensave step of install; absent: no step. */
   tokensave?: TokensaveDeps;
   /** F161-15: the last step of install; absent: no step. `icon`: whether this system has one; `ask` needs a terminal. */
-  panel?: { icon: boolean; ask?: ((question: string) => Promise<boolean>) | undefined };
+  panel?: PanelDeps;
+}
+
+export interface PanelDeps {
+  icon: boolean;
+  /** undefined: nobody answered. */
+  ask?: ((question: string) => Promise<boolean | undefined>) | undefined;
+  /** Whether the panel is off, for config.json or the registration. */
+  isOff(): Promise<boolean>;
+  /** Saves the choice not to use it; false if it could not (already said why). */
+  turnOff(say: (line: string) => void): Promise<boolean>;
 }
 
 export interface LauncherSetup {
@@ -225,6 +237,8 @@ const REAL: SetupDeps = {
   panel: {
     icon: process.platform === "darwin" || process.platform === "win32",
     ask: terminal ? async (question) => (await import("./tokensave.ts")).askYes(question, undefined, true) : undefined,
+    isOff: async () => (await import("./switches.ts")).choices(homedir()).panel !== "on",
+    turnOff: async (say) => (await import("./switches.ts")).save(homedir(), { panel: false }, say),
   },
 };
 
@@ -247,24 +261,50 @@ export function entryArgs(entry: unknown): string[] {
 }
 
 /**
- * UX-161-19: the options of the registration there is, with `given` in place of the same ones; those the server would
- * refuse are all left out. `--panel` and `--no-panel` are the same option.
+ * The entries fixed by the command registered in Claude Code for the user, read as the server reads them. Not seen: a
+ * registration inside one project, other clients, CLAUDE_CONFIG_DIR (the page says so). A command the server would
+ * refuse fixes nothing.
  */
-export function mergeFlags(entry: unknown, given: readonly string[]): string[] {
+export const fixedEntries = (home: string): Partial<Config> => fixedBy(clientServers(home, home).user[NAME]);
+
+/** The same for one registered command. */
+export function fixedBy(entry: unknown): Partial<Config> {
+  try {
+    const flags = serverFlags(entryArgs(entry));
+    // Without the check there is nothing to install (launcher/main.ts).
+    return flags.updateCheck === false ? { ...flags, autoUpdate: false } : flags;
+  } catch {
+    return {};
+  }
+}
+
+/** An option without its value: `--lang=en` is `--lang`. */
+const bare = (arg: string) => arg.split("=")[0]!;
+
+/** The options in groups: each with its value, if it takes one. */
+function optionPairs(args: readonly string[]): string[][] {
+  const pairs: string[][] = [];
+  for (const arg of args) {
+    if (arg.startsWith("--")) pairs.push([arg]);
+    else pairs.at(-1)?.push(arg);
+  }
+  return pairs;
+}
+
+/**
+ * UX-161-19: the options of the registration there is, with `given` in place of the same ones; those the server would
+ * refuse are all left out. `--panel` and `--no-panel` are the same option. `dropped`: the options of --drop.
+ */
+export function mergeFlags(entry: unknown, given: readonly string[], dropped: readonly string[] = []): string[] {
   const kept = entryArgs(entry);
   try {
     serverFlags(kept);
   } catch {
     return [...given];
   }
-  const name = (flag: string) => flag.split("=")[0]!.replace("--no-panel", "--panel");
-  const pairs: string[][] = [];
-  for (const arg of kept) {
-    if (arg.startsWith("--")) pairs.push([arg]);
-    else pairs.at(-1)?.push(arg);
-  }
+  const name = (flag: string) => bare(flag).replace("--no-panel", "--panel");
   const taken = new Set(["--no-ratings", ...given.filter((arg) => arg.startsWith("--")).map(name)]);
-  return [...pairs.filter(([flag]) => !taken.has(name(flag!))).flat(), ...given];
+  return [...optionPairs(kept).filter(([flag]) => !dropped.includes(bare(flag!)) && !taken.has(name(flag!))).flat(), ...given];
 }
 
 /** The command the client starts the server with. */
@@ -282,9 +322,14 @@ interface SetupArgs {
   flags: string[];
   from: string | undefined;
   force: boolean;
+  /** F165-07: options to take out of the registration there is, which is replaced and never removed first: the others and its variables stay. */
+  drop: string[];
   /** F159: true with --tokensave, false with --no-tokensave, undefined to ask. */
   tokensave: boolean | undefined;
 }
+
+/** What --drop takes: every option a registration can hold (serverFlags). */
+const DROPPABLE = ["lang", "agents", "panel", "no-panel", "no-history", "no-update-check", "no-auto-update"];
 
 /** The checked options of the command; a wrong one throws with the message for the user. */
 function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
@@ -300,19 +345,24 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
       // ponytail: accepted and dropped since F120 (2.2.0), like the server does; to remove at 3.0.
       "no-ratings": { type: "boolean" },
       "no-update-check": { type: "boolean" },
+      // F165-05: as the server accepts it, so the command that rewrites a registration with it works.
+      "no-history": { type: "boolean" },
       // ponytail: --from installs from an npm pack .tgz, to try install before the release (F23-10).
       from: { type: "string" },
       // F150-07: the launcher's flag (ADR D10), and the replacement of a registration from a clone.
       "no-auto-update": { type: "boolean" },
       force: { type: "boolean" },
+      drop: { type: "string", multiple: true },
       tokensave: { type: "boolean" },
       "no-tokensave": { type: "boolean" },
     },
   });
   // F150: only the user scope; the old per-project registrations are found by doctor.
   if (values.project || values.local) throw new Error(T.setup.noProjectScope);
-  if (mode === "add" && (values.from || values["no-auto-update"] || values.tokensave || values["no-tokensave"])) throw new Error(T.setup.onlyInstall);
+  if (mode === "add" && (values.from || values["no-auto-update"] || values.drop || values.tokensave || values["no-tokensave"])) throw new Error(T.setup.onlyInstall);
   if (values.tokensave && values["no-tokensave"]) throw new Error(T.setup.tokensaveBoth);
+  const drop = values.drop ?? [];
+  if (!drop.every((name) => DROPPABLE.includes(name))) throw new Error(T.setup.badDrop(DROPPABLE.join(", ")));
   const flags: string[] = [];
   if (values.lang !== undefined) {
     if (!isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
@@ -326,8 +376,9 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
   if (values.panel) flags.push("--panel");
   if (values["no-panel"]) flags.push("--no-panel");
   if (values["no-update-check"]) flags.push("--no-update-check");
+  if (values["no-history"]) flags.push("--no-history");
   if (values["no-auto-update"]) flags.push("--no-auto-update");
-  return { flags, from: values.from, force: values.force ?? false, tokensave: values["no-tokensave"] ? false : values.tokensave };
+  return { flags, from: values.from, force: values.force ?? false, drop: drop.map((name) => `--${name}`), tokensave: values["no-tokensave"] ? false : values.tokensave };
 }
 
 type Say = (line?: string) => void;
@@ -436,13 +487,30 @@ async function launcherCommand(deps: SetupDeps, root: string, flags: string[], s
   return { command: [setup.node.node, setup.start, ...flags], version: setup.first.version };
 }
 
-/** F161-15 (R-161-24): the icon and the panel, by the version just registered; without a terminal only their commands. */
-async function panelStep({ icon, ask }: NonNullable<SetupDeps["panel"]>, run: SetupDeps["run"], base: string[], say: Say): Promise<void> {
-  if (!icon || !ask) {
-    if (icon) say(T.setup.iconByHand);
-    return say(T.setup.panelByHand);
+/**
+ * F161-15 (R-161-24): the icon and the panel, by the version just registered; without a terminal only their commands.
+ * F165-06: the first installation (`first`) asks whether to use the panel; a panel already off is only said.
+ */
+async function panelStep({ icon, ask, isOff, turnOff }: PanelDeps, run: SetupDeps["run"], base: string[], first: boolean, say: Say): Promise<void> {
+  const t = T.setup;
+  if (await isOff()) return say(t.panelStaysOff);
+  if (!ask) {
+    if (icon) say(t.iconByHand);
+    say(t.panelByHand);
+    return say(t.panelIsOn);
   }
-  if (!(await ask(T.setup.panelQuestion))) return;
+  if (first) {
+    for (const line of t.panelAbout(shownHistoryPath, MAX_DAYS)) say(line);
+    const use = await ask(t.panelUse);
+    // Ctrl-C or Ctrl-D is not a choice: the panel stays as it is.
+    if (use === undefined) return say(t.panelIsOn);
+    if (!use) {
+      if (await turnOff(say)) say(t.panelOff);
+      return;
+    }
+  }
+  if (!icon) return say(t.panelByHand);
+  if (!first && !(await ask(t.panelQuestion))) return;
   const [node, ...script] = base;
   for (const args of [["--icon"], []]) run(node!, [...script, "panel", ...args, "--lang", lang], { show: true });
 }
@@ -466,20 +534,24 @@ export async function runSetup(mode: "add" | "install", args: string[], deps: Se
     say(T.setup.sourceKept(mode));
     return 1;
   }
+  const before = deps.userEntry?.();
   const root = mode === "install" ? installGlobally(deps, options.from, say) : "";
   if (root === undefined) return 1;
-  const flags = mergeFlags(deps.userEntry?.(), options.flags);
+  const flags = mergeFlags(before, options.flags, options.drop);
   const viaLauncher = mode === "install" ? await launcherCommand(deps, root, flags, say) : undefined;
   const command = viaLauncher?.command ?? serverCommand(mode, deps.platform, flags, root);
   const kept = flags.slice(0, flags.length - options.flags.length);
   if (kept.length > 0) say(T.setup.kept(shown(kept)));
   if (!register(deps, "user", command, viaLauncher?.version ?? VERSION, say)) return 1;
+  for (const option of options.drop) say(entryArgs(before).some((arg) => bare(arg) === option) ? T.setup.dropped(option) : T.setup.notThere(option));
   otherEntries(deps, "user", say);
   if (mode === "install" && deps.tokensave && options.tokensave !== false) {
     const { tokensaveStep } = await import("./tokensave.ts");
     await tokensaveStep(options.tokensave === true, deps.tokensave, say);
   }
   say(T.setup.restart);
-  if (mode === "install" && deps.panel) await panelStep(deps.panel, deps.run, command.slice(0, 2), say);
+  // `--panel` is a choice too; `--no-panel` is read back from the registration.
+  const first = before === undefined && !options.flags.includes("--panel");
+  if (mode === "install" && deps.panel) await panelStep(deps.panel, deps.run, command.slice(0, 2), first, say);
   return 0;
 }

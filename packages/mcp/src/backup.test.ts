@@ -64,7 +64,7 @@ test("backup: only AIgentrica's known regular files, in a dated folder 0700 with
     assert.equal(statSync(folder).mode & 0o777, 0o700);
     for (const f of files) assert.equal(statSync(join(folder, f)).mode & 0o777, 0o600, f);
   }
-  assert.match(run.out, /- risultati di eval: 1\n- storico: 1 sessione di 1 progetto/);
+  assert.match(run.out, /- risultati di eval: 1\n- cronologia: 1 sessione di 1 progetto/);
   assert.match(run.out, /backup --restore/);
 });
 
@@ -142,6 +142,23 @@ test("backup and restore carry the registry of projects; an invalid one in the b
   const skipped = quiet(() => runBackup(["--restore", folder], other));
   assert.equal(existsSync(join(other, ".aigentrica", "projects.json")), false);
   assert.match(skipped.out, /registro dei progetti della copia non è valido/);
+});
+
+test("backup and restore carry the history's choice; an invalid one is skipped, and alone it does not stop a restore (F165)", () => {
+  const h = home();
+  const choice = '{"version":1,"withoutPanel":"on"}\n';
+  write(join(h, ".aigentrica", "history-choice.json"), choice);
+  const dest = join(temp, `dest${n}`);
+  quiet(() => runBackup([dest], h, NOW));
+  const folder = join(dest, backupName(NOW));
+  const fresh = home(false);
+  write(join(fresh, ".aigentrica", "history-choice.json"), '{"version":1,"withoutPanel":"told"}');
+  assert.equal(quiet(() => runBackup(["--restore", folder], fresh)).result, 0);
+  assert.equal(readFileSync(join(fresh, ".aigentrica", "history-choice.json"), "utf8"), choice);
+  write(join(folder, "history-choice.json"), "{}");
+  const other = home(false);
+  assert.equal(quiet(() => runBackup(["--restore", folder], other)).result, 0);
+  assert.equal(existsSync(join(other, ".aigentrica", "history-choice.json")), false);
 });
 
 test("backup and restore carry the common values and rules; ones the page would refuse are skipped (F161-21, SEC-161-18)", () => {

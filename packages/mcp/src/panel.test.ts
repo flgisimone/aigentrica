@@ -12,7 +12,7 @@ import { after, test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { lastTaskId, newSessionId, openHistory, projectHistory, projectKey, savedSessions } from "./history.ts";
-import { pageFiles, parseAnswer, PREVIEW_FORWARD, sessionPanel, withForward } from "./panel.ts";
+import { agentSession, pageFiles, parseAnswer, PREVIEW_FORWARD, sessionPanel, withForward } from "./panel.ts";
 import { pendingQuestions, writeAnswer } from "./questions.ts";
 import { startSession } from "./sessions.ts";
 import { VERSION } from "./prompt.ts";
@@ -162,9 +162,10 @@ test("F140-06 sessionPanel: calls and reports in the history, questions only thr
     live = served.info;
     await new Promise((resolve) => older.close(resolve));
 
-    assert.equal(panel.report("AISA-02", "Esito: fatto."), false, "an agent not loaded in this session");
-    panel.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false, task: "Rivedi", taskId: "F99-01" });
-    assert.equal(panel.report("AISA-02", "Esito: fatto."), true);
+    const agents = agentSession(history);
+    assert.equal(agents.report("AISA-02", "Esito: fatto."), "unknown", "an agent not loaded in this session");
+    agents.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false, task: "Rivedi", taskId: "F99-01" });
+    assert.equal(agents.report("AISA-02", "Esito: fatto."), "saved");
 
     const asked = panel.ask(question, new AbortController().signal, { kind: "design", expiresAt: new Date(Date.now() + 60_000) });
     assert.equal(await answerFile(home, "B", "ok"), "Quale strada?");
@@ -201,8 +202,9 @@ test("F140-06 sessionPanel with the history off: questions still go through file
   const stop = startSession(root, session, home);
   const panel = sessionPanel({ home, project: projectKey(root), session }, undefined, async () => null, () => 0);
   try {
-    panel.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false, task: "" });
-    assert.equal(panel.report("AISA-02", "Esito: fatto."), true);
+    const agents = agentSession(undefined);
+    agents.record({ id: "AISA-02", codeName: "AISA-02 · ALTAIR", role: "Architect", department: "AISA · Software", director: false, task: "" });
+    assert.equal(agents.report("AISA-02", "Esito: fatto."), "unsaved");
     const asked = panel.ask(question, new AbortController().signal);
     await answerFile(home, "A (Consigliata)");
     assert.deepEqual(await asked, { choices: ["A (Consigliata)"], note: "" });

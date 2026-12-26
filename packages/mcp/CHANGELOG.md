@@ -2,6 +2,21 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.21.0 — 2026-12-26
+
+### Added
+- **The panel is optional.** `aigentrica-mcp panel --off` and `panel --on` choose whether to use it in all your projects, from the next session. With the panel off no session starts it or opens the browser, and questions arrive in the chat, with the client's choice menu if it has one. The `AGENTS.md` files of your projects need no change. The Design Studio needs the panel, and says so. F165.
+- **The choice during the installation.** The first `install` and the installer ask whether to use the panel; with a no they do not make the icon. A choice already made is not asked again. F165.
+- **The history has its own switch**: `aigentrica-mcp history --off` and `history --on`. With the panel off, agent calls and reports are still saved, only on your computer and for 90 days at most; questions asked in the chat are not. If your panel was already off, nothing is saved until you run `history --on`: AIgentrica tells you once. F165.
+- `install --drop <name>`, for example `--drop no-panel`, takes an option out of the registration in Claude Code and keeps the others. F165.
+
+### Changed
+- `status`, `doctor` and `history` say whether the panel and the history are on, and which choice decides it. F165.
+- Sessions older than 90 days are deleted every time the server starts, with the panel or the history off too. F165.
+
+### Fixed
+- **The installer did not find Claude Code inside Claude's app** on the Mac: recent versions of the app keep it in another folder. If you have only the app, download the installer again. F165.
+
 ## 2.20.2 — 2026-12-26
 
 ### Fixed

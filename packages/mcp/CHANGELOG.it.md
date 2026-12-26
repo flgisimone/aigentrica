@@ -2,6 +2,21 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.21.0 — 2026-12-26
+
+### Nuovo
+- **Il pannello è facoltativo.** `aigentrica-mcp panel --off` e `panel --on` scelgono se usarlo in tutti i tuoi progetti, dalla prossima sessione. A pannello spento nessuna sessione lo avvia né apre il browser, e le domande arrivano in chat, con il menu delle scelte del client, se c'è. Gli `AGENTS.md` dei tuoi progetti non vanno cambiati. Il Design Studio ha bisogno del pannello, e lo dice. F165.
+- **La scelta durante l'installazione.** Il primo `install` e l'installatore chiedono se usare il pannello; con un no non creano l'icona. Una scelta già fatta non si richiede. F165.
+- **La cronologia ha un interruttore suo**: `aigentrica-mcp history --off` e `history --on`. A pannello spento le chiamate agli agenti e i resoconti si salvano ancora, solo sul tuo computer e per 90 giorni al massimo; le domande fatte in chat no. Se avevi già il pannello spento, non si salva niente finché non lanci `history --on`: AIgentrica te lo dice una volta sola. F165.
+- `install --drop <nome>`, per esempio `--drop no-panel`, toglie un'opzione dalla registrazione in Claude Code e tiene le altre. F165.
+
+### Cambiato
+- `status`, `doctor` e `history` dicono se il pannello e la cronologia sono accesi e da quale scelta dipende. F165.
+- Le sessioni più vecchie di 90 giorni si cancellano a ogni avvio del server, anche con il pannello o la cronologia spenti. F165.
+
+### Corretto
+- **L'installatore non trovava Claude Code dentro l'app di Claude** sul Mac: le versioni recenti dell'app lo tengono in un'altra cartella. Se hai solo l'app, scarica di nuovo l'installatore. F165.
+
 ## 2.20.2 — 2026-12-26
 
 ### Corretto

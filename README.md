@@ -8,7 +8,7 @@
 
 This repository contains:
 
-1. **The MCP server** `@aigentrica/mcp`: the agents, usable as tools in any project (Claude Code or another MCP client), without copying their prompts by hand. It is installed once per computer with `npx -y @aigentrica/mcp@2.20.0 install` and from 2.13.0 updates by itself (see [packages/mcp/README.md](packages/mcp/README.md)). Whoever does not use the terminal downloads the installer for Mac or Windows from [aigentrica.it/en/download](https://aigentrica.it/en/download).
+1. **The MCP server** `@aigentrica/mcp`: the agents, usable as tools in any project (Claude Code or another MCP client), without copying their prompts by hand. It is installed once per computer with `npx -y @aigentrica/mcp@2.20.1 install` and from 2.13.0 updates by itself (see [packages/mcp/README.md](packages/mcp/README.md)). Whoever does not use the terminal downloads the installer for Mac or Windows from [aigentrica.it/en/download](https://aigentrica.it/en/download).
 2. **The catalogue**: the role files in [`agents/`](agents/) and the `packages/catalog` package that reads them. The website https://aigentrica.it presents the agents from this catalogue.
 
 The website and the MCP server read the **same source**: the Markdown files in [`agents/`](agents/). A role is edited in one place and changes in both. Since F17 the website code lives in a private repository that reads the catalogue from `@aigentrica/mcp/catalog`: an edited role reaches the website with the next package version.
@@ -38,7 +38,7 @@ aigentrica/
 ├── packages/mcp/        # the agents' MCP server (stdio), npm package @aigentrica/mcp with the ./catalog export: see packages/mcp/README.md
 ├── learn/               # the «Impara» lessons and glossary, in Italian and English
 ├── starter/             # the project template init copies
-├── scripts/             # command-line tools: stats, agent-text, study (library watcher)
+├── scripts/             # what builds the npm package and the installer, the library watcher (study), checks run by verify
 ├── .claude/agents/      # the same roles as Claude Code subagents, for working on this repository
 └── AGENTS.md, CONVENTIONS.md, CLAUDE.md, LIBRARY.md   # working rules and library format (in Italian)
 ```
@@ -58,7 +58,6 @@ Requirements: Node (version in `.nvmrc`) and npm.
 ```sh
 npm ci
 npm run verify    # typecheck, lint, tests: before every commit
-npm run stats     # npm downloads of @aigentrica/mcp and GitHub stars
 ```
 
 ## How we work

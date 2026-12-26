@@ -8,7 +8,7 @@
 
 Questo repository contiene:
 
-1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.20.0 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)). Chi non usa il terminale scarica l'installatore per Mac o Windows da [aigentrica.it/it/scarica](https://aigentrica.it/it/scarica).
+1. **Il server MCP** `@aigentrica/mcp`: gli agenti usabili come strumenti in qualsiasi progetto (Claude Code o un altro client MCP), senza copiarne a mano i prompt. Si installa una volta per computer con `npx -y @aigentrica/mcp@2.20.1 install` e dalla 2.13.0 si aggiorna da sola (vedi [packages/mcp/README.it.md](packages/mcp/README.it.md)). Chi non usa il terminale scarica l'installatore per Mac o Windows da [aigentrica.it/it/scarica](https://aigentrica.it/it/scarica).
 2. **Il catalogo**: i file di ruolo in [`agents/`](agents/) e il pacchetto `packages/catalog` che li legge. Il sito https://aigentrica.it presenta gli agenti a partire da questo catalogo.
 
 Sito e server MCP leggono la **stessa fonte**: i file Markdown di [`agents/`](agents/). Un ruolo si modifica in un solo punto e cambia in entrambi. Da F17 il codice del sito è in un repository privato, che legge il catalogo da `@aigentrica/mcp/catalog`: un ruolo modificato arriva sul sito con la versione successiva del pacchetto.
@@ -36,7 +36,7 @@ aigentrica/
 ├── packages/mcp/        # il server MCP degli agenti (stdio), pacchetto npm @aigentrica/mcp con l'export ./catalog: vedi packages/mcp/README.it.md
 ├── learn/               # le lezioni di «Impara» e il glossario, in italiano e inglese
 ├── starter/             # il modello di progetto che init copia
-├── scripts/             # comandi da terminale: stats, agent-text, study (rilevatore della biblioteca)
+├── scripts/             # ciò che costruisce il pacchetto npm e l'installatore, il rilevatore della biblioteca (study), controlli di verify
 ├── .claude/agents/      # gli stessi ruoli come subagent di Claude Code, per lavorare a questo repository
 └── AGENTS.md, CONVENTIONS.md, CLAUDE.md, LIBRARY.md   # regole di lavoro e formato della biblioteca
 ```
@@ -149,6 +149,7 @@ Le agenzie servono due volte: sono il **contenuto** del prodotto e sono anche il
 | F158 | Pannello unico: una sola pagina con più sessioni aperte, avviso «Vai al progetto», avvii contemporanei che aprono una pagina sola, connessioni condivise fra le pagine | completata (2.17.0) |
 | F159 | tokensave facoltativo all'installazione: `install` lo propone da Homebrew o Scoop, solo con conferma e con il contatore mondiale spento; stato in `doctor`, riga in `init` | completata (2.19.0) |
 | F161 | Installatore per Mac e Windows senza terminale, nuovo progetto dal pannello con i comandi da copiare, impostazioni e regole comuni per i progetti nuovi | completata (2.20.0) |
+| F164 | Strumenti di sviluppo lanciati a mano (schermate, misure, statistiche, prova dell'aggiornamento) fuori dal repository pubblico; tolte dal pacchetto le funzioni che servivano solo a loro | completata (2.20.1) |
 | F119 | Repository pubblico pulito: storia fino a F86 più un commit, licenza MIT, CI su Linux, Mac e Windows, rilascio con provenance, `@aigentrica/mcp` 2.0.0 | completata (2.0.0) |
 | F118 | Pannello: Sistema nell'header, barra di Progetto in basso sugli schermi stretti, aggiornamento della versione dal pannello, Studio Design con stato e attivazione di Stitch | completata |
 
@@ -161,7 +162,6 @@ Requisiti: Node (versione in `.nvmrc`) e npm.
 ```sh
 npm ci
 npm run verify    # typecheck, lint, test: prima di ogni commit
-npm run stats     # download npm di @aigentrica/mcp e stelle su GitHub
 ```
 
 ## Come si lavora

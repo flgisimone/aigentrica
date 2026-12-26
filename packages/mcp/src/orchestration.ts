@@ -1,6 +1,6 @@
 // Orchestration check on a Claude Code transcript (F34-01, in the package since F62-01): from the main session it keeps
 // only the tool calls, in order, and checks the criteria C1–C6 of the examples/cases/orchestration-newsletter.md case.
-// It keeps none of the texts. Used by `eval` and by `npm run orchestration`.
+// It keeps none of the texts. Used by `eval`.
 
 export interface Call {
   /** Id of the model message: two calls with the same id started together. */

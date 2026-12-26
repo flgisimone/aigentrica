@@ -4,7 +4,7 @@
 // npm does not check (SEC-150-01): that both attestations are there, the certificate's identity, the provenance predicate
 // and the dependency tree, which since F150-07 travels bundled inside the attested tarball (ADR D5). Every doubt stops: `retry` for what may come right by itself at the next cycle (network, an
 // attestation not served yet, the wait), `invalid` for wrong content, which is never tried again.
-import { createHash, X509Certificate } from "node:crypto";
+import { X509Certificate } from "node:crypto";
 import { PACKAGE, PUBLISH_PREDICATE, REGISTRY, RELEASE, SLSA_PREDICATE } from "./contract.ts";
 import { extensions, extensionText } from "./der.ts";
 
@@ -119,7 +119,7 @@ function checkPredicate(slsa: Record<string, unknown>, version: string): string 
  * Step 3: npm verified the registry signature of every installed package: none in `invalid` nor in `missing`, exit 0.
  * npm lists in `verified` only the packages with attestations, so the report's `verified` is returned for step 4.
  */
-function checkSignatures(input: VerifyInput): unknown[] {
+export function checkSignatures(input: VerifyInput): unknown[] {
   const out = record(json(input.auditStdout, "npm audit signatures output", true));
   if (!out) throw later("npm audit signatures gave no report");
   const invalidList = out.invalid;
@@ -166,7 +166,7 @@ const MODULES = new Set([".bin", ".package-lock.json", PACKAGE]);
  * Step 6 (ADR D5, F150-07): npm took from the registry only the package, whose integrity the provenance attests; every
  * other package came bundled inside that tarball. Anything else is a package outside the attested digest.
  */
-function checkTree(input: VerifyInput): void {
+export function checkTree(input: VerifyInput): void {
   const lock = json(input.lockfile, "lockfile", false);
   const packages = record(at(lock, "packages"));
   if (!packages) throw invalid("lockfile has no packages");
@@ -198,25 +198,3 @@ export function verifyStaging(input: VerifyInput): Verdict {
     return { ok: false, retry: false, reason: `unexpected: ${(error as Error).message}` };
   }
 }
-
-/**
- * Only for the end-to-end test of F150-10 (scripts/prova-aggiornamento.ts), passed as CycleOptions.verify, which no
- * configuration, flag or environment variable reaches: verifyStaging without the attestations, whose Fulcio certificate a
- * registry on 127.0.0.1 cannot have. Registry signatures (with the test registry's key) and the tree are checked as in
- * verifyStaging; without attestations npm does not list the package in `verified`, so its signature counts as checked by
- * being in neither `invalid` nor `missing`. The attestation checks are proved on the real 2.12.5 data in verify.test.ts.
- */
-export function verifyWithoutProvenance(input: VerifyInput): Verdict {
-  try {
-    sha512Hex(input.integrity);
-    checkSignatures(input);
-    checkTree(input);
-    return { ok: true, commit: "0".repeat(40), logIndex: "0", integratedTime: input.publishedAt };
-  } catch (error) {
-    if (error instanceof Stop) return { ok: false, retry: error.retry, reason: error.message };
-    return { ok: false, retry: false, reason: `unexpected: ${(error as Error).message}` };
-  }
-}
-
-/** The sha512 integrity of a buffer, in npm's format (for the tests and the start check). */
-export const integrityOf = (data: Buffer) => `sha512-${createHash("sha512").update(data).digest("base64")}`;

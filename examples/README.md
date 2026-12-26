@@ -56,12 +56,12 @@ To compare configurations, each case runs at least twice per configuration, with
 1. The agent text, with the task of the case, is the one the MCP server gives:
 
    ```sh
-   npm run -s agent-text -- aisa-09 "<task of the case>" --lang en > instructions.md
+   node packages/mcp/src/server.ts agent aisa-09 --task "<task of the case>" --lang en > instructions.md
    ```
 
-   `--lang` takes `it` or `en` and defaults to Italian. Every configuration of a comparison uses the same language.
+   Run it at the root of this repository. `--lang` takes `it` or `en`; always pass it, because without it the language is the one of your configuration or system. Every configuration of a comparison uses the same language.
 
-2. In Claude Code one subagent per run gets that text (from the file, outside the project copy), the path of the copy, and the model and effort of the configuration (`model` and `effort` of the Agent tool). The subagent has no MCP server: in place of the `library` tool named in the text it gets the command that prints the same cards, `npm run -s agent-text -- <id> --cards <card,card>`, to run at the root of this repository. It must work only in the copy, fix nothing and return the whole report as its answer, without writing it to a file: written to a file it often loses the signature with the code name. Runs go in groups of at most 7, and the reports are saved before the next group, so the five-hour limit stops at most one group.
+2. In Claude Code one subagent per run gets that text (from the file, outside the project copy), the path of the copy, and the model and effort of the configuration (`model` and `effort` of the Agent tool). The subagent has no MCP server: in place of the `library` tool named in the text it gets the command that prints the same cards, `node packages/mcp/src/server.ts library <id> <card> <card> --lang en`, to run at the root of this repository. It must work only in the copy, fix nothing and return the whole report as its answer, without writing it to a file: written to a file it often loses the signature with the code name. Runs go in groups of at most 7, and the reports are saved before the next group, so the five-hour limit stops at most one group.
 3. The tokens of each run are read from the subagent's file in `~/.claude/projects/<project>/<session>/subagents/`, once per `requestId` (Claude Code writes one line per block with the same `usage`): input, cache read and written, output, reasoning.
 4. A single assessor counts, with the same instructions for every configuration and the rules below; whoever runs the test checks a sample. With many roles (F37) there is one assessor per role, with identical instructions, and the reports reach it under anonymous names. For the anonymity to hold, the copies must not have the model in their name (`<role>-<n>` instead of `<role>-<model>-<n>`): reports often quote the copy's path, and those on a smaller model say so when they apply the review rule. Since F50 the sentences about the model are removed from the copies given to the assessors.
 5. Whoever runs the test keeps every returned report, and writes the result with date, package version, client, model and effort of each configuration, counts per run, tokens per run and observations. The results so far are summarised [below](#results).
@@ -150,7 +150,7 @@ The arm is the `arm` parameter of the tool or `--arm with|without` in the termin
 Since F62 two more measurements:
 
 - **Department task.** The cards of the five cases have a «Department task» for the director (two since F62, all since F144). With the director as agent, `start` gives the director's text with that task and a report format that lists the agents loaded and the agent of each finding; `submit` and `judge` match and count on the union of all the tables of the card, and the evaluator is told that every table is expected. The result adds the team and, per agent, its findings, the defects it found and its false findings. The threshold is the same as for an agent, against the director's entry in `references.json`: the measured base of the team the director chooses (F62-03).
-- **Orchestration.** [orchestration-newsletter](cases/orchestration-newsletter.md) is in `eval` too, only in the arm `with`: `start` gives the steps, `judge` reads the main Claude Code session file (only a `.jsonl` in `~/.claude/projects/`, only the tool calls) and counts C1–C6 as `npm run orchestration` does; C7 is declared. The result counts criteria instead of defects and holds when C1–C7 pass.
+- **Orchestration.** [orchestration-newsletter](cases/orchestration-newsletter.md) is in `eval` too, only in the arm `with`: `start` gives the steps, `judge` reads the main Claude Code session file (only a `.jsonl` in `~/.claude/projects/`, only the tool calls) and counts C1–C6; C7 is declared. The result counts criteria instead of defects and holds when C1–C7 pass.
 
 The card in Markdown stays the only source: `eval` reads the tasks, the defect tables and the «Where» column from it. A change to a card changes the measurement; a change to the number of an agent's defects needs a new reference (a test checks they match). The package's README describes the use ([Measuring an agent](../packages/mcp/README.md#measuring-an-agent)).
 
@@ -202,7 +202,7 @@ Sonnet passes the threshold on 12 roles out of 14 (−58% of the cost, −15% of
 
 ### F40: context baseline (2026-11-25)
 
-How much text AIgentrica returns, part by part, with the catalogue and server of 0.13.0 (`npm run -s agent-text -- --sizes --date 2026-11-25`; bytes measured, tokens estimated as bytes / 4).
+How much text AIgentrica returns, part by part, with the catalogue and server of 0.13.0 (bytes measured, tokens estimated as bytes / 4).
 
 - **One agent** weighs 6.5 to 9.1 KB in Italian and 6.4 to 8.9 KB in English. The department's common rules are the largest part, 49 to 57% of the text; a role file is 0.6 to 1.5 KB on average per department.
 - **The orchestration-newsletter flow** (AIBPD-01, AIWDA-01, AIPCA-01, AISA-01, AISA-06) returns 47.7 KB in Italian, about 11,900 tokens: instructions 2.7 KB, `list_agents` 8.5 KB, agents 36.5 KB. 4.3 KB of it is repeated: the AISA rules and library index, sent with AISA-01 and again with AISA-06. Each further specialist of a department already loaded repeats 4 to 5.7 KB.
@@ -218,7 +218,7 @@ The «after» of the baseline, with version 0.14.0: common rules and library ind
 
 ### F45: tool call chains (2026-11-28)
 
-Before building a Code Mode tool that runs chains of calls in one program, `npm run tool-chains` measured how often chains happen in real sessions: 42 Claude Code sessions with AIgentrica calls, 57 chains, 230 calls, 771 KB of results.
+Before building a Code Mode tool that runs chains of calls in one program, we measured how often chains happen in real sessions: 42 Claude Code sessions with AIgentrica calls, 57 chains, 230 calls, 771 KB of results.
 
 | Measure | Value | Threshold |
 |---|---|---|

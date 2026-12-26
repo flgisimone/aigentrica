@@ -109,6 +109,25 @@ test("panel turned off with the history on: calls and reports are kept and the p
   nothingOfThePanel(home);
 });
 
+test("F165-REV-01: panel on without Node's permissions for it: no history even if chosen, and no report asked for (R10)", async () => {
+  const home = newHome();
+  before(home, {});
+  writeChoice(data(home), "on");
+  const client = new Client({ name: "test", version: "0" });
+  const args = ["--permission", "--allow-fs-read=*", `--allow-fs-write=${data(home)}`, join(import.meta.dirname, "server.ts"), "--lang", "en"];
+  await client.connect(new StdioClientTransport({ command: process.execPath, args, cwd: home, env: { PATH: home, HOME: home, USERPROFILE: home }, stderr: "pipe" }));
+  try {
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    assert.equal(names.includes("report"), false);
+    assert.doesNotMatch(client.getInstructions() ?? "", /send its report/);
+    const [agent] = (await client.callTool({ name: "agent", arguments: { id: "AISA-02", task: "Look." } })).content as { text: string }[];
+    assert.doesNotMatch(agent!.text, /report tool/);
+  } finally {
+    await client.close();
+  }
+  assert.equal(existsSync(historyDir(home)), false);
+});
+
 test("PRIV-165-02: sessions over 90 days go at every start, with the panel and the history off", async () => {
   const home = newHome();
   before(home, { panel: false, history: false });

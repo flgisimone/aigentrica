@@ -857,7 +857,7 @@ export const it = {
       `Scelta salvata, ma per ora non ha effetto: AIgentrica è registrata in Claude Code con ${option}, che vale di più. Per toglierla: aigentrica-mcp install --drop ${option.slice(2)}`,
     notSaved: (reason: string) => `Scelta non salvata, non è cambiato niente: ${reason}`,
     historyOff: "Cronologia spenta in tutti i tuoi progetti, dalla prossima sessione.",
-    left: (n: number) => `${n === 1 ? "Resta 1 sessione già salvata" : `Restano ${n} sessioni già salvate`}, fino a 90 giorni. Per cancellarle: aigentrica-mcp history --clear --all`,
+    left: (n: number) => `${n === 1 ? "Resta 1 sessione già salvata" : `Restano ${n} sessioni già salvate`}, fino a 90 giorni. Per ${n === 1 ? "cancellarla" : "cancellarle"}: aigentrica-mcp history --clear --all`,
     historyOn: (path: string, days: number, sessions: number) =>
       `Cronologia accesa in tutti i tuoi progetti, dalla prossima sessione: chiamate agli agenti e resoconti si salvano su questo computer, in ${path}, per ${days} giorni e ${sessions} sessioni per progetto. Niente viene inviato. Per spegnerla: aigentrica-mcp history --off`,
     questionsToo: "Con il pannello si salvano anche le domande e le tue risposte.",
@@ -865,12 +865,12 @@ export const it = {
     panel: {
       on: "Pannello: acceso",
       file: "Pannello: spento per tua scelta. Per accenderlo: aigentrica-mcp panel --on",
-      flag: "Pannello: spento da --no-panel nella registrazione di Claude Code",
+      flag: "Pannello: spento da --no-panel nella registrazione di Claude Code. Per toglierla: aigentrica-mcp install --drop no-panel",
     },
     history: {
       on: (path: string, days: number, sessions: number) => `Cronologia: accesa, in ${path}, ${days} giorni e ${sessions} sessioni per progetto. Per spegnerla: aigentrica-mcp history --off`,
       off: "Cronologia: spenta. Per accenderla: aigentrica-mcp history --on",
-      flag: "Cronologia: spenta da --no-history nella registrazione di Claude Code",
+      flag: "Cronologia: spenta da --no-history nella registrazione di Claude Code. Per toglierla: aigentrica-mcp install --drop no-history",
       unchosen: "Cronologia: spenta, perché il pannello era già spento e non l'hai ancora scelta. Per accenderla: aigentrica-mcp history --on",
     },
   },

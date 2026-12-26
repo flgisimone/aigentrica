@@ -840,7 +840,7 @@ export const en: Texts = {
       `Choice saved, but it has no effect for now: AIgentrica is registered in Claude Code with ${option}, which takes precedence. To remove it: aigentrica-mcp install --drop ${option.slice(2)}`,
     notSaved: (reason: string) => `Choice not saved, nothing has changed: ${reason}`,
     historyOff: "History off in all your projects, from the next session.",
-    left: (n: number) => `${n === 1 ? "1 saved session remains" : `${n} saved sessions remain`}, for up to 90 days. To delete them: aigentrica-mcp history --clear --all`,
+    left: (n: number) => `${n === 1 ? "1 saved session remains" : `${n} saved sessions remain`}, for up to 90 days. To delete ${n === 1 ? "it" : "them"}: aigentrica-mcp history --clear --all`,
     historyOn: (path: string, days: number, sessions: number) =>
       `History on in all your projects, from the next session: agent calls and reports are saved on this computer, in ${path}, for ${days} days and ${sessions} sessions per project. Nothing is sent. To turn it off: aigentrica-mcp history --off`,
     questionsToo: "With the panel, questions and your answers are saved too.",
@@ -848,12 +848,12 @@ export const en: Texts = {
     panel: {
       on: "Panel: on",
       file: "Panel: off by your choice. To turn it on: aigentrica-mcp panel --on",
-      flag: "Panel: off because of --no-panel in the Claude Code registration",
+      flag: "Panel: off because of --no-panel in the Claude Code registration. To remove it: aigentrica-mcp install --drop no-panel",
     },
     history: {
       on: (path: string, days: number, sessions: number) => `History: on, in ${path}, ${days} days and ${sessions} sessions per project. To turn it off: aigentrica-mcp history --off`,
       off: "History: off. To turn it on: aigentrica-mcp history --on",
-      flag: "History: off because of --no-history in the Claude Code registration",
+      flag: "History: off because of --no-history in the Claude Code registration. To remove it: aigentrica-mcp install --drop no-history",
       unchosen: "History: off, because the panel was already off and you have not chosen it yet. To turn it on: aigentrica-mcp history --on",
     },
   },

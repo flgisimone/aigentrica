@@ -48,16 +48,28 @@ function overridden(option: string, print: Print): number {
   return 0;
 }
 
+function historyIsOn(withPanel: boolean, print: Print): void {
+  print(T.switches.historyOn(shownHistoryPath, MAX_DAYS, MAX_SESSIONS));
+  if (withPanel) print(T.switches.questionsToo);
+}
+
 /** 0 saved or already so, 1 not saved. */
 export function switchPanel(on: boolean, home: string, print: Print = terminal): number {
   const s = T.switches;
-  const same = saved(home).panel === on;
-  // Already so: nothing is written, the history's choice neither.
+  const before = choices(home);
+  // Already so: nothing is written, the history's choice neither. Off because of --no-panel counts too: nothing was being
+  // recorded, and saving «off» would turn the history on (PRIV-165-07).
+  const same = saved(home).panel === on || (!on && before.panel !== "on");
   if (!same && !save(home, { panel: on }, print)) return 1;
   const fixed = fixedEntries(home).panel;
   if (fixed !== undefined && fixed !== on) return overridden(on ? "--no-panel" : "--panel", print);
   if (same) return (print(s.panelSame(on)), 0);
-  if (on) return (print(s.panelOn), 0);
+  if (on) {
+    print(s.panelOn);
+    // The panel brings with it a history never chosen: said here as in the panel's page (F165-REV-02).
+    if (before.history !== "on" && choices(home).history === "on") historyIsOn(true, print);
+    return 0;
+  }
   print(s.panelOff);
   print(choices(home).history === "on" ? s.stillSaved(shownHistoryPath, MAX_DAYS) : s.staysOff);
   print(s.panelBack);
@@ -73,10 +85,8 @@ export function switchHistory(on: boolean, home: string, print: Print = terminal
   if ((on || !same) && !save(home, { history: on }, print, on)) return 1;
   if (on && fixedEntries(home).history === false) return overridden("--no-history", print);
   if (same) print(s.historySame(on));
-  else if (on) {
-    print(s.historyOn(shownHistoryPath, MAX_DAYS, MAX_SESSIONS));
-    if (choices(home).panel === "on") print(s.questionsToo);
-  } else print(s.historyOff);
+  else if (on) historyIsOn(choices(home).panel === "on", print);
+  else print(s.historyOff);
   const left = on ? 0 : clearPreview(home).sessions;
   if (left > 0) print(s.left(left));
   return 0;

@@ -10,6 +10,7 @@ import { runPanel } from "./doctor.ts";
 import { readChoice } from "./history-choice.ts";
 import { historyDir, projectKey, runHistory } from "./history.ts";
 import { choices, historyLine, panelLine, switchHistory, switchPanel } from "./switches.ts";
+import { en } from "./texts/en.ts";
 import { T } from "./texts/index.ts";
 
 const homes: string[] = [];
@@ -59,6 +60,13 @@ test("panel --off with the history off keeps it off; with the panel already off 
   const before = newHome({ panel: false });
   assert.deepEqual(panel(false, before).lines, [s.panelSame(false)]);
   assert.deepEqual([choice(before), choices(before).history], [undefined, "unchosen"]);
+  // PRIV-165-07: off only in the registration, on in the file: already off all the same.
+  const flag = newHome({}, ["--no-panel"]);
+  assert.deepEqual(panel(false, flag), { code: 0, lines: [s.panelSame(false)] });
+  assert.deepEqual([config(flag)?.panel, choice(flag), choices(flag)], [true, undefined, { panel: "flag", history: "unchosen" }]);
+  // F165-REV-02: the panel turned on brings the history with it, and the command says so.
+  assert.deepEqual(panel(true, before), { code: 0, lines: [s.panelOn, s.historyOn(path, 90, 50), s.questionsToo] });
+  assert.equal(choices(before).history, "on");
 });
 
 test("history --off and --on (PRIV-165-03): the saved sessions counted, the choice without the panel, the questions with it", () => {
@@ -74,6 +82,8 @@ test("history --off and --on (PRIV-165-03): the saved sessions counted, the choi
   assert.deepEqual(history(false, home).lines, [s.historyOff, s.left(1)]);
   assert.deepEqual([config(home)?.history, choices(home).history], [false, "off"]);
   assert.deepEqual(history(false, home).lines, [s.historySame(false), s.left(1)]);
+  assert.match(en.switches.left(1), /^1 saved session remains, .+To delete it:/);
+  assert.match(en.switches.left(2), /^2 saved sessions remain, .+To delete them:/);
 
   const withPanel = newHome({ history: false });
   assert.deepEqual(history(true, withPanel).lines, [on, s.questionsToo]);
@@ -88,6 +98,8 @@ test("history --off and --on (PRIV-165-03): the saved sessions counted, the choi
 test("an option of the registration wins: the choice is saved and the two commands that take it out keep the others (R1)", () => {
   const home = newHome({ panel: false }, ["--lang", "it", "--no-panel", "--agents", "aisa,aiwda-08", "--no-history"]);
   assert.deepEqual(choices(home), { panel: "flag", history: "flag" });
+  assert.match(panelLine(choices(home)), /aigentrica-mcp install --drop no-panel$/);
+  assert.match(historyLine(choices(home)), /aigentrica-mcp install --drop no-history$/);
   assert.deepEqual(panel(true, home), { code: 0, lines: [s.overridden("--no-panel")] });
   assert.match(s.overridden("--no-panel"), /aigentrica-mcp install --drop no-panel$/);
   assert.equal(config(home)?.panel, true);

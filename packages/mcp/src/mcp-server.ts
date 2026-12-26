@@ -164,10 +164,10 @@ if (withPanel && (panelAllowed || flags.panel)) {
     process.stderr.write(`aigentrica: ${T.server.panelSkipped(reason(error).replace(/\p{Cc}/gu, " "))}\n`);
   }
 }
-if (!panel) history = sessionHistory(false);
-const agents = agentSession(history);
-/** F165: off by the user's choice, not for a missing permission or an error, when the panel's tools stay out as before. */
+/** F165: off by the user's choice, not for a missing permission or an error, when the panel's tools and the history stay out as before (R10). */
 const panelOff = !withPanel;
+if (!panel) history = panelOff ? sessionHistory(false) : undefined;
+const agents = agentSession(history);
 
 /** An agent was loaded: it records it in the session (id, code name, role, department and the start of the task). */
 function used({ department, agent }: Found, task: string | undefined, taskId?: string): void {

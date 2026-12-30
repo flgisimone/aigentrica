@@ -26,7 +26,10 @@ dist/
 .tokensave/
 
 
-# agents/ and .claude/agents/ are versioned; since F56 plan/, audit/ and docs/ live in the site's private repository.
+# agents/ and .claude/agents/ are versioned; since F149 plan/, audit/ and docs/ live in the private state repository.
+# A contributor keeps their own plan in the clone (CONTRIBUTING.md): it never enters this repository (F179).
+/plan/
+/audit/
 
 # Claude Code: impostazioni personali e lock locali
 .claude/settings.local.json

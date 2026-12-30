@@ -49,7 +49,7 @@ test("brokenLinks: a missing file, image or anchor is found; code and other site
 });
 
 test("READMEs, guides and CONTRIBUTING: every link, anchor and image leads to something that exists", () => {
-  const files = ["README.md", "README.it.md", "CONTRIBUTING.md", "SECURITY.md", "examples/README.md", ...LANGS.flatMap((lang) => pages(`guides/${lang}`))];
+  const files = ["README.md", "README.it.md", "CONTRIBUTING.md", "DECISIONS.md", "SECURITY.md", "examples/README.md", ...LANGS.flatMap((lang) => pages(`guides/${lang}`))];
   assert.deepEqual(files.flatMap((file) => brokenLinks(file, read(file)).map((target) => `${file}: ${target}`)), []);
 });
 

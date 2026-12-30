@@ -11,7 +11,7 @@ The rules serve three goals, in this order: keep the catalogue consistent and ho
 ## 2. Workflow
 
 ### 2.1 Read first
-Before changing code, read this document (the relevant sections), `AGENTS.md`, the phase file in `plan/` and the acceptance criteria. A script, library or configuration exists only if you find it in the repository, not because a document describes it.
+Before changing code, read this document (the relevant sections), `AGENTS.md` and the acceptance criteria: the maintainer in the phase file in `plan/`, a contributor in the linked issue and in the `plan/` of their own clone (CONTRIBUTING.md). A script, library or configuration exists only if you find it in the repository, not because a document describes it.
 
 ### 2.2 Understand the existing code
 Look at the files involved and their dependencies, look for helpers, types and components that already solve the problem, understand how data flows. Follow the existing patterns unless there is a concrete reason not to.
@@ -26,10 +26,13 @@ Apply the Ponytail ladder in `AGENTS.md`. No unrelated refactoring, no unnecessa
 Reread the diff, run the checks (§13), verify the acceptance criteria on the real implementation. Never claim a check passed if it was not run.
 
 ### 2.6 Phases and backlog
+This section is for the maintainer. A contributor follows CONTRIBUTING.md and does not need the private repositories.
+
 Work is split into phases, one at a time, listed in `plan/README.md` («Fasi» table) with the decisions taken. Since F149 `plan/`, `audit/` and `docs/` live at the root of the private repository `flgisimone/aigentrica-state` (locally `../aigentrica-state`; from F56 to F148 they were in `aigentrica-site`): the paths that mention them in this document are read there, and the plan is updated there even for phases that only touch this repository. Those private files are written in Italian (§3).
 - **Phase file.** Each phase has `plan/NN-name.md` with goal, status, agencies, starting point, user decisions, `## Backlog`, `## Criteri di accettazione` and, at closing, «Fatto», «Verifiche» and «Rilievi aperti» (template: `plan/00-base.md`).
 - **Backlog.** A table with ids `FN-NN`, task and priority (`P0`–`P3`, as in `AGENTS.md`), confirmed by the user at opening. A task is done when «Fatto» cites its id in bold (`**FN-NN**`) with the evidence: the local panel reads this format.
 - **Opening.** The file's «proposte da confermare» are decided with the user; `phase/fN-name` is branched from `develop` (branches up to F58 used `fase/`).
+- **Public issue (F179).** Every open phase that can be published has one issue labelled `planned` in this repository, in English: goal, main requirements, what is out of scope, status, and whether it is free (`help wanted`) or taken (an assignee). It is created or updated when the phase opens, linked from the phase file with `**Issue**:`, and closed when the phase closes. An accepted proposal becomes the issue of its phase. The user approves every text. Marketing phases, private paths and security findings are never published.
 - **During.** Anything outside the scope becomes a backlog item or an open finding, not a change in passing (§14). Fixes outside a phase go on `fix/name`.
 - **Closing.** Procedure in §13.7; «Rilievi aperti» stay visible until a later phase closes them with evidence.
 
@@ -152,7 +155,7 @@ Report the commands run and the real outcome, and say explicitly what was not ve
 ### 13.7 Closing a phase
 Work happens on `phase/fN-name` (or `fix/name` for a fix outside a phase), starting from `develop`. When the acceptance criteria are met, the phase is closed with these steps, in this order:
 
-1. **Plan.** The phase file becomes «completata» with «Fatto», «Verifiche» (each acceptance criterion with its evidence), «Rilievi aperti» and «Retrospettiva»: what to change in the way of working, each point as «nessun cambiamento», a new row in «Decisioni» or a task of a future phase (since F72). Every open finding is also a GitHub issue in the repository where the work is (`gh issue create`, priority and phase in the title, the link in the plan), closed with the evidence when the plan closes it. Update the row in «Fasi» and, if needed, «Decisioni» and «Glossario» in `plan/README.md`; a decision that replaces another marks the old row «sostituita da «Tema»» in the «Stato» column, without deleting it. Add the phase's row to `learn/phases.md`: the «Learn» lessons that use it as an example, updated in Italian and English, or the note «no new concept»; the `verify` of `aigentrica-state`, which reads the plan, fails if it is missing (F53, F56, F149).
+1. **Plan.** The phase file becomes «completata» with «Fatto», «Verifiche» (each acceptance criterion with its evidence), «Rilievi aperti» and «Retrospettiva»: what to change in the way of working, each point as «nessun cambiamento», a new row in «Decisioni» or a task of a future phase (since F72). Every open finding is also a GitHub issue in the repository where the work is (`gh issue create`, priority and phase in the title, the link in the plan), closed with the evidence when the plan closes it. A security finding that can still be exploited has no public issue: it stays in the private plan. Close the `planned` issue of the phase, or update it if work remains (§2.6). Update the row in «Fasi» and, if needed, «Decisioni» and «Glossario» in `plan/README.md`; a decision that replaces another marks the old row «sostituita da «Tema»» in the «Stato» column, without deleting it. Add the phase's row to `learn/phases.md`: the «Learn» lessons that use it as an example, updated in Italian and English, or the note «no new concept»; the `verify` of `aigentrica-state`, which reads the plan, fails if it is missing (F53, F56, F149).
 2. **Checks.** `npm run verify` and `npm run verify:e2e` (where it exists), with the real outcome.
 3. **Proposal.** Present the user with the summary (§19) and the sequence of steps 4–7, with a single confirmation question. Without the ok nothing goes further; if the user asks for changes, start again from step 1.
 4. **Commit** on the phase branch, in every repository touched (the plan is in the website one), with a message saying what changes. With the `coordinate` command the yes to the proposal covers one local commit per task; merge and push stay in the confirmation of step 3.

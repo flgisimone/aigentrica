@@ -100,6 +100,38 @@ This is a made-up example, to show the path. You write to Claude:
 
 If the reviewer asks for changes, the work goes back to whoever wrote the code. If a design or privacy point cannot be done, it goes back to the department or to you: it is not changed silently.
 
+## A whole phase with one go-ahead
+
+When a phase of the plan has its backlog, the model can carry it forward from the same conversation, one task at a time:
+
+```text
+/mcp__aigentrica__coordinate F3
+/mcp__aigentrica__coordinate
+```
+
+Without a phase it uses the one in progress; if there is not exactly one, it asks you which. It does not start if, for example, the plan is missing, `check` finds errors or an open task needs agents outside the squad: it tells you what to fix.
+
+**Before starting** it shows you the tasks in the order it will do them, with the agents, the points where it already knows it will stop, how the specialists work, the branch, the checks it will run again and the uncommitted changes it finds. Then it asks a single question: start or not.
+
+**Your yes** holds for that phase and covers two things: a local commit for every task and marking it done. For everything else the model still asks you to confirm. Merge and push come at closing, in a single question. In a project with GitHub connected the model does not close the issues: at the end it lists the ones to close from the panel.
+
+**It stops** and asks you when:
+
+- the checks are still red after one fix, or there is a `P0` finding, or a `P1` that remains after one fix;
+- a choice the plan does not contain is needed, or the plan requires your approval;
+- the action leaves the computer or the project: push, merge, release, deploy, migrations, expenses, contacts with others, data sent outside, writes with `gh`, packages installed or updated;
+- the action cannot be undone: deleting data, branches or files it did not create, discarding changes, rewriting commits, `git stash` or `git clean`;
+- it has to change files that control permissions or commands (`.claude/`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, git hooks, CI, the scripts of `package.json`), and it shows you the changes first;
+- it has to touch a file that already had uncommitted changes.
+
+A stopped task does not block the others: the model goes on with those that do not depend on it and do not touch its files, then asks you the questions together. It tells you a `P0` at once.
+
+**After an interruption**, open a new session and run the command again with the same phase. The state is in the plan and in the commits.
+
+**With «Agents as subagents» on**, the specialists work as Claude Code subagents, each with its own model. **With it off**, they work in this conversation, which grows with every task. If you change it, it applies from the next session. See [Specialists in the conversation or as subagents](#specialists-in-the-conversation-or-as-subagents).
+
+**The limit**: the model is what applies these rules. Keep Claude Code's confirmations on.
+
 ## Specialists in the conversation or as subagents
 
 Normally all the agents work in the same conversation: you see every step and can step in.
@@ -120,6 +152,7 @@ How to turn it on: [Configuration](reference/configuration.md). Which models and
 - **Say where to start if you want to skip steps.** «The requirements are already decided, start from the software department.»
 - **Ask who is working.** Every agent introduces themselves, for example `AISA-02 · ALTAIR`, and says it again when handing the work over.
 - **Open a new session for each big piece of work.** The conversation stays short and costs less.
+- **Is a phase already planned?** Run it [with one go-ahead](#a-whole-phase-with-one-go-ahead).
 
 ---
 

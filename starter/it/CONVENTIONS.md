@@ -142,7 +142,7 @@ Si lavora su `fase/fN-nome` (o `fix/nome` per una correzione fuori fase), parten
 1. **Piano.** Il file della fase passa a «completata» con «Fatto», «Verifiche» (ogni criterio di accettazione con la sua evidenza), «Rilievi aperti» e «Retrospettiva»: cosa cambiare nel modo di lavorare, ogni punto come «nessun cambiamento», una riga nuova in «Decisioni» o un'attività di una fase futura. Si aggiornano la riga in «Fasi» e, se servono, «Decisioni» e «Glossario» di `plan/README.md`; una decisione che ne sostituisce un'altra marca la riga vecchia «sostituita da «Tema»», senza cancellarla.
 2. **Controlli.** `npm run verify` e `npm run verify:e2e` (da quando esiste), con l'esito reale.
 3. **Proposta.** All'utente si presentano il riepilogo (§19) e la sequenza dei passi 4–7, con un'unica domanda di conferma. Senza l'ok non si va avanti; se l'utente chiede modifiche, si riparte dal passo 1.
-4. **Commit** sul branch della fase, con il messaggio che dice cosa cambia.
+4. **Commit** sul branch della fase, con il messaggio che dice cosa cambia. Con il comando `coordinate` il sì alla proposta copre un commit locale per attività; merge e push restano nella conferma del passo 3.
 5. **Merge** in `develop` con `--no-ff` e messaggio «Merge fase/fN-nome in develop».
 6. **Push** di `develop` e del branch della fase; la CI (`.github/workflows/ci.yml`) deve diventare verde (`gh run list`, `gh run watch`). Se è rossa, la si corregge su un `fix/…` prima di aprire la fase successiva.
 7. **Indice.** `tokensave sync` dalla root.

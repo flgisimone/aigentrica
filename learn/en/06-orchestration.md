@@ -27,6 +27,8 @@ Roles that work in sequence can also check each other. Since phase F63 an agent 
 
 To watch orchestration as it happens there is the local panel: since phase F77 the «Graph» view draws one node per loaded agent in a column per department, with an arrow between two consecutive calls (in F52 it was a lane map). The code is in [packages/panel/src/views/agents.tsx](../../packages/panel/src/views/agents.tsx); the site's [/orchestrazione](/orchestrazione) page explains the flow with a diagram.
 
+Since phase F178 the `/mcp__aigentrica__coordinate` command runs a whole phase: the model proposes in which order to do the backlog's tasks, waits for a single go-ahead and runs them one at a time. The yes covers a local commit per task and marking it done; [when it stops](../../guides/en/agent-orchestrator.md#a-whole-phase-with-one-go-ahead) is written in the command's text, which the model applies.
+
 ## Try it
 Take a small feature you want to add to your project, for example a contact form. Before asking for the code, ask your assistant for three separate steps, in this order:
 

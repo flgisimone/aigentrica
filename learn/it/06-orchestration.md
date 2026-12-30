@@ -27,6 +27,8 @@ I ruoli che lavorano in sequenza possono anche controllarsi a vicenda. Dalla fas
 
 Per vedere l'orchestrazione mentre succede c'è il pannello locale: dalla fase F77 la vista «Grafo» disegna un nodo per agente caricato in una colonna per reparto, con una freccia fra due chiamate consecutive (in F52 era una mappa a corsie). Il codice è in [packages/panel/src/views/agents.tsx](../../packages/panel/src/views/agents.tsx); la pagina [/orchestrazione](/orchestrazione) del sito spiega il flusso con un diagramma.
 
+Dalla fase F178 il comando `/mcp__aigentrica__coordinate` conduce una fase intera: il modello propone in che ordine fare le attività del backlog, aspetta un solo via e le porta avanti una alla volta. Il sì copre un commit locale per attività e segnarla fatta; [quando si ferma](../../guides/it/agent-orchestrator.md#una-fase-intera-con-un-solo-via) è scritto nel testo del comando, che il modello applica.
+
 ## Prova
 Prendi una funzione piccola che vuoi aggiungere al tuo progetto, per esempio un modulo di contatto. Prima di chiedere il codice, chiedi al tuo assistente tre passaggi separati, in quest'ordine:
 

@@ -23,7 +23,7 @@ It is a free, open source MCP server that runs on your computer.
 **From the terminal, on Mac, Windows and Linux.** You need Node 22 or later:
 
 ```sh
-npx -y @aigentrica/mcp@2.30.0 install
+npx -y @aigentrica/mcp@2.31.0 install
 ```
 
 Restart Claude Code once. From then on AIgentrica is in all your projects and, with Node 24.15 or later, it updates by itself.

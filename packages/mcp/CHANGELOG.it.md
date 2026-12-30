@@ -2,6 +2,23 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.31.0 — 2026-12-30
+
+### Nuovo
+- **Una fase intera con un solo via.** Il comando `/mcp__aigentrica__coordinate F3` porta avanti le attività aperte di una fase, una alla volta. Prima mostra l'ordine, gli agenti, i punti in cui si fermerà e le scelte che il piano non contiene, poi chiede se iniziare. Senza numero usa la fase in corso. F178.
+- Il tuo sì copre un commit locale per ogni attività e segnarla fatta. Per merge, push, rilasci, pacchetti da installare e cancellazioni il comando dice al modello di chiederti ancora conferma. F178.
+- Se un'attività si ferma, il lavoro prosegue con quelle che non dipendono da lei e le domande arrivano insieme. Se la sessione si interrompe, rilanci il comando in una nuova: lo stato è nel piano e nei commit. F178.
+- Se il piano manca, ha errori o chiede agenti che non sono nella tua squadra, il comando non inizia e dice che cosa sistemare. F178.
+
+### Cambiato
+- Nei progetti nuovi le regole di chiusura di una fase (`CONVENTIONS.md` §13.7) dicono che con `coordinate` il sì alla proposta copre un commit locale per attività. Merge e push restano nella conferma finale. Nei progetti già creati il file non cambia. F178.
+
+## 2.30.1 — 2026-12-30
+
+### Nuovo
+- **Biblioteca: account e Cron Jobs di Vercel.** Per AISA-10, AICA-04 e AIPCA-07. Ogni account Vercel deve avere un'app di autenticazione entro il 20 gennaio 2027; senza, dashboard, CLI e API non si possono più usare. Dopo il 30 giugno 2027 i Cron Jobs diventano Schedules da soli.
+- **Biblioteca: metadati delle email dei lavoratori.** Per AIPCA-01, 02, 03, 04, 06 e 10. Il Garante indica 21 giorni come riferimento. Dall'8 gennaio 2027 Microsoft fa scegliere fra 7, 21 e 90 giorni: che i 90 siano offerti non li rende leciti.
+
 ## 2.30.0 — 2026-12-29
 
 ### Nuovo

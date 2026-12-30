@@ -23,7 +23,7 @@ Chiedi una funzione a Claude Code e AIgentrica la fa passare da chi serve: chi c
 **Dal terminale, su Mac, Windows e Linux.** Serve Node 22 o successivo:
 
 ```sh
-npx -y @aigentrica/mcp@2.30.0 install
+npx -y @aigentrica/mcp@2.31.0 install
 ```
 
 Riavvia Claude Code una volta. Da quel momento AIgentrica è in tutti i tuoi progetti e, con Node 24.15 o successivo, si aggiorna da sola.

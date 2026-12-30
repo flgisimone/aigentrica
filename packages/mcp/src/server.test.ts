@@ -38,10 +38,11 @@ test("serverInfo (F87-06): name «aigentrica» for the ids, title with the brand
   assert.deepEqual([client.getServerVersion()?.name, client.getServerVersion()?.title], ["aigentrica", "AIgentrica"]);
 });
 
-test("56 agent prompts with lowercase id and department, optional task argument, plus configure", async () => {
+test("56 agent prompts with lowercase id and department, optional task argument, plus coordinate and configure", async () => {
   const { prompts } = await client.listPrompts();
-  assert.equal(prompts.length, 57);
-  assert.deepEqual(prompts.slice(-1).map((p) => p.name), ["configure"]);
+  assert.equal(prompts.length, 58);
+  assert.deepEqual(prompts.slice(-2).map((p) => p.name), ["coordinate", "configure"]);
+  assert.deepEqual(prompts.at(-2)?.arguments?.map((a) => [a.name, a.required ?? false]), [["phase", false]]);
   const altair = prompts.find((p) => p.name === "aisa-02-software");
   assert.equal(altair?.title, "AISA-02 · ALTAIR — Senior Software Architect");
   assert.deepEqual(altair?.arguments?.map((a) => [a.name, a.required ?? false]), [["task", false]]);
@@ -275,7 +276,7 @@ test("without agents/ next to the package the server does not start: one line on
   try {
     const src = join(root, "packages", "mcp", "src");
     mkdirSync(src, { recursive: true });
-    for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "findings.ts", "orchestration.ts", "catalog.ts", "common-settings.ts", "config.ts", "conversation.ts", "devroom-api.ts", "project-tree.ts", "history.ts", "history-choice.ts", "init.ts", "subagents.ts", "prompt.ts", "panel.ts", "app-frame.ts", "panel-api.ts", "panel-open.ts", "panel-pages.ts", "new-project.ts", "first-push.ts", "panel-process.ts", "panel-texts.ts", "plan-git.ts", "project-lang.ts", "project-settings.ts", "questions.ts", "safe-node.ts", "secrets.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "settings-api.ts", "state.ts", "switches.ts", "terminal.ts", "tokensave.ts", "update.ts", "update-now.ts", "usage.ts", "via-launcher.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
+    for (const file of ["server.ts", "mcp-server.ts", "auto-update.ts", "design-tool.ts", "cases.ts", "check.ts", "coordinate.ts", "client-config.ts", "credentials.ts", "github.ts", "setup.ts", "design.ts", "eval.ts", "findings.ts", "orchestration.ts", "catalog.ts", "common-settings.ts", "config.ts", "conversation.ts", "devroom-api.ts", "project-tree.ts", "history.ts", "history-choice.ts", "init.ts", "subagents.ts", "prompt.ts", "panel.ts", "app-frame.ts", "panel-api.ts", "panel-open.ts", "panel-pages.ts", "new-project.ts", "first-push.ts", "panel-process.ts", "panel-texts.ts", "plan-git.ts", "project-lang.ts", "project-settings.ts", "questions.ts", "safe-node.ts", "secrets.ts", "local-files.ts", "project.ts", "projects.ts", "sessions.ts", "settings-api.ts", "state.ts", "switches.ts", "terminal.ts", "tokensave.ts", "update.ts", "update-now.ts", "usage.ts", "via-launcher.ts", "writes.ts"]) copyFileSync(join(import.meta.dirname, file), join(src, file));
     mkdirSync(join(src, "launcher"));
     for (const file of ["bridge.ts", "contract.ts", "der.ts", "files.ts", "main.ts", "npm.ts", "updater.ts", "verify.ts", "versions.ts"]) copyFileSync(join(import.meta.dirname, "launcher", file), join(src, "launcher", file));
     mkdirSync(join(src, "texts"));
@@ -308,9 +309,9 @@ test("--agents: prompts and tools see only the team", async () => {
   await squad.connect(squadTransport);
   try {
     const { prompts } = await squad.listPrompts();
-    assert.equal(prompts.length, 12);
+    assert.equal(prompts.length, 13);
     assert.equal(prompts[0]!.name, "aisa-02-software");
-    assert.ok(prompts.slice(1, -1).every((p) => /^aiwda-\d{2}-design$/.test(p.name)));
+    assert.ok(prompts.slice(1, -2).every((p) => /^aiwda-\d{2}-design$/.test(p.name)));
     assert.match(squad.getInstructions() ?? "", /^AIgentrica: 11 agenti IA in 2 reparti \(AISA, AIWDA\)\./);
     const list = text(await squad.callTool({ name: "list_agents", arguments: {} }));
     assert.equal(list.match(/^- /gm)?.length, 11);
@@ -399,6 +400,43 @@ test("from a support folder the instructions say where the code is (F65-03); wit
   } finally {
     await linked.close();
     rmSync(support, { recursive: true, force: true });
+  }
+});
+
+test("coordinate (F178-03): without a plan it says not to start, with one it names phase and tasks; it writes nothing", async () => {
+  const empty = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-mcp-noplan-")));
+  const other = new Client({ name: "test-senza-piano", version: "0" });
+  await other.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ["--permission", `--allow-fs-read=${repo}`, `--allow-fs-read=${empty}`, join(import.meta.dirname, "server.ts"), "--lang", "it", "--no-panel"],
+      cwd: empty,
+      stderr: "pipe",
+    }),
+  );
+  try {
+    const { messages } = await other.getPrompt({ name: "coordinate", arguments: {} });
+    assert.match((messages[0]!.content as { text: string }).text, /Non iniziare/);
+    assert.deepEqual(readdirSync(empty), []);
+
+    // The server reads the folder at every call: the same one, now with a plan.
+    mkdirSync(join(empty, "plan"));
+    writeFileSync(join(empty, "plan", "README.md"), "# Piano\n\n## Fasi\n\n| Fase | File | Contenuto | Stato |\n|---|---|---|---|\n| F1 | [01-uno.md](01-uno.md) | Uno | in corso |\n");
+    writeFileSync(
+      join(empty, "plan", "01-uno.md"),
+      "# F1 — Uno\n\n**Obiettivo**: fare.\n\n## Backlog\n\n| # | Attività | Priorità | Stato | Reparto | Dipende da |\n|---|---|---|---|---|---|\n| F1-01 | A | P1 | da fare | AISA-02 | — |\n| F1-02 | B | P1 | da fare | AISA-02 | F1-01 |\n",
+    );
+    const files = () => readdirSync(empty, { recursive: true }).map(String).sort().map((name) => [name, name.endsWith(".md") ? readFileSync(join(empty, name), "utf8") : ""]);
+    const untouched = files();
+    const ask = async (args: Record<string, string>) => ((await other.getPrompt({ name: "coordinate", arguments: args })).messages[0]!.content as { text: string }).text;
+    assert.match(await ask({}), /fase F1\.[^]*- Pronte: F1-01\n- In attesa: F1-02 \(aspetta F1-01\)\n/);
+    const long = await ask({ phase: "x".repeat(200) });
+    assert.match(long, /La fase indicata non è nel piano/);
+    assert.doesNotMatch(long, /xxxx/);
+    assert.deepEqual(files(), untouched);
+  } finally {
+    await other.close();
+    rmSync(empty, { recursive: true, force: true });
   }
 });
 

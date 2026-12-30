@@ -19,7 +19,7 @@ Put the task in quotes: Claude Code splits arguments on spaces.
 With `--agents` the server loads only the agents you list: agent ids and department codes, comma-separated, case-insensitive. For example the whole software department plus the accessibility agent:
 
 ```sh
-npx -y @aigentrica/mcp@2.30.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.31.0 install --agents aisa,aiwda-08
 ```
 
 The command menu shows only the squad's prompts, and `list_agents` and `agent` see only those agents too. Without `--agents` all the agents are available. An unknown id or code stops the server with a message naming it, in the client's logs. In Claude Code prompts do not enter the model's context (we checked with `/context`): a squad makes the menu shorter, it does not save tokens.
@@ -66,9 +66,12 @@ The path as seen by the person who approves is in [Design Studio](../design-stud
 
 `check` warns about screens of the plan without revisions and screens off plan without a reason.
 
-## The configuration command
+## The coordinate and configure commands
 
-Besides the agents' prompts there is `/mcp__aigentrica__configure`, which opens the [configuration](configuration.md#configuration) form.
+Besides the agents' prompts there are two:
+
+- `/mcp__aigentrica__coordinate`, with an optional phase, runs [a whole phase with one go-ahead](../agent-orchestrator.md#a-whole-phase-with-one-go-ahead);
+- `/mcp__aigentrica__configure` opens the [configuration](configuration.md#configuration) form.
 
 ## Language
 

@@ -19,10 +19,11 @@
 // project and the result in ~/.aigentrica/eval/, without models and without network.
 // Since F145 server.ts, the package's command, loads this file only when no other command is asked for, with the language
 // already chosen.
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { extname, join } from "node:path";
-import { checkProject, checkText, missingHandoff } from "./check.ts";
+import { checkProject, checkText, hasProblems, missingHandoff } from "./check.ts";
+import { coordinateText } from "./coordinate.ts";
 import { ARMS, EVAL_CASES, EvalError, judgeOrchestration, judgeRun, loadCase, ORCHESTRATION_CASE, startRun, submitRun } from "./eval.ts";
 import { resolveState } from "./github.ts";
 import { AGENTS_DIR, loadCatalog, subagentIds, subagentsDir, type Department, type DepartmentCode } from "./catalog.ts";
@@ -440,6 +441,29 @@ for (const found of all) {
 
 /** The answer of the configure command: a message for the model. */
 const said = (title: string, text: string) => ({ description: title, messages: [{ role: "user" as const, content: { type: "text" as const, text } }] });
+
+// F178-03: a whole phase with one go-ahead. It only reads; the text is in coordinate.ts.
+{
+  const t = T.server.coordinate;
+  server.registerPrompt(
+    "coordinate",
+    { title: t.title, description: t.description, argsSchema: { phase: z.string().optional().describe(t.phase) } },
+    async ({ phase }) => {
+      const note = await firstCall();
+      if (note) notes.push(note);
+      try {
+        const root = realpathSync(process.cwd());
+        if (!existsSync(join(root, "plan", "README.md"))) return said(t.title, t.noPlan);
+        const state = await resolveState(root);
+        const problems = checkProject(root, state).filter((issue) => hasProblems([issue])).length;
+        const agents = new Set(all.map((found) => found.agent.id));
+        return said(t.title, coordinateText(state, problems, { phase, subagents: subagents !== undefined, code: codeAtStart() !== undefined, agents }));
+      } catch {
+        return said(t.title, t.unreadable);
+      }
+    },
+  );
+}
 
 {
   const t = T.server.configure;

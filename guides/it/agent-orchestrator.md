@@ -100,6 +100,38 @@ Nei progetti preparati con `aigentrica-mcp init`, Claude Code chiede conferma an
 
 Se il revisore chiede modifiche, il lavoro torna a chi ha scritto il codice. Se un punto di design o privacy non si può realizzare, torna al reparto o a te: non si cambia in silenzio.
 
+## Una fase intera con un solo via
+
+Quando una fase del piano ha il suo backlog, il modello può portarla avanti dalla stessa conversazione, un'attività alla volta:
+
+```text
+/mcp__aigentrica__coordinate F3
+/mcp__aigentrica__coordinate
+```
+
+Senza fase usa quella in corso; se non ce n'è una sola, ti chiede quale. Non parte se per esempio manca il piano, `check` trova errori o a un'attività aperta servono agenti fuori dalla squadra: ti dice che cosa sistemare.
+
+**Prima di iniziare** ti mostra le attività nell'ordine in cui le farà, con gli agenti, i punti in cui sa già che si fermerà, come lavorano gli specialisti, il branch, i controlli che rilancerà e le modifiche non committate che trova. Poi fa una domanda sola: iniziare o no.
+
+**Il tuo sì** vale per quella fase e copre due cose: un commit locale per ogni attività e segnarla fatta. Per tutto il resto il modello ti chiede ancora conferma. Merge e push arrivano alla chiusura, in una domanda sola. In un progetto con GitHub collegato il modello non chiude le issue: alla fine ti elenca quelle da chiudere dal pannello.
+
+**Si ferma** e ti chiede quando:
+
+- i controlli restano rossi dopo una correzione, o c'è un rilievo `P0`, o un `P1` che resta dopo una correzione;
+- serve una scelta che il piano non contiene, o il piano prevede una tua approvazione;
+- l'azione esce dal computer o dal progetto: push, merge, rilascio, deploy, migrazioni, spese, contatti con altri, dati mandati fuori, scritture con `gh`, pacchetti installati o aggiornati;
+- l'azione non si recupera: cancellare dati, branch o file che non ha creato, scartare modifiche, riscrivere commit, `git stash` o `git clean`;
+- deve cambiare file che comandano permessi o comandi (`.claude/`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, hook di git, CI, script di `package.json`), e ti mostra prima le modifiche;
+- deve toccare un file che aveva già modifiche non committate.
+
+Un'attività ferma non blocca le altre: il modello continua con quelle che non dipendono da lei e non toccano i suoi file, poi ti fa le domande insieme. Un `P0` te lo dice subito.
+
+**Dopo un'interruzione**, apri una sessione nuova e rilancia il comando con la stessa fase. Lo stato è nel piano e nei commit.
+
+**Con «Agenti come subagent» acceso** gli specialisti lavorano come subagent di Claude Code, ognuno con il suo modello. **Spento**, lavorano in questa conversazione, che si allunga a ogni attività. Se lo cambi, vale dalla sessione dopo. Vedi [Specialisti nella conversazione o come subagent](#specialisti-nella-conversazione-o-come-subagent).
+
+**Il limite**: queste regole le applica il modello. Tieni attive le conferme di Claude Code.
+
 ## Specialisti nella conversazione o come subagent
 
 Di solito gli agenti lavorano tutti nella stessa conversazione: vedi ogni passaggio e puoi intervenire.
@@ -120,6 +152,7 @@ Come si attiva: [Configurazione](reference/configuration.md). Quali modelli e pe
 - **Di' da dove partire se vuoi saltare dei passi.** «I requisiti sono già decisi, parti dal reparto software.»
 - **Chiedi chi sta lavorando.** Ogni agente si presenta, per esempio `AISA-02 · ALTAIR`, e lo ripete quando passa il lavoro.
 - **Apri una sessione nuova per ogni lavoro grande.** La conversazione resta corta e costa meno.
+- **Hai una fase già pianificata?** Conducila [con un solo via](#una-fase-intera-con-un-solo-via).
 
 ---
 

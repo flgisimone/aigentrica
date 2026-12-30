@@ -19,7 +19,7 @@ Metti il compito fra virgolette: Claude Code separa gli argomenti con gli spazi.
 Con `--agents` il server carica solo gli agenti che indichi: id di agenti e sigle di reparti, separati da virgole, senza distinguere maiuscole. Per esempio tutto il reparto software più l'agente dell'accessibilità:
 
 ```sh
-npx -y @aigentrica/mcp@2.30.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.31.0 install --agents aisa,aiwda-08
 ```
 
 Nel menu dei comandi restano solo i prompt della squadra, e anche `list_agents` e `agent` vedono solo quelli. Senza `--agents` ci sono tutti gli agenti. Un id o una sigla sconosciuti fermano il server con un messaggio che li nomina, nei log del client. In Claude Code i prompt non entrano nel contesto del modello (lo abbiamo verificato con `/context`): la squadra rende il menu più corto, ma non fa risparmiare token.
@@ -66,9 +66,12 @@ Il percorso visto da chi approva è in [Studio Design](../design-studio.md). Que
 
 `check` avvisa delle schermate del piano senza revisioni e di quelle fuori piano senza motivo.
 
-## Il comando di configurazione
+## I comandi coordinate e configure
 
-Oltre ai prompt degli agenti c'è `/mcp__aigentrica__configure`, che apre il modulo della [configurazione](configuration.md#configurazione).
+Oltre ai prompt degli agenti ce ne sono due:
+
+- `/mcp__aigentrica__coordinate`, con una fase facoltativa, conduce [una fase intera con un solo via](../agent-orchestrator.md#una-fase-intera-con-un-solo-via);
+- `/mcp__aigentrica__configure` apre il modulo della [configurazione](configuration.md#configurazione).
 
 ## Lingua
 

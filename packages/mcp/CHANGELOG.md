@@ -2,6 +2,23 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.31.0 — 2026-12-30
+
+### Added
+- **A whole phase with one go-ahead.** The command `/mcp__aigentrica__coordinate F3` carries out the open tasks of a phase, one at a time. First it shows the order, the agents, the points where it will stop and the choices the plan does not contain, then it asks whether to start. Without a number it uses the phase in progress. F178.
+- Your yes covers a local commit for every task and marking it done. For merge, push, releases, packages to install and deletions, the command tells the model to ask you again. F178.
+- If a task stops, the work goes on with the ones that do not depend on it, and the questions come together. If the session is interrupted, run the command again in a new one: the state is in the plan and in the commits. F178.
+- If the plan is missing, has errors or asks for agents that are not in your squad, the command does not start and says what to fix. F178.
+
+### Changed
+- In new projects the rules for closing a phase (`CONVENTIONS.md` §13.7) say that with `coordinate` the yes to the proposal covers a local commit per task. Merge and push stay in the final confirmation. In projects already created the file does not change. F178.
+
+## 2.30.1 — 2026-12-30
+
+### Added
+- **Library: Vercel accounts and Cron Jobs.** For AISA-10, AICA-04 and AIPCA-07. Every Vercel account needs an authenticator app by 20 January 2027, and without it the dashboard, the CLI and the API stop working. After 30 June 2027 the Cron Jobs become Schedules by themselves.
+- **Library: metadata of employees' emails.** For AIPCA-01, 02, 03, 04, 06 and 10. The Italian data protection authority gives 21 days as a guide. From 8 January 2027 Microsoft lets employers choose 7, 21 or 90 days: 90 days being on offer does not make them lawful.
+
 ## 2.30.0 — 2026-12-29
 
 ### Added

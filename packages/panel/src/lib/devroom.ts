@@ -86,8 +86,8 @@ export const toolName = (name: string): string => name.replace(/^mcp__/, "").rep
 // The areas from 1024 px (f177-design.md §3): the terminals under the conversation, the questions beside both.
 const TERM = { def: 320, min: 160 };
 const COLUMN = { def: 380, narrow: 340, min: 320 };
-/** `narrow`: between 1024 and 1279 px of window, with the files open. */
-export const CONVERSATION = { height: 200, width: 420, narrow: 360 };
+/** `height`: with the box under it full (F177-15), some lines still show. `narrow`: between 1024 and 1279 px of window, with the files open. */
+export const CONVERSATION = { height: 300, width: 420, narrow: 360 };
 const FILES = { def: 248, min: 200 };
 
 export interface Range {

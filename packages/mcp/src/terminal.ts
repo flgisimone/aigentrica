@@ -18,6 +18,7 @@ import { cookie, readBody, sameSecret, SECURITY_HEADERS, send } from "./panel.ts
 import { LAUNCHER_ENV } from "./launcher/contract.ts";
 import { GIT_PLACE } from "./plan-git.ts";
 import { resolveProject } from "./panel-api.ts";
+import { hostOf, processes, type Process } from "./terminal-host.ts";
 import { T } from "./texts/index.ts";
 
 /** A shell the page can choose, by id. */
@@ -172,6 +173,7 @@ export interface TerminalOptions {
   shells?: Shell[];
   showCode?: (code: string) => void;
   loadPty?: () => Promise<PtyModule>;
+  processes?: () => Promise<Map<number, Process>>;
   now?: () => number;
   orphanMs?: number;
   killMs?: number;
@@ -189,6 +191,8 @@ export interface TerminalService {
   /** The terminal is on and this computer has a shell for it, so a page can be paired (SEC-176-06). */
   available(): boolean;
   count(): number;
+  /** F177-15: of these processes of Claude Code, those that run in one of the terminals and have its keys, with its id. */
+  hosting(pids: readonly number[]): Promise<Map<number, string>>;
   /** F153-08: closes every terminal and resolves once each has ended or, after SIGHUP, has had SIGKILL. */
   closeAll(): Promise<void>;
 }
@@ -228,6 +232,9 @@ export function terminalService(options: TerminalOptions): TerminalService {
   const showCode = options.showCode ?? ((code: string) => showCodeWindow(code, platform, env));
   // node-pty is CommonJS: its exports arrive as the default of the import.
   const loadPty = options.loadPty ?? (async () => ((await import("node-pty")) as unknown as { default: PtyModule }).default);
+  const readProcesses = options.processes ?? (() => processes(platform, env));
+  /** Windows takes about a second to list them: read again only for other sessions or terminals, whose parents never change. */
+  let listed: { of: string; table: Promise<Map<number, Process>> } | undefined;
   const secret = options.secret ?? randomBytes(32).toString("hex");
   let shells: Shell[] | undefined = options.shells;
   const shellList = () => (shells ??= findShells(platform, env));
@@ -415,6 +422,21 @@ export function terminalService(options: TerminalOptions): TerminalService {
     paired: (req) => paired(req),
     available: () => shellList().length > 0,
     count: () => terminals.size,
+    async hosting(pids) {
+      const shellPids = new Map([...terminals].map(([id, { pty }]) => [pty.pid, id]));
+      const out = new Map<number, string>();
+      if (shellPids.size === 0 || pids.length === 0) return out;
+      const of = [...pids, "in", ...shellPids.keys()].join(" ");
+      // Elsewhere always: a session can be suspended at any time, and ps answers in a few milliseconds.
+      if (platform !== "win32" || listed?.of !== of) listed = { of, table: readProcesses() };
+      const table = await listed.table;
+      const sessions = new Set(pids);
+      for (const pid of pids) {
+        const id = hostOf(pid, sessions, shellPids, table);
+        if (id) out.set(pid, id);
+      }
+      return out;
+    },
     async closeAll() {
       const ending = [...terminals.keys()].map(kill);
       for (const entry of streams.values()) {
@@ -433,5 +455,5 @@ export function terminalService(options: TerminalOptions): TerminalService {
  */
 export function panelTerminal(on: boolean, options: TerminalOptions): TerminalService {
   if (on) return terminalService(options);
-  return { route: async (_req, res) => send(res, 404, T.panel.notFound), secret: "", handover: () => ({}), paired: () => false, available: () => false, count: () => 0, closeAll: async () => {} };
+  return { route: async (_req, res) => send(res, 404, T.panel.notFound), secret: "", handover: () => ({}), paired: () => false, available: () => false, count: () => 0, hosting: async () => new Map(), closeAll: async () => {} };
 }

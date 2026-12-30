@@ -39,6 +39,8 @@ export const mask = (text: string): string =>
 
 // Emoji are made of joiners and selectors too: kept whole.
 const HIDDEN_OR_EMOJI = new RegExp(`\\p{RGI_Emoji}|${HIDDEN.source}`, "gv");
-/** SEC-177-10: commands, paths and outputs with those characters written as ⟨U+202E⟩; tabs and line breaks stay. */
-export const visible = (text: string): string =>
-  text.replaceAll("\r\n", "\n").replace(HIDDEN_OR_EMOJI, (found) => (found === "\n" || found === "\t" || !HIDDEN.test(found) || /\p{RGI_Emoji}/v.test(found) ? found : `⟨U+${found.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}⟩`));
+/** The text with `by` in place of each of those characters; tabs and line breaks stay. */
+export const replaceHidden = (text: string, by: (char: string) => string): string =>
+  text.replaceAll("\r\n", "\n").replace(HIDDEN_OR_EMOJI, (found) => (found === "\n" || found === "\t" || !HIDDEN.test(found) || /\p{RGI_Emoji}/v.test(found) ? found : by(found)));
+/** SEC-177-10: commands, paths and outputs with those characters written as ⟨U+202E⟩. */
+export const visible = (text: string): string => replaceHidden(text, (char) => `⟨U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}⟩`);

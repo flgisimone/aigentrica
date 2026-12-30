@@ -1,5 +1,6 @@
 // F153-07: the terminal's calls from the page and the logic that needs no browser. The server is packages/mcp/src/terminal.ts:
 // its schemas are strict, so these calls do not go through api.ts's post(), which adds the project to every body.
+import { replaceHidden } from "../../../mcp/src/secrets.ts";
 
 /** The largest `data` the server accepts in one input request (MAX_INPUT in terminal.ts). */
 export const MAX_INPUT = 4_000;
@@ -125,6 +126,18 @@ export function inputQueue(send: (data: string) => Promise<unknown>): (data: str
  * in the text would end the bracketed paste, and what follows would run without the question of pasteLines.
  */
 export const cleanPaste = (text: string): string => text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, "");
+
+/**
+ * SEC-177-24: what the box under the conversation copies. It may be pasted in a terminal that is not ours: no control
+ * characters (an ESC[201~ would end the bracketed paste), none that hide or turn the text, no line break at the end, which
+ * would run it. `cleaned`: something was taken away, and the page says so.
+ */
+export function toCopy(text: string): { text: string; cleaned: boolean } {
+  const lines = text.replace(/\r\n?/g, "\n");
+  const shown = replaceHidden(lines, () => "");
+  const out = shown.trimEnd();
+  return { text: out, cleaned: shown !== lines || shown.slice(out.length).includes("\n") };
+}
 
 /**
  * The lines of a paste that needs the user's confirmation, or 0. A shell runs each line as soon as it arrives, so text

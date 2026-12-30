@@ -26,7 +26,7 @@ const MessagesQuery = z.object({ session: z.string().max(100), after: Place.opti
 const OutputQuery = z.object({ session: z.string().max(100), at: Place, id: z.string().min(1).max(200) });
 const FileQuery = z.object({ path: z.string().min(1).max(4096), known: z.string().max(100).optional() });
 
-async function answer(home: string, path: string, query: URLSearchParams): Promise<Reply> {
+async function answer(home: string, hosting: TerminalService["hosting"], path: string, query: URLSearchParams): Promise<Reply> {
   const project = resolveProject(home, query.get("project"));
   if (!project) return { status: 404, text: T.panel.unknownProject };
   if (project.missing) return { status: 409, text: T.panel.folderMissing };
@@ -45,7 +45,7 @@ async function answer(home: string, path: string, query: URLSearchParams): Promi
   }
   // Read at every request, so «off» holds from the next one.
   const on = ownSettings(home, project.id).conversation ?? null;
-  if (path === "conversation") return { status: 200, result: { on, sessions: on ? await listSessions(root, home) : [] } satisfies ConversationView };
+  if (path === "conversation") return { status: 200, result: { on, sessions: on ? await listSessions(root, home, hosting) : [] } satisfies ConversationView };
   const sent = Object.fromEntries(query);
   const asked = path === "messages" ? MessagesQuery.safeParse(sent) : path === "output" ? OutputQuery.safeParse(sent) : null;
   if (!asked) return { status: 404, text: T.panel.notFound };
@@ -58,12 +58,12 @@ async function answer(home: string, path: string, query: URLSearchParams): Promi
 }
 
 /** Answers a request under /api/devroom/, already admitted by the panel (Host and panel cookie). */
-export async function devroomRoute(home: string, terminal: Pick<TerminalService, "available" | "paired">, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+export async function devroomRoute(home: string, terminal: Pick<TerminalService, "available" | "paired" | "hosting">, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   if (otherSite(req)) return send(res, 403, T.panel.badOrigin);
   if (!terminal.available()) return send(res, 409, T.devroom.noTerminal);
   if (!terminal.paired(req)) return send(res, 403, T.terminal.notPaired);
   if (req.method !== "GET") return send(res, 404, T.panel.notFound);
-  const { status, result, text } = await answer(home, url.pathname.slice("/api/devroom/".length), url.searchParams);
+  const { status, result, text } = await answer(home, terminal.hosting, url.pathname.slice("/api/devroom/".length), url.searchParams);
   if (result === undefined) send(res, status, text ?? T.panel.error);
   else send(res, status, JSON.stringify(result), "application/json; charset=utf-8");
 }

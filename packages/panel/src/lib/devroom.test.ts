@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { DevSession, Messages, Row } from "../../../mcp/src/conversation.ts";
 import { columnRange, filesRange, itemsOf, sessionToShow, sizeIn, termRange, toolName, verbOf, withEarlier, withNext, type Log } from "./devroom.ts";
 
-const s = (id: string, more: Partial<DevSession> = {}): DevSession => ({ id, title: id, above: null, open: false, working: false, modified: "", ...more });
+const s = (id: string, more: Partial<DevSession> = {}): DevSession => ({ id, title: id, above: null, open: false, working: false, terminal: null, modified: "", ...more });
 const shown = (...args: Parameters<typeof sessionToShow>) => sessionToShow(...args)?.id ?? null;
 
 test("the session shown: the project's open or latest one, never one of a folder above by itself (PRIV-177-08)", () => {
@@ -66,7 +66,7 @@ test("the tools' words", () => {
 
 test("the sizes: the saved ones within the room there is, the conversation always keeps its own", () => {
   assert.equal(sizeIn(null, termRange(900)), 320);
-  assert.equal(sizeIn(800, termRange(900)), 700);
+  assert.equal(sizeIn(800, termRange(900)), 600);
   assert.equal(sizeIn(800, termRange(300)), 160);
   assert.deepEqual([sizeIn(null, columnRange(1390)), sizeIn(null, columnRange(976)), sizeIn(900, columnRange(976))], [380, 340, 556]);
 });

@@ -2,12 +2,13 @@
 // Claude Code's files (packages/mcp/src/conversation.ts); here the texts stay in memory alone, and go when the switch goes
 // off or the view changes (PRIV-177-05). Design and texts: aigentrica-state docs/f177-design.md §3, §5, §6.
 import { CheckIcon, ChevronRightIcon, ChevronsUpDownIcon, EyeOffIcon, KeyRoundIcon, LaptopIcon, MessagesSquareIcon, PanelLeftOpenIcon, PuzzleIcon, SquareTerminalIcon, XIcon, type LucideIcon } from "lucide-react";
-import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { DevSession, Messages } from "../../../mcp/src/conversation.ts";
 import type { ConversationView } from "../../../mcp/src/devroom-api.ts";
 import { Failed, LoadingRows } from "@/components/common";
 import { FileLinks, ShowFiles } from "@/components/files-context";
 import { Markdown, Masked } from "@/components/markdown";
+import { MessageBox } from "@/components/message-box";
 import { Reveal } from "@/components/reveal";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
@@ -220,8 +221,8 @@ const Row = memo(function Row({ item, project, session }: { item: Item } & Place
 /** This close to the end, in px, the reader is at the end and stays there as rows arrive. */
 const NEAR = 24;
 
-/** The messages of one session; mounted again for another. `refused`: the switch, the pairing or the file is gone. */
-function SessionLog({ project, session, refused }: Place & { refused: () => void }) {
+/** The messages of one session; mounted again for another. `refused`: the switch, the pairing or the file is gone; `keepPlaceRef`: gets what puts the reader back. */
+function SessionLog({ project, session, refused, keepPlaceRef }: Place & { refused: () => void; keepPlaceRef: RefObject<() => void> }) {
   const c = t.devroom.conv;
   const [log, setLog] = useState<Log | null>(null);
   const [failed, setFailed] = useState(false);
@@ -236,16 +237,28 @@ function SessionLog({ project, session, refused }: Place & { refused: () => void
   const content = useRef<HTMLDivElement>(null);
   /** How far the reader is from the end: kept when the area changes size and when earlier rows arrive. */
   const away = useRef(0);
+  /** The area's height at that measure. */
+  const tall = useRef(0);
   const firstRow = useRef<number | null>(null);
   const measure = () => {
     const el = box.current;
     // Hidden behind another tab it has no size.
-    if (el && el.clientHeight > 0) away.current = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (!el || el.clientHeight === 0) return;
+    away.current = el.scrollHeight - el.scrollTop - el.clientHeight;
+    tall.current = el.clientHeight;
+  };
+  // The terminals take their new size a frame after the window: the scroll of the first change arrives with the height of the
+  // second, and its distance is not the reader's. The observer comes next and puts the reader back.
+  const scrolled = () => {
+    if (box.current?.clientHeight === tall.current) measure();
   };
   const hold = () => {
     const el = box.current;
     if (el && el.clientHeight > 0) el.scrollTop = el.scrollHeight - el.clientHeight - (away.current < NEAR ? 0 : away.current);
   };
+  useEffect(() => {
+    keepPlaceRef.current = hold;
+  });
   useLayoutEffect(() => {
     if (!log) return;
     const earlier = firstRow.current !== null && log.start < firstRow.current;
@@ -297,7 +310,7 @@ function SessionLog({ project, session, refused }: Place & { refused: () => void
   };
 
   return (
-    <div ref={box} tabIndex={0} role="region" aria-labelledby={TITLE} onScroll={measure} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] focus-visible:-outline-offset-2">
+    <div ref={box} tabIndex={0} role="region" aria-labelledby={TITLE} onScroll={scrolled} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] focus-visible:-outline-offset-2">
       <div ref={content} className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
         {!log && (failed ? <Failed text={c.unreadable} onRetry={again} /> : <LoadingRows rows={4} />)}
         {log?.earlier && (
@@ -445,14 +458,18 @@ function FinishedAnnouncer({ session }: { session: DevSession | null }) {
 
 const CENTRED = "items-center text-center";
 
-/** The conversation of a paired browser. `lost`: the pairing may be gone; `openTerminal`: undefined where there can be none. */
-export function DevConversation({ project, name, lost, openTerminal }: { project: string; name: string; lost: () => void; openTerminal: (() => void) | undefined }) {
+/**
+ * The conversation of a paired browser. `lost`: the pairing may be gone; `openTerminal`: undefined where there can be none;
+ * `goTo`: gives the focus to a terminal of this page, undefined for one it does not have.
+ */
+export function DevConversation({ project, name, lost, openTerminal, goTo }: { project: string; name: string; lost: () => void; openTerminal: (() => void) | undefined; goTo: (terminal: string) => (() => void) | undefined }) {
   const c = t.devroom.conv;
   const [view, setView] = useState<ConversationView | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [choice, setChoice] = useState(() => savedChoice(project));
   const [current, setCurrent] = useState<string | null>(null);
+  const keepPlaceRef = useRef(() => {});
 
   const read = useCallback(
     async (live: () => boolean) => {
@@ -527,7 +544,10 @@ export function DevConversation({ project, name, lost, openTerminal }: { project
           )}
         </Notice>
       ) : (
-        <SessionLog key={session.id} project={project} session={session.id} refused={again} />
+        <>
+          <SessionLog key={session.id} project={project} session={session.id} refused={again} keepPlaceRef={keepPlaceRef} />
+          <MessageBox key={project} project={project} session={session.id} open={session.open} goTo={session.terminal ? goTo(session.terminal) : undefined} onWrite={() => keepPlaceRef.current()} />
+        </>
       )}
     </>
   );

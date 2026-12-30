@@ -138,6 +138,17 @@ export const it: Texts = {
       pairText: "Serve per vedere la conversazione e i file e per usare il terminale. Scrivi il codice che compare nella finestra di AIgentrica sul tuo computer.",
       pairStart: "Mostra il codice",
       afterPairing: "Il terminale si apre dopo l'abbinamento.",
+      box: {
+        label: "Scrivi a Claude",
+        terminal: "Poi nel terminale incolla e premi Invio.",
+        elsewhere: "Poi incolla dove la sessione è aperta e premi Invio.",
+        closed: "Questa sessione è chiusa: riaprila, poi incolla e premi Invio.",
+        go: "Copia e vai al terminale",
+        copied: "Copiato: incollalo nella sessione e premi Invio.",
+        cleaned: "Tolti caratteri invisibili o a capo finali.",
+        failed: (keys) => `Copia non riuscita. Il testo è selezionato: premi ${keys}.`,
+        takeBack: "Riprendi il testo",
+      },
     },
   },
   /** F154-04: l'app del progetto nella Dev Room (testi di f154-design.md §7, AIWDA-10). */

@@ -138,6 +138,17 @@ export const en = {
       pairText: "You need it to see the conversation and the files, and to use the terminal. Type the code shown in the AIgentrica window on your computer.",
       pairStart: "Show the code",
       afterPairing: "The terminal opens after pairing.",
+      box: {
+        label: "Write to Claude",
+        terminal: "Then paste in the terminal and press Enter.",
+        elsewhere: "Then paste where the session is open and press Enter.",
+        closed: "This session is closed: open it again, then paste and press Enter.",
+        go: "Copy and go to the terminal",
+        copied: "Copied: paste it in the session and press Enter.",
+        cleaned: "Invisible characters or final line breaks were removed.",
+        failed: (keys: string) => `Copy failed. The text is selected: press ${keys}.`,
+        takeBack: "Get the text back",
+      },
     },
   },
   /** F154-04: the project's app in the Dev Room (texts of f154-design.md §7, AIWDA-10). */

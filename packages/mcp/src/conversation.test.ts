@@ -13,6 +13,8 @@ import type { ConversationView } from "./devroom-api.ts";
 import { registerFolder } from "./panel-api.ts";
 import { panelJsonPath, servePanel } from "./panel-process.ts";
 import { MASKED } from "./secrets.ts";
+import type { TerminalOptions } from "./terminal.ts";
+import { parseProcesses } from "./terminal-host.ts";
 import { claudeProjectDir } from "./usage.ts";
 
 const temp = realpathSync.native(mkdtempSync(join(tmpdir(), "aigentrica-conversation-")));
@@ -259,7 +261,7 @@ test("sessions: the open ones first, from the files of the running ones, whose k
 });
 
 /** A panel with one project, its window's codes and requests with or without the pairing. */
-async function panel(options: { terminal?: boolean; linux?: boolean } = {}) {
+async function panel(options: { terminal?: boolean; linux?: boolean; more?: Partial<TerminalOptions> } = {}) {
   const { home, root, other } = place();
   const free = createServer();
   await new Promise<void>((resolve) => free.listen(0, "127.0.0.1", resolve));
@@ -267,7 +269,7 @@ async function panel(options: { terminal?: boolean; linux?: boolean } = {}) {
   await new Promise((resolve) => free.close(resolve));
   const id = registerFolder(home, root).id!;
   const codes: string[] = [];
-  const served = (await servePanel(home, { updateCheck: false, firstPort, terminal: options.terminal ?? true, terminalOptions: { shells: options.linux ? [] : [{ id: "zsh", name: "zsh", path: "/bin/zsh", args: [] }], showCode: (code) => codes.push(code) } }))!;
+  const served = (await servePanel(home, { updateCheck: false, firstPort, terminal: options.terminal ?? true, terminalOptions: { shells: options.linux ? [] : [{ id: "zsh", name: "zsh", path: "/bin/zsh", args: [] }], showCode: (code) => codes.push(code), ...options.more } }))!;
   const { port } = served.info;
   const panelCookie = `aigentrica_panel_${port}=${(JSON.parse(readFileSync(panelJsonPath(home), "utf8")) as { url: string }).url.slice(-64)}`;
   let paired: Record<string, string> = {};
@@ -288,7 +290,7 @@ async function panel(options: { terminal?: boolean; linux?: boolean } = {}) {
     paired = { cookie: String(done.headers["set-cookie"]).split(";")[0]!, "x-aigentrica-terminal": (JSON.parse(done.body) as { key: string }).key };
   };
   const setting = (conversation: boolean) => call("POST", "/api/projects/settings", { project: id, conversation });
-  return { home, root, other, id, served, call, pair, setting, paired: () => paired };
+  return { home, root, other, id, served, panelCookie, call, pair, setting, paired: () => paired };
 }
 
 test("routes: only a paired page of this origin, and where there is no terminal they say why (SEC-177-01)", async () => {
@@ -350,6 +352,32 @@ test("routes: nothing is read until the user turns the conversation on, for that
   const kept = readdirSync(join(p.home, ".aigentrica"), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => readFileSync(join(f.parentPath, f.name), "utf8"));
   assert.ok(kept.length > 0);
   assert.equal(kept.some((text) => text.includes("SECRET") || text.includes(id)), false);
+  await p.served.close();
+});
+
+test("F177-15: an open session says which terminal of the panel it runs in, and nothing when it is elsewhere or suspended", async () => {
+  const written: string[] = [];
+  let reads = 0;
+  let table = `7 1 7 ${process.pid}\n${process.pid} 7 ${process.pid} ${process.pid}`;
+  const pty = { pid: 7, onData() {}, onExit() {}, write: (data: string) => written.push(data), resize() {}, kill() {}, pause() {}, resume() {} };
+  const p = await panel({ more: { platform: "darwin", killMs: 1, loadPty: async () => ({ spawn: () => pty }), processes: async () => (reads++, parseProcesses(table)) } });
+  const { id } = session(p.root, [user("hello")]);
+  session(p.root, [], 10);
+  writeFileSync(join(running, `${process.pid}.json`), JSON.stringify({ sessionId: id, status: "idle" }));
+  await p.setting(true);
+  await p.pair();
+  const terminals = async () => (JSON.parse((await p.call("GET", `/api/devroom/conversation?project=${p.id}`)).body) as ConversationView).sessions.map((s) => s.terminal);
+  assert.deepEqual([await terminals(), reads], [[null, null], 0], "without terminals the processes are not read");
+  const stream = request({ host: "127.0.0.1", port: p.served.info.port, path: `/api/terminal/stream?key=${p.paired()["x-aigentrica-terminal"]}`, headers: { host: `127.0.0.1:${p.served.info.port}`, cookie: `${p.panelCookie}; ${p.paired().cookie}` } });
+  const hello = await new Promise<string>((resolve, reject) => stream.on("response", (res) => res.once("data", (chunk) => resolve(String(chunk)))).on("error", reject).end());
+  const opened = await p.call("POST", "/api/terminal/open", { stream: /"stream":"(\w+)"/.exec(hello)![1], shell: "zsh", cols: 80, rows: 24, project: p.id });
+  assert.equal(opened.status, 201);
+  assert.deepEqual(await terminals(), [(JSON.parse(opened.body) as { id: string }).id, null]);
+  table = `7 1 7 7\n${process.pid} 7 ${process.pid} 7`;
+  assert.deepEqual(await terminals(), [null, null], "suspended: read again each time");
+  assert.deepEqual(written, [], "nothing is written in the terminal");
+  stream.destroy();
+  rmSync(join(running, `${process.pid}.json`));
   await p.served.close();
 });
 

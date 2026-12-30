@@ -13,6 +13,7 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { pidAlive } from "./local-files.ts";
 import { within } from "./project-lang.ts";
 import { mask, visible } from "./secrets.ts";
+import type { TerminalService } from "./terminal.ts";
 import { claudeDir, claudeProjectDir } from "./usage.ts";
 
 export interface DevSession {
@@ -24,6 +25,8 @@ export interface DevSession {
   open: boolean;
   /** Claude is answering; always false for a session that is not open. */
   working: boolean;
+  /** The panel's terminal it runs in and has the keys of (F177-15); null for one that is not open or is open elsewhere. */
+  terminal: string | null;
   modified: string;
 }
 
@@ -172,8 +175,8 @@ export async function sessionFile(root: string, id: string, home = homedir()): P
 }
 
 /** The sessions running now. Beside these files there are others with a key, never opened: only <number>.json, three fields. */
-async function running(): Promise<Map<string, { working: boolean }>> {
-  const out = new Map<string, { working: boolean }>();
+async function running(): Promise<Map<string, { pid: number; working: boolean }>> {
+  const out = new Map<string, { pid: number; working: boolean }>();
   const dir = join(claudeDir(), "sessions");
   for (const name of await readdir(dir).catch(() => [])) {
     const pid = /^(\d{1,10})\.json$/.exec(name)?.[1];
@@ -182,7 +185,7 @@ async function running(): Promise<Map<string, { working: boolean }>> {
     const stat = await lstat(path).catch(() => null);
     if (!stat?.isFile() || stat.size > MB) continue;
     const { sessionId, status } = parse(await readFile(path, "utf8").catch(() => ""));
-    if (typeof sessionId === "string") out.set(sessionId, { working: status === "busy" });
+    if (typeof sessionId === "string") out.set(sessionId, { pid: Number(pid), working: status === "busy" });
   }
   return out;
 }
@@ -211,8 +214,9 @@ const titleOf = (path: string) =>
  * The sessions to choose from: the project's own, then those of the folders above it, which keep at least half of the
  * places if there are that many. In each group the open ones come first, then the latest.
  */
-export async function listSessions(root: string, home = homedir()): Promise<DevSession[]> {
+export async function listSessions(root: string, home = homedir(), hosting: TerminalService["hosting"] = async () => new Map()): Promise<DevSession[]> {
   const live = await running();
+  const hosts = await hosting([...live.values()].map(({ pid }) => pid));
   const found: { id: string; path: string; dir: string; modified: number }[] = [];
   for (const dir of foldersFrom(root, home)) {
     const folder = await claudeFolder(dir);
@@ -238,6 +242,7 @@ export async function listSessions(root: string, home = homedir()): Promise<DevS
       above: dir === root ? null : dir,
       open: live.has(id),
       working: live.get(id)?.working ?? false,
+      terminal: hosts.get(live.get(id)?.pid ?? 0) ?? null,
       modified: new Date(modified).toISOString(),
     })),
   );

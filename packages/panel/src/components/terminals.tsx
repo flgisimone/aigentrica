@@ -1044,13 +1044,28 @@ function PairHere() {
 
 const lostPairing = () => void refreshStatus();
 
-/** The area above the terminals (F177-10): the conversation, or why it is not there. */
-function ConversationArea() {
+/** F177-15: what gives the focus to a terminal of the project, by its id; it writes nothing in it (SEC-177-23). */
+function goToTerminal(project: string, id: string, unfold?: () => void): (() => void) | undefined {
+  const session = byId(id);
+  if (!session || session.phase !== "open" || placeOf(session) !== project) return undefined;
+  return () => {
+    // Ended while the text was being copied: the focus stays in the page.
+    if (session.phase !== "open") return;
+    flushSync(() => {
+      select(session);
+      unfold?.();
+    });
+    session.term.focus();
+  };
+}
+
+/** The area above the terminals (F177-10): the conversation, or why it is not there. `unfold`: opens the terminals, below 1024 px. */
+function ConversationArea({ unfold }: { unfold?: () => void }) {
   const { panel, project } = usePanelContext();
   const none = panelState(<p>{t.devroom.conv.unavailable}</p>);
   const name = panel?.current?.name ?? "";
   if (!none && status && !status.off && status.paired)
-    return <DevConversation project={project} name={name} lost={lostPairing} openTerminal={webgl && !status.blocked ? () => void openTerminal({ project, projectName: name }) : undefined} />;
+    return <DevConversation project={project} name={name} lost={lostPairing} openTerminal={webgl && !status.blocked ? () => void openTerminal({ project, projectName: name }) : undefined} goTo={(id) => goToTerminal(project, id, unfold)} />;
   return (
     <>
       <ConversationBar />
@@ -1220,7 +1235,7 @@ export function DevRoom() {
               <TopArea files={files} />
             ) : (
               <WithFile>
-                <DevRoomTabs files={<DevFiles />} conversation={<ConversationArea />} />
+                <DevRoomTabs files={<DevFiles />} conversation={<ConversationArea unfold={() => setFull(true)} />} />
               </WithFile>
             )}
           </div>

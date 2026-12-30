@@ -70,7 +70,7 @@ Work is split into phases, one at a time, listed in `plan/README.md` («Fasi» t
 | `starter/` | (F18) the project template that `aigentrica-mcp init` copies together with `agents/`, one folder per language with its subagents: only general rules, the stack parts «to fill in» |
 | `.claude/agents/` | the roles as subagents for working on this repository, in English; `init` copies those of `starter/<lang>/.claude/agents/` into new projects under their own name, so they name the project only in «of the AIgentrica project.» |
 | `installer/` | (F161) sources of the two files that install AIgentrica without a terminal; `scripts/installer-build.ts` builds them from the package's tarball. Contract with the page in `installer/README.md` |
-| `scripts/` | what builds, checks or publishes the package: `release-pack.ts` and `installer-build.ts` (`release.yml`), `study.ts` (`study.yml`), the checks of `verify` on the language and on `examples/` |
+| `scripts/` | what builds, checks or publishes the package: `release-pack.ts` and `installer-build.ts` (`release.yml`), `study.ts` (`study.yml`), `contribution-check.ts` with the limits of a small fix (`contribution.yml`, F179), the checks of `verify` on the language and on `examples/` |
 | `examples/` | test cases and projects for measuring the agents; the archive of the measurement results is in the private repository since F59 |
 | `LIBRARY.md` | (F25) format of the library cards and of `sources.json`, source levels and study cycle |
 

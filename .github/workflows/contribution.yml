@@ -1,0 +1,45 @@
+# Check on pull requests from outside (F179-04): over the limits of a small fix (CONTRIBUTING.md) the description needs an
+# issue and evidence. Red says what to add; it is not a required check, so the maintainer can merge anyway. It runs
+# again when the description changes, which is why it is not in ci.yml: there every edit would rerun all the tests.
+# The script comes from the target branch, not from the pull request, and nothing is installed. The text of the pull
+# request is data: the script reads it from the event file, and no expression with it enters a command. Never
+# pull_request_target: it would give a pull request from a fork a token that writes (F119).
+name: Contribution
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: contribution-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  contribution:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Actions pinned by SHA, at the same versions as ci.yml (SEC-REL-05).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Issue and evidence
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # The base commit of a pull request opened before this check does not have the script.
+          if [ ! -f scripts/contribution-check.ts ]; then
+            echo "The target commit is older than this check: nothing checked." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node scripts/contribution-check.ts

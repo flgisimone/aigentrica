@@ -1,0 +1,73 @@
+# «Proposal» form (F179). The maintainer's import reads the headings: if you change a label, change it there and in
+# proposta.yml, its Italian twin. The fields and their ids are the same in both.
+name: Proposal
+description: Propose a feature or a larger change before writing the code.
+title: "Proposal: "
+labels: [proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Send this before you write the code, so you do not work on something already planned or already rejected.
+        Look first at the planned issues and at DECISIONS.md. This issue is public: no personal data, tokens or
+        keys. Report a security problem in private instead, as SECURITY.md says.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: "Who has it, and when it happens."
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: "One sentence: what will be possible afterwards."
+    validations:
+      required: true
+  - type: textarea
+    id: existing
+    attributes:
+      label: What already exists
+      description: "Issues, pull requests, decisions and code you found on this topic. Write «nothing found» if you looked and found none."
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+      description: "What the change must do, one per line."
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Tasks
+      description: "One row for each task. Keep the F1-01, F1-02 ids: the maintainer changes the phase number later. Priorities go from P0, critical, to P3, low."
+      value: |
+        | # | Task | Priority |
+        |---|---|---|
+        | F1-01 |  | P1 |
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: "How to tell that it works, one per line."
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Out of scope
+      description: "What you will not do."
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who will do the work
+      options:
+        - I will
+        - Anyone can take it
+    validations:
+      required: true

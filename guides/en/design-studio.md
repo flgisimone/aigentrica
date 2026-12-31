@@ -46,7 +46,17 @@ If you answer too late and the agent is no longer waiting, you find the request 
 - **Compare**: two revisions, side by side or stacked, to see what has changed.
 - **Brief**: the text the screens come from.
 
-When the app is ready, you compare it with the prototype in the [Dev Room](dev-room.md#connecting-your-app).
+## Looking at your app
+
+Once your app is running, [connect it](dev-room.md#connecting-your-app) from the Dev Room or from here. At the top you choose the device and what to look at:
+
+| View | What it shows |
+|---|---|
+| **Prototype** | the screen designed here |
+| **App** | your app, on `localhost` |
+| **Compare** | the two side by side, to see whether the result is what was approved |
+
+While you develop, **See the last view** in the Dev Room brings back the last screen you looked at here.
 
 ## Who designs the screens
 

@@ -13,7 +13,7 @@ A project's state (phases and tasks) can be read from a private GitHub repositor
 
 Tasks and findings always go to one place only, and the agents are told which: with every agent they receive the name of the repository to open issues in. In one repository, your other milestones and issues are ignored: an issue without a milestone counts only if it is a finding's. **With a public repository** tasks and findings stay in `plan/` and `audit/`, where anyone can read them, including security findings that are still open: AIgentrica does not read or write public issues. If you want them on GitHub, give a private state repository.
 
-The choice is the same in the panel (New project, Common settings, System › GitHub › «Link to GitHub») and in the terminal, where the setup takes five steps, always in this order:
+The choice is the same in the panel (last step of Add project, Common settings, System › GitHub › «Link to GitHub») and in the terminal, where the setup takes five steps, always in this order:
 
 1. Check that the code repository is private: there is nothing to create. Only if you want code and state separate, create the state repository, private and empty: <https://github.com/new?visibility=private&name=my-project-state> (for an organisation add `&owner=<organisation>`). It must have the same owner as the code repository, because a fine-grained token reads the repositories of one owner only.
 2. Register the repository; the command prints steps 3–5 with the token link already filled in and the expiry date:

@@ -81,12 +81,12 @@ Le richieste di permesso di Claude Code, per esempio per lanciare un comando, re
 
 | Vista | Che cosa ci trovi |
 |---|---|
-| **Dev Room** | terminale, app e domande degli agenti insieme: [Dev Room](dev-room.md) |
-| **Studio Design** | le schermate da approvare prima del codice: [Studio Design](design-studio.md) |
+| **Dev Room** | i file del progetto, la conversazione con Claude, il terminale e le domande degli agenti insieme: [Dev Room](dev-room.md) |
+| **Studio Design** | le schermate da approvare prima del codice, e la tua app accanto: [Studio Design](design-studio.md) |
 
 ### Il resto
 
-**Misure** raccoglie le prove che lanci tu per confrontare gli agenti fra loro, o il lavoro con e senza AIgentrica. **Sistema** ha lingua, tema, impostazioni del progetto, GitHub, aggiornamenti e novità di ogni versione. **Cerca** (⌘K su Mac, Ctrl K su Windows e Linux) trova viste, agenti, fasi e rilievi.
+**Misure** raccoglie le prove che lanci tu per confrontare gli agenti fra loro, o il lavoro con e senza AIgentrica. **Sistema** ha le impostazioni del progetto aperto, GitHub compreso; quelle di tutti i progetti sono nel [Workspace](#più-progetti). **Cerca** (⌘K su Mac, Ctrl K su Windows e Linux) trova viste, agenti, fasi e rilievi.
 
 Il pannello legge fasi, attività e rilievi da `plan/` e `audit/` del progetto. Se non ci sono, lo dice e ti mostra come crearli: vedi [Formato del piano](reference/plan-format.md).
 
@@ -95,9 +95,9 @@ Il pannello legge fasi, attività e rilievi da `plan/` e `audit/` del progetto. 
 C'è un pannello solo per tutti i progetti e tutte le sessioni. In alto a sinistra scegli quale guardare; accanto a ognuno vedi quante domande aspettano.
 
 - **Workspace** mostra tutti i progetti in una pagina, con fase, sessioni e domande.
-- **Aggiungi progetto** registra una cartella esistente o ne prepara una nuova.
+- **Aggiungi progetto** va un passo alla volta, da una cartella che hai già, da un repository su GitHub o da un progetto nuovo: [Progetti](reference/projects.md#dal-pannello).
 - **Cartelle non registrate**: se usi AIgentrica in una cartella che non hai aggiunto, nel Workspace vedi solo le sue domande. Con **Aggiungi al registro** vedi anche piano, problemi e consumo.
-- **Impostazioni comuni**, nel Workspace, valgono per tutti i progetti. Ogni progetto può averne di sue, in Sistema.
+- **Impostazioni comuni**, nel Workspace, valgono per tutti i progetti: lingua e tema della pagina, aggiornamenti e novità di ogni versione, il pannello, gli agenti, i valori e le regole dei progetti nuovi. Ogni progetto può averne di sue, in Sistema.
 
 Di un progetto che non hai aperto vedi solo il numero di domande, non il testo. Serve a tenere ordine: non è una barriera di sicurezza fra progetti.
 
@@ -113,9 +113,9 @@ I token si salvano dal pannello o dal terminale, mai nella chat. Come si collega
 
 | | Che cosa |
 |---|---|
-| **Legge** | `plan/`, `audit/`, `design/` e lo stato di git dei progetti registrati; dai file di Claude Code prende i conteggi dei token, non i testi delle conversazioni |
+| **Legge** | `plan/`, `audit/`, `design/` e lo stato di git dei progetti registrati; dai file di Claude Code prende i conteggi dei token. Nella [Dev Room](dev-room.md), con il browser abbinato, anche i file del progetto e, solo se la accendi, il testo della conversazione con Claude |
 | **Salva sul computer** | chiamate agli agenti, resoconti, domande e risposte, in `~/.aigentrica/`, per 90 giorni al massimo |
-| **Manda fuori** | niente ad AIgentrica. Parla con GitHub solo se colleghi un progetto; le anteprime dello Studio Design caricano stili e caratteri da internet |
+| **Manda fuori** | niente ad AIgentrica. Parla con GitHub solo se colleghi un progetto o ne aggiungi uno che sta su GitHub; le anteprime dello Studio Design caricano stili e caratteri da internet |
 
 La pagina risponde solo sul tuo computer (`127.0.0.1`) e si apre solo con una chiave che cambia a ogni avvio. La cronologia si può spegnere e cancellare: [Dati e rete](reference/privacy-and-network.md).
 

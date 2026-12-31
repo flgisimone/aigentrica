@@ -1,0 +1,73 @@
+# Modulo «Proposta» (F179), gemello italiano di proposal.yml: stessi campi e stessi id. I titoli li legge
+# l'importazione di chi mantiene: se cambi un'etichetta, cambiala anche lì.
+name: Proposta
+description: Proponi una funzione o una modifica grande prima di scrivere il codice.
+title: "Proposta: "
+labels: [proposal]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mandala prima di scrivere il codice, per non lavorare su qualcosa di già previsto o già scartato. Guarda
+        prima le issue «planned» e DECISIONS.md. Questa issue è pubblica: niente dati personali, token o chiavi. Un
+        problema di sicurezza si segnala in privato, come dice SECURITY.md.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema
+      description: "Chi ce l'ha e quando succede."
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Obiettivo
+      description: "Una frase: che cosa si potrà fare dopo."
+    validations:
+      required: true
+  - type: textarea
+    id: existing
+    attributes:
+      label: Che cosa c'è già
+      description: "Issue, pull request, decisioni e codice che hai trovato sul tema. Se hai cercato e non c'è niente, scrivi «non ho trovato niente»."
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requisiti
+      description: "Che cosa deve fare la modifica, uno per riga."
+    validations:
+      required: true
+  - type: textarea
+    id: tasks
+    attributes:
+      label: Attività
+      description: "Una riga per attività. Lascia gli id F1-01, F1-02: il numero della fase lo cambia poi chi mantiene il progetto. Le priorità vanno da P0, critica, a P3, bassa."
+      value: |
+        | # | Attività | Priorità |
+        |---|---|---|
+        | F1-01 |  | P1 |
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Criteri di accettazione
+      description: "Come si capisce che funziona, uno per riga."
+    validations:
+      required: true
+  - type: textarea
+    id: out
+    attributes:
+      label: Fuori
+      description: "Che cosa non farai."
+  - type: dropdown
+    id: who
+    attributes:
+      label: Chi fa il lavoro
+      options:
+        - Lo faccio io
+        - Può prenderlo chiunque
+    validations:
+      required: true

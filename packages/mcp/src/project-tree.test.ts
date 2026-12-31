@@ -196,9 +196,10 @@ test("open: the names that hold secrets are refused, in any case of letters (SEC
     "credentials", "credentials.json", "client_secret_1.json", "service-account-prod.json", "service_account.json", "secrets.json", "secrets.yml", "secrets.yaml", "secrets.toml",
     "a.pem", "a.key", "a.p12", "a.pfx", "a.jks", "a.keystore", "a.ppk", "a.kdbx", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
     "a.tfstate", "a.tfstate.backup", "a.tfvars", "a.tfvars.json", ".ssh/config", ".gnupg/pubring", ".aws/config", ".docker/config.json", ".kube/config",
+    ".yarnrc", ".vault-token", "kubeconfig", "kubeconfig.yaml", "prod.kubeconfig", "office.ovpn", "prod.env.bak", "prod.env.old",
   ];
   for (const name of secret) for (const path of [name, `dir/${name}`, name.toUpperCase()]) assert.equal(excluded(path), true, path);
-  for (const path of [".env.example", ".env.sample", ".env.template", ".ENV.EXAMPLE", "credentials.ts", "id_rsa.pub", "secrets.ts", "environment.ts", "keys.ts", "config.json", "docker/config.json"]) assert.equal(excluded(path), false, path);
+  for (const path of [".env.example", ".env.sample", ".env.template", ".ENV.EXAMPLE", "credentials.ts", "id_rsa.pub", "secrets.ts", "environment.ts", "keys.ts", "config.json", "docker/config.json", "app.env.ts", "kubeconfig.ts", "yarnrc.md"]) assert.equal(excluded(path), false, path);
   const root = repo({ ".env": "A=1\n" });
   assert.deepEqual(await openFile(root, ".env"), { refused: "secret" });
 });

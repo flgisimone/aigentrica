@@ -34,9 +34,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { columnRange, CONVERSATION, filesRange, sizeIn, termRange, type Range } from "@/lib/devroom";
 import { onHub, openTerm } from "@/lib/hub-client";
 import { t } from "@/lib/i18n";
-import { begunName, useDraft } from "@/lib/add-draft";
+import { begunTab, inGuide, useDraft } from "@/lib/add-draft";
 import { currentPrefs, setPrefs, usePrefs } from "@/lib/prefs";
-import { href, newProjectHref } from "@/lib/route";
+import { href } from "@/lib/route";
 import { cleanPaste, hasWebgl, inputQueue, isMac, MAX_TERMINALS, pairOutcome, pasteLines, saveTermKey, termKey, termPost, termShells, termStatus, type TermShell, type TermStatus } from "@/lib/terminal";
 import { cn } from "@/lib/utils";
 
@@ -729,7 +729,8 @@ function Surface({ session, visible, isWide }: { session: Session; visible: bool
  */
 function TerminalLimit({ project, children }: { project: string; children: ReactNode }) {
   const { panel } = usePanelContext();
-  const preparing = begunName(useDraft()) !== "";
+  const draft = useDraft();
+  const preparing = inGuide(draft);
   const places = [...new Set(sessions.filter((s) => s.phase !== "closed").map(placeOf))].map((id) => ({
     id,
     n: openIn(id),
@@ -770,7 +771,7 @@ function TerminalLimit({ project, children }: { project: string; children: React
                     </Button>
                   </span>
                 ) : (
-                  <a href={id === "" ? newProjectHref() : href("devroom", "", { project: id })} className={cn(row, "no-underline outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring")}>
+                  <a href={id === "" ? href("workspace", "add", { tab: begunTab(draft) }) : href("devroom", "", { project: id })} className={cn(row, "no-underline outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring")}>
                     {label}
                     {count}
                   </a>

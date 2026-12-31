@@ -23,7 +23,7 @@ It is a free, open source MCP server that runs on your computer.
 **From the terminal, on Mac, Windows and Linux.** You need Node 22 or later:
 
 ```sh
-npx -y @aigentrica/mcp@2.32.0 install
+npx -y @aigentrica/mcp@2.33.0 install
 ```
 
 Restart Claude Code once. From then on AIgentrica is in all your projects and, with Node 24.15 or later, it updates by itself.
@@ -101,7 +101,7 @@ Your app on `localhost` is one click away, at phone, tablet or computer size, al
 
 ![The Dev Room: the project's files, the conversation with Claude above the terminal and, on the right, a question from an agent.](https://raw.githubusercontent.com/flgisimone/aigentrica/main/guides/images/dev-room-en.png)
 
-Only you write in the terminal: AIgentrica does not write in it and does not save what appears there. The conversation is shown only if you turn it on, read from Claude Code's files on your computer and sent to no one. Terminal, conversation and files work on macOS and Windows, not on Linux yet. How to connect your app, and the risks that remain: [Dev Room](https://github.com/flgisimone/aigentrica/blob/main/guides/en/dev-room.md).
+Only you press Enter in the terminal: AIgentrica writes there only the message you paste from the conversation's box, and does not save what appears there. The conversation is shown only if you turn it on, read from Claude Code's files on your computer and sent to no one. Terminal, conversation and files work on macOS and Windows, not on Linux yet. How to connect your app, and the risks that remain: [Dev Room](https://github.com/flgisimone/aigentrica/blob/main/guides/en/dev-room.md).
 
 ## Design Studio
 

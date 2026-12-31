@@ -8,7 +8,7 @@ import type { ConversationView } from "../../../mcp/src/devroom-api.ts";
 import { Failed, LoadingRows } from "@/components/common";
 import { FileLinks, ShowFiles } from "@/components/files-context";
 import { Markdown, Masked } from "@/components/markdown";
-import { MessageBox } from "@/components/message-box";
+import { MessageBox, type GoTo } from "@/components/message-box";
 import { Reveal } from "@/components/reveal";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
@@ -312,7 +312,8 @@ function SessionLog({ project, session, refused, keepPlaceRef }: Place & { refus
   };
 
   return (
-    <div ref={box} tabIndex={0} role="region" aria-labelledby={TITLE} onScroll={scrolled} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] focus-visible:-outline-offset-2">
+    // relative: the sr-only texts inside are absolute, and without it they would make the whole page scroll (F177-R11).
+    <div ref={box} tabIndex={0} role="region" aria-labelledby={TITLE} onScroll={scrolled} className="relative min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] focus-visible:-outline-offset-2">
       <div ref={content} className="mx-auto flex max-w-3xl flex-col gap-3 p-4">
         {!log && (failed ? <Failed text={c.unreadable} onRetry={again} /> : <LoadingRows rows={4} />)}
         {log?.earlier && (
@@ -462,9 +463,10 @@ const CENTRED = "items-center text-center";
 
 /**
  * The conversation of a paired browser. `lost`: the pairing may be gone; `openTerminal`: undefined where there can be none;
- * `goTo`: gives the focus to a terminal of this page, undefined for one it does not have.
+ * `goTo`: gives the focus, and the box's text, to a terminal of this page, undefined for one it does not have; `show`: brings its tab in view, the
+ * focus stays.
  */
-export function DevConversation({ project, name, lost, openTerminal, goTo }: { project: string; name: string; lost: () => void; openTerminal: (() => void) | undefined; goTo: (terminal: string) => (() => void) | undefined }) {
+export function DevConversation({ project, name, lost, openTerminal, goTo, show }: { project: string; name: string; lost: () => void; openTerminal: (() => void) | undefined; goTo: (terminal: string) => GoTo | undefined; show: (terminal: string) => void }) {
   const c = t.devroom.conv;
   const [view, setView] = useState<ConversationView | null>(null);
   const [failed, setFailed] = useState(false);
@@ -499,6 +501,12 @@ export function DevConversation({ project, name, lost, openTerminal, goTo }: { p
   // The one shown stays shown: the next choice starts from it.
   if ((session?.id ?? null) !== current) setCurrent(session?.id ?? null);
 
+  /** Asked at the click: the list read every few seconds may be old, and a shell would have the keys. */
+  const still = async (id: string, terminal: string | null) => {
+    const { json } = await devGet<ConversationView>("conversation", { project });
+    return !!json?.on && json.sessions.some((s) => s.id === id && !s.asking && s.terminal !== null && s.terminal === terminal);
+  };
+
   return (
     <>
       <ConversationBar>
@@ -511,6 +519,7 @@ export function DevConversation({ project, name, lost, openTerminal, goTo }: { p
                 const next = { id: s.id, open: s.open };
                 setChoice(next);
                 saveChoice(project, next);
+                if (s.terminal) show(s.terminal);
               }}
             />
             {session?.open && (
@@ -548,7 +557,7 @@ export function DevConversation({ project, name, lost, openTerminal, goTo }: { p
       ) : (
         <>
           <SessionLog key={session.id} project={project} session={session.id} refused={again} keepPlaceRef={keepPlaceRef} />
-          <MessageBox key={project} project={project} session={session.id} open={session.open} goTo={session.terminal ? goTo(session.terminal) : undefined} onWrite={() => keepPlaceRef.current()} />
+          <MessageBox key={project} project={project} session={session.id} open={session.open} asking={session.asking} goTo={session.terminal && !session.asking ? goTo(session.terminal) : undefined} still={() => still(session.id, session.terminal)} onWrite={() => keepPlaceRef.current()} />
         </>
       )}
     </>

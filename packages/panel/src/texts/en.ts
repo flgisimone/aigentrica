@@ -140,11 +140,13 @@ export const en = {
       afterPairing: "The terminal opens after pairing.",
       box: {
         label: "Write to Claude",
-        terminal: "Then paste in the terminal and press Enter.",
+        terminal: "It writes it in the terminal. You press Enter.",
         elsewhere: "Then paste where the session is open and press Enter.",
+        asking: "There may be a question from Claude in the terminal: answer there, then paste.",
         closed: "This session is closed: open it again, then paste and press Enter.",
-        go: "Copy and go to the terminal",
-        copied: "Copied: paste it in the session and press Enter.",
+        insert: "Paste in the terminal",
+        inserted: (asking: boolean): string => (asking ? "Pasted in the terminal." : "Pasted in the terminal: read it again and press Enter."),
+        copied: (asking: boolean): string => (asking ? "Copied." : "Copied: paste it in the session and press Enter."),
         cleaned: "Invisible characters or final line breaks were removed.",
         failed: (keys: string) => `Copy failed. The text is selected: press ${keys}.`,
         takeBack: "Get the text back",
@@ -207,7 +209,7 @@ export const en = {
     /** F153-09: the notice at the first terminal of an installation (f153-design.md §4, §10). */
     warn: {
       title: "A terminal in the panel",
-      intro: "Here you open your computer's shell in a project's folder or, for a new project, in your home folder, as in the VS Code terminal. What you run, with your access and its costs, is yours: the panel starts no commands, never writes in the terminal, and neither saves nor sends its text. The conversation above it is read from Claude Code's files on this computer, only in the projects where you turn it on.",
+      intro: "Here you open your computer's shell in a project's folder or, for a new project, in your home folder, as in the VS Code terminal. What you run, with your access and its costs, is yours: the panel starts no commands, writes in the terminal only the text you paste from the conversation's box, without pressing Enter, and neither saves nor sends its text. The conversation above it is read from Claude Code's files on this computer, only in the projects where you turn it on.",
       before: "Before you go on:",
       risks: [
         ["Browser extensions.", "An extension that can read and change every site can also use this terminal and read the conversation with Claude, if you show it. From its icon, with Chrome, Edge or Brave, the panel opens in a profile of its own, without extensions; in a browser tab or with another browser use a profile without extensions."],

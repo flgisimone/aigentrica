@@ -1,10 +1,10 @@
-// F177-15 (RQ15): the box under the conversation, which only copies. What the user writes goes to the clipboard with their
-// click; they paste it in the session and press Enter themselves.
+// F177-15 and -16 (RQ15): the box under the conversation. With the user's click the text is pasted in the panel's terminal the
+// session runs in, or copied when it runs elsewhere. Enter is always the user's: the panel never sends a message.
 // - It starts empty and holds only what is written or pasted here: no prop, address or answer of the server fills it (SEC-177-22).
-// - It writes nothing in a terminal: it can only give the focus to the one the session runs in (SEC-177-23).
-// - The page says «copied», never that Claude has the message: it cannot know (SEC-177-25).
+// - Before pasting, the server says again that Claude has that terminal's keys: a shell must not get the text (SEC-177-23).
+// - The page says «pasted» or «copied», never that Claude has the message: it cannot know (SEC-177-25).
 // - The draft lives in the page's memory alone, never in a request or in the browser's storage (PRIV-177-12).
-import { CopyIcon } from "lucide-react";
+import { ClipboardPasteIcon, CopyIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { copyText } from "@/components/common";
@@ -20,27 +20,32 @@ let left: { project: string; start: number; end: number } | null = null;
 /** As useWide (studio/columns.tsx), not imported: that file reaches the browser's storage, and the box must not (PRIV-177-12). */
 const isWideNow = () => window.matchMedia("(min-width: 1024px)").matches;
 
-/** `text`: what was copied, or could not be. */
+/** Gives the focus to the session's terminal, after pasting `text` if there is one; false when it was not pasted. */
+export type GoTo = (text?: string) => boolean;
+
+/** `text`: what was pasted or copied, or could not be. */
 interface Outcome {
-  ok: boolean;
+  done: "inserted" | "copied" | null;
   session: string;
   text: string;
   cleaned: boolean;
 }
 
 /**
- * `goTo`: gives the focus to the panel's terminal the session runs in; undefined when it is not in one. `onWrite`, without the
+ * `asking`: Claude waits for an answer in the terminal, where an Enter would give it: the text is only copied (SEC-177-27).
+ * `goTo`: undefined when the session is not in a terminal of the panel, or is asking; `still`: asks the server whether it is there now. `onWrite`, without the
  * text: replacing it all, the box empties and grows again at once; the area above scrolls, and its size has not changed.
  */
-export function MessageBox({ project, session, open, goTo, onWrite }: { project: string; session: string; open: boolean; goTo: (() => void) | undefined; onWrite: () => void }) {
+export function MessageBox({ project, session, open, asking, goTo, still, onWrite }: { project: string; session: string; open: boolean; asking: boolean; goTo: GoTo | undefined; still: () => Promise<boolean>; onWrite: () => void }) {
   const b = t.devroom.conv.box;
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState(() => drafts.get(project) ?? "");
   const [last, setLast] = useState<Outcome | null>(null);
+  const busy = useRef(false);
   const outcome = last?.session === session ? last : null;
   // A session closed after the copy: where to paste has changed (F177-R1).
-  const hint = !outcome || !open;
+  const hint = !outcome || !open || asking;
   const ready = toCopy(text);
 
   useLayoutEffect(() => {
@@ -61,17 +66,28 @@ export function MessageBox({ project, session, open, goTo, onWrite }: { project:
     drafts.set(project, next);
     setText(next);
   };
-  const copy = async () => {
+  const give = async () => {
     if (!ready.text) return field.current?.focus();
-    const ok = await copyText(ready.text);
-    // Not copied, it stays here, selected and already clean for the keys (SEC-177-24).
-    flushSync(() => {
-      write(ok ? "" : ready.text);
-      setLast({ ok, session, ...ready });
-    });
-    if (ok) return goTo?.();
-    field.current?.focus();
-    field.current?.select();
+    // A second click while the server answers would paste twice.
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const there = goTo && (await still()) ? goTo : undefined;
+      // Still being written while the server answered: nothing goes, and nothing is lost.
+      if (drafts.get(project) !== text) return;
+      const done = there?.(ready.text) ? "inserted" : (await copyText(ready.text)) ? "copied" : null;
+      // Not copied, it stays here, selected and already clean for the keys (SEC-177-24).
+      flushSync(() => {
+        write(done ? "" : ready.text);
+        setLast({ done, session, ...ready });
+      });
+      if (done === "copied") there?.();
+      if (done) return;
+      field.current?.focus();
+      field.current?.select();
+    } finally {
+      busy.current = false;
+    }
   };
   const takeBack = () => {
     flushSync(() => {
@@ -105,26 +121,27 @@ export function MessageBox({ project, session, open, goTo, onWrite }: { project:
             <p role="status">
               {outcome && (
                 <span className="animate-in fade-in">
-                  {outcome.ok ? b.copied : b.failed(isMac() ? "Cmd+C" : "Ctrl+C")}
+                  {/* «Press Enter» never shows while an Enter would answer Claude (SEC-177-27). */}
+                  {outcome.done ? b[outcome.done](asking) : b.failed(isMac() ? "Cmd+C" : "Ctrl+C")}
                   {outcome.cleaned && ` ${b.cleaned}`}
                 </span>
               )}
             </p>
             {hint && (
               <p id={id} className="text-muted-foreground">
-                {!open ? b.closed : goTo ? b.terminal : b.elsewhere}
+                {!open ? b.closed : asking ? b.asking : goTo ? b.terminal : b.elsewhere}
               </p>
             )}
           </div>
-          {outcome?.ok && (
+          {outcome?.done && (
             <Button variant="ghost" size="sm" onClick={takeBack}>
               {b.takeBack}
             </Button>
           )}
-          {/* Not `disabled`: after the copy the focus stays on it. */}
-          <Button size="sm" aria-disabled={!ready.text} onClick={() => void copy()} className="aria-disabled:opacity-50">
-            <CopyIcon aria-hidden />
-            {goTo ? b.go : t.copy}
+          {/* Not `disabled`: after a copy the focus stays on it. */}
+          <Button size="sm" aria-disabled={!ready.text} onClick={() => void give()} className="aria-disabled:opacity-50">
+            {goTo ? <ClipboardPasteIcon aria-hidden /> : <CopyIcon aria-hidden />}
+            {goTo ? b.insert : t.copy}
           </Button>
         </div>
       </div>

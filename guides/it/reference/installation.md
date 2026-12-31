@@ -13,7 +13,7 @@ Serve Node 22 o successivo, con npm. L'[aggiornamento automatico](#aggiornamento
 È il modo consigliato per Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.32.0 install
+npx -y @aigentrica/mcp@2.33.0 install
 ```
 
 Riavvia Claude Code una volta e controlla con `claude mcp list`. Da quel momento ogni progetto che apri ha AIgentrica, che [si aggiorna da sola](#aggiornamento-automatico).
@@ -42,7 +42,7 @@ Ognuno lancia `install` una volta sul suo computer. Nel repository del progetto 
 Per Claude Code, senza aggiornamento automatico:
 
 ```sh
-npx -y @aigentrica/mcp@2.32.0 add
+npx -y @aigentrica/mcp@2.33.0 add
 ```
 
 Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio scarica il pacchetto nella sua cache, con ambito `user`. La versione resta quella indicata: il server ti dice solo quando ne esce una nuova.
@@ -52,10 +52,10 @@ Registra il server avviato con npx (su Windows `cmd /c npx`), che al primo avvio
 Senza `install` né `add` e senza aggiornamento automatico:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.32.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.33.0
 ```
 
-Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.32.0`.
+Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.33.0`.
 
 ## Altri client MCP
 
@@ -66,7 +66,7 @@ Aggiungi il server alla configurazione del client, di solito un file JSON come q
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.32.0"]
+      "args": ["-y", "@aigentrica/mcp@2.33.0"]
     }
   }
 }
@@ -79,7 +79,7 @@ Su Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.32.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.33.0"]
     }
   }
 }
@@ -92,7 +92,7 @@ Su Windows:
 Con questi permessi il controllo della versione non parte: aggiungi `--no-update-check` in fondo al comando. Il [pannello](../local-panel.md) con questi permessi non parte. Il tool `check` non legge `plan/` e `audit/` e lo dice, invece di rispondere «nessun problema di formato»: per usarlo aggiungi un altro `--allow-fs-read` con la cartella del progetto.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.32.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.33.0
 npm root -g
 ```
 

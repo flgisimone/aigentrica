@@ -80,7 +80,7 @@ test("the box copies without control and hidden characters nor final line breaks
   assert.deepEqual(toCopy(" \u200b\n"), { text: "", cleaned: true });
 });
 
-test("the box has no way to a request, the browser's storage, the address or a terminal's input (SEC-177-22, SEC-177-23, PRIV-177-12)", () => {
+test("the box has no way to a request, the browser's storage or the address, and none of its own to a terminal (SEC-177-22, SEC-177-23, PRIV-177-12)", () => {
   const source = readFileSync(new URL("../components/message-box.tsx", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
   assert.deepEqual([...source.matchAll(/from "(.+)"/g)].map((m) => m[1]), ["lucide-react", "react", "react-dom", "@/components/common", "@/components/ui/button", "@/components/ui/textarea", "@/lib/i18n", "@/lib/terminal"]);
   assert.match(source, /import \{ isMac, toCopy \} from "@\/lib\/terminal"/);

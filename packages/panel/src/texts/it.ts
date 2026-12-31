@@ -140,11 +140,13 @@ export const it: Texts = {
       afterPairing: "Il terminale si apre dopo l'abbinamento.",
       box: {
         label: "Scrivi a Claude",
-        terminal: "Poi nel terminale incolla e premi Invio.",
+        terminal: "Lo scrive nel terminale. Invio lo premi tu.",
         elsewhere: "Poi incolla dove la sessione è aperta e premi Invio.",
+        asking: "Nel terminale può esserci una domanda di Claude: rispondi lì, poi incolla.",
         closed: "Questa sessione è chiusa: riaprila, poi incolla e premi Invio.",
-        go: "Copia e vai al terminale",
-        copied: "Copiato: incollalo nella sessione e premi Invio.",
+        insert: "Incolla nel terminale",
+        inserted: (asking) => (asking ? "Incollato nel terminale." : "Incollato nel terminale: rileggi e premi Invio."),
+        copied: (asking) => (asking ? "Copiato." : "Copiato: incollalo nella sessione e premi Invio."),
         cleaned: "Tolti caratteri invisibili o a capo finali.",
         failed: (keys) => `Copia non riuscita. Il testo è selezionato: premi ${keys}.`,
         takeBack: "Riprendi il testo",
@@ -205,7 +207,7 @@ export const it: Texts = {
   term: {
     warn: {
       title: "Un terminale nel pannello",
-      intro: "Qui apri la shell del tuo computer nella cartella di un progetto o, per un progetto nuovo, nella tua cartella personale, come nel terminale di VS Code. Quello che esegui, con i tuoi accessi e i loro costi, è tuo: il pannello non avvia comandi, non scrive nel terminale, e non ne salva né invia il testo. La conversazione qui sopra si legge dai file di Claude Code su questo computer, solo nei progetti in cui la accendi.",
+      intro: "Qui apri la shell del tuo computer nella cartella di un progetto o, per un progetto nuovo, nella tua cartella personale, come nel terminale di VS Code. Quello che esegui, con i tuoi accessi e i loro costi, è tuo: il pannello non avvia comandi, scrive nel terminale solo il testo che incolli dal box della conversazione, senza premere Invio, e non ne salva né invia il testo. La conversazione qui sopra si legge dai file di Claude Code su questo computer, solo nei progetti in cui la accendi.",
       before: "Prima di continuare:",
       risks: [
         ["Estensioni del browser.", "Un'estensione che può leggere e modificare tutti i siti può usare anche questo terminale e leggere la conversazione con Claude, se la mostri. Dall'icona, con Chrome, Edge o Brave, il pannello si apre in un profilo suo, senza estensioni; in una scheda del browser o con un altro browser usa un profilo senza estensioni."],

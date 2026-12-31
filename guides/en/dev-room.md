@@ -34,7 +34,7 @@ What you see depends on the width of the window:
 4. Press **New terminal**. The first time you read a notice about the risks, the same ones [described below](#risks-that-remain).
 5. Your computer's shell opens in the project's folder. Type `claude`, or whatever you need.
 
-It is a real terminal: what you run uses your access and has its own costs, as in any other terminal. AIgentrica starts no commands, never writes in it, and neither saves nor sends what appears there.
+It is a real terminal: what you run uses your access and has its own costs, as in any other terminal. AIgentrica starts no commands, and neither saves nor sends what appears there. It writes there only the message you paste from the [conversation's box](#writing-to-claude), without pressing Enter.
 
 Terminals stay open when you change view or project. They close with the page, after a confirmation. If you paste several lines at once, the panel asks before passing them to the shell. You can keep eight open in all, counting every project.
 
@@ -51,12 +51,15 @@ The panel reads the conversation from Claude Code's files on your computer. It d
 
 ### Writing to Claude
 
-Under the conversation there is a box to write a message comfortably. It **only copies**: you paste the text in the session and press Enter yourself.
+Under the conversation there is a box to write a message comfortably. It **does not send**: you always press Enter yourself, in the session.
 
-- If the session runs in one of the panel's terminals, the button is **Copy and go to the terminal** and moves you there.
+- If the session runs in one of the panel's terminals, the button is **Paste in the terminal**: it writes the text there and moves you to it. Read it again and press Enter.
 - If it is open elsewhere, or closed, the button is **Copy** and the page says where to paste.
+- If there may be a question from Claude in the terminal, a permission for example, the button is **Copy**: answer there first.
 
-After the copy the box empties; **Get the text back** puts the text back. If you reload the page, what you have not copied is lost.
+After the click the box empties; **Get the text back** puts the text back. If you reload the page, the draft is lost.
+
+If you have several sessions open in the terminals, choosing one from the list also shows its terminal.
 
 ## Looking at the files
 

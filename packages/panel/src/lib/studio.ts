@@ -23,21 +23,19 @@ export interface Size {
 export const DEVICES: readonly Device[] = ["mobile", "tablet", "desktop"];
 /** The frame of each device at its real size (F131-05 structure): width, height, corner radius in px. */
 export const FRAME: Record<Device, Size & { r: number }> = { mobile: { w: 390, h: 844, r: 24 }, tablet: { w: 820, h: 1180, r: 16 }, desktop: { w: 1440, h: 900, r: 8 } };
-/** The size of a frame on the page: the device's; `full` (F169, R56), the desktop takes all the room, as a browser would. */
-export const frameSize = (device: Device, full: boolean): { w: number | string; h: number | string; r: number } => (full && device === "desktop" ? { w: "100%", h: "100%", r: 0 } : FRAME[device]);
 export const TABS = ["approve", "revisions", "compare", "brief"] as const;
 type Tab = (typeof TABS)[number];
 export const LABEL = 24; // the label above a frame, in screen px
 export const GAP = 48; // between the two frames of a comparison
 export const CANVAS_MIN = 360;
-/** F155-07: the Dev Room (only the left column since F154) and the full-window Design Studio keep their own column widths. */
+/** F155-07: the Dev Room and the Design Studio keep their own column widths. The Dev Room has no column since F177-08; F177-13 gives it the files. */
 export type StudioView = "devroom" | "studio";
 export interface ColumnWidths {
   layers: number | null;
   inspector: number | null;
 }
 type Range = { def: number; min: number; max: number };
-/** F155-07 (#70), F154-04 (CR-154-03, f154-design.md §1): the Dev Room has only «Environment» and «Projects» on the left. */
+/** F155-07 (#70), F154-04 (CR-154-03, f154-design.md §1): the Dev Room has a left column only. */
 const COLUMNS: Record<StudioView, { layers: Range; inspector?: Range }> = {
   devroom: { layers: { def: 280, min: 240, max: 360 } },
   studio: { layers: { def: 320, min: 200, max: 400 }, inspector: { def: 320, min: 260, max: 480 } },

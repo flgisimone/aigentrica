@@ -7,7 +7,7 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { ChevronsUpDownIcon, LayoutGridIcon, MessageCircleQuestionIcon, RadioIcon, SearchIcon } from "lucide-react";
 import { useState } from "react";
-import { AddProjectButton } from "@/components/add-project";
+import { AddProjectLink } from "@/components/add-project-link";
 import { usePanelContext } from "@/components/panel-context";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -32,12 +32,12 @@ interface Row {
  * number of the other projects when it grows, never the text of their questions. Nothing at the first read.
  */
 export function ProjectStatus() {
-  const { panel, scope, own, route, creating } = usePanelContext();
+  const { panel, scope, own, route } = usePanelContext();
   const n = waitingElsewhere(panel, own);
   const [before, setBefore] = useState<{ scope: string | null; n: number; text: string }>({ scope: null, n: 0, text: "" });
   if (scope !== null && (scope !== before.scope || n !== before.n)) {
     // The Workspace says itself: its title takes the focus.
-    const opened = creating ? t.steps.title : panel?.current ? t.ws.changed(panel.current.name, t.views[route.view]) : "";
+    const opened = panel?.current ? t.ws.changed(panel.current.name, t.views[route.view]) : "";
     const text = before.scope === null ? "" : scope !== before.scope ? opened : n > before.n ? t.ws.others(n, own !== "") : "";
     setBefore({ scope, n, text });
   }
@@ -50,12 +50,12 @@ export function ProjectStatus() {
 }
 
 export function ProjectSelector({ compact = false }: { compact?: boolean }) {
-  const { panel, project, own, route, creating } = usePanelContext();
+  const { panel, project, own, route } = usePanelContext();
   const [open, setOpen] = useState(false);
   const { state: sidebar, isMobile } = useSidebar();
   const projects = panel?.projects ?? [];
   const current = projects.find((p) => p.id === project);
-  const name = current?.name ?? (creating ? t.steps.title : t.ws.allProjects);
+  const name = current?.name ?? t.ws.allProjects;
   const others = waitingElsewhere(panel, own);
   const waiting = t.ws.others(others, own !== "");
   // Choosing a project keeps the view when it is one of a project; the Workspace and System lead to Operations.
@@ -153,8 +153,8 @@ export function ProjectSelector({ compact = false }: { compact?: boolean }) {
               </Autocomplete.List>
             </div>
             {/* F151-06 (A151-07): outside the listbox, reached with Tab from the filter; the filter never hides it. */}
-            <div className="border-t p-1 [&>button]:w-full [&>button]:justify-start">
-              <AddProjectButton variant="ghost" onOpen={() => setOpen(false)} />
+            <div className="border-t p-1">
+              <AddProjectLink variant="ghost" className="h-9 w-full justify-start gap-2 px-2 text-body-md font-normal" onOpen={() => setOpen(false)} />
             </div>
           </Autocomplete.Root>
         )}

@@ -46,7 +46,17 @@ Se rispondi troppo tardi e l'agente non aspetta più, trovi la richiesta in **Ri
 - **Confronto**: due revisioni, affiancate o una sopra l'altra, per vedere che cosa è cambiato.
 - **Brief**: il testo da cui nascono le schermate.
 
-Quando l'app è pronta, nella [Dev Room](dev-room.md#collegare-la-tua-app) la confronti con il prototipo.
+## Guardare la tua app
+
+Quando la tua app è avviata, [collegala](dev-room.md#collegare-la-tua-app) dalla Dev Room o da qui. In alto scegli il dispositivo e che cosa guardare:
+
+| Vista | Che cosa mostra |
+|---|---|
+| **Prototipo** | la schermata disegnata qui |
+| **App** | la tua app, su `localhost` |
+| **Confronto** | le due affiancate, per vedere se il risultato è quello approvato |
+
+Mentre sviluppi, **Vedi ultima vista** nella Dev Room riporta l'ultima schermata che hai guardato qui.
 
 ## Chi disegna le schermate
 

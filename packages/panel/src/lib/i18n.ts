@@ -39,6 +39,14 @@ export function setLang(lang: Lang): void {
 export const num = (n: number) => n.toLocaleString(t.locale);
 export const time = (iso: string | Date) => new Date(iso).toLocaleTimeString(t.locale, { hour: "2-digit", minute: "2-digit" });
 export const date = (iso: string) => new Date(iso).toLocaleDateString(t.locale);
+/** A moment in a list (F177-10): the time today, then «yesterday», the weekday within a week, the date. */
+export function when(iso: string, now = new Date()): string {
+  const midnight = (d: Date) => new Date(d).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(new Date(iso))) / 86_400_000);
+  if (days <= 0) return time(iso);
+  if (days === 1) return new Intl.RelativeTimeFormat(t.locale, { numeric: "auto" }).format(-1, "day");
+  return days < 7 ? new Date(iso).toLocaleDateString(t.locale, { weekday: "long" }) : date(iso);
+}
 /** A calendar day YYYY-MM-DD (a token's expiry, UTC as the server counts it): «20 marzo 2027» (CANOPUS-03). */
 export const day = (ymd: string) => new Date(ymd).toLocaleDateString(t.locale, { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
 /** «shop, blog and docs», in the language of the texts. */

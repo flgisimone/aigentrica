@@ -20,6 +20,11 @@ const fontLicenses: Plugin = {
       const source = readFileSync(require.resolve(`@fontsource-variable/${font}/LICENSE`), "utf8");
       this.emitFile({ type: "asset", fileName: `fonts/${font}-LICENSE.txt`, source });
     }
+    // F177-13: highlight.js (BSD-3-Clause, which asks for it) and what carries it. Read by path: «exports» hides the files.
+    for (const [name, file] of [["highlight.js", "LICENSE"], ["lowlight", "license"], ["devlop", "license"]] as const) {
+      const source = readFileSync(new URL(`../../node_modules/${name}/${file}`, import.meta.url), "utf8");
+      this.emitFile({ type: "asset", fileName: `licenses/${name}-LICENSE.txt`, source });
+    }
   },
 };
 

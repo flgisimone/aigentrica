@@ -241,7 +241,7 @@ export const ISSUE_LINE = /^\*\*Issue\*\*:[ \t]*(.*)$/m;
 /** The accepted values: «#12» or the full address of a GitHub issue. */
 export const ISSUE_VALUE = /^(?:#(\d+)|https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+))$/;
 // An `origin` on GitHub over HTTPS (credentials before «@» are dropped, the address is rebuilt) or SSH.
-const GITHUB_REMOTE = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+export const GITHUB_REMOTE = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
 function readIssue(text: string): PhaseIssue | null {
   const match = ISSUE_VALUE.exec(ISSUE_LINE.exec(text)?.[1]?.trim() ?? "");

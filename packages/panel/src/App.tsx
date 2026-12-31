@@ -2,14 +2,12 @@
 // and the short notices. Language and theme are preferences of this browser (F76-13).
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { useEffect, useRef, type ReactNode } from "react";
-import { AddProjectDialog } from "@/components/add-project";
 import { InspectorSheet } from "@/components/inspector";
 import { OpenRequests } from "@/components/open-requests";
 import { PaletteHost } from "@/components/palette-button";
 import { PanelProvider, usePanelContext } from "@/components/panel-context";
 import { ProjectStatus } from "@/components/project-selector";
 import { AttentionSheet } from "@/components/sheets";
-import { NewProjectRoom } from "@/components/new-project-room";
 import { DevRoom, TerminalsHost } from "@/components/terminals";
 import { AppSidebar, ProjectBar, SessionBanner, TopBar, VersionBanner } from "@/components/shell";
 import { Toaster } from "@/components/toaster";
@@ -20,7 +18,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { focusViewTitle } from "@/lib/focus";
 import { t } from "@/lib/i18n";
 import { setPrefs, usePrefs } from "@/lib/prefs";
-import { type View } from "@/lib/route";
+import { pageOf, workspaceTab, type View } from "@/lib/route";
 import { cn } from "@/lib/utils";
 import { Activity } from "@/views/activity";
 import { Agents } from "@/views/agents";
@@ -59,31 +57,33 @@ const VIEW: Record<Exclude<View, "prototypes">, () => React.JSX.Element> = {
 const WITHOUT_FOLDER: readonly View[] = ["activity", "usage", "quality", "system"];
 
 function Main({ view }: { view: Exclude<View, "prototypes"> }) {
-  const { route, panel, project, creating } = usePanelContext();
-  const Current = creating ? NewProjectRoom : VIEW[view];
+  const { route, panel, project } = usePanelContext();
+  const Current = VIEW[view];
   const current = panel?.current;
   const first = useRef(true);
   const fill = view === "devroom" && !(current?.missing && !WITHOUT_FOLDER.includes(view));
 
-  // F46: the h1 of the new view takes the focus, except at the first load.
+  // F46: the h1 of the new page takes the focus, except at the first load.
+  const page = pageOf(route);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
     focusViewTitle();
-  }, [route.view]);
+  }, [page]);
 
   // The open questions of the project (F168) in the window title, also when the tab is in the background; the project's
   // name tells two tabs apart (§1.2).
   const waiting = panel?.questions.length ?? 0;
-  const name = current?.name ?? (creating ? t.steps.title : "");
+  const name = current?.name ?? "";
   // F153-09: the studio over the Dev Room writes its own title; closing it gives the view's back.
   const studio = route.params.get("studio");
+  const title = route.view === "workspace" ? t.ws.tabs[workspaceTab(route.sub)] : t.views[route.view];
   useEffect(() => {
-    const where = [t.views[route.view], name].filter(Boolean).join(" · ");
+    const where = [title, name].filter(Boolean).join(" · ");
     document.title = waiting ? `(${waiting}) ${where} · ${t.title}` : `${where} · ${t.title}`;
-  }, [waiting, route.view, name, studio]);
+  }, [waiting, title, name, studio]);
 
   // A missing folder says so (§1.7); an id not in the registry has already led to the Workspace (panel-context).
   const body = current?.missing && !WITHOUT_FOLDER.includes(view) ? (
@@ -152,7 +152,6 @@ export function App() {
             <AttentionSheet />
             <InspectorSheet />
             <PaletteHost />
-            <AddProjectDialog />
             <TerminalsHost />
             <UnsavedHost />
             <UpdateHost />

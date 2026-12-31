@@ -20,7 +20,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useResource } from "@/hooks/use-panel";
 import { post } from "@/lib/api";
 import { LANGS, serverLang, t, type Lang } from "@/lib/i18n";
-import { currentProject, href } from "@/lib/route";
+import { currentProject } from "@/lib/route";
 import { optionOf } from "@/lib/settings";
 import type { ProjectSettingsView } from "../../../mcp/src/settings-api.ts";
 
@@ -39,8 +39,8 @@ function InEffect({ id, entry, view, text, mono }: { id: string; entry: Entry; v
   );
 }
 
-/** One entry: name, help and what is in effect on the left, the choices on the right, what goes with it below. */
-function Row({ entry, view, label, help, text, mono = false, choice, options, describedBy, onChoose, children }: { entry: Entry; view: ProjectSettingsView[Entry]; label: string; help: string; text: string; mono?: boolean; choice: string; options: readonly (readonly [value: string, label: string])[]; describedBy?: string | undefined; onChoose: (value: string) => void; children?: ReactNode }) {
+/** One entry: name, help and, for those with a common value (`view`), what is in effect on the left, the choices on the right, what goes with it below. */
+function Row({ entry, view, label, help, text = "", mono = false, choice, options, describedBy, onChoose, children }: { entry: Entry | "conversation"; view?: ProjectSettingsView[Entry]; label: string; help: string; text?: string; mono?: boolean; choice: string; options: readonly (readonly [value: string, label: string])[]; describedBy?: string | undefined; onChoose: (value: string) => void; children?: ReactNode }) {
   const base = useId();
   return (
     <div data-entry={entry} className="grid items-start gap-x-6 gap-y-2 py-3.5 lg:grid-cols-[minmax(0,1fr)_auto]">
@@ -51,9 +51,9 @@ function Row({ entry, view, label, help, text, mono = false, choice, options, de
         <p id={`${base}-help`} className={HINT}>
           {help}
         </p>
-        <InEffect id={`${base}-now`} entry={entry} view={view} text={text} mono={mono} />
+        {view && entry !== "conversation" && <InEffect id={`${base}-now`} entry={entry} view={view} text={text} mono={mono} />}
       </div>
-      <ToggleGroup aria-labelledby={`${base}-label`} aria-describedby={ids(`${base}-help`, `${base}-now`, describedBy)} variant="outline" size="sm" value={[choice]} onValueChange={(v) => v[0] && onChoose(String(v[0]))} className="max-w-full flex-wrap">
+      <ToggleGroup aria-labelledby={`${base}-label`} aria-describedby={ids(`${base}-help`, view && `${base}-now`, describedBy)} variant="outline" size="sm" value={choice ? [choice] : []} onValueChange={(v) => v[0] && onChoose(String(v[0]))} className="max-w-full flex-wrap">
         {options.map(([value, name]) => (
           <ToggleGroupItem key={value} value={value} className="max-w-full" lang={entry === "lang" && value !== "common" ? value : undefined}>
             <span className="truncate">{name}</span>
@@ -140,6 +140,13 @@ function Entries({ name, view, reload }: { name: string; view: ProjectSettingsVi
   };
   const own = (entry: "agents" | "panel" | "subagents", value: string | boolean | null) => save(entry, "/api/projects/settings", { [entry]: value });
 
+  /** The page's own, at once: it touches no session (F177-10). */
+  const converse = async (on: boolean) => {
+    const reply = await post("/api/projects/settings", { conversation: on });
+    if (reply.status === 200) reload();
+    toast(reply.status === 200 ? p.conversationSaved(name, on) : p.notSaved(reply.text || t.noResponse));
+  };
+
   const squad = (value: string) => value || s.allAgents;
   const onOff = (on: boolean) => (on ? s.on : s.off);
   const squadChoice = some || agents.own ? "some" : agents.own === null ? "common" : "all";
@@ -194,6 +201,15 @@ function Entries({ name, view, reload }: { name: string; view: ProjectSettingsVi
           </Reveal>
         )}
       </Row>
+      <Row
+        entry="conversation"
+        label={p.conversation}
+        help={p.conversationHelp}
+        // Neither until the Dev Room's question is answered.
+        choice={view.conversation === null ? "" : view.conversation ? "on" : "off"}
+        options={[["on", s.on], ["off", s.off]]}
+        onChoose={(v) => void converse(v === "on")}
+      />
       <Row
         entry="subagents"
         view={subagents}
@@ -251,14 +267,9 @@ export function ProjectSettings() {
   return (
     <Card className="lg:col-span-2">
       <CardHeader>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <CardTitle>
-            <h2 className="text-headline-md font-semibold">{p.title}</h2>
-          </CardTitle>
-          <a href={href("workspace", "settings")} className="text-body-sm underline underline-offset-4">
-            {p.common}
-          </a>
-        </div>
+        <CardTitle>
+          <h2 className="text-headline-md font-semibold">{p.title}</h2>
+        </CardTitle>
         <CardDescription className="wrap-anywhere">{project ? p.text(project.name) : <Inline text={p.unregistered} />}</CardDescription>
       </CardHeader>
       {project && (

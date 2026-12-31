@@ -43,11 +43,11 @@ export type StudioRequests = ReturnType<typeof useStudioRequests>;
 export function useStudioRequests(designs: readonly DesignView[], ask: string | undefined, go: (changes: Record<string, string>) => void) {
   const { decided } = usePanelContext();
   const list = useDesignRequests();
-  /** `answering`: below 1024 px, with its form open from the bottom. In the address too, so it stays open on another design project. */
+  /** Its screen comes on the canvas, not the app. `answering`: below 1024 px, with its form open from the bottom. In the address too, so it stays open on another design project. */
   const choose = (question: PanelQuestion, answering = false) => {
     const review = reviewOf(designs, question);
     focusNext(question.id);
-    go({ ask: question.id, answer: answering ? question.id : "", ...(review && { design: review.design, screen: review.screen, rev: String(review.n), device: review.device, compare: "", zoom: "" }) });
+    go({ tab: "approve", ask: question.id, answer: answering ? question.id : "", ...(review && { design: review.design, screen: review.screen, rev: String(review.n), device: review.device, compare: "", canvas: "", zoom: "" }) });
   };
   return {
     designs,

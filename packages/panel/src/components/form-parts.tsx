@@ -1,4 +1,5 @@
 // The parts of the page's forms, shared by «Common settings» (F161-23) and «New project» (F161-06).
+import type { ReactNode } from "react";
 import { CONTROL } from "@/components/forms";
 import { Field, FieldContent, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -11,6 +12,15 @@ export const HINT = "text-body-sm text-muted-foreground";
 export const OFF = "data-disabled:cursor-not-allowed data-disabled:opacity-50";
 /** The ids of aria-describedby: only those shown. */
 export const ids = (...list: (string | false | undefined)[]) => list.filter(Boolean).join(" ") || undefined;
+
+/** Mounted before its text, or it is often not read; empty, it is out of the flow, so the parent's gap skips it. */
+export function Status({ className = "", children }: { className?: string; children: ReactNode }) {
+  return (
+    <div role="status" className={`empty:absolute ${className}`}>
+      {children}
+    </div>
+  );
+}
 
 /** The error of a field, under it: read through aria-describedby, without role="alert" (A151-02). */
 export function FieldError({ id, text }: { id: string; text: string | undefined }) {
@@ -43,19 +53,24 @@ export function Choices({ base, value, options, labelledBy, describedBy, onChang
  */
 export function RepoChoice({ base, separate, describedBy, onChange }: { base: string; separate: boolean; describedBy?: string | undefined; onChange: (separate: boolean) => void }) {
   const r = t.repoChoice;
-  const options = [["one", r.one, r.oneHelp], ["two", r.two, r.twoHelp]] as const;
+  return <OptionCards base={base} title={r.title} value={separate ? "two" : "one"} options={[["one", r.one, r.oneHelp], ["two", r.two, r.twoHelp]]} describedBy={describedBy} onChange={(v) => onChange(v === "two")} />;
+}
+
+/** Options with a title and a line of help, as cards; `off`, the value that cannot be chosen (why is for the caller to say);
+ *  `hideTitle`, where a heading above already says the title. */
+export function OptionCards({ base, title, hideTitle = false, value: chosen, options, off, describedBy, onChange }: { base: string; title: string; hideTitle?: boolean; value: string; options: readonly (readonly [string, string, string])[]; off?: string | undefined; describedBy?: string | undefined; onChange: (value: string) => void }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <p id={`${base}-label`} className="text-sm font-medium">
-        {r.title}
+      <p id={`${base}-label`} className={hideTitle ? "sr-only" : "text-sm font-medium"}>
+        {title}
       </p>
-      <RadioGroup value={separate ? "two" : "one"} onValueChange={(v) => onChange(v === "two")} aria-labelledby={`${base}-label`} aria-describedby={describedBy}>
-        {options.map(([value, title, help]) => (
+      <RadioGroup value={chosen} onValueChange={(v) => onChange(String(v))} aria-labelledby={`${base}-label`} aria-describedby={describedBy}>
+        {options.map(([value, name, help]) => (
           <FieldLabel key={value} htmlFor={`${base}-${value}`} className="transition-colors duration-(--duration-state)">
             <Field orientation="horizontal" role="none">
-              <RadioGroupItem id={`${base}-${value}`} value={value} aria-labelledby={`${base}-${value}-title`} aria-describedby={`${base}-${value}-help`} className={CONTROL} />
+              <RadioGroupItem id={`${base}-${value}`} value={value} disabled={value === off} aria-labelledby={`${base}-${value}-title`} aria-describedby={`${base}-${value}-help`} className={CONTROL} />
               <FieldContent>
-                <FieldTitle id={`${base}-${value}-title`}>{title}</FieldTitle>
+                <FieldTitle id={`${base}-${value}-title`}>{name}</FieldTitle>
                 <p id={`${base}-${value}-help`} className={`font-normal ${HINT}`}>
                   {help}
                 </p>

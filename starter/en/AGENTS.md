@@ -16,7 +16,7 @@ The project is indexed with tokensave (the `.tokensave/` folder, ignored by git)
 - `tokensave_search` for a symbol by name, with `literal: true` for exact text;
 - `tokensave_callers`, `tokensave_callees` and `tokensave_impact` for who uses what.
 
-The MCP server has no default project: pass `graph_root: "{{PROJECT_PATH}}"`, or use the CLI from the root (`tokensave tool search <query>`). At the end of every phase the index is updated with `tokensave sync` from the root, as a step of the closure (CONVENTIONS §13.7); also after major changes in the middle of a phase. The index is created in F0 with `tokensave init`, when the first code exists. If tokensave is not installed, explore by searching and reading files.
+The MCP server has no default project: pass {{GRAPH_ROOT}}, or use the CLI from the root (`tokensave tool search <query>`). At the end of every phase the index is updated with `tokensave sync` from the root, as a step of the closure (CONVENTIONS §13.7); also after major changes in the middle of a phase. The index is created in F0 with `tokensave init`, when the first code exists. If tokensave is not installed, explore by searching and reading files.
 
 ## Writing code: Ponytail
 

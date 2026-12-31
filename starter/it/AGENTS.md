@@ -16,7 +16,7 @@ Il progetto è indicizzato con tokensave (cartella `.tokensave/`, ignorata da gi
 - `tokensave_search` per un simbolo per nome, con `literal: true` per il testo esatto;
 - `tokensave_callers`, `tokensave_callees` e `tokensave_impact` per chi usa cosa.
 
-Il server MCP non ha un progetto predefinito: passa `graph_root: "{{PROJECT_PATH}}"`, oppure usa la CLI dalla root (`tokensave tool search <query>`). A fine di ogni fase l'indice si aggiorna con `tokensave sync` dalla root, come passo della chiusura (CONVENTIONS §13.7); anche dopo modifiche importanti a metà fase. L'indice si crea in F0 con `tokensave init`, quando c'è il primo codice. Se tokensave non è installato, esplora con ricerca e lettura dei file.
+Il server MCP non ha un progetto predefinito: passa {{GRAPH_ROOT}}, oppure usa la CLI dalla root (`tokensave tool search <query>`). A fine di ogni fase l'indice si aggiorna con `tokensave sync` dalla root, come passo della chiusura (CONVENTIONS §13.7); anche dopo modifiche importanti a metà fase. L'indice si crea in F0 con `tokensave init`, quando c'è il primo codice. Se tokensave non è installato, esplora con ricerca e lettura dei file.
 
 ## Scrivere codice: Ponytail
 

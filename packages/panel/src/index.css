@@ -93,6 +93,13 @@
   --aisa: #38d6f0;
   --aiwda: #4fe0a8;
   --dept: var(--primary);
+
+  /* F177-13: the colours of an open file, AA on --card (colours.test.ts). */
+  --syn-keyword: #b49cff;
+  --syn-string: #4fe0a8;
+  --syn-number: #f5b544;
+  --syn-comment: #9aa0b5;
+  --syn-function: #38d6f0;
 }
 
 /* Light theme (F76-13, F85-08): the light roles of Stitch, same names; ok, AISA and AIWDA darkened to stay AA on
@@ -132,7 +139,20 @@
   --aipca: #6a48d4;
   --aisa: #09697c;
   --aiwda: #0a6e49;
+
+  --syn-keyword: #6a48d4;
+  --syn-string: #0a6e49;
+  --syn-number: #985400;
+  --syn-comment: #5b5f70;
+  --syn-function: #09697c;
 }
+
+/* The classes of highlight.js, in five colours; a nested title carries two («hljs-title function_»). */
+.hljs-keyword, .hljs-built_in, .hljs-type, .hljs-selector-tag, .hljs-name, .hljs-doctag { color: var(--syn-keyword); }
+.hljs-string, .hljs-regexp, .hljs-addition { color: var(--syn-string); }
+.hljs-number, .hljs-literal, .hljs-symbol, .hljs-attr, .hljs-attribute, .hljs-variable { color: var(--syn-number); }
+.hljs-comment, .hljs-quote, .hljs-meta, .hljs-deletion { color: var(--syn-comment); }
+.hljs-title, .hljs-section, .hljs-selector-class, .hljs-selector-id { color: var(--syn-function); }
 
 [data-dept="AIBPD"] { --dept: var(--aibpd); }
 [data-dept="AICA"] { --dept: var(--aica); }

@@ -581,6 +581,7 @@ test("projectState (F140-06): the chosen project's live sessions together, its q
   const base = state();
   const global: PanelGlobal = {
     version: "2.7.0",
+    startedAt: "2026-12-30T08:12:00.000Z",
     update: null,
     restart: null,
     history: base.history,

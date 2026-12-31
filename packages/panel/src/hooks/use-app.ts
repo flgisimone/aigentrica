@@ -23,7 +23,6 @@ export function useApp(project: string, route?: string | null) {
   const [last, setLast] = useState<{ project: string; port: number; https: boolean; check: AppCheck } | null>(null);
   const [slow, setSlow] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [loads, setLoads] = useState(0);
   const askedAt = useRef(0);
 
   useEffect(() => {
@@ -71,8 +70,5 @@ export function useApp(project: string, route?: string | null) {
       setSlow(true);
       setAttempt((n) => n + 1);
     }, []),
-    /** How many times the frame was loaded again with «Reload». */
-    loads,
-    reload: useCallback(() => setLoads((n) => n + 1), []),
   };
 }

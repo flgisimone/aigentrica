@@ -29,13 +29,13 @@ test("a version is «not installed yet» only if newer than every installed one"
 test("Markdown as data: headings, lists, paragraphs, code blocks and inline marks", () => {
   assert.deepEqual(blocks("### New\n- **One `a`.** Text [#92](https://x.test/92).\n\n- two\n1. first\n\nplain\n```json\n- { }\n\n```\nend"), [
     { kind: "heading", content: ["New"] },
-    { kind: "list", ordered: false, items: [[{ bold: ["One ", { code: "a" }, "."] }, " Text ", { text: "#92", url: "https://x.test/92" }, "."], ["two"]] },
-    { kind: "list", ordered: true, items: [["first"]] },
+    { kind: "list", ordered: false, items: [{ depth: 0, content: [{ bold: ["One ", { code: "a" }, "."] }, " Text ", { text: "#92", url: "https://x.test/92" }, "."] }, { depth: 0, content: ["two"] }] },
+    { kind: "list", ordered: true, items: [{ depth: 0, content: ["first"] }] },
     { kind: "text", content: ["plain"] },
     { kind: "code", text: "- { }\n" },
     { kind: "text", content: ["end"] },
   ]);
-  assert.deepEqual(inline("<b>x</b> [y](javascript:alert)"), ["<b>x</b> [y](javascript:alert)"], "no HTML and only https links");
+  assert.deepEqual(inline("<b>x</b> [y](javascript:alert)"), ["<b>x</b> ", { file: "y", to: "javascript:alert" }], "no HTML and only https links");
   assert.deepEqual(blocks("```\nopen"), [{ kind: "code", text: "open" }], "a block never closed ends with the text");
 });
 
@@ -48,7 +48,8 @@ test("the package's texts use only the Markdown the page draws", () => {
     const text = readFileSync(join(root, file), "utf8").replaceAll("\r\n", "\n").replace(/^---\n[\s\S]*?\n---\n/, "");
     for (const block of blocks(text)) {
       if (block.kind === "code") continue;
-      for (const part of block.kind === "list" ? block.items : [block.content]) {
+      const parts = block.kind === "list" ? block.items.map((item) => item.content) : block.kind === "table" ? [block.head, ...block.rows].flat() : [block.content];
+      for (const part of parts) {
         assert.doesNotMatch(plain(part), /\*\*|`|\]\(http|^\s+[-*] |^\s*\|.*\|$|^> /, `${file}: ${plain(part).slice(0, 80)}`);
       }
     }

@@ -32,13 +32,13 @@ export function updateStarted(run: UpdateRun): void {
 }
 
 export function useAutoUpdate(): AutoUpdate | null {
-  const { state, panel } = usePanelContext();
+  const { panel } = usePanelContext();
   const [value, setValue] = useState(shared);
   useEffect(() => {
     listeners.add(setValue);
     return () => void listeners.delete(setValue);
   }, []);
-  const key = `${state?.update ?? ""} ${panel?.restart ?? ""}`;
+  const key = `${panel?.update ?? ""} ${panel?.restart ?? ""}`;
   useEffect(() => {
     void loadUpdate();
   }, [key]);

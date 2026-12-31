@@ -167,7 +167,7 @@ test("the copy: only the missing specialists, equal to init's; what is there sta
   const done = addProjectSubagents(home, { project: id }).result as SubagentsAdded;
   assert.deepEqual([done.added, done.total, done.problem, done.settings.subagents.files!.missing], [50, 50, null, []]);
   assert.equal(readFileSync(mine, "utf8"), "---\r\nname: sw-qa-engineer\r\nmodel: opus\r\n---\r\nMine");
-  const init = projectFiles({ name: "My shop", path: root, date: "2026-01-01", lang: "en", subagents: true });
+  const init = projectFiles({ name: "My shop", date: "2026-01-01", lang: "en", subagents: true });
   for (const file of files(root).filter((f) => !f.startsWith("mine"))) assert.equal(readFileSync(join(root, ".claude", "agents", file), "utf8"), init.get(`.claude/agents/${file.replaceAll("\\", "/")}`), file);
   assert.deepEqual(addSubagents(home, root), { added: 0, total: 0, problem: null });
   assert.equal(files(root).length, 51);

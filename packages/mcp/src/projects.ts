@@ -328,7 +328,7 @@ export function setProjectLang(home: string, target: string, lang: Lang | undefi
 }
 
 /**
- * F166-04: the one way a project gets or loses its own squad, panel or (F172-13) «Agents as subagents», for `projects` and the panel's page; null goes
+ * F166-04: the one way a project gets or loses its own squad, panel (F172-13) «Agents as subagents» or (F177-10) conversation, for `projects` and the panel's page; null goes
  * back to the common value (R3). The registry is not written. Turning the panel off keeps the history if it is active
  * now: the same choice as `panel --off` (F165), written first, so a failure leaves the panel on. Entries of projects no
  * longer in the registry go. Throws SettingsError when the file, or the lock of config.json, stops it.
@@ -342,7 +342,8 @@ export function setProjectSettings(home: string, target: string, change: { [K in
     const agents = change.agents === undefined ? before.agents : (change.agents ?? undefined);
     const panel = change.panel === undefined ? before.panel : (change.panel ?? undefined);
     const subagents = change.subagents === undefined ? before.subagents : (change.subagents ?? undefined);
-    if (agents === before.agents && panel === before.panel && subagents === before.subagents) return { project, changed: false };
+    const conversation = change.conversation === undefined ? before.conversation : (change.conversation ?? undefined);
+    if (agents === before.agents && panel === before.panel && subagents === before.subagents && conversation === before.conversation) return { project, changed: false };
     // The user's registration, not the nearest one: a repository's .mcp.json must not decide a choice kept for the whole computer.
     if (change.panel === false && choices(home, fixedEntries(home), project.root).history === "on") {
       const release = takeLock(configLockPath(configPath(home)));
@@ -354,7 +355,7 @@ export function setProjectSettings(home: string, target: string, change: { [K in
       }
     }
     const others = projects.flatMap(({ id }) => (id !== project.id && saved[id] ? [[id, saved[id]] as const] : []));
-    const own: ProjectSettings = { ...(agents === undefined ? {} : { agents }), ...(panel === undefined ? {} : { panel }), ...(subagents === undefined ? {} : { subagents }) };
+    const own: ProjectSettings = { ...(agents === undefined ? {} : { agents }), ...(panel === undefined ? {} : { panel }), ...(subagents === undefined ? {} : { subagents }), ...(conversation === undefined ? {} : { conversation }) };
     writeProjectSettings(home, Object.fromEntries(Object.keys(own).length > 0 ? [...others, [project.id, own]] : others));
     return { project, changed: true };
   });

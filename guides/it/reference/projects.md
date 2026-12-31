@@ -23,6 +23,27 @@ Senza cartella usa quella corrente; senza `--name` il nome è quello della carte
 
 Se anche un solo file esiste già, `init` non scrive nulla e dice quali sono. Fuori da un repository git fa il primo commit su `main` e lascia attivo `develop`; dentro un repository non fa commit. Non scrive configurazione MCP né versioni di AIgentrica nel progetto: AIgentrica si registra una volta per il tuo utente con [`install`](installation.md#installazione), e `init` ti dice di lanciarlo se manca. Poi apri Claude Code nella cartella e chiedi di aprire la fase F0. Che cos'altro può scrivere in un progetto, e quando, è in [Dati e rete](privacy-and-network.md#cosa-fa-e-cosa-non-fa).
 
+## Dal pannello
+
+**Aggiungi progetto**, nel Workspace, fa lo stesso senza comandi da ricordare. Apre un passo alla volta, dice che cosa succede e quando il passo è fatto; se esci, al ritorno riprendi da lì.
+
+| Da dove parti | Che cosa fa il pannello |
+|---|---|
+| Una cartella sul computer | la controlla e la aggiunge al registro. Non cambia nessun file |
+| Un repository su GitHub | chiede a GitHub se è vuoto e ti dà il `git clone` da incollare nel terminale; quando la cartella compare, la aggiunge |
+| Un progetto nuovo, solo sul computer | esegue `init` nella cartella che scegli, dopo la tua conferma |
+| Un progetto nuovo, anche su GitHub | esegue `init`, poi invia il primo commit a un repository vuoto, prima `main` e poi `develop` |
+
+**Prima dell'invio** vedi la cartella, il repository, se è pubblico o privato, l'autore del commit, le tue regole di lavoro e l'elenco dei file. Basta una conferma, che vale dieci minuti. Se GitHub non dice se il repository è privato, consideralo pubblico.
+
+- **Solo un repository vuoto.** Se dentro c'è già qualcosa, il pannello si ferma e non tocca niente. Non usa mai `--force`.
+- **Con il tuo git.** L'invio usa l'accesso a GitHub che hai già su questo computer. Il pannello non chiede password.
+- **Se si ferma a metà**, dice che cosa è fatto, che cosa manca e il comando per rimediare; **Riprendi l'invio** va avanti da lì. I comandi da copiare ci sono sempre.
+- **I controlli automatici di GitHub** partono con l'invio. Nei repository privati usano i tuoi minuti di Actions.
+- **Il codice nel browser.** Dove il pannello ha il terminale, il controllo di un repository e la creazione di un progetto chiedono prima lo stesso codice di 6 cifre: [Dev Room](../dev-room.md#il-primo-terminale).
+
+L'ultimo passo è facoltativo: collega [attività e rilievi su GitHub](github.md). Che cosa esce dal computer in ogni passo è in [Dati e rete](privacy-and-network.md#cosa-fa-e-cosa-non-fa).
+
 ## Valori e regole comuni
 
 Le scelte che valgono per tutti i progetti nuovi si scrivono una volta, nel pannello: Workspace › Impostazioni comuni. Stanno in `~/.aigentrica/new-projects.json`, sul tuo computer; le scrive solo quella pagina, mai uno strumento MCP. `init` li usa così: prima l'opzione scritta nel comando, poi il valore comune, poi il predefinito, e dice quali ha usato.

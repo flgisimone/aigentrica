@@ -5,17 +5,20 @@
 // it never writes in a terminal by itself (requirements of plan/153).
 import type { FitAddon } from "@xterm/addon-fit";
 import type { Terminal } from "@xterm/xterm";
-import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, Maximize2Icon, Minimize2Icon, MonitorCheckIcon, PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { CopyButton } from "@/components/common";
-import { DevRoomAnnouncer, DevRoomStrip, EmbeddedStudio, StudioSheet } from "@/components/devroom";
-import { DevRoomColumn } from "@/components/devroom-tabs";
-import { PreviewSheet } from "@/components/studio/preview";
-import { PreviewButton } from "@/components/studio/preview-button";
+import { DevRoomAnnouncer, DevRoomStrip, StudioSheet } from "@/components/devroom";
+import { ConversationBar, DevConversation, focusConversation, Notice, SHOW_FILES } from "@/components/dev-conversation";
+import { WithFile } from "@/components/dev-file";
+import { DevFiles, FILE_SEARCH } from "@/components/dev-files";
+import { DevRoomTabs } from "@/components/devroom-tabs";
+import { FilesProvider, ShowFiles } from "@/components/files-context";
+import { LastViewSheet } from "@/components/studio/last-view";
 import { usePanelContext } from "@/components/panel-context";
+import { ResizeHandle } from "@/components/resize-handle";
 import { ResumeNewProject } from "@/components/resume-new-project";
-import { AppBrief } from "@/components/studio/app";
-import { StudioButton } from "@/components/studio/bar";
 import { useWide } from "@/components/studio/columns";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -28,11 +31,12 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { columnRange, CONVERSATION, filesRange, sizeIn, termRange, type Range } from "@/lib/devroom";
 import { onHub, openTerm } from "@/lib/hub-client";
 import { t } from "@/lib/i18n";
-import { usePreparation } from "@/lib/preparation";
+import { begunTab, inGuide, useDraft } from "@/lib/add-draft";
 import { currentPrefs, setPrefs, usePrefs } from "@/lib/prefs";
-import { href, newProjectHref } from "@/lib/route";
+import { href } from "@/lib/route";
 import { cleanPaste, hasWebgl, inputQueue, isMac, MAX_TERMINALS, pairOutcome, pasteLines, saveTermKey, termKey, termPost, termShells, termStatus, type TermShell, type TermStatus } from "@/lib/terminal";
 import { cn } from "@/lib/utils";
 
@@ -79,8 +83,8 @@ let nextKey = 1;
 let status: TermStatus | null | undefined;
 let shells: TermShell[] | null = null;
 let pairing: PairState | null = null;
-/** What the pairing is for; it stays while the dialog closes. */
-let pairFor: "terminal" | "update" = "terminal";
+/** What the pairing is for; it stays while the dialog closes. «devroom» has no dialog: its form is in the view (F177-10). */
+let pairFor: "terminal" | "update" | "project" | "clone" | "devroom" = "terminal";
 /** F176-09: the update of a pairing just confirmed, which starts when the dialog has closed (pairingClosed). */
 let afterPairing: (() => void) | null = null;
 let pasteAsk: PasteAsk | null = null;
@@ -147,10 +151,10 @@ class Session {
   }
 
   private quiet: boolean;
-  /** The view shows it: the keys go to it, but the first time after «Continue» (UX-161-05). */
-  shown(): void {
+  /** The view shows it: the keys go to it, but the first time after «Continue» (UX-161-05), or when only the width changed. */
+  shown(byUser: boolean): void {
     this.fitSoon();
-    if (this.phase !== "closed" && !this.quiet) this.term.focus();
+    if (byUser && this.phase !== "closed" && !this.quiet) this.term.focus();
     this.quiet = false;
   }
 
@@ -396,11 +400,11 @@ function reopen(session: Session): void {
   select(fresh);
 }
 
-/** F176-07: the same pairing before an update, which then starts (SEC-176-06). */
-export const pairToUpdate = (then: () => void): Promise<void> => startPairing(then);
+/** F176-07, F177-07, F177-R6: the same pairing before an update, the creation or the download of a project, which then goes on (SEC-176-06). */
+export const pairFirst = (then: () => void, what: "update" | "project" | "clone"): Promise<void> => startPairing(then, what);
 
-async function startPairing(target: Target | (() => void)): Promise<void> {
-  pairFor = typeof target === "function" ? "update" : "terminal";
+async function startPairing(target: Target | (() => void), what: typeof pairFor = "terminal"): Promise<void> {
+  pairFor = what;
   pairing = { target, error: "", blocked: false, busy: true, since: Date.now() };
   changed();
   await askCode();
@@ -429,9 +433,14 @@ async function confirmCode(code: string): Promise<void> {
   if (outcome.ok) {
     const { target } = pairing;
     pairing = null;
-    if (typeof target === "function") afterPairing = target;
+    if (typeof target !== "function") {
+      await refreshStatus();
+      return openTerminal(target);
+    }
+    if (pairFor !== "devroom") afterPairing = target;
     await refreshStatus();
-    return typeof target === "function" ? undefined : openTerminal(target);
+    if (pairFor === "devroom") target();
+    return;
   }
   const error = outcome.kind === "wrong" ? t.term.pair.wrong(outcome.left) : outcome.kind === "expired" ? t.term.pair.expired : outcome.kind === "blocked" ? t.term.pair.blocked : outcome.text || t.term.noAnswer;
   pairing = { ...pairing, busy: false, error, blocked: outcome.kind === "blocked" };
@@ -571,11 +580,11 @@ function PairDialog() {
     before.current = since;
   }, [since]);
   return (
-    <Dialog open={!!pairing} onOpenChange={(open) => !open && cancelPairing()} onOpenChangeComplete={(open) => !open && pairingClosed()}>
+    <Dialog open={!!pairing && pairFor !== "devroom"} onOpenChange={(open) => !open && cancelPairing()} onOpenChangeComplete={(open) => !open && pairingClosed()}>
       <DialogContent className="sm:max-w-md" initialFocus={input}>
         <DialogHeader>
           <DialogTitle>{t.term.pair.title}</DialogTitle>
-          <DialogDescription>{pairFor === "update" ? t.term.pair.updateText : t.term.pair.text}</DialogDescription>
+          <DialogDescription>{t.term.pair[pairFor === "update" ? "updateText" : pairFor === "project" ? "projectText" : pairFor === "clone" ? "cloneText" : "text"]}</DialogDescription>
         </DialogHeader>
         {/* A new code (since) starts the form again: empty field, no «can't see the window». */}
         <PairForm key={pairing?.since ?? 0} input={input} />
@@ -584,7 +593,8 @@ function PairDialog() {
   );
 }
 
-function PairForm({ input }: { input: RefObject<HTMLInputElement | null> }) {
+/** `inline`: in the Dev Room, where there is no dialog to leave. */
+function PairForm({ input, inline = false }: { input: RefObject<HTMLInputElement | null>; inline?: boolean }) {
   const [code, setCode] = useState("");
   const [late, setLate] = useState(false);
   const state = pairing;
@@ -595,6 +605,22 @@ function PairForm({ input }: { input: RefObject<HTMLInputElement | null> }) {
     return () => clearTimeout(timer);
   }, [since]);
   const errorId = "term-pair-error";
+  const buttons = (
+    <>
+      <Button variant="ghost" disabled={state?.busy || state?.blocked} onClick={() => void askCode()}>
+        {t.term.pair.again}
+      </Button>
+      {!inline && (
+        <Button variant="outline" onClick={cancelPairing}>
+          {t.term.pair.cancel}
+        </Button>
+      )}
+      <Button type="submit" form="term-pair" disabled={!state || state.busy || state.blocked || code.length !== 6}>
+        {state?.busy && <Spinner aria-hidden />}
+        {t.term.pair.confirm}
+      </Button>
+    </>
+  );
   return (
     <>
       <form
@@ -614,7 +640,8 @@ function PairForm({ input }: { input: RefObject<HTMLInputElement | null> }) {
             onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
+            // One more than the code: pasted as «123 456» it is whole (3.3.8).
+            maxLength={7}
             disabled={state?.blocked}
             aria-invalid={state?.error ? true : undefined}
             aria-describedby={state?.error ? errorId : undefined}
@@ -632,18 +659,7 @@ function PairForm({ input }: { input: RefObject<HTMLInputElement | null> }) {
       <p role="status" className="sr-only">
         {state?.busy ? t.term.pair.checking : (state?.error ?? "")}
       </p>
-      <DialogFooter>
-        <Button variant="ghost" disabled={state?.busy || state?.blocked} onClick={() => void askCode()}>
-          {t.term.pair.again}
-        </Button>
-        <Button variant="outline" onClick={cancelPairing}>
-          {t.term.pair.cancel}
-        </Button>
-        <Button type="submit" form="term-pair" disabled={!state || state.busy || state.blocked || code.length !== 6}>
-          {state?.busy && <Spinner aria-hidden />}
-          {t.term.pair.confirm}
-        </Button>
-      </DialogFooter>
+      {inline ? <div className="flex flex-wrap-reverse items-center gap-2">{buttons}</div> : <DialogFooter>{buttons}</DialogFooter>}
     </>
   );
 }
@@ -674,8 +690,9 @@ function PasteDialog() {
 }
 
 /** One terminal's surface: its xterm element moves here when the view shows it. */
-function Surface({ session, visible }: { session: Session; visible: boolean }) {
+function Surface({ session, visible, isWide }: { session: Session; visible: boolean; isWide: boolean }) {
   const host = useRef<HTMLDivElement>(null);
+  const wasWide = useRef(isWide);
   useEffect(() => {
     const el = host.current!;
     session.attach(el);
@@ -684,8 +701,10 @@ function Surface({ session, visible }: { session: Session; visible: boolean }) {
     return () => observer.disconnect();
   }, [session]);
   useEffect(() => {
-    if (visible) session.shown();
-  }, [visible, session]);
+    // F177-R7: past 1024 px the terminals unfold by themselves; with the focus, what is being written to Claude would go to the shell.
+    if (visible) session.shown(wasWide.current === isWide);
+    wasWide.current = isWide;
+  }, [visible, session, isWide]);
   // SEC-154-08: once clicked, the code of a framed app or prototype can take the focus by itself and read what is typed
   // here, so the terminal takes it back. With the pointer in a frame the page has nothing hovered, or still what it crossed
   // last, the studio or the handle: then it may be the user's click, and the focus stays there. ponytail: a key pressed before the focus is back still goes to the frame, and
@@ -710,7 +729,8 @@ function Surface({ session, visible }: { session: Session; visible: boolean }) {
  */
 function TerminalLimit({ project, children }: { project: string; children: ReactNode }) {
   const { panel } = usePanelContext();
-  const preparing = usePreparation().form !== null;
+  const draft = useDraft();
+  const preparing = inGuide(draft);
   const places = [...new Set(sessions.filter((s) => s.phase !== "closed").map(placeOf))].map((id) => ({
     id,
     n: openIn(id),
@@ -751,7 +771,7 @@ function TerminalLimit({ project, children }: { project: string; children: React
                     </Button>
                   </span>
                 ) : (
-                  <a href={id === "" ? newProjectHref() : href("devroom", "", { project: id })} className={cn(row, "no-underline outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring")}>
+                  <a href={id === "" ? href("workspace", "add", { tab: begunTab(draft) }) : href("devroom", "", { project: id })} className={cn(row, "no-underline outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring")}>
                     {label}
                     {count}
                   </a>
@@ -767,8 +787,8 @@ function TerminalLimit({ project, children }: { project: string; children: React
 
 /** «+ New terminal», in the project shown (F168): a click opens the default shell; the arrow, with two shells or more, chooses it. */
 function NewTerminal({ disabled }: { disabled: boolean }) {
-  const { panel, project, creating } = usePanelContext();
-  const current = creating ? { id: null, name: t.steps.title } : panel?.projects.find((p) => p.id === project && !p.missing);
+  const { panel, project, adding } = usePanelContext();
+  const current = adding ? { id: null, name: t.steps.title } : panel?.projects.find((p) => p.id === project && !p.missing);
   const [open, setOpen] = useState(false);
   const [shell, setShell] = useState("");
   const off = disabled || !current;
@@ -891,69 +911,11 @@ function State({ title, children }: { title: string; children?: ReactNode }) {
 
 const CONFIGURE = "/mcp__aigentrica__configure";
 
-/** F153-14: the terminals' height under the studio, in px; the studio keeps at least STUDIO_MIN. */
-const TERM_DEFAULT = 320;
-const TERM_MIN = 160;
-const STUDIO_MIN = 200;
-const HANDLE = 12;
-
 /**
- * The handle between the studio and the terminals (WCAG 2.5.7, like the studio's columns): drag, arrows ±16, Shift ±64,
- * double click for the default. The height is remembered in this browser.
+ * The terminals themselves: tabs, the one in view, the way out; `empty`, what the empty area says and offers; `tools`, at the
+ * end of the tabs' bar. `folded`: the bar alone, for the Dev Room below 1024 px; what is under it stays mounted.
  */
-function SplitHandle({ height, setHeight, box }: { height: number; setHeight: (h: number) => void; box: RefObject<HTMLElement | null> }) {
-  const [start, setStart] = useState<{ y: number; height: number } | null>(null);
-  // The view's height, followed: a lower window shrinks a saved height (the style in DevRoom), the value said here too.
-  const [room, setRoom] = useState(0);
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => setRoom(el.clientHeight));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [box]);
-  const max = room ? Math.max(TERM_MIN, room - STUDIO_MIN - HANDLE) : Infinity;
-  const clampTo = (h: number) => Math.round(Math.min(Math.max(h, TERM_MIN), max));
-  return (
-    <div
-      role="separator"
-      aria-orientation="horizontal"
-      aria-label={t.devroom.termResize}
-      aria-valuenow={clampTo(height)}
-      aria-valuemin={TERM_MIN}
-      aria-valuemax={max === Infinity ? undefined : max}
-      tabIndex={0}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setStart({ y: e.clientY, height: clampTo(height) });
-      }}
-      onPointerMove={(e) => start && setHeight(clampTo(start.height + start.y - e.clientY))}
-      onPointerUp={() => {
-        setStart(null);
-        setPrefs({ termHeight: height });
-      }}
-      onDoubleClick={() => {
-        setHeight(TERM_DEFAULT);
-        setPrefs({ termHeight: null });
-      }}
-      onKeyDown={(e) => {
-        const step = e.shiftKey ? 64 : 16;
-        const delta = e.key === "ArrowUp" ? step : e.key === "ArrowDown" ? -step : 0;
-        if (!delta) return;
-        e.preventDefault();
-        const next = clampTo(height + delta);
-        setHeight(next);
-        setPrefs({ termHeight: next });
-      }}
-      className="group relative z-10 flex h-3 shrink-0 cursor-row-resize touch-none items-center justify-center border-t bg-sidebar outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-    >
-      <span className="h-1 w-12 rounded-full bg-muted-foreground/40 transition-colors group-hover:bg-primary group-focus-visible:bg-ring" />
-    </div>
-  );
-}
-
-/** The terminals themselves: tabs, the one in view, the way out; `empty`, what the empty area says and offers. */
-function TerminalPane({ blocked, tools, empty, className = "min-h-0" }: { blocked: boolean; tools?: ReactNode; empty?: ReactNode; className?: string }) {
+function TerminalPane({ blocked, empty, tools, isWide = true, folded = false, className = "min-h-0" }: { blocked: boolean; isWide?: boolean; empty?: ReactNode; tools?: ReactNode; folded?: boolean; className?: string }) {
   const prefs = usePrefs();
   const { panel, project } = usePanelContext();
   const mine = inPlace(project);
@@ -966,7 +928,7 @@ function TerminalPane({ blocked, tools, empty, className = "min-h-0" }: { blocke
         <NewTerminal disabled={blocked} />
         {tools}
       </div>
-      <div className={cn("relative flex-1 bg-[#0b0d14]", className)}>
+      <div hidden={folded} className={cn("relative flex-1 bg-[#0b0d14]", className)}>
         {mine.length === 0 && (
           <div className="absolute inset-0 grid place-items-center p-6 text-center">
             <div className="flex flex-col items-center gap-1">
@@ -977,7 +939,7 @@ function TerminalPane({ blocked, tools, empty, className = "min-h-0" }: { blocke
         )}
         {mine.map((s) => (
           <div key={s.key} id={`term-panel-${s.key}`} role="tabpanel" aria-labelledby={`term-tab-${s.key}`} hidden={s.key !== shown} className="absolute inset-0">
-            <Surface session={s} visible={s.key === shown} />
+            <Surface session={s} visible={s.key === shown && !folded} isWide={isWide} />
             {s.phase === "starting" && (
               <p role="status" className="absolute top-2 right-3 z-10 flex items-center gap-2 text-body-sm text-neutral-400">
                 <Spinner aria-hidden />
@@ -995,19 +957,21 @@ function TerminalPane({ blocked, tools, empty, className = "min-h-0" }: { blocke
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-1.5 text-body-sm text-muted-foreground">
-        <span>{t.term.leave}</span>
-        <Label className="flex items-center gap-2 font-normal">
-          <Switch checked={prefs.screenReader} onCheckedChange={(on) => setScreenReader(on)} />
-          {t.term.screenReader}
-        </Label>
-      </div>
+      {!folded && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-1.5 text-body-sm text-muted-foreground">
+          <span>{t.term.leave}</span>
+          <Label className="flex items-center gap-2 font-normal">
+            <Switch checked={prefs.screenReader} onCheckedChange={(on) => setScreenReader(on)} />
+            {t.term.screenReader}
+          </Label>
+        </div>
+      )}
     </>
   );
 }
 
-/** Why there are no terminals here, or null; `extra`, a line under it. Shared by the Dev Room and «New project». */
-function terminalState(extra?: ReactNode): ReactNode {
+/** Why the panel gives no terminals, or null; `extra`, a line under it. What the conversation needs too (SEC-177-01). */
+function panelState(extra?: ReactNode): ReactNode {
   if (status === undefined)
     return (
       <p role="status" className="flex items-center gap-2 text-body-sm text-muted-foreground">
@@ -1024,8 +988,10 @@ function terminalState(extra?: ReactNode): ReactNode {
         {extra}
       </State>
     );
-  return !status.supported || !webgl ? <State title={status.supported ? t.term.noWebgl : t.term.linux}>{extra}</State> : null;
+  return status.supported ? null : <State title={t.term.linux}>{extra}</State>;
 }
+/** The same, or that this browser cannot draw them. Shared by the Dev Room and «New project». */
+const terminalState = (extra?: ReactNode): ReactNode => panelState(extra) ?? (webgl ? null : <State title={t.term.noWebgl}>{extra}</State>);
 
 /** The terminals beside the steps of «New project» (F161-07), or why there are none and what to do with the commands. */
 export function NewProjectTerminals() {
@@ -1056,134 +1022,236 @@ export function NewProjectTerminals() {
   );
 }
 
+/** The pairing in the conversation's place, before anything can be read. Its window opens when asked: three unused codes block it. */
+function PairHere() {
+  const input = useRef<HTMLInputElement>(null);
+  const here = pairing && pairFor === "devroom" ? pairing : null;
+  const since = here?.since;
+  useEffect(() => {
+    if (since) input.current?.focus();
+  }, [since]);
+  // Left half way, it does not come back as a dialog.
+  useEffect(() => () => void (pairing && pairFor === "devroom" && cancelPairing()), []);
+  return (
+    <Notice icon={MonitorCheckIcon} title={t.term.pair.title}>
+      <p className="text-muted-foreground">{t.devroom.conv.pairText}</p>
+      {here ? (
+        <PairForm key={here.since} input={input} inline />
+      ) : (
+        <Button className="self-start" onClick={() => void startPairing(focusConversation, "devroom")}>
+          {t.devroom.conv.pairStart}
+        </Button>
+      )}
+    </Notice>
+  );
+}
+
+const lostPairing = () => void refreshStatus();
+
+/** F177-15: what gives the focus to a terminal of the project, by its id; it writes nothing in it (SEC-177-23). */
+function goToTerminal(project: string, id: string, unfold?: () => void): (() => void) | undefined {
+  const session = byId(id);
+  if (!session || session.phase !== "open" || placeOf(session) !== project) return undefined;
+  return () => {
+    // Ended while the text was being copied: the focus stays in the page.
+    if (session.phase !== "open") return;
+    flushSync(() => {
+      select(session);
+      unfold?.();
+    });
+    session.term.focus();
+  };
+}
+
+/** The area above the terminals (F177-10): the conversation, or why it is not there. `unfold`: opens the terminals, below 1024 px. */
+function ConversationArea({ unfold }: { unfold?: () => void }) {
+  const { panel, project } = usePanelContext();
+  const none = panelState(<p>{t.devroom.conv.unavailable}</p>);
+  const name = panel?.current?.name ?? "";
+  if (!none && status && !status.off && status.paired)
+    return <DevConversation project={project} name={name} lost={lostPairing} openTerminal={webgl && !status.blocked ? () => void openTerminal({ project, projectName: name }) : undefined} goTo={(id) => goToTerminal(project, id, unfold)} />;
+  return (
+    <>
+      <ConversationBar />
+      {none ? <div className="p-4">{none}</div> : <PairHere />}
+    </>
+  );
+}
+
+/** The size of an element, followed. */
+function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: number } {
+  const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
+  useEffect(() => {
+    const el = ref.current!;
+    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return size;
+}
+
+function PaneButton({ label, icon: Icon, expanded, wide = false, onClick }: { label: string; icon: typeof XIcon; expanded?: boolean | undefined; wide?: boolean; onClick: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Button variant={wide ? "outline" : "ghost"} size="sm" className="shrink-0 px-2" aria-label={label} aria-expanded={expanded} onClick={onClick} />}>
+        <Icon aria-hidden />
+        {/* The words where they fit: at 320 px the icon alone (A9). */}
+        {wide && <span className="max-sm:hidden">{label}</span>}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** A size of the Dev Room's areas: what is being dragged, else the saved one, within `range`. */
+function useAreaSize(pref: "termHeight" | "devroomColumn" | "devroomFiles", range: Range) {
+  const saved = usePrefs()[pref];
+  const [drag, setDrag] = useState<number>();
+  return {
+    value: sizeIn(drag ?? saved, range),
+    range,
+    onChange: setDrag,
+    onCommit: (v: number | null) => {
+      setDrag(undefined);
+      setPrefs({ [pref]: v });
+    },
+  };
+}
+
+/** The questions and the decisions at full height, beside the rest, with the handle that sizes them; `room`, the Dev Room's width. */
+function SideColumn({ room, files, conversation }: { room: number; files: number; conversation: number }) {
+  const size = useAreaSize("devroomColumn", columnRange(room, files, conversation));
+  return (
+    <>
+      <ResizeHandle axis="x" label={t.devroom.columnResize} dir={-1} {...size} />
+      <aside aria-label={[t.devroom.questions, t.devroom.decisions].join(", ")} className="flex min-h-0 shrink-0 flex-col bg-sidebar" style={{ width: size.value }}>
+        <WithFile>
+          <DevRoomTabs />
+        </WithFile>
+      </aside>
+    </>
+  );
+}
+
+const roomy = () => window.matchMedia("(min-width: 1280px)");
+const subscribeRoomy = (listener: () => void) => {
+  const query = roomy();
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+};
+
+/** The files column from 1024 px: from 1280 open unless the user closed it, below closed until asked, and not remembered. */
+function useFilesColumn(room: number) {
+  const isRoomy = useSyncExternalStore(subscribeRoomy, () => roomy().matches);
+  const { devroomFilesClosed } = usePrefs();
+  const [asked, setAsked] = useState(false);
+  const open = isRoomy ? !devroomFilesClosed : asked;
+  const conversation = isRoomy ? CONVERSATION.width : CONVERSATION.narrow;
+  const size = useAreaSize("devroomFiles", filesRange(room, conversation));
+  const set = (on: boolean) => {
+    flushSync(() => (isRoomy ? setPrefs({ devroomFilesClosed: !on }) : setAsked(on)));
+    document.getElementById(on ? FILE_SEARCH : SHOW_FILES)?.focus();
+  };
+  return { open, size, set, width: open ? size.value : 0, conversation: open ? conversation : CONVERSATION.width };
+}
+
+/** The conversation above the terminals, with the files beside it from 1024 px. */
+function TopArea({ files }: { files: ReturnType<typeof useFilesColumn> }) {
+  return (
+    <ShowFiles.Provider value={files.open ? null : () => files.set(true)}>
+      {files.open && (
+        <>
+          <div className="flex min-h-0 shrink-0 flex-col bg-sidebar" style={{ width: files.size.value }}>
+            <DevFiles onClose={() => files.set(false)} />
+          </div>
+          <ResizeHandle axis="x" label={t.devroom.files.resize} dir={1} {...files.size} />
+        </>
+      )}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ConversationArea />
+      </div>
+    </ShowFiles.Provider>
+  );
+}
+
+/** The terminals under the conversation, or in its place when `full`; below 1024 px, not `full`, their bar alone. */
+function TerminalArea({ isWide, room, blocked, full, setFull }: { isWide: boolean; room: number; blocked: boolean; full: boolean; setFull: (on: boolean) => void }) {
+  const size = useAreaSize("termHeight", termRange(room));
+  const split = isWide && !full;
+  const [label, icon] = full ? [t.devroom.termRestore, Minimize2Icon] : isWide ? [t.devroom.termMax, Maximize2Icon] : [t.devroom.termOpen, ChevronUpIcon];
+  return (
+    <>
+      {split && <ResizeHandle axis="y" label={t.devroom.termResize} dir={-1} {...size} />}
+      <div key="terminals" className={cn("flex flex-col", full ? "flex-1" : "shrink-0", isWide ? "min-h-0" : "shrink-0", !isWide && !full && "border-t")} style={split ? { height: size.value } : undefined}>
+        <TerminalPane blocked={blocked} isWide={isWide} folded={!isWide && !full} className={isWide ? "min-h-0" : "min-h-44"} tools={<PaneButton label={label} icon={icon} expanded={isWide ? undefined : full} wide={full} onClick={() => setFull(!full)} />} />
+      </div>
+    </>
+  );
+}
+
+/** Whether the terminals are maximised: from 1024 px a preference; below, until the view changes, and by itself for a new terminal. */
+function useFull(isWide: boolean, mine: number): [boolean, (on: boolean) => void] {
+  const { termMax } = usePrefs();
+  const [fold, setFold] = useState({ open: false, mine });
+  if (fold.mine !== mine) setFold({ open: mine > fold.mine || (fold.open && mine > 0), mine });
+  return isWide ? [termMax, (on) => setPrefs({ termMax: on })] : [fold.open, (on) => setFold({ open: on, mine })];
+}
+
 /**
- * The Dev Room (F153-07, F153-09): header with «Design Studio», the strip of questions and revisions, the terminals and
- * their states; the studio opens over it. It fills the height the page leaves (App.tsx), so a banner above shrinks the
- * terminal instead of pushing its bottom bar out of the window.
+ * The Dev Room (F153-07, F177-10): from 1024 px the conversation with Claude above the terminals, and the questions at full
+ * height beside them (F154), with handles between them; maximised, the terminals take the conversation's place. Below, one
+ * area at a time in tabs, and the terminals are a row at the bottom that opens over them, under the strip of questions and
+ * revisions. The studio and the last view open over it; its header is in the page's top bar (F177, devroom-header.tsx). It
+ * fills the height the page leaves (App.tsx), so a banner above shrinks the areas instead of pushing the terminals' bar out.
  */
 export function DevRoom() {
   useTerms();
-  const prefs = usePrefs();
   const isWide = useWide();
-  const box = useRef<HTMLElement>(null);
-  const [height, setHeight] = useState(() => prefs.termHeight ?? TERM_DEFAULT);
-  // F154: the row of the studio's bar, across both columns; the studio draws its bar there.
-  const [barSlot, setBarSlot] = useState<HTMLDivElement | null>(null);
-  // F153-14: the Dev Room fills the content area, without the view's header (the title stays for screen readers).
-  const header = (
+  const { project } = usePanelContext();
+  const room = useRef<HTMLDivElement>(null);
+  const { width, height } = useSize(room);
+  const mine = inPlace(project).length;
+  const [asked, setFull] = useFull(isWide, mine);
+  const ready = status && !status.off && status.supported ? status : null;
+  // Before the pairing there is nothing to open, unless there are terminals from before it was lost.
+  const pane = !!ready && webgl && (ready.paired || mine > 0);
+  const full = pane && asked;
+  const files = useFilesColumn(width);
+  return (
     <>
       <h1 id="view-title" tabIndex={-1} className="sr-only">
         {t.views.devroom}
       </h1>
       <DevRoomAnnouncer />
       <ResumeNewProject className="border-b px-3 py-1.5" />
-    </>
-  );
-  const studio = (
-    <>
-      <StudioSheet />
-      {isWide && <PreviewSheet />}
-    </>
-  );
-  // From 1024 px two columns (F154, the user's choice 2026-12-24): on the left, 2/3, the studio above the terminals (with
-  // «Design Studio» in its bar; not while the terminals are maximised), on the right, 1/3, the questions at full height.
-  // Below 1024 px a bar with «Design Studio» and the strip (§7).
-  const above = isWide && !prefs.termMax;
-  const top = (
-    <>
-      {/* F154-04: without the canvas the app opens in the browser. */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
-        <StudioButton size="sm" />
-        <AppBrief />
-      </div>
-      <DevRoomStrip />
-    </>
-  );
-  const state = (body: ReactNode) => (
-    <>
-      {header}
-      {isWide ? (
-        <>
-          <div ref={setBarSlot} data-studio-bar className="shrink-0" />
-          <div className="flex min-h-80 flex-1 overflow-hidden">
-            <div className="flex min-w-0 flex-[2] flex-col overflow-hidden">
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-b">
-                <EmbeddedStudio barSlot={barSlot} />
-              </div>
-              <div className="p-4">{body}</div>
-            </div>
-            <DevRoomColumn />
-          </div>
-        </>
-      ) : (
-        <>
-          {top}
-          <div className="p-4">{body}</div>
-        </>
-      )}
-      {studio}
-    </>
-  );
-  const none = terminalState();
-  if (none || !status || status.off) return state(none);
-  return (
-    <>
-      {header}
-      {status.blocked && (
+      {ready?.blocked && (
         <div className="p-3">
           <State title={t.term.pair.blocked} />
         </div>
       )}
-      {above && <div ref={setBarSlot} data-studio-bar className="shrink-0" />}
       {/* #125: below 1024 px, on a low window (200% zoom) with a question open, the view scrolls and the terminal keeps its height. */}
-      <div className={cn("flex flex-1", isWide ? "min-h-80 overflow-hidden" : "min-h-0 flex-col overflow-y-auto")}>
-        <section ref={box} aria-label={t.views.devroom} className={cn("flex min-w-0 flex-col bg-card", isWide ? "flex-[2] overflow-hidden" : "flex-1 shrink-0")}>
-          {above && (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <EmbeddedStudio barSlot={barSlot} />
-            </div>
-          )}
-          {!isWide && top}
-          {above && <SplitHandle height={height} setHeight={setHeight} box={box} />}
-          <div className={cn("flex flex-col", above ? "min-h-0 shrink-0" : isWide ? "min-h-0 flex-1" : "flex-1 shrink-0")} style={above ? /* a lower window shrinks a saved height: the studio keeps STUDIO_MIN above the handle */ { height, minHeight: TERM_MIN, maxHeight: `calc(100% - ${STUDIO_MIN + HANDLE}px)` } : undefined}>
-            <TerminalPane
-              blocked={status.blocked}
-              className={isWide ? "min-h-0" : "min-h-44"}
-              tools={
-                <>
-                  {isWide && !above && (
-                    <>
-                      <AppBrief />
-                      <PreviewButton />
-                      <StudioButton size="sm" />
-                    </>
-                  )}
-                  {isWide && (
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={prefs.termMax ? t.devroom.termRestore : t.devroom.termMax}
-                            aria-pressed={prefs.termMax}
-                            onClick={() => setPrefs({ termMax: !prefs.termMax })}
-                          />
-                        }
-                      >
-                        {prefs.termMax ? <Minimize2Icon aria-hidden /> : <Maximize2Icon aria-hidden />}
-                      </TooltipTrigger>
-                      <TooltipContent>{prefs.termMax ? t.devroom.termRestore : t.devroom.termMax}</TooltipContent>
-                    </Tooltip>
-                  )}
-                </>
-              }
-            />
+      <FilesProvider project={project} paired={!!ready?.paired} lost={lostPairing} fallback={focusConversation}>
+      <div ref={room} className={cn("flex min-w-0 flex-1", isWide ? "min-h-80 overflow-hidden" : "min-h-0 flex-col overflow-y-auto")}>
+        <section aria-label={t.views.devroom} className={cn("flex min-w-0 flex-1 flex-col bg-card", isWide ? "overflow-hidden" : full ? "shrink-0" : "min-h-56")}>
+          {/* Hidden, not taken away: the conversation keeps its place while the terminals are maximised. */}
+          <div className={cn("flex flex-1", isWide ? "min-h-0" : "min-h-44 flex-col", full && "hidden")}>
+            {isWide ? (
+              <TopArea files={files} />
+            ) : (
+              <WithFile>
+                <DevRoomTabs files={<DevFiles />} conversation={<ConversationArea unfold={() => setFull(true)} />} />
+              </WithFile>
+            )}
           </div>
+          {!isWide && full && <DevRoomStrip />}
+          {pane && <TerminalArea isWide={isWide} room={height} blocked={ready.blocked} full={full} setFull={setFull} />}
+          {ready && !pane && (webgl ? <p className="shrink-0 border-t px-3 py-2 text-body-sm text-muted-foreground">{t.devroom.conv.afterPairing}</p> : <div className="shrink-0 border-t p-3">{terminalState()}</div>)}
         </section>
-        {isWide && <DevRoomColumn />}
+        {isWide && <SideColumn room={width} files={files.width} conversation={files.conversation} />}
       </div>
-      {studio}
+      </FilesProvider>
+      <StudioSheet />
+      <LastViewSheet />
     </>
   );
 }

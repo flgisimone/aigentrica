@@ -88,7 +88,7 @@ export const it = {
       "Il lavoro va per fasi in plan/; il formato lo danno i direttori e check, da usare dopo aver scritto in plan/ o audit/. Durante una fase passa ad agent il task_id dell'attività del backlog (es. F3-02). Se plan/ manca, proponi di crearlo leggendo il codice. Issue di attività e rilievi solo nel repository indicato da agent. " +
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
-      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, l'aggiornamento automatico (controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello; e «Aggiorna plan/», un git pull dal remoto del progetto che l'utente conferma nella pagina del pannello. " + TOKEN_RULE +
+      " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, l'aggiornamento automatico (controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello; «Aggiorna plan/», un git pull dal remoto del progetto che l'utente conferma nella pagina del pannello; e «Aggiungi progetto» nel pannello, per un repository su GitHub: git ls-remote con l'accesso git dell'utente, una richiesta senza token ad api.github.com per la visibilità e, dopo la conferma dell'utente, un git push dei file di partenza in un repository vuoto. " + TOKEN_RULE +
       (o.panel === "on"
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina, e per approvare il design ask_user_design; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte."
         : o.panel === "off"
@@ -364,7 +364,7 @@ export const it = {
     global: (latest: string) => `Per passare all'installazione che si aggiorna da sola: npx -y @aigentrica/mcp@${latest} install, poi riavvia il client.`,
     npx: (latest: string) => `Per passare all'installazione globale che si aggiorna da sola: npx -y @aigentrica/mcp@${latest} install, poi aigentrica-mcp migrate nel progetto e riavvia il client.`,
     source: "Per aggiornare il clone: git pull, poi riavvia il client.",
-    launcher: "L'aggiornamento automatico non è attivo: riaccendilo nel pannello (Sistema › Aggiornamento automatico) o con autoUpdate in ~/.aigentrica/config.json, oppure esegui aigentrica-mcp update in un terminale; gli strumenti nuovi compaiono senza riavviare il client.",
+    launcher: "L'aggiornamento automatico non è attivo: riaccendilo nel pannello (Impostazioni comuni › Aggiornamento) o con autoUpdate in ~/.aigentrica/config.json, oppure esegui aigentrica-mcp update in un terminale; gli strumenti nuovi compaiono senza riavviare il client.",
     message: (latest: string, current: string, how: string) => `È uscita la versione ${latest} di AIgentrica (in uso la ${current}). ${how}`,
   },
 
@@ -537,6 +537,7 @@ export const it = {
     usage: 'uso: aigentrica-mcp init [cartella] [--name "Nome"] [--lang it|en] [--[no-]subagents] [--existing | --for <codice>] [--[no-]reminder] [--no-confirm] [--[no-]stop-check] [--no-common]',
     /** F161-22: titolo e introduzione delle regole comuni in AGENTS.md (docs/f161-impostazioni-design.md, «La sezione in AGENTS.md»). */
     commonRules: COMMON_RULES.it,
+    graphRoot: "`graph_root` con il percorso assoluto della cartella di questo progetto",
     commonBad: (path: string, why: string) => `nessun file scritto, ${path} non si può usare. Per creare il progetto senza valori e regole comuni aggiungi --no-common. Motivo: ${why}`,
     both: (option: string) => `--${option} e --no-${option} non vanno insieme: scegline una`,
     commonUsed: (path: string, { lang, subagents, reminder, stopCheck, rules }: Common) => {
@@ -625,9 +626,12 @@ export const it = {
     owner: "Scrivi un nome utente o un'organizzazione di GitHub, senza spazi.",
     repo: "Usa solo lettere senza accenti, cifre e . _ -",
     repoGit: "Il nome del repository non può finire con .git.",
-    sameRepo: "I due repository devono avere nomi diversi. Per usarne uno scegli «Un solo repository».",
+    cloneRepo: "Scrivi proprietario/nome o l'indirizzo del repository su GitHub.",
     pathCharacter: (character: string, shell: string) => `Il percorso contiene ${character}, che ${shell} interpreta. Scegli un'altra shell.`,
     tooLong: "Il comando è troppo lungo per cmd. Scegli un'altra shell.",
+    expired: "La conferma è già stata usata o è scaduta: ricontrolla e conferma di nuovo.",
+    changed: "Da quando hai aperto la conferma è cambiato qualcosa: ricontrolla e conferma di nuovo.",
+    busy: "La creazione di questo progetto è già in corso.",
   },
 
   terminal: {
@@ -640,6 +644,11 @@ export const it = {
     notPaired: "Questo browser non è abbinato al terminale del pannello.",
     tooMany: "Al massimo 8 terminali aperti.",
     notStarted: "Il terminale non è partito.",
+  },
+  devroom: {
+    noTerminal: "La conversazione e i file chiedono un browser abbinato al terminale del pannello, che qui non è disponibile.",
+    off: "La conversazione è spenta in questo progetto.",
+    filesUnreadable: "I file del progetto non si possono leggere adesso.",
   },
   panel: {
     error: "Errore del pannello.",
@@ -659,7 +668,7 @@ export const it = {
     noRestart: "Per questo pannello non è installata una versione più nuova: niente da riavviare.",
     restarting: "Il pannello si sta già riavviando.",
     updating: "C'è un aggiornamento in corso: riavvia quando ha finito.",
-    noUpdate: "Questa installazione non si aggiorna dal pannello: Sistema › Aggiornamento automatico dice come fare.",
+    noUpdate: "Questa installazione non si aggiorna dal pannello: Impostazioni comuni › Aggiornamento dice come fare.",
     notBuilt: "La pagina del pannello non è costruita: esegui npm run build -w @aigentrica/panel dalla radice del repository.",
     unknownProject: "Questo progetto non è nel registro.",
     folderMissing: "La cartella del progetto non c'è più.",

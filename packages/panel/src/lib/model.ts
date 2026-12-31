@@ -88,6 +88,8 @@ export type PanelQuestion = Question & { project: string; session: string; kind?
  */
 export interface PanelGlobal {
   version: string;
+  /** When the panel's process started. */
+  startedAt: string;
   update: string | null;
   /** F147-05: the installed version, when newer than the panel's process: «Restart with vX.Y.Z». */
   restart: string | null;

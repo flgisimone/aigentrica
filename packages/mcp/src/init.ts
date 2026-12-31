@@ -142,8 +142,8 @@ export const isReminder = (command: unknown) => Object.values(TEXTS).some((texts
 
 interface ProjectOptions {
   name: string;
-  /** The folder of the code, for tokensave's graph_root. */
-  path: string;
+  /** Only with --for: the folder of the code, for tokensave's graph_root. A new project's files never say where it is (SEC-177-14). */
+  code?: string | undefined;
   date: string;
   lang?: Lang;
   /** Off unless asked for (F34-05). */
@@ -176,8 +176,8 @@ const commonSection = (rules: string, date: string, lang: Lang) =>
 
 /** The files of the new project, by relative path, with the placeholders already replaced. */
 export function projectFiles(options: ProjectOptions): Map<string, string> {
-  const { name, path, date, lang = "it", subagents = false, rules } = options;
-  const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{PROJECT_PATH}}": path, "{{DATE}}": date };
+  const { name, code, date, lang = "it", subagents = false, rules } = options;
+  const values: Record<string, string> = { "{{PROJECT_NAME}}": name, "{{GRAPH_ROOT}}": code === undefined ? TEXTS[lang].init.graphRoot : `\`graph_root: "${code}"\``, "{{DATE}}": date };
   const fill = (text: string) => Object.entries(values).reduce((out, [key, value]) => out.split(key).join(value), text);
   const files = new Map<string, string>();
   const starter = join(STARTER_DIR, lang);
@@ -443,7 +443,7 @@ function notGiven(saved: Common, given: Given): Common {
 }
 
 /** The checked arguments; a wrong one throws with the message for the user. */
-function initArgs(args: string[]): InitArgs {
+function initArgs(args: string[], home = homedir()): InitArgs {
   const { values, positionals } = parseArgs({ args, options: { name: { type: "string" }, lang: { type: "string" }, subagents: { type: "boolean" }, existing: { type: "boolean" }, for: { type: "string" }, "no-subagents": { type: "boolean" }, reminder: { type: "boolean" }, "no-reminder": { type: "boolean" }, "no-confirm": { type: "boolean" }, "stop-check": { type: "boolean" }, "no-stop-check": { type: "boolean" }, "no-common": { type: "boolean" } }, allowPositionals: true });
   if (positionals.length > 1) throw new Error(T.init.usage);
   if (values.lang !== undefined && !isLang(values.lang)) throw new Error(T.server.langInvalid(values.lang));
@@ -460,9 +460,9 @@ function initArgs(args: string[]): InitArgs {
   const given = { lang: values.lang, subagents: asked("subagents"), reminder: asked("reminder"), stopCheck: asked("stop-check") };
   const existing = values.existing ?? false;
   const alone = existing || link !== null || values["no-common"] === true;
-  const common = notGiven(alone ? {} : commonSettings(), given);
+  const common = notGiven(alone ? {} : commonSettings(home), given);
   // F172-13: with no choice, «Agents as subagents» on in the common settings needs the files.
-  const followed = !alone && given.subagents === undefined && common.subagents === undefined && commonSubagents(homedir());
+  const followed = !alone && given.subagents === undefined && common.subagents === undefined && commonSubagents(home);
   const parts = {
     subagents: given.subagents ?? common.subagents ?? followed,
     reminder: given.reminder ?? common.reminder ?? true,
@@ -470,6 +470,15 @@ function initArgs(args: string[]): InitArgs {
     stopCheck: given.stopCheck ?? common.stopCheck ?? true,
   };
   return { dir, name, link, existing, lang: given.lang ?? common.lang, parts, common, followed };
+}
+
+/** The files `init` writes with these arguments, before --existing and --for change them. */
+const startFiles = ({ name, link, common, parts }: InitArgs, lang: Lang, date = new Date().toISOString().slice(0, 10)) => projectFiles({ name, code: link?.real, date, lang, rules: common.rules, ...parts });
+
+/** F177-07: what `init <dir> --lang <lang>` would write, for the panel to show first: no file is written and the texts keep their language. */
+export function newProjectFiles(dir: string, lang: Lang, home: string, date?: string): { files: Map<string, string>; rules: string | undefined } {
+  const options = initArgs([dir], home);
+  return { files: startFiles(options, lang, date), rules: options.common.rules };
 }
 
 /** Writes the files that are not already there; it never overwrites one. */
@@ -525,7 +534,7 @@ function initExisting({ dir, name, parts }: InitArgs, files: Map<string, string>
  * its .mcp.json: the server started in that folder takes it from there (project-lang.ts) and the panel shows the project.
  * A folder the registry refuses (the home, a system folder) or a registry that cannot be written: one line, not an error.
  */
-function registerProject(dir: string, name: string, lang: Lang, home = homedir()): string {
+export function registerProject(dir: string, name: string, lang: Lang, home = homedir()): string {
   try {
     const added = addProject(dir, name, home);
     if ("problem" in added) return T.init.notRegistered;
@@ -553,11 +562,10 @@ export function tokensaveNext(codeDir: string, state: TokensaveState = localStat
 export async function runInit(args: string[]): Promise<number> {
   try {
     const options = initArgs(args);
-    const { dir, name, link, existing, parts, common, followed } = options;
+    const { dir, name, link, existing, common, followed } = options;
     await projectLang(options.lang);
 
-    // With --for the tokensave index is the code's: PROJECT_PATH (graph_root in AGENTS.md) is the code folder.
-    const all = projectFiles({ name, path: link?.real ?? dir, date: new Date().toISOString().slice(0, 10), lang: serverLang, rules: common.rules, ...parts });
+    const all = startFiles(options, serverLang);
     const support = link ? supportFiles(existingFiles(all, serverLang), link.code, link.real, serverLang) : null;
     const files = support?.files ?? (existing ? existingFiles(all, serverLang) : all);
     const taken = [...files.keys()].filter((file) => existsSync(join(dir, file)));

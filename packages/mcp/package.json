@@ -1,6 +1,6 @@
 {
   "name": "@aigentrica/mcp",
-  "version": "2.31.0",
+  "version": "2.32.0",
   "mcpName": "io.github.flgisimone/aigentrica",
   "description": "MCP server that orchestrates AI agents in Claude Code: departments of specialists led by a director, a local panel, a Dev Room and a Design Studio. You decide.",
   "license": "MIT",

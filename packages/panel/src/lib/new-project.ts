@@ -1,6 +1,7 @@
 // Pure logic of «New project» (F161-06, F161-07): the values of the form, the request to POST /api/new-project and the
-// steps with their commands, which the page only shows. What is kept in this window: preparation.ts. Contract and design: aigentrica-state docs/f161-architettura.md §2 and §5, docs/f161-design.md §2.
+// commands, which the page only shows. What is kept in this window: add-draft.ts. Contract and design: aigentrica-state docs/f161-architettura.md §2 and §5, docs/f161-design.md §2.
 import type { Common } from "../../../mcp/src/common-settings.ts";
+import type { FirstPush } from "../../../mcp/src/first-push.ts";
 import type { NewProject } from "../../../mcp/src/new-project.ts";
 
 export interface NewProjectForm {
@@ -13,20 +14,18 @@ export interface NewProjectForm {
   /** null: it follows the project's name, until the user writes it. */
   repo: string | null;
   visibility: "private" | "public";
-  /** A second repository, for the tasks and the findings; false: one for everything (F170). */
-  stateRepo: boolean;
-  /** null: it follows the code repository's name. */
-  state: string | null;
+  /** The repository is already on GitHub, empty: it is not created. */
+  exists: boolean;
 }
 /** The fields the server can refuse, in the order of the form. */
-export const FIELDS = ["name", "folder", "owner", "repo", "state"] as const;
+export const FIELDS = ["name", "folder", "owner", "repo"] as const;
 export type NewProjectField = (typeof FIELDS)[number];
 
-const START: NewProjectForm = { name: "", folder: "", lang: "en", github: false, owner: "", repo: null, visibility: "private", stateRepo: false, state: null };
+const START: NewProjectForm = { name: "", folder: "", lang: "en", github: false, owner: "", repo: null, visibility: "private", exists: false };
 
 /** The form at its opening: the common settings where there are any. GitHub stays off and the code private (R-161-08). */
 export function startForm(common: Common | null, lang: NewProjectForm["lang"]): NewProjectForm {
-  return { ...START, lang: common?.lang ?? lang, folder: common?.parent ?? "", owner: common?.owner ?? "", stateRepo: common?.stateRepo ?? false };
+  return { ...START, lang: common?.lang ?? lang, folder: common?.parent ?? "", owner: common?.owner ?? "" };
 }
 
 /** The project's name with only the characters GitHub takes: accents dropped, anything else a hyphen. */
@@ -37,10 +36,6 @@ export const repoName = (name: string): string =>
     .replace(/[^A-Za-z0-9._-]+/g, "-")
     .replace(/^-+|-+$/g, "");
 export const codeRepo = (form: NewProjectForm): string => form.repo ?? repoName(form.name);
-export const stateRepoName = (form: NewProjectForm): string => {
-  const code = codeRepo(form);
-  return form.state ?? (code && `${code}-state`);
-};
 
 /** Where the project would be, as written: the real path is the server's. Empty until both fields are filled. */
 export function previewPath({ folder, name }: Pick<NewProjectForm, "folder" | "name">): string {
@@ -51,40 +46,29 @@ export function previewPath({ folder, name }: Pick<NewProjectForm, "folder" | "n
 }
 
 export function requestOf(form: NewProjectForm): Record<string, unknown> {
-  const { name, folder, lang, github, owner, visibility, stateRepo } = form;
-  return { name, folder, lang, ...(github ? { github: { owner, repo: codeRepo(form), visibility, ...(stateRepo ? { state: stateRepoName(form) } : {}) } } : {}) };
+  const { name, folder, lang, github, owner, visibility, exists } = form;
+  return { name, folder, lang, ...(github ? { github: { owner, repo: codeRepo(form), visibility, ...(exists ? { exists } : {}) } } : {}) };
 }
 
-/** The values kept, or null if they are not a whole form (another version of the page wrote them). */
-export function parseForm(text: string | null): NewProjectForm | null {
-  let value: Partial<Record<keyof NewProjectForm, unknown>> | null;
-  try {
-    value = JSON.parse(text ?? "null") as typeof value;
-  } catch {
-    return null;
-  }
-  if (typeof value !== "object" || value === null) return null;
-  const { name, folder, lang, github, owner, repo, visibility, stateRepo, state } = value;
-  const isText = (v: unknown): v is string => typeof v === "string";
-  if (!isText(name) || !isText(folder) || !isText(owner) || !(repo === null || isText(repo)) || !(state === null || isText(state))) return null;
-  if ((lang !== "it" && lang !== "en") || (visibility !== "private" && visibility !== "public") || typeof github !== "boolean" || typeof stateRepo !== "boolean") return null;
-  return { name, folder, lang, github, owner, repo, visibility, stateRepo, state };
+/** Some fields of the form, or null if anything is not one (another version of the page wrote it). */
+export function parseWritten(value: unknown): Partial<NewProjectForm> | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const text = (v: unknown) => typeof v === "string";
+  const flag = (v: unknown) => typeof v === "boolean";
+  const valid: Record<keyof NewProjectForm, (v: unknown) => boolean> = {
+    name: text,
+    folder: text,
+    lang: (v) => v === "it" || v === "en",
+    github: flag,
+    owner: text,
+    repo: (v) => v === null || text(v),
+    visibility: (v) => v === "private" || v === "public",
+    exists: flag,
+  };
+  return Object.entries(value).every(([key, v]) => Object.hasOwn(valid, key) && valid[key as keyof NewProjectForm](v)) ? (value as Partial<NewProjectForm>) : null;
 }
 
 export type CommandKey = keyof NewProject["commands"];
-/** The groups of the steps, each with its title: the project, its code on GitHub, then the issues' repository or only the link to the code's. */
-export interface StepGroup {
-  title: "create" | "code" | "state" | "link";
-  keys: readonly CommandKey[];
-}
-/** As the server gives the commands: a single repository is linked only if private (F170, C3). */
-export function stepsOf({ github, stateRepo, visibility }: NewProjectForm): readonly StepGroup[] {
-  const create: StepGroup = { title: "create", keys: ["create"] };
-  if (!github) return [create];
-  const code: StepGroup = { title: "code", keys: ["repo", "main", "develop"] };
-  if (stateRepo) return [create, code, { title: "state", keys: ["state", "link"] }];
-  return visibility === "private" ? [create, code, { title: "link", keys: ["link"] }] : [create, code];
-}
 
 /**
  * A command in its arguments, so it wraps between them and not inside an option; joined with a space they are the command
@@ -105,4 +89,22 @@ export function commandParts(line: string): string[] {
     else if (c === "'" || c === '"') quote = c;
   }
   return parts;
+}
+
+/** The files by their first folder, in alphabetical order; those outside a folder together. */
+export function fileGroups(files: readonly string[]): { top: string[]; folders: { name: string; paths: string[] }[] } {
+  const byFolder = Map.groupBy([...files].sort(), (path) => (path.includes("/") ? path.slice(0, path.indexOf("/")) : ""));
+  const top = byFolder.get("") ?? [];
+  byFolder.delete("");
+  return { top, folders: [...byFolder].map(([name, paths]) => ({ name, paths })) };
+}
+
+/**
+ * F177-07: what the step offers. `here`: only on this computer, before anything is created; `skip`: GitHub left for later,
+ * once the project is there; `existing`: the folder has something else in it.
+ */
+export function pushActions(view: Pick<FirstPush, "stopped" | "sendable" | "approval" | "done"> | null, github: boolean): { main: "send" | "create" | "recheck"; here: boolean; skip: boolean; existing: boolean } {
+  const made = view?.done.includes("files") ?? false;
+  const main = view?.sendable ? "send" : !github && view?.approval ? "create" : "recheck";
+  return { main, here: github && !made && !!view?.approval, skip: github && made, existing: view?.stopped === "taken" };
 }

@@ -9,9 +9,9 @@ import { saidByNotice } from "@/lib/announce";
 import { getJson, withProject } from "@/lib/api";
 import { onHub } from "@/lib/hub-client";
 import { t } from "@/lib/i18n";
-import { requestHref, requestNotice, requestTitle } from "@/lib/design-requests";
+import { requestNotice, requestTitle } from "@/lib/design-requests";
 import { asker, callKey, projectState, type CatalogEntry, type FindingDetail, type PanelGlobal, type PanelQuestion, type PanelState, type PlanPhase, type TaskCall } from "@/lib/model";
-import { currentProject, parseHash } from "@/lib/route";
+import { currentProject, parseHash, requestHref } from "@/lib/route";
 
 const REFRESH_MS = 10_000;
 

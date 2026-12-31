@@ -1,5 +1,5 @@
-# «Proposal» form (F179). The headings are read by scripts/contribution-lib.ts and by the maintainer's import: if you change
-# a label, change it there and in proposta.yml, its Italian twin. The fields and their ids are the same in both.
+# «Proposal» form (F179). The maintainer's import reads the headings: if you change a label, change it there and in
+# proposta.yml, its Italian twin. The fields and their ids are the same in both.
 name: Proposal
 description: Propose a feature or a larger change before writing the code.
 title: "Proposal: "

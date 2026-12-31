@@ -1,5 +1,5 @@
-# Modulo «Proposta» (F179), gemello italiano di proposal.yml: stessi campi e stessi id. Se cambi un'etichetta, cambiala
-# anche in scripts/contribution-lib.ts.
+# Modulo «Proposta» (F179), gemello italiano di proposal.yml: stessi campi e stessi id. I titoli li legge
+# l'importazione di chi mantiene: se cambi un'etichetta, cambiala anche lì.
 name: Proposta
 description: Proponi una funzione o una modifica grande prima di scrivere il codice.
 title: "Proposta: "

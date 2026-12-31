@@ -98,6 +98,13 @@ test("pull requests: one message with what is missing, also when the run repeats
   assert.match(small.said(300)[0]!, /This is a small fix: no issue and no evidence needed\./);
 });
 
+test("an author whose account no longer exists does not stop the others", async () => {
+  const { api, comments } = world({ open: [pull(300, { user: null }), pull(301)] });
+  assert.deepEqual(await onSchedule(api, NOW), { sent: 2, failed: [] });
+  assert.deepEqual([...comments.keys()], [300, 301]);
+  assert.equal(await onIssue(issue({ user: null }), api), 1);
+});
+
 test("at most 20 messages in a run, the others in the next; a failure does not stop them", async () => {
   const { api, broken, comments } = world({ open: Array.from({ length: 25 }, (_, i) => pull(400 + i)) });
   broken.add(400);

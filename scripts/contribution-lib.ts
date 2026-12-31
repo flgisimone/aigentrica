@@ -22,7 +22,8 @@ export interface PullRequest {
   number: number;
   body: string | null;
   author_association: string;
-  user: { type: string };
+  /** null when the account no longer exists. */
+  user: { type: string } | null;
 }
 
 export const REPO = "flgisimone/aigentrica";
@@ -103,7 +104,7 @@ export function declaredTasks(body: string | null): DeclaredTask[] {
 }
 
 /** Who can write to the repository, and bots, are not checked. */
-export const isExempt = (pr: Pick<PullRequest, "author_association" | "user">) => pr.user.type === "Bot" || ["OWNER", "MEMBER", "COLLABORATOR"].includes(pr.author_association);
+export const isExempt = (pr: Pick<PullRequest, "author_association" | "user">) => pr.user?.type === "Bot" || ["OWNER", "MEMBER", "COLLABORATOR"].includes(pr.author_association);
 
 const PROPOSAL = `https://github.com/${REPO}/issues/new?template=proposal.yml`;
 const LIMITS = `limits: ${SMALL_FIX.lines} lines, ${SMALL_FIX.files} files`;

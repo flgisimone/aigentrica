@@ -6,6 +6,8 @@ Questa pagina dice quale modello di Claude consigliamo per ogni agente, come l'a
 
 ## Modelli consigliati
 
+**Codex CLI.** Quando il client MCP si presenta come `codex-mcp-client`, il catalogo e i prompt dei ruoli omettono le raccomandazioni misurate per Claude. Mantieni il modello e il livello di ragionamento scelti in Codex. Le misure qui sotto riguardano solo Claude. Carica il direttore e poi ogni specialista con `agent` nella stessa sessione, passando in `task` i risultati precedenti e le domande aperte. Questa sequenza vale anche se hai attivato i subagent di Claude Code per un altro client.
+
 Il server non sceglie il modello: lo usa il tuo client. Per ogni agente però consigliamo un modello e un effort: la più economica di cinque configurazioni (Fable 5.2 high, Opus 5.6 medium e low, Sonnet 5.6 medium, Haiku 5.5 medium) che sugli stessi casi di prova trova tanti difetti quanti la migliore, al più uno in meno, senza falsi in più e nel formato chiesto dal testo dell'agente.
 
 | Agente | Modello consigliato | Effort | Costo per esecuzione | Rispetto a Opus medium |

@@ -575,3 +575,27 @@ test("F155-08: the preview's forwarding script goes first in <head>, never befor
   assert.match(PREVIEW_FORWARD, /postMessage\(Object\.assign\(\{aigentrica:1\},m\),"\*"\)/);
   assert.doesNotMatch(PREVIEW_FORWARD, /cookie|location|fetch|innerHTML/);
 });
+
+test("Codex: a panel question works without saving a session or report", async () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "aigentrica-codex-panel-")));
+  const client = new Client({ name: "codex-mcp-client", version: "0" });
+  try {
+    await client.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: [join(import.meta.dirname, "server.ts"), "--lang", "en", "--panel", "--no-history", "--no-update-check"],
+      cwd: home, env: { PATH: home, HOME: home, USERPROFILE: home }, stderr: "pipe",
+    }));
+    assert.match(client.getInstructions() ?? "", /ask_user_design.*open_panel/);
+    const result = client.callTool({ name: "ask_user", arguments: question });
+    assert.equal(await answerFile(home, "B"), question.question);
+    assert.match(JSON.stringify((await result).content), /chose: B/);
+    await client.callTool({ name: "agent", arguments: { id: "aisa-01" } });
+    const report = await client.callTool({ name: "report", arguments: { id: "aisa-01", summary: "Test report." } });
+    assert.match(JSON.stringify(report.content), /history is off/);
+    assert.deepEqual(savedSessions(home, home), []);
+  } finally {
+    await client.close();
+    await stopPanel(home);
+    rmSync(home, { recursive: true, force: true });
+  }
+});

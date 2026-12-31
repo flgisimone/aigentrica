@@ -55,6 +55,7 @@ export const it = {
     },
     historyNews:
       "Novità di AIgentrica da dire all'utente, una volta sola: ora chiamate agli agenti e resoconti si possono salvare anche con il pannello spento, solo su questo computer e per 90 giorni al massimo. Finora non è stato salvato niente e resta così, finché l'utente non esegue `aigentrica-mcp history --on`. Non eseguirlo tu.",
+    codexPanelClosed: "Il pannello è stato chiuso. Per riaprirlo chiama open_panel in Codex.",
     panelClosed:
       "Avviso per l'utente, da riferire una volta: la pagina del pannello è stata chiusa (il pannello resta acceso). Per riaprirla senza chiedere a Claude: `!aigentrica-mcp panel` in Claude Code, o `aigentrica-mcp panel` dal terminale del progetto.",
     configClosed: "L'utente ha chiuso il modulo della configurazione: non cambia nulla.",
@@ -65,7 +66,7 @@ export const it = {
     configSaved: (path: string) => `Configurazione di AIgentrica salvata in ${path}: vale dalla prossima sessione. Dillo all'utente in una riga.`,
     configDefaultsSaved: (path: string) =>
       `L'utente ha chiuso il modulo della configurazione: salvati i valori predefiniti in ${path}, il modulo non ricompare. Si cambiano con il comando configure di AIgentrica.`,
-    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: "on" | "off" | "none"; report: boolean; code?: string | undefined; subagents?: boolean }) =>
+    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: "on" | "off" | "none"; report: boolean; code?: string | undefined; codex?: boolean; subagents?: boolean }) =>
       `AIgentrica: ${plural(o.agents, "agente IA", "agenti IA")} in ${plural(o.departments, "reparto", "reparti")} (${o.codes}). ` +
       "Ogni lavoro sul progetto dell'utente (funzioni, modifiche, scelte di stack, fasi, audit) passa dagli agenti di AIgentrica, anche se l'utente non li nomina; senza agenti solo se l'utente lo chiede. " +
       "Per scegliere un agente usa list_agents; per lavorare come quell'agente carica le sue istruzioni con agent. " +
@@ -77,7 +78,7 @@ export const it = {
       // F48-03: su un progetto nuovo (F0 da fare) il modello partiva dal software per la base tecnica.
       "Una richiesta di una funzione nuova parte da list_agents e poi dal direttore business, anche se il progetto non ha ancora lo stack o F0 è da fare: la base tecnica è lavoro del software, dopo la conferma. " +
       // F172-13: con «Agenti come subagent» acceso (testo confermato dall'utente il 2026-12-28).
-      (o.subagents
+      (o.codex ? "Usa agent in questa sessione Codex per ogni ruolo. " : o.subagents
         ? "L'utente ha acceso «Agenti come subagent»: è la sua richiesta di usarli. Carica il direttore con agent in questa conversazione; ogni specialista che sceglie avvialo come subagent di Claude Code, con il nome che dà list_agents e senza cambiarne il modello, uno alla volta, con il compito, il task_id e il passaggio di consegne del precedente. Non caricarlo anche con agent. Se il subagent non c'è, carica lo specialista con agent e dillo all'utente. "
         : "Per gli agenti di AIgentrica usa agent e non i subagent locali (tool Agent di Claude Code, .claude/agents/): avvia un subagent solo se l'utente lo chiede. ") +
       "Le istruzioni contengono l'indice della biblioteca del reparto: le schede che servono al compito si leggono con library. " +
@@ -89,7 +90,7 @@ export const it = {
       "Pianificare è una sessione a sé: solo plan/, conferma dell'utente, poi proponi /clear senza sviluppare. Una fase per sessione; alla chiusura proponi /clear. " + RESUME +
       // F39-04: cosa esce dal computer, per chi lavora con la regola «non esce niente».
       " I dati restano sul computer: ad AIgentrica non parte niente. Fuori vanno solo, se attivo, l'aggiornamento automatico (controllo e scaricamento del pacchetto dal registro npm, chiavi pubbliche da Sigstore) e, solo per un progetto registrato con projects github e con il token salvato, letture dello stato dall'API di GitHub (check, doctor e pannello) e, con il token di scrittura salvato, le scritture sul suo repository dello stato che l'utente approva nella pagina del pannello; e «Aggiorna plan/», un git pull dal remoto del progetto che l'utente conferma nella pagina del pannello. " + TOKEN_RULE +
-      (o.panel === "on"
+      (o.panel === "on" && o.codex ? " Il pannello locale è attivo. Usa ask_user per le decisioni e ask_user_design per rivedere le schermate. Aspetta la risposta. Se scade il tempo, chiedi conferma esplicita prima di procedere. Riapri il pannello con open_panel." : o.panel === "on"
         ? " Il pannello locale è attivo: per le scelte che spettano all'utente usa ask_user, che mostra la domanda nella pagina, e per approvare il design ask_user_design; open_panel dà l'URL della pagina. Il pannello mostra in ordine gli agenti caricati con agent; i subagent di Claude Code solo in una sezione a parte."
         : o.panel === "off"
           ? " Il pannello è spento per scelta dell'utente: per le scelte che spettano all'utente fai tu la domanda in chat, con il menu delle scelte del client, se c'è (in Claude Code AskUserQuestion), altrimenti con le opzioni numerate, e aspetta la risposta."
@@ -299,6 +300,7 @@ export const it = {
     squadEmpty: (form: boolean): string => (form ? "la squadra è vuota" : "--agents è vuoto: indica id di agenti o sigle di reparti, es. --agents aisa,aiwda-08"),
     squadUnknown: (names: string, form: boolean) => `agente o reparto sconosciuto ${form ? "nella squadra" : "in --agents"}: ${names}`,
     intro: (codeName: string, role: string, code: string, name: string) => `${codeName} — ${role}, reparto ${code} (${name})`,
+    codex: "Mantieni il modello e il livello di ragionamento scelti in Codex. I nomi dei modelli Claude nei testi dei ruoli sono esempi.",
     model: (model: string, effort: string) => `Modello consigliato: ${model}, effort ${effort}, misurato sui casi di prova di AIgentrica.`,
     libraryHeading: "Biblioteca del reparto",
     libraryExpired: ", da ricontrollare",
@@ -385,6 +387,14 @@ export const it = {
   },
 
   setup: {
+    codexUsage: "Usa install --client codex con --lang, --agents, --panel o --use-launcher. Usa --use-history solo con --panel e senza --no-history.",
+    codexLauncher: "Nessun launcher AIgentrica attivo. Ometti --use-launcher per una copia isolata.",
+    codexMissing: "Installa Codex CLI e verifica che codex sia nel PATH.",
+    codexList: "Impossibile leggere i server. Controlla codex mcp list --json.",
+    codexConflict: "Registrazione esistente conservata. Controlla codex mcp get aigentrica prima di modificarla.",
+    codexInstall: "Installazione del server per Codex fallita. Controlla npm e i permessi di scrittura su ~/.local/share/aigentrica-codex.",
+    codexAdd: "Registrazione del server fallita. Controlla codex mcp get aigentrica.",
+    codexReady: "AIgentrica è registrato. Apri una nuova sessione di Codex e controlla /mcp.",
     scope: {
       user: "ambito user: tutti i tuoi progetti",
       project: "ambito project: .mcp.json in questa cartella, per il team",

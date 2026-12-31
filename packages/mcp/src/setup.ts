@@ -27,6 +27,7 @@ import { serverFlags, type Config } from "./config.ts";
 import { MAX_DAYS, shownHistoryPath } from "./history.ts";
 import { VERSION } from "./prompt.ts";
 import { isLang, lang, T } from "./texts/index.ts";
+import { launcherStart } from "./via-launcher.ts";
 import { installKind } from "./update.ts";
 
 const NAME = "aigentrica";
@@ -59,6 +60,7 @@ export interface SetupDeps {
   registered?(): Scope[];
   /** The user-scope entry of AIgentrica in Claude Code, to keep one from a clone (ADR D10). */
   userEntry?(): unknown;
+  sharedLauncher?(): string | undefined;
   /** F150-07: places the launcher from the package installed in `packageRoot` and gives what to register; absent: no launcher. */
   launcher?(packageRoot: string): Promise<LauncherSetup>;
   /** F159: the optional tokensave step of install; absent: no step. */
@@ -237,6 +239,7 @@ const REAL: SetupDeps = {
   out: (text) => process.stdout.write(text),
   registered: () => registeredScopes(homedir(), process.cwd()),
   userEntry: () => clientServers(homedir(), process.cwd()).user[NAME],
+  sharedLauncher: launcherStart,
   launcher: async (packageRoot) => {
     const { firstVersion, placeLauncher, registeredNode, stableNode, startScript } = await import("./launcher-install.ts");
     const { launcherPaths } = await import("./launcher/files.ts");
@@ -352,6 +355,7 @@ export function serverCommand(mode: "add" | "install", platform: NodeJS.Platform
 const shown = (args: string[]) => args.map((arg) => (/[\s"]/.test(arg) ? `"${arg}"` : arg)).join(" ");
 
 interface SetupArgs {
+  codex: CodexOptions | undefined;
   /** The server's own flags, forwarded to the registered command. */
   flags: string[];
   from: string | undefined;
@@ -365,11 +369,26 @@ interface SetupArgs {
 /** What --drop takes: every option a registration can hold (serverFlags). */
 const DROPPABLE = ["lang", "agents", "panel", "no-panel", "no-history", "no-update-check", "no-auto-update"];
 
+type CodexOptions = { history: boolean; shared: boolean };
+
+function codexTarget(mode: string, clients: string[] | undefined, keys: string[]): CodexOptions | undefined {
+  const history = keys.includes("use-history");
+  const shared = keys.includes("use-launcher");
+  if (!clients && !history && !shared) return undefined;
+  const allowed = ["client", "lang", "agents", "panel", "no-panel", "use-history", "no-history", "use-launcher", "no-update-check", "no-auto-update"];
+  if (mode !== "install" || clients?.length !== 1 || clients[0] !== "codex" || keys.some((key) => !allowed.includes(key)) ||
+      (history && (!keys.includes("panel") || keys.includes("no-history")))) throw new Error(T.setup.codexUsage);
+  return { history, shared };
+}
+
 /** The checked options of the command; a wrong one throws with the message for the user. */
 function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
   const { values } = parseArgs({
     args,
     options: {
+      "use-history": { type: "boolean" },
+      "use-launcher": { type: "boolean" },
+      client: { type: "string", multiple: true },
       project: { type: "boolean" },
       local: { type: "boolean" },
       lang: { type: "string" },
@@ -391,6 +410,7 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
       "no-tokensave": { type: "boolean" },
     },
   });
+  const codex = codexTarget(mode, values.client, Object.keys(values));
   // F150: only the user scope; the old per-project registrations are found by doctor.
   if (values.project || values.local) throw new Error(T.setup.noProjectScope);
   if (mode === "add" && (values.from || values["no-auto-update"] || values.drop || values.tokensave || values["no-tokensave"])) throw new Error(T.setup.onlyInstall);
@@ -412,10 +432,52 @@ function setupArgs(mode: "add" | "install", args: string[]): SetupArgs {
   if (values["no-update-check"]) flags.push("--no-update-check");
   if (values["no-history"]) flags.push("--no-history");
   if (values["no-auto-update"]) flags.push("--no-auto-update");
-  return { flags, from: values.from, force: values.force ?? false, drop: drop.map((name) => `--${name}`), tokensave: values["no-tokensave"] ? false : values.tokensave };
+  return { codex, flags, from: values.from, force: values.force ?? false, drop: drop.map((name) => `--${name}`), tokensave: values["no-tokensave"] ? false : values.tokensave };
 }
 
 type Say = (line?: string) => void;
+
+/** Never print MCP configuration or credentials. Only share a launcher when explicitly requested. */
+function installCodex(deps: SetupDeps, flags: string[], options: CodexOptions, say: Say): number {
+  const fail = (message: string) => {
+    say(message);
+    return 1;
+  };
+  const list = deps.run("codex", ["mcp", "list", "--json"], { timeout: 30_000 });
+  if (list.missing) return fail(T.setup.codexMissing);
+  if (list.status !== 0) return fail(T.setup.codexList);
+  const prefix = join(homedir(), ".local", "share", "aigentrica-codex", VERSION);
+  const server = options.shared ? deps.sharedLauncher?.() : join(prefix, "node_modules", ...SERVER_IN_PACKAGE);
+  if (!server) return fail(T.setup.codexLauncher);
+  const args = [server, ...flags.filter((flag) => !flag.startsWith("--no-"))];
+  if (!flags.includes("--panel")) args.push("--no-panel");
+  if (!options.history) args.push("--no-history");
+  if (!options.shared || flags.includes("--no-update-check")) args.push("--no-update-check");
+  if (!options.shared || flags.includes("--no-auto-update")) args.push("--no-auto-update");
+  try {
+    const servers: unknown = JSON.parse(list.stdout);
+    if (!Array.isArray(servers) || !servers.every((entry) => typeof entry?.name === "string")) return fail(T.setup.codexList);
+    const entry = servers.find((item) => item.name === NAME);
+    if (entry) {
+      const transport = entry.transport;
+      if (!entry.enabled || transport?.type !== "stdio" || transport.command !== process.execPath ||
+        JSON.stringify(transport.args) !== JSON.stringify(args) || !deps.exists(server)) return fail(T.setup.codexConflict);
+      say(T.setup.codexReady);
+      return 0;
+    }
+  } catch {
+    return fail(T.setup.codexList);
+  }
+  if (!options.shared) {
+    const install = deps.run("npm", ["install", "--prefix", prefix, "--ignore-scripts", PACKAGE]);
+    if (install.missing) return fail(T.setup.noNpm);
+    if (install.status !== 0 || !deps.exists(server)) return fail(T.setup.codexInstall);
+  }
+  const add = deps.run("codex", ["mcp", "add", NAME, "--", process.execPath, ...args], { timeout: 30_000 });
+  if (add.status !== 0) return fail(T.setup.codexAdd);
+  say(T.setup.codexReady);
+  return 0;
+}
 
 /** Installs the package globally with npm: its folder, undefined if it failed (already said why). */
 function installGlobally(deps: SetupDeps, from: string | undefined, say: Say): string | undefined {
@@ -560,6 +622,7 @@ export async function runSetup(mode: "add" | "install", args: string[], deps: Se
     say(`  npx -y ${PACKAGE} ${mode}`);
     return 1;
   }
+  if (options.codex) return installCodex(deps, options.flags, options.codex, say);
   if (!options.force && fromSource(deps.userEntry?.())) {
     say(T.setup.sourceKept(mode));
     return 1;

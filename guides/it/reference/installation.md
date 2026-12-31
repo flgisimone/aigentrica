@@ -33,6 +33,22 @@ Se mancano Node 22, npm o il comando `claude`, lo dice e stampa i comandi da lan
 
 **Opzioni.** Quelle del server (`--lang`, `--agents`, `--no-panel`, `--no-history`, `--no-update-check`, `--no-auto-update`) si scrivono in fondo a `install`. `--drop <nome>`, per esempio `--drop no-panel`, ne toglie una e tiene le altre. `--tokensave` e `--no-tokensave` riguardano solo l'installazione di [tokensave](#tokensave).
 
+## Installazione per Codex CLI
+
+Con Codex CLI nel PATH, esegui `aigentrica-mcp install --client codex` da una versione che include questa opzione. Dal clone con le dipendenze installate e Node 26, esegui:
+
+```sh
+node packages/mcp/src/server.ts install --client codex
+```
+
+Il comando installa la versione corrispondente del server pubblicata su npm in `~/.local/share/aigentrica-codex/<version>` e la registra nel profilo Codex corrente. Lascia intatto Claude Code. Puoi aggiungere `--lang it` o `--agents aisa`. Per impostazione predefinita pannello, cronologia e aggiornamenti sono disattivati. Scegli queste opzioni alla registrazione:
+
+- `--panel` apre il pannello locale al primo uso. Prova `ask_user` per una decisione, `ask_user_design` per rivedere una schermata e `open_panel` per riaprire la pagina. Se scade il tempo, la decisione resta aperta. Se Codex interrompe troppo presto l’attesa, imposta `tool_timeout_sec = 1800` sotto `[mcp_servers.aigentrica]` nel file `config.toml` del profilo Codex e riavvia Codex.
+- Aggiungi `--use-history` a `--panel` per consentire il salvataggio locale di attività, report e risposte secondo le impostazioni della cronologia di AIgentrica. Senza questa opzione le domande funzionano e i report non vengono salvati.
+- `--use-launcher` usa un launcher AIgentrica già presente al posto della copia isolata. La versione e le regole di aggiornamento sono condivise con gli altri client che usano quel launcher. Verifica che la versione attiva supporti Codex. Se manca il launcher, il comando si ferma. Usa `--no-auto-update` per i soli avvisi o `--no-update-check` per disattivare sia il controllo sia gli aggiornamenti per questa registrazione. Gli altri client possono comunque aggiornare la versione condivisa.
+
+Apri una nuova sessione di Codex e controlla `/mcp`. Ripetendo lo stesso comando conservi la registrazione. Se la voce è diversa, controllala con `codex mcp get aigentrica`. Salva le eventuali personalizzazioni prima di rimuoverla con `codex mcp remove aigentrica`. I file restano sul disco. Per cambiare versione o opzioni, ripeti la registrazione dopo la rimozione.
+
 ## Per il team
 
 Ognuno lancia `install` una volta sul suo computer. Nel repository del progetto va solo ciò che è del progetto: `AGENTS.md`, `plan/` e, se li vuoi, `audit/` e `.claude/settings.json` con [promemoria](projects.md#promemoria) e [check alla fine della risposta](projects.md#check-alla-fine-della-risposta), che chiamano `aigentrica-mcp` senza versione.
@@ -56,6 +72,23 @@ claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.31.0
 ```
 
 Su Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.31.0`.
+
+## Codex CLI
+
+Per provare il catalogo degli agenti su Linux o macOS servono Codex CLI e Node 22 o successivo. Esegui prima `codex mcp get aigentrica`. Se trovi già un server, conserva le sue impostazioni e salta la registrazione. Altrimenti, questi comandi installano una copia separata e la registrano per tutti i progetti del tuo profilo Codex.
+
+```sh
+npm install --prefix "$HOME/.local/share/aigentrica-codex" @aigentrica/mcp@2.31.0
+codex mcp add aigentrica -- "$HOME/.local/share/aigentrica-codex/node_modules/.bin/aigentrica-mcp" --no-panel --no-history --no-update-check --no-auto-update
+codex mcp get aigentrica
+```
+
+Controlla che il trasporto sia `stdio`. Apri una nuova sessione di Codex e prova queste richieste in ordine. Se Codex chiede conferma, autorizza le due chiamate.
+
+1. «Usa `list_agents` di AIgentrica per trovare il direttore del reparto software». Cerca `AISA-01`.
+2. «Chiama `agent` di AIgentrica con id `aisa-01` e riassumi il ruolo». Cerca SIRIUS.
+
+Questa configurazione lascia disattivati il pannello, la cronologia delle sessioni, il controllo degli aggiornamenti e gli aggiornamenti automatici. Salta gli hook di Claude Code. Per scollegare il server che hai aggiunto, esegui `codex mcp remove aigentrica`. Il pacchetto resta sul disco.
 
 ## Altri client MCP
 

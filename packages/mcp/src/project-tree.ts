@@ -148,7 +148,7 @@ export async function filesView(root: string, known?: string): Promise<FilesView
 
 // SEC-177-06. The `s` flag: a name may hold a newline.
 const SECRET_FILE =
-  /^(?:\.env.*|.*\.env|\.npmrc|\.yarnrc\.yml|\.pypirc|\.netrc|_netrc|\.git-credentials|\.pgpass|\.htpasswd|credentials(?:\.json)?|client_secret.*\.json|service[-_]account.*\.json|secrets\.(?:json|yml|yaml|toml)|.*\.(?:pem|key|p12|pfx|jks|keystore|ppk|kdbx)|id_(?:rsa|dsa|ecdsa|ed25519)|.*\.tfstate(?:\..*)?|.*\.tfvars(?:\.json)?)$/s;
+  /^(?:\.env.*|.*\.env(?:\.(?:bak|backup|old|orig|save))?|\.npmrc|\.yarnrc(?:\.yml)?|\.vault-token|(?:.*\.)?kubeconfig(?:\.(?:yml|yaml))?|\.pypirc|\.netrc|_netrc|\.git-credentials|\.pgpass|\.htpasswd|credentials(?:\.json)?|client_secret.*\.json|service[-_]account.*\.json|secrets\.(?:json|yml|yaml|toml)|.*\.(?:pem|key|p12|pfx|jks|keystore|ppk|kdbx|ovpn)|id_(?:rsa|dsa|ecdsa|ed25519)|.*\.tfstate(?:\..*)?|.*\.tfvars(?:\.json)?)$/s;
 const EXAMPLE = /^\.env\.(?:example|sample|template)$/;
 const SECRET_FOLDERS = [".ssh", ".gnupg", ".aws"];
 

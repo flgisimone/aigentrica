@@ -98,6 +98,9 @@ export function begunName(kept: Draft): string {
   return (where === "github" ? repo : path).replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
 }
 
+/** Whether the guide is still on its way, a project ready and not opened included: opening it takes the guide's terminals along (F177-R9). */
+export const inGuide = (kept: Draft): boolean => kept.added !== null || begunName(kept) !== "";
+
 /** The id of the folder being prepared, whose questions the page reads before it is registered (F168); never stored. */
 let preparing = "";
 export function setPreparing(id: string): void {

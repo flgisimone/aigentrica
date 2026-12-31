@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { begunName, begunTab, draft, EMPTY, keep, parseDraft, unconfirm } from "./add-draft.ts";
+import { begunName, begunTab, draft, inGuide, EMPTY, keep, parseDraft, unconfirm } from "./add-draft.ts";
 
 test("the draft is read back whole or not at all, and holds only its keys: no room for a token", () => {
   const stored = new Map<string, string>();
@@ -29,6 +29,14 @@ test("a project that is ready is not still to finish", () => {
   const onNew = { ...EMPTY, tab: "new" as const, confirmed: ["name" as const, "where" as const], added };
   assert.equal(begunName({ ...onNew, form: { github: false } }), "");
   assert.equal(begunName({ ...onNew, form: { github: true } }), "gym");
+});
+
+test("the terminals of the guide are its own until the project is opened, or the guide given up (F177-R9)", () => {
+  const ready = { ...EMPTY, tab: "new" as const, form: { github: false }, confirmed: ["name" as const, "where" as const], added: { id: "a1", name: "gym" } };
+  assert.equal(begunName(ready), "");
+  assert.equal(inGuide(ready), true);
+  assert.equal(inGuide({ ...EMPTY, confirmed: ["source"], path: "/w/gym" }), true);
+  assert.equal(inGuide(EMPTY), false);
 });
 
 test("each tab keeps its own steps, and the one begun is found from the other", () => {

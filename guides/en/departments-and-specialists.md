@@ -150,7 +150,7 @@ Protects the whole application. It does **not** attack systems: it only plans pe
 If you need only some departments, choose a squad when you install: department acronyms, single agents or both.
 
 ```sh
-npx -y @aigentrica/mcp@2.32.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.33.0 install --agents aisa,aiwda-08
 ```
 
 This keeps the whole software department and the accessibility specialist. The menu gets shorter, but you do not save tokens: agents are loaded only when they are needed anyway.

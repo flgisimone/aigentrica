@@ -25,6 +25,11 @@ export interface DevSession {
   open: boolean;
   /** Claude is answering; always false for a session that is not open. */
   working: boolean;
+  /**
+   * Claude Code waits for an answer in the terminal, a permission for example, or says a state unknown here: an Enter there
+   * would answer, so the box does not paste (SEC-177-27). Always false for a session that is not open.
+   */
+  asking: boolean;
   /** The panel's terminal it runs in and has the keys of (F177-15); null for one that is not open or is open elsewhere. */
   terminal: string | null;
   modified: string;
@@ -175,8 +180,8 @@ export async function sessionFile(root: string, id: string, home = homedir()): P
 }
 
 /** The sessions running now. Beside these files there are others with a key, never opened: only <number>.json, three fields. */
-async function running(): Promise<Map<string, { pid: number; working: boolean }>> {
-  const out = new Map<string, { pid: number; working: boolean }>();
+async function running(): Promise<Map<string, { pid: number; working: boolean; asking: boolean }>> {
+  const out = new Map<string, { pid: number; working: boolean; asking: boolean }>();
   const dir = join(claudeDir(), "sessions");
   for (const name of await readdir(dir).catch(() => [])) {
     const pid = /^(\d{1,10})\.json$/.exec(name)?.[1];
@@ -185,7 +190,7 @@ async function running(): Promise<Map<string, { pid: number; working: boolean }>
     const stat = await lstat(path).catch(() => null);
     if (!stat?.isFile() || stat.size > MB) continue;
     const { sessionId, status } = parse(await readFile(path, "utf8").catch(() => ""));
-    if (typeof sessionId === "string") out.set(sessionId, { pid: Number(pid), working: status === "busy" });
+    if (typeof sessionId === "string") out.set(sessionId, { pid: Number(pid), working: status === "busy", asking: status !== "busy" && status !== "idle" });
   }
   return out;
 }
@@ -242,6 +247,7 @@ export async function listSessions(root: string, home = homedir(), hosting: Term
       above: dir === root ? null : dir,
       open: live.has(id),
       working: live.get(id)?.working ?? false,
+      asking: live.get(id)?.asking ?? false,
       terminal: hosts.get(live.get(id)?.pid ?? 0) ?? null,
       modified: new Date(modified).toISOString(),
     })),

@@ -109,7 +109,7 @@ The panel needs the local network and `git`: with the [least-privilege setup](in
 - **Files.** The list comes from git and leaves out what git ignores. A file is read when you open it, read-only, up to 1 MB. Links, binary files and those whose name says they may hold secrets, such as `.env` or `*.pem`, do not open.
 - **Secrets.** In the conversation, the outputs and the files, the keys the panel recognises are hidden. It cannot recognise them all: a password written out in full may be seen.
 - **Processes.** To know which of its terminals a Claude Code session runs in, the panel reads the list of this computer's processes, with `ps` on macOS and PowerShell on Windows, only while a terminal of the panel and a session are open. It takes the process numbers, never names or commands.
-- **Nothing is copied.** Texts and files are not saved, do not enter the session history, and are not sent to agents, to GitHub or to anyone else. The box under the conversation only copies what you write to the clipboard: the draft stays in the page and is lost when you reload it.
+- **Nothing is copied.** Texts and files are not saved, do not enter the session history, and are not sent to agents, to GitHub or to anyone else. The box under the conversation puts what you write in the session's terminal or in the clipboard, only when you press the button, and never presses Enter. The draft stays in the page and is lost when you reload it.
 
 ### The Dev Room terminal
 

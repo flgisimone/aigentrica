@@ -1,0 +1,67 @@
+# Fixed messages for people who contribute (F179-15): proposal received, proposal accepted, pull request received, work
+# released. The texts are in scripts/bot.ts; no model and no secret beyond the workflow token. Issues are followed by
+# their event. Pull requests from forks give a workflow a token that only reads, so a scheduled run from the default
+# branch answers them: never pull_request_target (F119), and the code of a pull request is never downloaded.
+# GitHub stops the schedule after 60 days without activity in the repository: Actions › Bot › Enable workflow.
+name: Bot
+
+on:
+  issues:
+    types: [opened, labeled]
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  issue:
+    if: github.event_name == 'issues' && github.repository == 'flgisimone/aigentrica'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One at a time for each issue: the form opens it and labels it in the same moment.
+    concurrency:
+      group: bot-issue-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # Actions pinned by SHA, at the same versions as ci.yml (SEC-REL-05).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The script uses only Node and sources without dependencies: no npm ci.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Message on the issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/bot.ts
+
+  pulls:
+    if: github.event_name != 'issues' && github.repository == 'flgisimone/aigentrica'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: bot-pulls
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Messages on the pull requests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/bot.ts

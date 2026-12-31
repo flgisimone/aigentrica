@@ -19,7 +19,7 @@ const LOCALIZED = [
   /^packages\/mcp\/(README|CHANGELOG)\.it\.md$/,
   /^packages\/mcp\/src\/texts\/it\.ts$/,
   /^packages\/panel\/src\/texts\/it\.ts$/,
-  /^\.github\/ISSUE_TEMPLATE\/progetto\.yml$/,
+  /^\.github\/ISSUE_TEMPLATE\/(progetto|proposta)\.yml$/,
 ];
 
 /** Files written by tools, not by people: an integrity hash or a base64 body can look like two Italian words (F66, F150-07). */

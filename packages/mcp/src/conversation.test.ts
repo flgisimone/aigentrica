@@ -355,6 +355,15 @@ test("routes: nothing is read until the user turns the conversation on, for that
   await p.served.close();
 });
 
+/** Opens a terminal of the panel for its project, as the page does. */
+async function openTerminal(p: Awaited<ReturnType<typeof panel>>, shell: string): Promise<{ terminal: string; close: () => void }> {
+  const stream = request({ host: "127.0.0.1", port: p.served.info.port, path: `/api/terminal/stream?key=${p.paired()["x-aigentrica-terminal"]}`, headers: { host: `127.0.0.1:${p.served.info.port}`, cookie: `${p.panelCookie}; ${p.paired().cookie}` } });
+  const hello = await new Promise<string>((resolve, reject) => stream.on("response", (res) => res.once("data", (chunk) => resolve(String(chunk)))).on("error", reject).end());
+  const opened = await p.call("POST", "/api/terminal/open", { stream: /"stream":"(\w+)"/.exec(hello)![1], shell, cols: 80, rows: 24, project: p.id });
+  assert.equal(opened.status, 201, opened.body);
+  return { terminal: (JSON.parse(opened.body) as { id: string }).id, close: () => stream.destroy() };
+}
+
 test("F177-15: an open session says which terminal of the panel it runs in, and nothing when it is elsewhere or suspended", async () => {
   const written: string[] = [];
   let reads = 0;
@@ -368,15 +377,29 @@ test("F177-15: an open session says which terminal of the panel it runs in, and 
   await p.pair();
   const terminals = async () => (JSON.parse((await p.call("GET", `/api/devroom/conversation?project=${p.id}`)).body) as ConversationView).sessions.map((s) => s.terminal);
   assert.deepEqual([await terminals(), reads], [[null, null], 0], "without terminals the processes are not read");
-  const stream = request({ host: "127.0.0.1", port: p.served.info.port, path: `/api/terminal/stream?key=${p.paired()["x-aigentrica-terminal"]}`, headers: { host: `127.0.0.1:${p.served.info.port}`, cookie: `${p.panelCookie}; ${p.paired().cookie}` } });
-  const hello = await new Promise<string>((resolve, reject) => stream.on("response", (res) => res.once("data", (chunk) => resolve(String(chunk)))).on("error", reject).end());
-  const opened = await p.call("POST", "/api/terminal/open", { stream: /"stream":"(\w+)"/.exec(hello)![1], shell: "zsh", cols: 80, rows: 24, project: p.id });
-  assert.equal(opened.status, 201);
-  assert.deepEqual(await terminals(), [(JSON.parse(opened.body) as { id: string }).id, null]);
+  const { terminal, close } = await openTerminal(p, "zsh");
+  assert.deepEqual(await terminals(), [terminal, null]);
   table = `7 1 7 7\n${process.pid} 7 ${process.pid} 7`;
   assert.deepEqual(await terminals(), [null, null], "suspended: read again each time");
   assert.deepEqual(written, [], "nothing is written in the terminal");
-  stream.destroy();
+  close();
+  rmSync(join(running, `${process.pid}.json`));
+  await p.served.close();
+});
+
+test("F177-R2: on Windows a list of processes that could not be read is asked again, one that was is kept", async () => {
+  let reads = 0;
+  const pty = { pid: 7, onData() {}, onExit() {}, write() {}, resize() {}, kill() {}, pause() {}, resume() {} };
+  const lists = ["", `7 1\n${process.pid} 7`];
+  const p = await panel({ more: { platform: "win32", shells: [{ id: "powershell", name: "Windows PowerShell", path: "powershell.exe", args: [] }], killMs: 1, loadPty: async () => ({ spawn: () => pty }), processes: async () => parseProcesses(lists[reads++]!) } });
+  const { id } = session(p.root, [user("hello")]);
+  writeFileSync(join(running, `${process.pid}.json`), JSON.stringify({ sessionId: id, status: "idle" }));
+  await p.setting(true);
+  await p.pair();
+  const { terminal, close } = await openTerminal(p, "powershell");
+  const hosted = async () => (JSON.parse((await p.call("GET", `/api/devroom/conversation?project=${p.id}`)).body) as ConversationView).sessions.map((s) => s.terminal);
+  assert.deepEqual([await hosted(), await hosted(), await hosted(), reads], [[null], [terminal], [terminal], 2]);
+  close();
   rmSync(join(running, `${process.pid}.json`));
   await p.served.close();
 });

@@ -430,6 +430,8 @@ export function terminalService(options: TerminalOptions): TerminalService {
       // Elsewhere always: a session can be suspended at any time, and ps answers in a few milliseconds.
       if (platform !== "win32" || listed?.of !== of) listed = { of, table: readProcesses() };
       const table = await listed.table;
+      // Not read, for an error or the time limit: asked again at the next call (F177-R2).
+      if (table.size === 0) listed = undefined;
       const sessions = new Set(pids);
       for (const pid of pids) {
         const id = hostOf(pid, sessions, shellPids, table);

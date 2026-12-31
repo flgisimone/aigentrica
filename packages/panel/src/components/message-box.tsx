@@ -5,7 +5,7 @@
 // - The page says «copied», never that Claude has the message: it cannot know (SEC-177-25).
 // - The draft lives in the page's memory alone, never in a request or in the browser's storage (PRIV-177-12).
 import { CopyIcon } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { copyText } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,10 @@ import { isMac, toCopy } from "@/lib/terminal";
 
 /** What is being written, by project: it stays while the view changes, and goes with the page. */
 const drafts = new Map<string, string>();
+/** F177-R8: past 1024 px, also with the zoom, the box is drawn anew: where the cursor was, if it was here. */
+let left: { project: string; start: number; end: number } | null = null;
+/** As useWide (studio/columns.tsx), not imported: that file reaches the browser's storage, and the box must not (PRIV-177-12). */
+const isWideNow = () => window.matchMedia("(min-width: 1024px)").matches;
 
 /** `text`: what was copied, or could not be. */
 interface Outcome {
@@ -35,7 +39,23 @@ export function MessageBox({ project, session, open, goTo, onWrite }: { project:
   const [text, setText] = useState(() => drafts.get(project) ?? "");
   const [last, setLast] = useState<Outcome | null>(null);
   const outcome = last?.session === session ? last : null;
+  // A session closed after the copy: where to paste has changed (F177-R1).
+  const hint = !outcome || !open;
   const ready = toCopy(text);
+
+  useLayoutEffect(() => {
+    const el = field.current!;
+    const wide = isWideNow();
+    // Only if nothing else took the focus in the meantime.
+    if (left?.project === project && document.activeElement === document.body) {
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(left.start, left.end);
+    }
+    left = null;
+    return () => {
+      if (document.activeElement === el && isWideNow() !== wide) left = { project, start: el.selectionStart, end: el.selectionEnd };
+    };
+  }, [project]);
 
   const write = (next: string) => {
     drafts.set(project, next);
@@ -69,7 +89,7 @@ export function MessageBox({ project, session, open, goTo, onWrite }: { project:
           rows={1}
           value={text}
           aria-label={b.label}
-          aria-describedby={outcome ? undefined : id}
+          aria-describedby={hint ? id : undefined}
           placeholder={b.label}
           // Off, or the browser could keep the text with the tab to restore it.
           autoComplete="off"
@@ -90,7 +110,7 @@ export function MessageBox({ project, session, open, goTo, onWrite }: { project:
                 </span>
               )}
             </p>
-            {!outcome && (
+            {hint && (
               <p id={id} className="text-muted-foreground">
                 {!open ? b.closed : goTo ? b.terminal : b.elsewhere}
               </p>

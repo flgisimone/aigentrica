@@ -393,9 +393,13 @@ test("a wrong body is refused, and a page not paired with the terminal reaches n
   const served = (await servePanel(p.home, { updateCheck: false, catalog: [], firstPort: 24_600 + (process.pid % 300), terminal: true, terminalOptions: { platform: "darwin", shells: [{ id: "zsh", name: "zsh", path: "/bin/zsh", args: ["-l"] }], showCode: () => {} }, firstPush: { git: p.ctx.git!, get: p.ctx.get! } }))!;
   try {
     const { port, url } = served.info;
-    for (const [step, body] of [["prepare", p.form()], ["approve", { approval: "0".repeat(32), send: true }]] as const) {
-      const response = await fetch(`http://127.0.0.1:${port}/api/new-project/${step}`, { method: "POST", headers: { cookie: `aigentrica_panel_${port}=${url.slice(-64)}`, origin: `http://127.0.0.1:${port}`, "content-type": "application/json" }, body: JSON.stringify(body) });
-      assert.deepEqual([response.status, await response.text()], [403, T.terminal.notPaired], step);
+    const clone = { repo: "anna/sito", folder: p.home };
+    // F177-R6: a repository to download is looked for on GitHub only from a paired page; without `look` nothing leaves the computer.
+    for (const [step, body, status] of [["new-project/prepare", p.form(), 403], ["new-project/approve", { approval: "0".repeat(32), send: true }, 403], ["projects/clone", { ...clone, look: true }, 403], ["projects/clone", clone, 200]] as const) {
+      const response = await fetch(`http://127.0.0.1:${port}/api/${step}`, { method: "POST", headers: { cookie: `aigentrica_panel_${port}=${url.slice(-64)}`, origin: `http://127.0.0.1:${port}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+      const text = await response.text();
+      assert.equal(response.status, status, `${step}: ${text}`);
+      if (status === 403) assert.equal(text, T.terminal.notPaired, step);
     }
   } finally {
     await served.close();

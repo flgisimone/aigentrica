@@ -251,6 +251,7 @@ export const en = {
       text: "To open a terminal from this page, type the code shown in the AIgentrica window on your computer.",
       updateText: "To update from this page, write the code shown in the AIgentrica window on your computer.",
       projectText: "To create the project from this page, write the code shown in the AIgentrica window on your computer.",
+      cloneText: "To check the repository on GitHub from this page, write the code shown in the AIgentrica window on your computer.",
       field: "6-digit code",
       confirm: "Confirm",
       cancel: "Cancel",

@@ -84,7 +84,7 @@ let status: TermStatus | null | undefined;
 let shells: TermShell[] | null = null;
 let pairing: PairState | null = null;
 /** What the pairing is for; it stays while the dialog closes. «devroom» has no dialog: its form is in the view (F177-10). */
-let pairFor: "terminal" | "update" | "project" | "devroom" = "terminal";
+let pairFor: "terminal" | "update" | "project" | "clone" | "devroom" = "terminal";
 /** F176-09: the update of a pairing just confirmed, which starts when the dialog has closed (pairingClosed). */
 let afterPairing: (() => void) | null = null;
 let pasteAsk: PasteAsk | null = null;
@@ -151,10 +151,10 @@ class Session {
   }
 
   private quiet: boolean;
-  /** The view shows it: the keys go to it, but the first time after «Continue» (UX-161-05). */
-  shown(): void {
+  /** The view shows it: the keys go to it, but the first time after «Continue» (UX-161-05), or when only the width changed. */
+  shown(byUser: boolean): void {
     this.fitSoon();
-    if (this.phase !== "closed" && !this.quiet) this.term.focus();
+    if (byUser && this.phase !== "closed" && !this.quiet) this.term.focus();
     this.quiet = false;
   }
 
@@ -400,8 +400,8 @@ function reopen(session: Session): void {
   select(fresh);
 }
 
-/** F176-07, F177-07: the same pairing before an update or the creation of a project, which then goes on (SEC-176-06). */
-export const pairFirst = (then: () => void, what: "update" | "project"): Promise<void> => startPairing(then, what);
+/** F176-07, F177-07, F177-R6: the same pairing before an update, the creation or the download of a project, which then goes on (SEC-176-06). */
+export const pairFirst = (then: () => void, what: "update" | "project" | "clone"): Promise<void> => startPairing(then, what);
 
 async function startPairing(target: Target | (() => void), what: typeof pairFor = "terminal"): Promise<void> {
   pairFor = what;
@@ -437,7 +437,7 @@ async function confirmCode(code: string): Promise<void> {
       await refreshStatus();
       return openTerminal(target);
     }
-    if (pairFor === "update" || pairFor === "project") afterPairing = target;
+    if (pairFor !== "devroom") afterPairing = target;
     await refreshStatus();
     if (pairFor === "devroom") target();
     return;
@@ -584,7 +584,7 @@ function PairDialog() {
       <DialogContent className="sm:max-w-md" initialFocus={input}>
         <DialogHeader>
           <DialogTitle>{t.term.pair.title}</DialogTitle>
-          <DialogDescription>{pairFor === "update" ? t.term.pair.updateText : pairFor === "project" ? t.term.pair.projectText : t.term.pair.text}</DialogDescription>
+          <DialogDescription>{t.term.pair[pairFor === "update" ? "updateText" : pairFor === "project" ? "projectText" : pairFor === "clone" ? "cloneText" : "text"]}</DialogDescription>
         </DialogHeader>
         {/* A new code (since) starts the form again: empty field, no «can't see the window». */}
         <PairForm key={pairing?.since ?? 0} input={input} />
@@ -690,8 +690,9 @@ function PasteDialog() {
 }
 
 /** One terminal's surface: its xterm element moves here when the view shows it. */
-function Surface({ session, visible }: { session: Session; visible: boolean }) {
+function Surface({ session, visible, isWide }: { session: Session; visible: boolean; isWide: boolean }) {
   const host = useRef<HTMLDivElement>(null);
+  const wasWide = useRef(isWide);
   useEffect(() => {
     const el = host.current!;
     session.attach(el);
@@ -700,8 +701,10 @@ function Surface({ session, visible }: { session: Session; visible: boolean }) {
     return () => observer.disconnect();
   }, [session]);
   useEffect(() => {
-    if (visible) session.shown();
-  }, [visible, session]);
+    // F177-R7: past 1024 px the terminals unfold by themselves; with the focus, what is being written to Claude would go to the shell.
+    if (visible) session.shown(wasWide.current === isWide);
+    wasWide.current = isWide;
+  }, [visible, session, isWide]);
   // SEC-154-08: once clicked, the code of a framed app or prototype can take the focus by itself and read what is typed
   // here, so the terminal takes it back. With the pointer in a frame the page has nothing hovered, or still what it crossed
   // last, the studio or the handle: then it may be the user's click, and the focus stays there. ponytail: a key pressed before the focus is back still goes to the frame, and
@@ -911,7 +914,7 @@ const CONFIGURE = "/mcp__aigentrica__configure";
  * The terminals themselves: tabs, the one in view, the way out; `empty`, what the empty area says and offers; `tools`, at the
  * end of the tabs' bar. `folded`: the bar alone, for the Dev Room below 1024 px; what is under it stays mounted.
  */
-function TerminalPane({ blocked, empty, tools, folded = false, className = "min-h-0" }: { blocked: boolean; empty?: ReactNode; tools?: ReactNode; folded?: boolean; className?: string }) {
+function TerminalPane({ blocked, empty, tools, isWide = true, folded = false, className = "min-h-0" }: { blocked: boolean; isWide?: boolean; empty?: ReactNode; tools?: ReactNode; folded?: boolean; className?: string }) {
   const prefs = usePrefs();
   const { panel, project } = usePanelContext();
   const mine = inPlace(project);
@@ -935,7 +938,7 @@ function TerminalPane({ blocked, empty, tools, folded = false, className = "min-
         )}
         {mine.map((s) => (
           <div key={s.key} id={`term-panel-${s.key}`} role="tabpanel" aria-labelledby={`term-tab-${s.key}`} hidden={s.key !== shown} className="absolute inset-0">
-            <Surface session={s} visible={s.key === shown && !folded} />
+            <Surface session={s} visible={s.key === shown && !folded} isWide={isWide} />
             {s.phase === "starting" && (
               <p role="status" className="absolute top-2 right-3 z-10 flex items-center gap-2 text-body-sm text-neutral-400">
                 <Spinner aria-hidden />
@@ -1179,7 +1182,7 @@ function TerminalArea({ isWide, room, blocked, full, setFull }: { isWide: boolea
     <>
       {split && <ResizeHandle axis="y" label={t.devroom.termResize} dir={-1} {...size} />}
       <div key="terminals" className={cn("flex flex-col", full ? "flex-1" : "shrink-0", isWide ? "min-h-0" : "shrink-0", !isWide && !full && "border-t")} style={split ? { height: size.value } : undefined}>
-        <TerminalPane blocked={blocked} folded={!isWide && !full} className={isWide ? "min-h-0" : "min-h-44"} tools={<PaneButton label={label} icon={icon} expanded={isWide ? undefined : full} wide={full} onClick={() => setFull(!full)} />} />
+        <TerminalPane blocked={blocked} isWide={isWide} folded={!isWide && !full} className={isWide ? "min-h-0" : "min-h-44"} tools={<PaneButton label={label} icon={icon} expanded={isWide ? undefined : full} wide={full} onClick={() => setFull(!full)} />} />
       </div>
     </>
   );

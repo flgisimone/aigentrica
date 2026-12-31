@@ -456,11 +456,13 @@ function startUpdate({ updater, unpaired }: Routes, req: IncomingMessage, body: 
   return { status: 202, result: updater.start() };
 }
 
-/** The two POSTs of the update and those of the first push, which look at whether the page is paired; undefined for any other path. */
-function pairedRoute(routes: Routes, url: URL, req: IncomingMessage, sent: { on?: unknown } | null): Reply | undefined | Promise<Reply | undefined> {
+/** The POSTs that look at whether the page is paired: the update, the first push, a repository to download; undefined for any other path. */
+function pairedRoute(routes: Routes, url: URL, req: IncomingMessage, sent: { on?: unknown; look?: unknown } | null): Reply | undefined | Promise<Reply | undefined> {
   // F150-09: the switch of the automatic update (autoUpdate in config.json), only a boolean read.
   if (url.pathname === "/api/update/auto") return setAutoUpdate(routes.home, sent?.on);
   if (url.pathname === "/api/update/now") return startUpdate(routes, req, sent);
+  // F177-R6: with `look` git asks GitHub with the user's access, so as for the first push; the rest of it reads only this computer.
+  if (url.pathname === "/api/projects/clone" && sent?.look === true && routes.unpaired(req)) return { status: 403, text: T.terminal.notPaired };
   return firstPushRoute(routes, url, req, sent);
 }
 

@@ -38,6 +38,12 @@ test("blocks: lists with their depth, also of the two kinds one inside the other
   assert.deepEqual(blocks("a | b\nc"), [{ kind: "text", content: ["a | b"] }, { kind: "text", content: ["c"] }], "no ruler, no table");
 });
 
+test("many code blocks cost what they hold, not the text before them (F177-R5)", () => {
+  const from = performance.now();
+  assert.equal(blocks("```\nx\n```\n".repeat(100_000)).length, 100_000);
+  assert.ok(performance.now() - from < 3_000);
+});
+
 test("a long line does not block the page", () => {
   for (const text of ["[", "*a", "**a", "`", "![a](", "|-", "| -"]) {
     const from = performance.now();

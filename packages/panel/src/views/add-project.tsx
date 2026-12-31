@@ -14,7 +14,7 @@ import { FieldError, HINT, ids, OFF, Status } from "@/components/form-parts";
 import type { Check } from "@/components/github-parts";
 import { CreateStep, NameFields, useCreation, useNewProject, WhereFields } from "@/components/new-project";
 import { usePanelContext } from "@/components/panel-context";
-import { adoptTerminals, NewProjectTerminals, useNewProjectTerminal } from "@/components/terminals";
+import { adoptTerminals, NewProjectTerminals, pairFirst, useNewProjectTerminal } from "@/components/terminals";
 import { toast } from "@/components/toaster";
 import { Button } from "@/components/ui/button";
 import { FieldLabel } from "@/components/ui/field";
@@ -29,6 +29,7 @@ import { getJson, post } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { codeRepo } from "@/lib/new-project";
 import { href, navigate } from "@/lib/route";
+import { termHeaders } from "@/lib/terminal";
 import { cn } from "@/lib/utils";
 
 interface Found {
@@ -124,7 +125,8 @@ function useClone(parent: string, shell: ReturnType<typeof useShell>) {
 
   const request = useCallback(
     async (name: string, look: boolean) => {
-      const reply = await post("/api/projects/clone", { repo: name, folder: parent, shell: shell.shell, ...(look ? { look } : {}), project: undefined });
+      const reply = await post("/api/projects/clone", { repo: name, folder: parent, shell: shell.shell, ...(look ? { look } : {}), project: undefined }, look ? termHeaders() : {});
+      if (look && reply.status === 403) return "unpaired";
       if (reply.status === 200 && reply.json) {
         const value = reply.json as CloneProject;
         setErrors({});
@@ -150,6 +152,7 @@ function useClone(parent: string, shell: ReturnType<typeof useShell>) {
     setBusy(false);
     // Written again while the answer was on its way: not followed.
     if (draft().repo !== repo || !value) return;
+    if (value === "unpaired") return void pairFirst(() => void submit(), "clone");
     setAnswer(value);
     keep({ repo: value.repo });
     // «empty», «registered» and «taken» stay on this step, which says what to do.
@@ -163,7 +166,7 @@ function useClone(parent: string, shell: ReturnType<typeof useShell>) {
     async (live: () => boolean) => {
       if (!waiting) return;
       const value = await request(repo, false);
-      if (value && live()) setAnswer((before) => ({ ...value, contents: before?.repo === value.repo ? before.contents : null }));
+      if (value && value !== "unpaired" && live()) setAnswer((before) => ({ ...value, contents: before?.repo === value.repo ? before.contents : null }));
     },
     [waiting, repo, request],
   );

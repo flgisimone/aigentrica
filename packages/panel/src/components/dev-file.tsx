@@ -197,13 +197,17 @@ function OpenFile({ path }: { path: string }) {
       <Waiting />
       {/* Reachable and scrollable from the keyboard. */}
       <div tabIndex={0} role="region" aria-label={shownName(path)} className="min-h-0 flex-1 overflow-y-auto focus-visible:-outline-offset-2">
-        {refused ? (
-          <div role="status" className="m-auto flex max-w-md flex-col gap-2 p-6 text-body-md">
-            <Icon aria-hidden className="size-5 text-muted-foreground" />
-            <h3 className="text-headline-sm font-semibold">{c.refused}</h3>
-            <p className="text-muted-foreground">{c.why[refused]}</p>
-          </div>
-        ) : text !== null ? (
+        {/* Here before the answer: a status that arrives with its text is not announced (F177-R3). */}
+        <div role="status">
+          {refused && (
+            <div className="m-auto flex max-w-md flex-col gap-2 p-6 text-body-md">
+              <Icon aria-hidden className="size-5 text-muted-foreground" />
+              <h3 className="text-headline-sm font-semibold">{c.refused}</h3>
+              <p className="text-muted-foreground">{c.why[refused]}</p>
+            </div>
+          )}
+        </div>
+        {refused ? null : text !== null ? (
           <Code path={path} text={text} />
         ) : (
           <div className="p-3">{failed ? <Failed text={c.unreadable} onRetry={again} /> : <LoadingRows rows={4} />}</div>

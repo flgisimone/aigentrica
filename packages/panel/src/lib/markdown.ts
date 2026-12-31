@@ -57,8 +57,9 @@ export function blocks(markdown: string): Block[] {
     const fence = /^(\s{0,20})(`{3,20}|~{3,20})/.exec(line);
     if (fence) {
       const [, indent, mark] = fence;
-      const end = lines.findIndex((l, at) => at > i && l.trim() === mark);
-      const stop = end < 0 ? lines.length : end;
+      // From here, not from the first line: many blocks would cost their square (F177-R5).
+      let stop = i + 1;
+      while (stop < lines.length && lines[stop]!.trim() !== mark) stop++;
       out.push({ kind: "code", text: lines.slice(i + 1, stop).map((l) => (l.startsWith(indent!) ? l.slice(indent!.length) : l)).join("\n") });
       i = stop;
       continue;

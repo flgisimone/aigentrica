@@ -154,6 +154,8 @@ function ToolRow({ row, outcome, project, session }: Omit<Extract<Item, { kind: 
         <span className={cn("text-muted-foreground", what ? "max-w-1/2 shrink-0 truncate" : "min-w-0 flex-1 truncate")}>{verb ? c.verb[verb] : toolName(row.name)}</span>
         {what && (
           <span className={cn("min-w-0 flex-1 truncate", row.what && "font-mono")}>
+            {/* NVDA joins the two texts without it (F177-R4). */}
+            <span className="sr-only">, </span>
             <Masked text={what} />
           </span>
         )}

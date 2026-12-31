@@ -249,6 +249,7 @@ export const it: Texts = {
       text: "Per aprire un terminale da questa pagina scrivi il codice che compare nella finestra di AIgentrica sul tuo computer.",
       updateText: "Per aggiornare da questa pagina scrivi il codice che compare nella finestra di AIgentrica sul tuo computer.",
       projectText: "Per creare il progetto da questa pagina scrivi il codice che compare nella finestra di AIgentrica sul tuo computer.",
+      cloneText: "Per controllare il repository su GitHub da questa pagina scrivi il codice che compare nella finestra di AIgentrica sul tuo computer.",
       field: "Codice di 6 cifre",
       confirm: "Conferma",
       cancel: "Annulla",

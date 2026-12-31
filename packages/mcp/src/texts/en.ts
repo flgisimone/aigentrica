@@ -374,6 +374,13 @@ export const en: Texts = {
   },
 
   setup: {
+    codexUsage: "Use install --client codex with --lang, --agents or the default --no-panel, --no-history, --no-update-check and --no-auto-update options only.",
+    codexMissing: "Install Codex CLI and check that codex is on PATH.",
+    codexList: "Cannot read the server list. Check codex mcp list --json.",
+    codexConflict: "Existing entry kept. Check codex mcp get aigentrica before changing it.",
+    codexInstall: "Could not install the Codex server. Check npm and write access to ~/.local/share/aigentrica-codex.",
+    codexAdd: "Could not register the server. Check codex mcp get aigentrica.",
+    codexReady: "AIgentrica is registered. Open a new Codex session and check /mcp.",
     scope: {
       user: "user scope: all your projects",
       project: "project scope: .mcp.json in this folder, for the team",

@@ -466,3 +466,54 @@ test("F165-07: install --drop takes one option out of the registration; the othe
     assert.deepEqual(wrong.calls, []);
   }
 });
+
+test("install --client codex: isolated package, no Claude setup, identical registration is a no-op", async () => {
+  for (const platform of ["linux", "darwin", "win32"] as const) {
+    const list = { stdout: '[{"name":"other"}]' };
+    const { deps, calls } = fake(platform, { "codex mcp list": list });
+    deps.userEntry = () => assert.fail("Claude configuration read");
+    const options = ["--client", "codex", "--lang", "it", "--agents", "aisa"];
+    assert.equal(await runSetup("install", options, deps), 0);
+    const prefix = calls[1]?.[3];
+    assert.ok(prefix?.endsWith(VERSION));
+    assert.ok(prefix);
+    const args = [join(prefix, "node_modules", "@aigentrica", "mcp", "dist", "mcp", "src", "server.js"),
+      "--lang", "it", "--agents", "aisa", "--no-panel", "--no-history", "--no-update-check", "--no-auto-update"];
+    assert.deepEqual(calls, [
+      ["codex", "mcp", "list", "--json"],
+      ["npm", "install", "--prefix", prefix, "--ignore-scripts", PKG],
+      ["codex", "mcp", "add", "aigentrica", "--", process.execPath, ...args],
+    ]);
+    list.stdout = JSON.stringify([{ name: "aigentrica", enabled: true, transport: { type: "stdio", command: process.execPath, args } }]);
+    calls.length = 0;
+    assert.equal(await runSetup("install", options, deps), 0);
+    assert.deepEqual(calls, [["codex", "mcp", "list", "--json"]]);
+  }
+});
+
+test("Codex: stop on unavailable CLI, bad output or conflicting entry without disclosing configuration", async () => {
+  for (const result of [{ missing: true }, { status: 1 }, { stdout: "private-value" }, { stdout: "{}" },
+    { stdout: '[{"name":"aigentrica","enabled":true,"transport":{"type":"http","url":"private-value"}}]' }]) {
+    const { deps, calls, output } = fake("linux", { codex: result });
+    assert.equal(await runSetup("install", ["--client=codex"], deps), 1);
+    assert.equal(calls.length, 1);
+    assert.doesNotMatch(output(), /private-value/);
+  }
+});
+
+test("Codex: reject incompatible options before any command", async () => {
+  const { deps, calls } = fake("linux");
+  for (const args of [["--client=other"], ["--client=codex", "--client=codex"], ["--client=codex", "--panel"], ["--client=codex", "--force"]]) {
+    assert.equal(await runSetup("install", args, deps), 1);
+  }
+  assert.equal(await runSetup("add", ["--client=codex"], deps), 1);
+  assert.equal(calls.length, 0);
+});
+
+test("Codex: report npm and registration failures without falling back to Claude", async () => {
+  for (const command of ["npm", "codex mcp add"]) {
+    const { deps, calls } = fake("linux", { "codex mcp list": { stdout: "[]" }, [command]: { status: 1 } });
+    assert.equal(await runSetup("install", ["--client=codex"], deps), 1);
+    assert.equal(calls.length, command === "npm" ? 2 : 3);
+  }
+});

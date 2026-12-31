@@ -33,6 +33,18 @@ If Node 22, npm or the `claude` command are missing, it says so and prints the c
 
 **Options.** Those of the server (`--lang`, `--agents`, `--no-panel`, `--no-history`, `--no-update-check`, `--no-auto-update`) go at the end of `install`. `--drop <name>`, for example `--drop no-panel`, takes one out and keeps the others. `--tokensave` and `--no-tokensave` concern only the installation of [tokensave](#tokensave).
 
+## Install for Codex CLI
+
+With Codex CLI on your PATH, run `aigentrica-mcp install --client codex` from a build that includes this option. From a source checkout with dependencies installed and Node 26, run:
+
+```sh
+node packages/mcp/src/server.ts install --client codex
+```
+
+This installs the matching published server in `~/.local/share/aigentrica-codex/<version>` and registers it in the current Codex profile. It leaves Claude Code alone. You can append `--lang it` or `--agents aisa`. The panel, history, update checks and automatic updates stay off.
+
+Open a new Codex session and check `/mcp`. Running the same command again keeps the registration. If the entry differs, inspect it with `codex mcp get aigentrica`. Save any custom settings before removing it with `codex mcp remove aigentrica`. Removal leaves the files on disk. To change versions or options, register again after removal.
+
 ## For a team
 
 Each person runs `install` once on their computer. The project's repository holds only what belongs to the project: `AGENTS.md`, `plan/` and, if you want them, `audit/` and `.claude/settings.json` with the [reminder](projects.md#reminder) and [check at the end of the answer](projects.md#check-at-the-end-of-the-answer), which call `aigentrica-mcp` with no version.

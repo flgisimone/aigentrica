@@ -385,6 +385,13 @@ export const it = {
   },
 
   setup: {
+    codexUsage: "Usa install --client codex solo con --lang, --agents o le opzioni predefinite --no-panel, --no-history, --no-update-check e --no-auto-update.",
+    codexMissing: "Installa Codex CLI e verifica che codex sia nel PATH.",
+    codexList: "Impossibile leggere i server. Controlla codex mcp list --json.",
+    codexConflict: "Registrazione esistente conservata. Controlla codex mcp get aigentrica prima di modificarla.",
+    codexInstall: "Installazione del server per Codex fallita. Controlla npm e i permessi di scrittura su ~/.local/share/aigentrica-codex.",
+    codexAdd: "Registrazione del server fallita. Controlla codex mcp get aigentrica.",
+    codexReady: "AIgentrica è registrato. Apri una nuova sessione di Codex e controlla /mcp.",
     scope: {
       user: "ambito user: tutti i tuoi progetti",
       project: "ambito project: .mcp.json in questa cartella, per il team",

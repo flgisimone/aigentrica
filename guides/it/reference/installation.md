@@ -33,6 +33,18 @@ Se mancano Node 22, npm o il comando `claude`, lo dice e stampa i comandi da lan
 
 **Opzioni.** Quelle del server (`--lang`, `--agents`, `--no-panel`, `--no-history`, `--no-update-check`, `--no-auto-update`) si scrivono in fondo a `install`. `--drop <nome>`, per esempio `--drop no-panel`, ne toglie una e tiene le altre. `--tokensave` e `--no-tokensave` riguardano solo l'installazione di [tokensave](#tokensave).
 
+## Installazione per Codex CLI
+
+Con Codex CLI nel PATH, esegui `aigentrica-mcp install --client codex` da una versione che include questa opzione. Dal clone con le dipendenze installate e Node 26, esegui:
+
+```sh
+node packages/mcp/src/server.ts install --client codex
+```
+
+Il comando installa la versione corrispondente del server pubblicata su npm in `~/.local/share/aigentrica-codex/<version>` e la registra nel profilo Codex corrente. Lascia intatto Claude Code. Puoi aggiungere `--lang it` o `--agents aisa`. Pannello, cronologia, controllo degli aggiornamenti e aggiornamenti automatici restano disattivati.
+
+Apri una nuova sessione di Codex e controlla `/mcp`. Ripetendo lo stesso comando conservi la registrazione. Se la voce è diversa, controllala con `codex mcp get aigentrica`. Salva le eventuali personalizzazioni prima di rimuoverla con `codex mcp remove aigentrica`. I file restano sul disco. Per cambiare versione o opzioni, ripeti la registrazione dopo la rimozione.
+
 ## Per il team
 
 Ognuno lancia `install` una volta sul suo computer. Nel repository del progetto va solo ciò che è del progetto: `AGENTS.md`, `plan/` e, se li vuoi, `audit/` e `.claude/settings.json` con [promemoria](projects.md#promemoria) e [check alla fine della risposta](projects.md#check-alla-fine-della-risposta), che chiamano `aigentrica-mcp` senza versione.

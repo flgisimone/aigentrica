@@ -1,4 +1,4 @@
-// The project's app on the canvas of the Dev Room (F154-04, f154-design.md §3, §4): its frame, the state it is in, and the
+// The project's app on the canvas of the Design Studio (F154-04, f154-design.md §3, §4; F177, RQ8): its frame, the state it is in, and the
 // links that open it in the browser. Everything the panel says of the app is drawn outside its frame (SEC-154-06).
 import { useEffect, useRef, useState } from "react";
 import { BanIcon, CircleCheckIcon, CircleIcon, CircleXIcon, CornerUpRightIcon, ExternalLinkIcon, LockIcon, type LucideIcon } from "lucide-react";
@@ -8,10 +8,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { useApp, type App } from "@/hooks/use-app";
+import type { App } from "@/hooks/use-app";
 import type { AppState } from "@/lib/app";
 import { t } from "@/lib/i18n";
-import { frameSize, type Device } from "@/lib/studio";
+import { FRAME, type Device } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 
 const OK = "border-ok/40 bg-[color-mix(in_oklab,var(--ok)_10%,var(--background))] text-ok";
@@ -36,13 +36,14 @@ export function stateText({ state, status }: Pick<App, "state" | "status">): str
 /** What to do in a state; nothing for «ready». */
 export const stateHelp = ({ state, address }: App): string => (state && state !== "ready" ? t.app.help[state](address?.port ?? 0) : "");
 
-/** Icon and text, never the colour alone (A11Y-154-04). Before the first answer, only a slow check shows something. */
-export function AppBadge({ app }: { app: App }) {
+/** Icon and text, never the colour alone (A11Y-154-04); `short`: on a phone the icon alone, each state its own. Before the first answer, only a slow check shows something. */
+export function AppBadge({ app, short = false }: { app: App; short?: boolean }) {
+  const word = short ? "@max-[32rem]:sr-only" : undefined;
   if (app.checking)
     return (
       <Badge variant="outline" className="text-muted-foreground animate-in fade-in-0">
         <Spinner aria-hidden />
-        {t.app.checking}
+        <span className={word}>{t.app.checking}</span>
       </Badge>
     );
   if (!app.state) return null;
@@ -50,7 +51,7 @@ export function AppBadge({ app }: { app: App }) {
   return (
     <Badge key={app.state} variant="outline" className={cn(tone, "animate-in fade-in-0")}>
       <Icon aria-hidden />
-      {stateText(app)}
+      <span className={word}>{stateText(app)}</span>
     </Badge>
   );
 }
@@ -64,22 +65,6 @@ export function OpenApp({ url, label = t.app.openBrowser, primary = false, class
       {label}
       <span className="sr-only"> {t.app.newTab}</span>
     </a>
-  );
-}
-
-/** Below 1024 px or with the terminals maximised there is no canvas: the app opens in the browser, with its state beside. */
-export function AppBrief() {
-  const { project } = usePanelContext();
-  const app = useApp(project);
-  if (!app.address) return null;
-  return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span className="truncate text-body-sm text-muted-foreground">
-        <span className="font-mono">{app.label}</span>
-        <span role="status">{app.state && ` · ${stateText(app)}`}</span>
-      </span>
-      <OpenApp url={app.url} label={t.app.openApp} />
-    </div>
   );
 }
 
@@ -110,23 +95,23 @@ function useFocusInside() {
   return { ref, inside };
 }
 
-/** The app in the frame of the device, as the prototypes are; `full` in the full-view preview (F169); `scale` keeps the label's size on screen. */
-export function AppFrame({ app, device, scale, interact, full = false }: { app: App; device: Device; scale: number; interact: boolean; full?: boolean }) {
+/** The app in the frame of the device, as the prototypes are; `scale` keeps the label's size on screen. */
+export function AppFrame({ app, device, scale, interact }: { app: App; device: Device; scale: number; interact: boolean }) {
   const { panel } = usePanelContext();
-  const frame = frameSize(device, full);
-  const key = `${app.url}#${app.loads}`;
+  const frame = FRAME[device];
+  const key = app.url;
   const [loaded, setLoaded] = useState("");
   const { ref, inside } = useFocusInside();
   return (
     <figure className="relative shrink-0" style={{ width: frame.w, height: frame.h }}>
       {/* UI-154-01: on one line past a narrow frame, or the state is cut; nothing is on its right. */}
-      <figcaption hidden={full} className="absolute bottom-full left-0 w-max whitespace-nowrap text-muted-foreground" style={{ fontSize: 13 / scale, lineHeight: 1.4, paddingBottom: 6 / scale }}>
+      <figcaption className="absolute bottom-full left-0 w-max whitespace-nowrap text-muted-foreground" style={{ fontSize: 13 / scale, lineHeight: 1.4, paddingBottom: 6 / scale }}>
         {t.app.label(app.label)}
         {app.state && ` · ${stateText(app)}`}
       </figcaption>
       {/* A11Y-154-07: the focus inside the app shows on the panel's own border. */}
       <div
-        className={cn("relative overflow-hidden border border-border bg-white shadow-xl outline-solid", full && "box-content", frame.r === 0 && "border-0 -outline-offset-3!", inside ? "outline-ring" : "outline-transparent")}
+        className={cn("relative overflow-hidden border border-border bg-white shadow-xl outline-solid", inside ? "outline-ring" : "outline-transparent")}
         style={{ width: frame.w, height: frame.h, borderRadius: frame.r, outlineWidth: 3 / scale, outlineOffset: 2 / scale }}
       >
         {app.shown ? (
@@ -143,7 +128,7 @@ export function AppFrame({ app, device, scale, interact, full = false }: { app: 
               allow=""
               tabIndex={interact ? undefined : -1}
               onLoad={() => setLoaded(key)}
-              style={{ clipPath: `inset(0 round ${Math.max(0, frame.r - 1)}px)` }}
+              style={{ clipPath: `inset(0 round ${frame.r - 1}px)` }}
               className="block size-full border-0"
             />
             {loaded !== key && <Skeleton aria-hidden className="absolute inset-0 rounded-none" />}
@@ -187,7 +172,7 @@ export function AppMessage({ app }: { app: App }) {
 export function AppNote({ app }: { app: App }) {
   if (app.state !== "redirect" && app.state !== "signin") return null;
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center px-3">
+    <div className="pointer-events-none absolute inset-x-0 bottom-16 z-20 flex justify-center px-3">
       <div className="pointer-events-auto flex items-center gap-3 rounded-lg border bg-popover py-1 pr-1 pl-3 text-body-sm text-popover-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2">
         <span>{stateHelp(app)}</span>
         <OpenApp url={app.url} />

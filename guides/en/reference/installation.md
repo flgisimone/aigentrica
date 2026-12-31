@@ -13,7 +13,7 @@ You need Node 22 or later, with npm. The [automatic update](#automatic-update) n
 This is the recommended way for Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.31.0 install
+npx -y @aigentrica/mcp@2.32.0 install
 ```
 
 Restart Claude Code once and check with `claude mcp list`. From then on every project you open has AIgentrica, which [updates by itself](#automatic-update).
@@ -42,7 +42,7 @@ Each person runs `install` once on their computer. The project's repository hold
 For Claude Code, without the automatic update:
 
 ```sh
-npx -y @aigentrica/mcp@2.31.0 add
+npx -y @aigentrica/mcp@2.32.0 add
 ```
 
 It registers the server started with npx (on Windows `cmd /c npx`), which downloads the package to its cache on first start, with `user` scope. The version stays the one you set: the server only tells you when a new one is out.
@@ -52,10 +52,10 @@ It registers the server started with npx (on Windows `cmd /c npx`), which downlo
 Without `install` or `add` and without the automatic update:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.31.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.32.0
 ```
 
-On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.31.0`.
+On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.32.0`.
 
 ## Other MCP clients
 
@@ -66,7 +66,7 @@ Add the server to the client configuration, usually a JSON file like this:
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.31.0"]
+      "args": ["-y", "@aigentrica/mcp@2.32.0"]
     }
   }
 }
@@ -79,7 +79,7 @@ On Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.31.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.32.0"]
     }
   }
 }
@@ -92,7 +92,7 @@ This is for people who want to restrict the server as much as possible. It does 
 With these permissions the version check does not run: add `--no-update-check` at the end of the command. The [panel](../local-panel.md) does not start with these permissions. The `check` tool cannot read `plan/` and `audit/` and says so, instead of answering «no format problems»: to use it add another `--allow-fs-read` with the project folder.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.31.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.32.0
 npm root -g
 ```
 
@@ -176,14 +176,14 @@ The copies tokensave made of your settings stay: delete `~/.claude.json.bak` and
 
 ## Automatic update
 
-Installed with [`install`](#installation), AIgentrica updates by itself. It is on by default; you turn it off in the panel (System › Automatic update), with `"autoUpdate": false` in the [configuration](configuration.md#configuration) or with `--no-auto-update` in the server command.
+Installed with [`install`](#installation), AIgentrica updates by itself. It is on by default; you turn it off in the panel (Workspace › Common settings › Update), with `"autoUpdate": false` in the [configuration](configuration.md#configuration) or with `--no-auto-update` in the server command.
 
 - **When.** The launcher checks the npm registry when a session starts and then every 6 hours, one check for the whole computer. It takes a new version only at least 24 hours after its publication (`updateWaitHours`, from 24 to 720), so that a bad release can be withdrawn first; it never goes back to an older version.
 - **What it checks.** It downloads with npm into a folder of its own, outside your projects, and runs the version only if the registry's signatures are valid and its provenance says it was built by AIgentrica's release workflow from this repository's tag; all its dependencies are inside the verified package. It never downloads as root. A version that fails a check is never run, and the panel and `doctor` say why.
 - **When it switches.** It prepares the new version next to the one in use and switches only when no call is running, so a call in progress always ends on the version it started with. If the new version does not start, or stops in its first minute, the previous one stays in use and the panel says so; a version that is only slow to start is tried again, up to three times. It keeps the version in use and the previous one in `~/.aigentrica/versions/`.
 - **What you see.** New tools appear without restarting Claude Code or reconnecting AIgentrica. Prompts and the server's instructions change at the next session: Claude Code reads them only when it connects. The panel restarts on the new version with «Restart with vX.Y.Z», keeping its address.
-- **Update now.** The button in System › Automatic update checks at once and skips the wait after publication, never the checks. It shows each step, then restarts the panel; with open terminals or changes not saved you decide when. If the panel's terminal is available, it first asks for the 6-digit code that pairs the browser. In a terminal, `aigentrica-mcp update` does the same without restarting the panel. Both work with the automatic update off too.
-- **Where to look.** System › Automatic update in the panel, and `aigentrica-mcp doctor`, show the version in use with its commit, the last check, the last update and the last error; the launcher's events are in `~/.aigentrica/launcher.log`.
+- **Update now.** The button in Common settings › Update checks at once and skips the wait after publication, never the checks. It shows each step, then restarts the panel; with open terminals or changes not saved you decide when. If the panel's terminal is available, it first asks for the 6-digit code that pairs the browser. In a terminal, `aigentrica-mcp update` does the same without restarting the panel. Both work with the automatic update off too.
+- **Where to look.** Common settings › Update in the panel, and `aigentrica-mcp doctor`, show the version in use with its commit, the last check, the last update and the last error; the launcher's events are in `~/.aigentrica/launcher.log`.
 - **With Node 22.** Its npm cannot verify the provenance, so AIgentrica does not update by itself: `install` says so and registers the server of npm's global folder. To update, run `npx -y @aigentrica/mcp@latest install` and restart the client. With Node 24.15 or later the same command turns the automatic update on.
 
 With the automatic update off, or with `add`, a clone or the [least privilege](#least-privilege) registration, the server only tells you when a new version is out, once per session, in a tool response and in the panel, with the right command for how you installed it.

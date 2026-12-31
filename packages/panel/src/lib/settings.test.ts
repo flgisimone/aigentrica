@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DEFAULTS } from "../../../mcp/src/config.ts";
 import { MAX_RULES_BYTES as SERVER_MAX } from "../../../mcp/src/common-settings.ts";
-import { adopt, changes, commonFile, configFile, conflicts, dirty, edit, fableIn, lineRange, localErrors, MAX_RULES_BYTES, optionOf, rebase, requestOf, rulesBytes, saved, shown, type Section } from "./settings.ts";
+import { adopt, changes, commonFile, configFile, conflicts, dirty, edit, fableIn, lineRange, localErrors, MAX_RULES_BYTES, optionOf, rebase, requestOf, rulesBytes, saved, SECTION_KEYS, shown, type Section } from "./settings.ts";
 
 const config = (values = {}, fixed = {}, fingerprint = "c1", historyUnchosen = false): Section => ({ file: configFile({ state: "ok", values: { ...DEFAULTS, ...values }, fingerprint, fixed, historyUnchosen }, "it"), edits: {} });
 const common = (values = {}, fingerprint = "p1", subagentsOn = false): Section => ({ file: commonFile({ state: "ok", values, fingerprint }, subagentsOn), edits: {} });
@@ -25,6 +25,14 @@ test("settings: an entry fixed by the command is never sent; without the check t
   assert.equal(localErrors(wait).updateWaitHours, "wait");
   assert.deepEqual(changes(edit(wait, "updateCheck", false)), { updateCheck: false });
   assert.deepEqual([optionOf("panel", true), optionOf("panel", false), optionOf("lang", "en"), optionOf("history", false)], ["--panel", "--no-panel", "--lang", "--no-history"]);
+});
+
+test("settings, F177: the automatic update has one control, the switch of Update: never sent from here, and its change moves the section on", () => {
+  assert.ok(!(SECTION_KEYS.config as readonly string[]).includes("autoUpdate"));
+  const mine = edit(config(), "history", false);
+  const now = adopt("config", mine, config({ autoUpdate: false }, {}, "c2").file);
+  assert.deepEqual(requestOf("config", now).body, { fingerprint: "c2", changes: { history: false } }, "the switch turned meanwhile is not a conflict");
+  assert.deepEqual([config({}, { autoUpdate: false }).file.noAutoUpdate, config({ autoUpdate: false }).file.noAutoUpdate], [true, false], "only the option of the command locks the switch");
 });
 
 test("settings: a section of new-projects.json sends the other's saved values, without the date nor the empty ones", () => {

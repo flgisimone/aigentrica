@@ -77,7 +77,7 @@ export const en: Texts = {
       "Work goes by phases in plan/; the directors and check give the format, use check after writing in plan/ or audit/. During a phase pass agent the backlog task_id (e.g. F3-02). If plan/ is missing, offer to create it by reading the code. Issues for tasks and findings only in the repository agent names. " +
       "Planning is a session of its own: only plan/, user confirmation, then suggest /clear without developing. One phase per session; at its close suggest /clear. " + RESUME +
       // F39-04: what leaves the computer, for those working under a «nothing leaves» rule.
-      " Data stays on the computer: nothing is sent to AIgentrica. The only outbound requests are, if on, the automatic update (check and download of the package from the npm registry, public keys from Sigstore) and, only for a project registered with projects github and with the token saved, reads of its state from the GitHub API (check, doctor and the panel) and, with the write token saved, the writes on its state repository that the user approves in the panel's page; and «Update plan/», a git pull from the project's own remote that the user confirms in the panel's page. " + TOKEN_RULE +
+      " Data stays on the computer: nothing is sent to AIgentrica. The only outbound requests are, if on, the automatic update (check and download of the package from the npm registry, public keys from Sigstore) and, only for a project registered with projects github and with the token saved, reads of its state from the GitHub API (check, doctor and the panel) and, with the write token saved, the writes on its state repository that the user approves in the panel's page; «Update plan/», a git pull from the project's own remote that the user confirms in the panel's page; and «Add project» in the panel, for a repository on GitHub: git ls-remote with the user's git access, a request without a token to api.github.com for its visibility and, once the user confirms, a git push of the starter files to an empty repository. " + TOKEN_RULE +
       (o.panel === "on"
         ? " The local panel is on: for choices that belong to the user use ask_user, which shows the question in the page, and to approve the design ask_user_design; open_panel gives the page URL. The panel shows the agents loaded with agent, in order; Claude Code subagents only in a separate section."
         : o.panel === "off"
@@ -353,7 +353,7 @@ export const en: Texts = {
     global: (latest: string) => `To move to the installation that updates itself: npx -y @aigentrica/mcp@${latest} install, then restart the client.`,
     npx: (latest: string) => `To move to the global installation that updates itself: npx -y @aigentrica/mcp@${latest} install, then aigentrica-mcp migrate in the project and restart the client.`,
     source: "To update the clone: git pull, then restart the client.",
-    launcher: "The automatic update is not active: turn it back on in the panel (System › Automatic update) or with autoUpdate in ~/.aigentrica/config.json, or run aigentrica-mcp update in a terminal; the new tools appear without restarting the client.",
+    launcher: "The automatic update is not active: turn it back on in the panel (Common settings › Update) or with autoUpdate in ~/.aigentrica/config.json, or run aigentrica-mcp update in a terminal; the new tools appear without restarting the client.",
     message: (latest: string, current: string, how: string) => `AIgentrica ${latest} is out (you are using ${current}). ${how}`,
   },
 
@@ -521,6 +521,7 @@ export const en: Texts = {
     usage: 'usage: aigentrica-mcp init [folder] [--name "Name"] [--lang it|en] [--[no-]subagents] [--existing | --for <code>] [--[no-]reminder] [--no-confirm] [--[no-]stop-check] [--no-common]',
     /** F161-22: heading and introduction of the common rules in AGENTS.md (docs/f161-impostazioni-design.md). */
     commonRules: COMMON_RULES.en,
+    graphRoot: "`graph_root` with the absolute path of this project's folder",
     commonBad: (path: string, why: string) => `no file written, ${path} cannot be used. To create the project without the common values and rules add --no-common. Reason: ${why}`,
     both: (option: string) => `--${option} and --no-${option} do not go together: choose one`,
     commonUsed: (path: string, { lang, subagents, reminder, stopCheck, rules }: Common) => {
@@ -608,9 +609,12 @@ export const en: Texts = {
     owner: "Type a GitHub username or organisation, without spaces.",
     repo: "Use only unaccented letters, digits and . _ -",
     repoGit: "The repository name cannot end with .git.",
-    sameRepo: "The two repositories must have different names. To use one, choose «One repository».",
+    cloneRepo: "Type owner/name or the address of the repository on GitHub.",
     pathCharacter: (character: string, shell: string) => `The path contains ${character}, which ${shell} interprets. Choose another shell.`,
     tooLong: "The command is too long for cmd. Choose another shell.",
+    expired: "This confirmation has been used or has expired: check again and confirm once more.",
+    changed: "Something has changed since you opened the confirmation: check again and confirm once more.",
+    busy: "This project is already being created.",
   },
 
   terminal: {
@@ -623,6 +627,11 @@ export const en: Texts = {
     notPaired: "This browser is not paired with the panel's terminal.",
     tooMany: "At most 8 terminals open.",
     notStarted: "The terminal did not start.",
+  },
+  devroom: {
+    noTerminal: "The conversation and the files need a browser paired with the panel's terminal, which is not available here.",
+    off: "The conversation is off in this project.",
+    filesUnreadable: "The project's files cannot be read right now.",
   },
   panel: {
     error: "Panel error.",
@@ -642,7 +651,7 @@ export const en: Texts = {
     noRestart: "No newer version is installed for this panel: nothing to restart.",
     restarting: "The panel is already restarting.",
     updating: "An update is in progress: restart when it has finished.",
-    noUpdate: "This installation cannot be updated from the panel: System › Automatic update says how.",
+    noUpdate: "This installation cannot be updated from the panel: Common settings › Update says how.",
     notBuilt: "The panel page is not built: run npm run build -w @aigentrica/panel from the root of the repository.",
     unknownProject: "This project is not in the registry.",
     folderMissing: "The project's folder is no longer there.",

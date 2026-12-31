@@ -1,6 +1,6 @@
 // What the Conversation view shows (F145-11): the session, its channels and the messages of one, with the search. Pure,
 // like model.ts, which reads the messages.
-import { conversation, searchMessages, usedDepartments, type ConvQuestion, type LiveSession, type Message } from "./model.ts";
+import { conversation, searchMessages, usedDepartments, type LiveSession, type Message } from "./model.ts";
 
 /**
  * The session to show (§1.5, one at a time): the address's, else the newest when several are live and the history can
@@ -28,19 +28,3 @@ export function channelView(source: Parameters<typeof conversation>[0] | null, a
   const searching = q.trim() !== "";
   return { channels, channel, messages, shown: searching ? searchMessages(messages, q) : messages, searching, latest: messages.at(-1)?.time ?? "" };
 }
-
-type InSession = ConvQuestion & { session: string };
-
-/**
- * The last messages of the live sessions, the most recent first (F169-04, R34). Each session is read by itself, so a
- * question belongs to an agent of its own session; `answered` is the project's, past sessions included.
- */
-export const latestMessages = (sessions: readonly Pick<LiveSession, "session" | "activity">[], open: readonly InSession[], answered: readonly InSession[], max = 10): Message[] => {
-  // A question just answered may still be among the open ones.
-  const done = new Set(answered.map((q) => q.id));
-  const questions = [...answered, ...open.filter((q) => !done.has(q.id))];
-  return sessions
-    .flatMap((s) => conversation({ activity: s.activity, questions: questions.filter((q) => q.session === s.session) }).reverse())
-    .sort((a, b) => (a.time < b.time ? 1 : a.time > b.time ? -1 : 0))
-    .slice(0, max);
-};

@@ -21,7 +21,8 @@ function noticeText(design: Design) {
   return design.notice ? t.design.notice.accepted(date(design.notice.acceptedAt)) : design.stitch === false ? t.design.notice.declined : t.design.notice.missing;
 }
 
-export function Inspector({ selection, requests, mode, setMode, accepted, go }: { selection: Selection; requests: StudioRequests; mode: CompareMode; setMode: (m: CompareMode) => void; accepted: number; go: (changes: Record<string, string>) => void }) {
+/** `seen`: the selection as the canvas shows it, for «To approve». */
+export function Inspector({ selection, seen, requests, mode, setMode, accepted, go }: { selection: Selection; seen: Selection; requests: StudioRequests; mode: CompareMode; setMode: (m: CompareMode) => void; accepted: number; go: (changes: Record<string, string>) => void }) {
   const { view, version, screen, rev, compare, others, tab } = selection;
   const params = usePanelContext().route.params;
   return (
@@ -41,7 +42,7 @@ export function Inspector({ selection, requests, mode, setMode, accepted, go }: 
       </TabsList>
       <ScrollArea className="min-h-0 flex-1">
         <TabsContent value="approve">
-          <Requests requests={requests} selection={selection} />
+          <Requests requests={requests} selection={seen} />
         </TabsContent>
         <TabsContent value="revisions" className="flex flex-col gap-3 p-3">
           {version && (
@@ -67,7 +68,7 @@ export function Inspector({ selection, requests, mode, setMode, accepted, go }: 
                 <Item
                   size="xs"
                   variant={r.n === rev ? "muted" : "default"}
-                  render={<a href={studioLink({ ...Object.fromEntries(params), rev: String(r.n), compare: "" })} aria-current={r.n === rev ? "true" : undefined} />}
+                  render={<a href={studioLink({ ...Object.fromEntries(params), rev: String(r.n), compare: "", ...(params.get("canvas") === "app" && { canvas: "" }) })} aria-current={r.n === rev ? "true" : undefined} />}
                   className={cn(r.n === rev && "bg-accent")}
                 >
                   <ItemContent>
@@ -96,7 +97,7 @@ export function Inspector({ selection, requests, mode, setMode, accepted, go }: 
                 <span id="studio-compare" className="text-body-sm font-medium">
                   {t.design.compareWith}
                 </span>
-                <ToggleGroup aria-labelledby="studio-compare" variant="outline" size="sm" value={[String(compare)]} onValueChange={(v) => v[0] && go({ compare: String(v[0]) })} className="flex-wrap">
+                <ToggleGroup aria-labelledby="studio-compare" variant="outline" size="sm" value={[String(compare)]} onValueChange={(v) => v[0] && go({ compare: String(v[0]), canvas: "" })} className="flex-wrap">
                   {others.map((n) => (
                     <ToggleGroupItem key={n} value={String(n)}>
                       {t.design.revision(n)}

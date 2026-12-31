@@ -1,7 +1,8 @@
 // F153-07: the page's side of the terminal that needs no browser: pieces of input, their order, paste and pairing.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { chunks, cleanPaste, inputQueue, pairOutcome, pasteLines } from "./terminal.ts";
+import { chunks, cleanPaste, inputQueue, pairOutcome, pasteLines, toCopy } from "./terminal.ts";
 
 test("chunks keep the order and never split a surrogate pair", () => {
   assert.deepEqual(chunks(""), []);
@@ -69,4 +70,20 @@ test("the pairing's answers", () => {
   assert.deepEqual(pairOutcome({ status: 423, json: null, text: "blocked" }), { ok: false, kind: "blocked", text: "blocked" });
   assert.deepEqual(pairOutcome({ status: 429, json: null, text: "wait" }), { ok: false, kind: "wait", text: "wait" });
   assert.deepEqual(pairOutcome({ status: 0, json: null, text: "" }), { ok: false, kind: "error", text: "" });
+});
+
+test("the box copies without control and hidden characters nor final line breaks, and says if it took something away (SEC-177-24)", () => {
+  assert.deepEqual(toCopy("fix it\x1b[201~\nrm -rf x"), { text: "fix it[201~\nrm -rf x", cleaned: true });
+  assert.deepEqual(toCopy("a\u202eb\u200bc\u2066d\u{E0041}\x9b"), { text: "abcd", cleaned: true });
+  assert.deepEqual(toCopy("one\r\ntwo\rthree\n \n"), { text: "one\ntwo\nthree", cleaned: true });
+  assert.deepEqual(toCopy("\tè 日本 👩‍💻 ❤️ 🏴󠁧󠁢󠁥󠁮󠁧󠁿\nok "), { text: "\tè 日本 👩‍💻 ❤️ 🏴󠁧󠁢󠁥󠁮󠁧󠁿\nok", cleaned: false });
+  assert.deepEqual(toCopy(" \u200b\n"), { text: "", cleaned: true });
+});
+
+test("the box has no way to a request, the browser's storage, the address or a terminal's input (SEC-177-22, SEC-177-23, PRIV-177-12)", () => {
+  const source = readFileSync(new URL("../components/message-box.tsx", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
+  assert.deepEqual([...source.matchAll(/from "(.+)"/g)].map((m) => m[1]), ["lucide-react", "react", "react-dom", "@/components/common", "@/components/ui/button", "@/components/ui/textarea", "@/lib/i18n", "@/lib/terminal"]);
+  assert.match(source, /import \{ isMac, toCopy \} from "@\/lib\/terminal"/);
+  assert.match(source, /import \{ copyText \} from "@\/components\/common"/);
+  assert.doesNotMatch(source, /fetch|Storage|location|useEffect|\.paste|clipboard/);
 });

@@ -1,20 +1,20 @@
-// What changed in each version (F167-12, docs/f167-design.md §5): the card of System and the sidebar's notice after an
-// update. The text is the installed package's changelog, so it reads offline; the network is only behind the links.
+// What changed in each version (F167-12, docs/f167-design.md §5): the list in «Common settings» › Update (F177) and the
+// sidebar's notice after an update. The text is the installed package's changelog, so it reads offline; the network is only behind the links.
 import { ExternalLinkIcon, SparklesIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LoadingRows } from "@/components/common";
 import { Markdown } from "@/components/markdown";
 import { usePanelContext } from "@/components/panel-context";
+import { Reveal } from "@/components/reveal";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useAutoUpdate } from "@/hooks/use-auto-update";
 import { useResource } from "@/hooks/use-panel";
 import { currentLang, day, t } from "@/lib/i18n";
 import { noticeOf, notInstalled, releaseUrl } from "@/lib/news";
-import { href } from "@/lib/route";
+import { settingsHref } from "@/lib/route";
 import { cn } from "@/lib/utils";
 
 /** /api/changelog (packages/mcp/src/panel-texts.ts). */
@@ -37,20 +37,14 @@ function Release({ url, children }: { url: string; children: string }) {
   );
 }
 
-export function WhatsNewCard() {
-  const { panel, route } = usePanelContext();
+export function WhatsNew({ id }: { id: string }) {
+  const { panel } = usePanelContext();
   const update = useAutoUpdate();
   const { data, loading } = useResource<Version[]>(`/api/changelog?lang=${currentLang()}`, true);
   const [all, setAll] = useState(false);
-  const title = useRef<HTMLHeadingElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const n = t.news;
 
-  // «Read what's new» leads here, once the text is there and the card has its place.
-  const asked = route.params.get("news") === "1";
-  useEffect(() => {
-    if (asked && !loading) title.current?.focus();
-  }, [asked, loading]);
   // The button goes away with the click: the focus moves to the first version it made appear (A9).
   useEffect(() => {
     if (all) next.current?.focus();
@@ -59,16 +53,9 @@ export function WhatsNewCard() {
   // Already installed and waiting for a restart is not «not installed yet»: the sidebar offers the restart.
   const out = update && notInstalled([update.latest, update.launcher?.latestSeen], [update.version, update.launcher?.current, update.restart]);
   return (
-    <Card className="lg:col-span-2">
-      <CardHeader>
-        <CardTitle>
-          <h2 ref={title} tabIndex={-1} className="text-headline-md font-semibold outline-none">
-            {n.head}
-          </h2>
-        </CardTitle>
-        <CardDescription>{n.hint}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
+    <Reveal>
+      <div id={id} className="flex flex-col gap-3 rounded-lg border p-4">
+        <p className="text-body-sm text-muted-foreground">{n.hint}</p>
         {out && (
           <p className="text-body-md">
             {n.out(out)} <Release url={releaseUrl(out)}>{n.outLink(out)}</Release>
@@ -107,8 +94,8 @@ export function WhatsNewCard() {
             {n.unreadable} <Release url={releaseUrl()}>{n.allLink}</Release>
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Reveal>
   );
 }
 
@@ -144,7 +131,7 @@ export function NewsNotice({ version }: { version: string }) {
     seen();
     setOpenMobile(false);
   };
-  const to = href("system", "", { news: "1" });
+  const to = settingsHref("news");
   return (
     <>
       <div className="flex items-start gap-1 rounded-md border p-2 text-body-sm text-muted-foreground group-data-[collapsible=icon]:hidden">

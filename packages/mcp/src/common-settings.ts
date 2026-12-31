@@ -9,6 +9,7 @@ import { z } from "zod";
 import { fingerprintOf, isNewerFormat, NO_FILE } from "./config.ts";
 import { safeDir } from "./local-files.ts";
 import { dataDir, isRepo } from "./projects.ts";
+import { HIDDEN, PRIVATE_KEY, TOKENS } from "./secrets.ts";
 import { T } from "./texts/index.ts";
 
 export const COMMON_FILE = "new-projects.json";
@@ -45,21 +46,6 @@ export interface CommonErrors {
   owner?: string;
   rules?: RuleProblem[];
 }
-
-const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Co}\p{Default_Ignorable_Code_Point}]/u;
-/** The known forms of the services' tokens (SEC-161-16); a password or an unknown form passes. */
-const TOKENS: readonly [service: string, form: RegExp][] = [
-  ["GitHub", /github_pat_\w{22,}|gh[pousr]_[0-9A-Za-z]{36}/],
-  ["GitLab", /glpat-[\w-]{20}/],
-  ["Anthropic", /sk-ant-[\w-]{20,}/],
-  ["OpenAI", /sk-(?:proj|svcacct|admin)-[\w-]{20,}|sk-[0-9A-Za-z]{20}T3BlbkFJ[0-9A-Za-z]{20}/],
-  ["AWS", /\b(?:AKIA|ASIA)[A-Z2-7]{16}\b/],
-  ["Slack", /xox[abprs]-[\w-]{10,}/],
-  ["Stripe", /\b[sr]k_(?:live|test)_[0-9A-Za-z]{10,}/],
-  ["npm", /\bnpm_[0-9A-Za-z]{36}/],
-  ["Google", /\bAIza[\w-]{35}/],
-];
-const PRIVATE_KEY = /-----BEGIN[ A-Z0-9]*PRIVATE KEY/;
 
 /** Where a block can start: after the marks of a list or a quote. */
 const FENCE_LIKE = /^[\s>*+\-\d.)]*(?:`{3}|~{3})/;

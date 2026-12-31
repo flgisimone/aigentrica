@@ -1,16 +1,16 @@
-// Pure logic of the project's app in the Dev Room (F154-04, f154-design.md): what the canvas shows, the state of the app
+// Pure logic of the project's app in the Design Studio (F154-04, f154-design.md; from the Dev Room with F177): what the canvas shows, the state of the app
 // from the panel's check, the address of a screen in «Compare» and the addresses saved in this browser. The rules of the
 // address itself are the server's too (packages/mcp/src/app-frame.ts).
 import { appAddress, type AppAddress, type AppCheck } from "../../../mcp/src/app-frame.ts";
-import { DEVICES, FRAME, GAP, versionFor, type Device, type Selection, type Version } from "./studio.ts";
+import { DEVICES, versionFor, type Device, type Selection, type Version } from "./studio.ts";
 
 export const CANVASES = ["prototype", "app", "compare"] as const;
 export type CanvasMode = (typeof CANVASES)[number];
 
-/** What the canvas shows (§1): the address's choice if it can be used, else the app with a saved port, else the prototypes. */
-export function canvasMode(param: string | undefined, can: { app: boolean; prototype: boolean; compare: boolean }): CanvasMode {
-  if (param === "app" || (param === "prototype" && can.prototype) || (param === "compare" && can.compare)) return param;
-  return can.app || !can.prototype ? "app" : "prototype";
+/** What the canvas shows: the address's choice if it can be used, else the prototypes (F177: it is the Design Studio's), else the app. */
+export function canvasMode(param: string | undefined, can: { prototype: boolean; compare: boolean }): CanvasMode {
+  if (param === "app" || (param === "compare" && can.compare)) return param;
+  return can.prototype ? "prototype" : "app";
 }
 
 export interface CanvasChoice {
@@ -25,13 +25,13 @@ export interface CanvasChoice {
   wanted: Device;
 }
 
-/** What the Dev Room's canvas shows for an address. `projects`: how many design projects, null while they are read. */
-export function chooseCanvas(params: Readonly<Record<string, string>>, { versions, version }: Pick<Selection, "versions" | "version">, projects: number | null, hasApp: boolean): CanvasChoice {
+/** What the canvas shows for an address. `projects`: how many design projects, null while they are read. */
+export function chooseCanvas(params: Readonly<Record<string, string>>, { versions, version }: Pick<Selection, "versions" | "version">, projects: number | null): CanvasChoice {
   const stored = versions.filter((v) => !v.toDo);
   const wanted = DEVICES.find((d) => d === params.device) ?? version?.device ?? "mobile";
   const beside = stored.find((v) => v.group.route === version?.group.route && v.device === wanted) ?? stored.find((v) => v.device === wanted);
   const reading = projects === null;
-  const shows = canvasMode(params.canvas, { app: hasApp, prototype: reading || projects > 0, compare: reading || beside !== undefined });
+  const shows = canvasMode(params.canvas, { prototype: reading || projects > 0, compare: reading || beside !== undefined });
   return {
     shows,
     device: shows === "app" ? wanted : (version?.device ?? "mobile"),
@@ -97,6 +97,32 @@ export function modeChange(next: CanvasMode, { wanted, beside, device }: CanvasC
   return { canvas: next, device: target?.device ?? device, ...(target && target.id !== version?.id ? { screen: target.id, rev: "", compare: "" } : {}) };
 }
 
-/** F169 (R56): the space around the frames of the full-view preview, and whether two of a device fit side by side at their real size. A desktop takes all the room, so never. */
-export const PREVIEW_MARGIN = 24;
-export const besideFits = (device: Device, width: number): boolean => device !== "desktop" && FRAME[device].w * 2 + GAP + PREVIEW_MARGIN * 2 <= width;
+/** F177 (RQ9): the last screen looked at in a project, for «See the last view». Ids only: neither names nor content (f177-architettura.md §5). */
+export interface LastView {
+  /** Design project and screen; empty for the app of a project without prototypes. */
+  design: string;
+  screen: string;
+  device: Device;
+  canvas: CanvasMode;
+}
+
+/** The last views saved per project in the preferences; one edited by hand that breaks the shape is dropped. */
+export function savedViews(raw: unknown): Record<string, LastView> {
+  if (!raw || typeof raw !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(raw).flatMap(([project, value]: [string, Partial<LastView> | null]) => {
+      const { design, screen, device, canvas } = value ?? {};
+      if (typeof design !== "string" || typeof screen !== "string") return [];
+      return DEVICES.includes(device as Device) && CANVASES.includes(canvas as CanvasMode) ? [[project, { design, screen, device, canvas } as LastView]] : [];
+    }),
+  );
+}
+
+/** The address, or the last view, names a design project or a screen that is no longer there. */
+export const viewGone = ({ project, gone }: Pick<Selection, "project" | "gone">, design: string | undefined): boolean => gone || Boolean(design && project?.id !== design);
+
+/** What to remember of what the canvas shows; null while it shows nothing: no stored revision, no address for the app. */
+export function lastView({ project, version, rev }: Pick<Selection, "project" | "version" | "rev">, { shows, device }: Pick<CanvasChoice, "shows" | "device">, connected: boolean): LastView | null {
+  if (shows === "app" ? !connected : rev === undefined) return null;
+  return { design: project?.id ?? "", screen: version?.id ?? "", device, canvas: shows };
+}

@@ -2,11 +2,12 @@
 // «All projects». First the folders of live sessions not registered, each with its questions, which have no other page to
 // be answered in, and «Add to the registry» confirmed in a Dialog that shows the path (§2.6); then one card per registered
 // project (questions, live sessions, phase in progress, open findings by priority, check errors, missing folder) leading to
-// its Operations, or the empty registry with the command to copy. The common settings (F161-23) are in settings.tsx.
-import { FolderXIcon, TriangleAlertIcon } from "lucide-react";
+// its Operations, or the empty registry with «Add project» as the one thing to do. The other pages of the Workspace are
+// add-project.tsx (F177) and settings.tsx, the common settings (F161-23).
+import { FolderPlusIcon, FolderXIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { CopyButton, Empty, Failed, Inline, LoadingRows, PriorityBadge } from "@/components/common";
-import { AddProjectButton } from "@/components/add-project";
+import { CopyButton, Failed, Inline, LoadingRows, PriorityBadge } from "@/components/common";
+import { AddProjectLink } from "@/components/add-project-link";
 import { PageQuestions } from "@/components/design-request";
 import { ClosedQuestions } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
@@ -16,11 +17,13 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { getJson, post } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { PRIORITIES, type PanelGlobal } from "@/lib/model";
-import { href, navigate, pick, WORKSPACE_TABS } from "@/lib/route";
+import { href, navigate, workspaceTab, type WorkspaceTab } from "@/lib/route";
+import { AddProject } from "@/views/add-project";
 import { Settings } from "@/views/settings";
 
 interface Card {
@@ -38,17 +41,26 @@ interface Card {
   double: { plan: string; code: string; id: string } | null;
 }
 
-function Header({ title, intro, action }: { title: string; intro: string; action?: React.ReactNode }) {
+function Header({ title, intro }: { title: string; intro: string }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 id="view-title" tabIndex={-1} className="text-headline-lg font-semibold outline-none">
-          {title}
-        </h1>
-        <p className="text-body-md text-muted-foreground">{intro}</p>
-      </div>
-      {action}
+    <header className="mb-6 flex flex-col gap-1">
+      <h1 id="view-title" tabIndex={-1} className="text-headline-lg font-semibold outline-none">
+        {title}
+      </h1>
+      <p className="text-body-md text-muted-foreground">{intro}</p>
     </header>
+  );
+}
+
+/** The registry cannot be read: why, in place of what would need it. */
+function RegistryProblem() {
+  const { panel } = usePanelContext();
+  if (!panel || panel.registry === "ok") return null;
+  return (
+    <Alert variant="destructive">
+      <TriangleAlertIcon aria-hidden />
+      <AlertDescription>{t.ws.registryError[panel.registry as keyof typeof t.ws.registryError] ?? t.ws.registryError.invalid}</AlertDescription>
+    </Alert>
   );
 }
 
@@ -202,7 +214,7 @@ function Twice({ name, plan, code, id }: { name: string; plan: string; code: str
 }
 
 function Overview({ unknown }: { unknown: boolean }) {
-  const { panel, updatedAt } = usePanelContext();
+  const { updatedAt } = usePanelContext();
   const [cards, setCards] = useState<Card[] | null | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
   // Read again at every state read: the panel's events say when sessions, questions or the registry change.
@@ -222,12 +234,7 @@ function Overview({ unknown }: { unknown: boolean }) {
           <AlertDescription>{t.ws.unknownHelp}</AlertDescription>
         </Alert>
       )}
-      {panel && panel.registry !== "ok" && (
-        <Alert variant="destructive">
-          <TriangleAlertIcon aria-hidden />
-          <AlertDescription>{t.ws.registryError[panel.registry as keyof typeof t.ws.registryError] ?? t.ws.registryError.invalid}</AlertDescription>
-        </Alert>
-      )}
+      <RegistryProblem />
       <Folders />
       <section aria-labelledby="ws-projects" className="flex flex-col gap-3">
         <h2 id="ws-projects" className="text-headline-md font-semibold">
@@ -239,17 +246,17 @@ function Overview({ unknown }: { unknown: boolean }) {
         ) : cards === null ? (
           <Failed text={t.stateError} onRetry={() => setAttempt((n) => n + 1)} />
         ) : cards.length === 0 ? (
-          <Empty>
-            <span className="flex flex-col items-start gap-2">
-              <span className="font-medium text-foreground">{t.ws.empty}</span>
-              {/* F151-06: the button is the main action, the command the second way. */}
-              <AddProjectButton variant="default" />
-              <span className="flex flex-wrap items-center gap-2">
-                <code className="rounded bg-muted px-2 py-1 font-mono text-body-sm">{t.ws.addCommand}</code>
-                <CopyButton text={t.ws.addCommand} />
-              </span>
-              <span>{t.ws.emptyHelp}</span>
-            </span>
+          <Empty className="border bg-card py-14">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <FolderPlusIcon aria-hidden />
+              </EmptyMedia>
+              <EmptyTitle>{t.ws.empty}</EmptyTitle>
+              <EmptyDescription>{t.ws.emptyHelp}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <AddProjectLink variant="default" />
+            </EmptyContent>
           </Empty>
         ) : (
           <div role="list" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -263,18 +270,28 @@ function Overview({ unknown }: { unknown: boolean }) {
   );
 }
 
+/** «Add project» needs the registry: until it is read nothing, and the reason if it cannot be. */
+function Add() {
+  const { panel } = usePanelContext();
+  if (!panel) return <LoadingRows rows={3} />;
+  return panel.registry === "ok" ? <AddProject /> : <RegistryProblem />;
+}
+
 /** «?unknown=1»: the address named a project not in the registry (F140-IA-05): the Overview with the notice. */
 export function Workspace() {
-  const { route, panel } = usePanelContext();
-  const unknown = route.params.get("unknown") === "1";
-  const tab = pick(route.sub, WORKSPACE_TABS);
-  // F151-06: next to the title only in the Overview, and not with the empty registry, which has it as its main action.
-  const action = tab === "" && (panel?.projects.length ?? 0) > 0 ? <AddProjectButton /> : undefined;
+  const { route } = usePanelContext();
+  const tab = workspaceTab(route.sub);
+  const pages: Record<WorkspaceTab, [intro: string, page: React.JSX.Element]> = {
+    "": [t.intro.workspace, <Overview unknown={route.params.get("unknown") === "1"} />],
+    add: [t.addProject.intro, <Add />],
+    settings: [t.settings.intro, <Settings />],
+  };
+  const [intro, page] = pages[tab];
   return (
     <>
-      <Header title={tab === "" ? t.views.workspace : t.ws.tabs[tab]} intro={tab === "settings" ? t.settings.intro : t.intro.workspace} action={action} />
+      <Header title={t.ws.tabs[tab]} intro={intro} />
       <ResumeNewProject className="mb-6 rounded-lg border px-3 py-2" />
-      {tab === "" ? <Overview unknown={unknown} /> : <Settings />}
+      {page}
     </>
   );
 }
@@ -302,7 +319,7 @@ export function FolderMissing({ name, denied = false }: { name: string; denied?:
           <CopyButton text={command} />
         </span>
         <span>
-          <AddProjectButton />
+          <AddProjectLink />
         </span>
         <span className="flex flex-wrap gap-3">
           <a href={href("activity")} className={buttonVariants({ variant: "link", size: "sm" })}>

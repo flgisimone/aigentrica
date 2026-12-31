@@ -2,6 +2,26 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.32.0 — 2026-12-31
+
+### Nuovo
+- **La conversazione con Claude nella Dev Room.** Sopra i terminali leggi i tuoi messaggi, le risposte, i file cambiati e i comandi delle tue sessioni di Claude Code. È spenta finché non la accendi, progetto per progetto; il pannello la legge dai file di Claude Code sul tuo computer, e non la copia né la invia. L'output di un comando si apre solo se lo chiedi, e le chiavi che il pannello riconosce sono nascoste. F177.
+- **I file del progetto nella Dev Room**, in sola lettura, con una ricerca, il segno su quelli cambiati e i colori del codice. Quelli che possono contenere segreti non si aprono. F177.
+- **Un box per scrivere a Claude.** Copia soltanto: incolli tu e premi Invio. Se la sessione gira in un terminale del pannello, ti porta lì. F177.
+- **«Aggiungi progetto» va un passo alla volta**, da una cartella sul computer, da un repository su GitHub o da un progetto nuovo. Se esci, al ritorno riprendi da lì. F177.
+- **Il primo invio di un progetto nuovo dal pannello.** Vedi il repository, se è pubblico, l'autore del commit e i file; dopo una sola conferma il pannello li crea e li invia con il tuo git. Scrive solo in un repository vuoto e non forza mai. F177.
+- **«Vedi ultima vista»** nella Dev Room riporta l'ultima schermata che hai guardato nello Studio Design, con il suo dispositivo. F177.
+
+### Cambiato
+- **La tua app ora si guarda nello Studio Design**, da sola o accanto al prototipo. Nella Dev Room il suo indirizzo è in alto, al posto della colonna «Ambiente»; la tela non c'è più. F177.
+- **Le impostazioni di tutti i progetti sono in Workspace › Impostazioni comuni**: lingua, tema, aggiornamenti, novità e pannello, che erano in Sistema. Sistema ha solo quelle del progetto aperto. I vecchi link portano ai posti nuovi. F177.
+- Per controllare un repository o creare un progetto dal pannello il browser va abbinato con il codice di 6 cifre, dove il pannello ha il terminale. F177.
+- «Aggiungi progetto» si collega a GitHub, solo se scegli un repository lì: con il tuo git e, per sapere se è pubblico, con una richiesta senza token ad `api.github.com`. Per sapere in quale terminale gira una sessione, il pannello legge i numeri dei processi del computer. I dettagli sono in [Dati e rete](https://github.com/flgisimone/aigentrica/blob/main/guides/it/reference/privacy-and-network.md). F177.
+- Nei progetti nuovi `AGENTS.md` non contiene più il percorso della cartella sul tuo computer. F177.
+
+### Corretto
+- Nei menu il pulsante sotto il mouse ora si distingue dallo sfondo, nei due temi. F177.
+
 ## 2.31.0 — 2026-12-30
 
 ### Nuovo

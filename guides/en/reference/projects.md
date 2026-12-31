@@ -23,6 +23,27 @@ Without a folder it uses the current one; without `--name` the name is the folde
 
 If even one file already exists, `init` writes nothing and lists them. Outside a git repository it makes the first commit on `main` and leaves `develop` checked out; inside one it does not commit. It writes no MCP configuration and no AIgentrica version in the project: AIgentrica is registered once for your user with [`install`](installation.md#installation), and `init` tells you to run it if it is missing. Then open Claude Code in the folder and ask it to open phase F0. What else can write in a project, and when, is in [Data and network](privacy-and-network.md#what-it-does-and-does-not-do).
 
+## From the panel
+
+**Add project**, in the Workspace, does the same without commands to remember. It opens one step at a time, says what happens and when the step is done; if you leave, you pick up from there.
+
+| Where you start | What the panel does |
+|---|---|
+| A folder on the computer | checks it and adds it to the registry. No file changes |
+| A repository on GitHub | asks GitHub whether it is empty and gives you the `git clone` to paste in the terminal; when the folder appears, it adds it |
+| A new project, only on the computer | runs `init` in the folder you choose, after you confirm |
+| A new project, also on GitHub | runs `init`, then sends the first commit to an empty repository, `main` first and then `develop` |
+
+**Before sending** you see the folder, the repository, whether it is public or private, the author of the commit, your working rules and the list of files. One confirmation is enough, and it lasts ten minutes. If GitHub does not say whether the repository is private, treat it as public.
+
+- **Only an empty repository.** If there is already something in it, the panel stops and touches nothing. It never uses `--force`.
+- **With your git.** The push uses the GitHub access already on this computer. The panel does not ask for a password.
+- **If it stops halfway**, it says what is done, what is missing and the command to fix it; **Resume sending** goes on from there. The commands to copy are always available.
+- **GitHub's automatic checks** start with the push. In private repositories they use your Actions minutes.
+- **The code in the browser.** Where the panel has a terminal, checking a repository and creating a project ask first for the same 6-digit code: [Dev Room](../dev-room.md#the-first-terminal).
+
+The last step is optional: it links [tasks and findings on GitHub](github.md). What leaves the computer in each step is in [Data and network](privacy-and-network.md#what-it-does-and-does-not-do).
+
 ## Common values and rules
 
 The choices that hold for every new project are written once, in the panel: Workspace › Common settings. They are in `~/.aigentrica/new-projects.json`, on your computer; only that page writes them, never an MCP tool. `init` uses them in this order: the option written in the command, then the common value, then the default, and says which ones it used.

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { t } from "@/lib/i18n";
 import { chain, findingKey, latestByAgent, openFindings, usedDepartments, type PanelState } from "@/lib/model";
-import { href, navigate, VIEWS, type Inspect } from "@/lib/route";
+import { href, navigate, searchViews, settingsHref, WORKSPACE_TABS, type Inspect } from "@/lib/route";
 
 interface Entry {
   value: string;
@@ -26,7 +26,8 @@ interface Group {
 function groups(state: PanelState | null, ctx: ReturnType<typeof usePanelContext>): Group[] {
   const go = (hash: string) => () => navigate(hash);
   const inspect = (target: Inspect) => go(ctx.inspectHref(target));
-  const views: Entry[] = VIEWS.map((v) => ({ value: `view:${v}`, label: t.views[v], hint: t.intro[v], run: go(href(v)) }));
+  const pages: Entry[] = WORKSPACE_TABS.filter((tab) => tab !== "").map((tab) => ({ value: `page:${tab}`, label: t.ws.tabs[tab], hint: t.views.workspace, run: go(href("workspace", tab)) }));
+  const views: Entry[] = [...searchViews(ctx.route.view).map((v) => ({ value: `view:${v}`, label: t.views[v], hint: t.intro[v], run: go(href(v)) })), ...pages];
   // F140-06 (§1.2): the projects lead where the selector does.
   const projects: Entry[] = [
     { value: "project:", label: t.ws.allProjects, hint: t.views.workspace, run: go(href("workspace")) },
@@ -55,7 +56,7 @@ function groups(state: PanelState | null, ctx: ReturnType<typeof usePanelContext
     return { value: `finding:${key}`, label: `${f.id} ${f.title}`.trim(), hint: f.priority, run: inspect({ kind: "finding", id: key }) };
   });
   const actions: Entry[] = [{ value: "action:attention", label: t.actions.attention, hint: "", run: () => ctx.setAttentionOpen(true) }];
-  actions.push({ value: "action:system", label: t.actions.system, hint: t.views.system, run: go(href("system")) });
+  actions.push({ value: "action:preferences", label: t.actions.system, hint: t.ws.tabs.settings, run: go(settingsHref("browser")) });
   return [
     { value: t.searchGroups.action!, items: actions },
     projectGroup,

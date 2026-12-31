@@ -1102,3 +1102,13 @@ test("F172 (contract §6): an issue just closed is closed also while GitHub's li
   const state = await readGitHubState(p.root, { state: "owner/state", code: "owner/code" }, READ, get);
   assert.deepEqual(state.findings && "issues" in state.findings && state.findings.issues.map((i) => [i.number, i.state]), [[40, "not_planned"]]);
 });
+
+test("F177-06: the token's status says the origin of the project's folder, to fill the link's form", async () => {
+  const p = project("origin");
+  const ctx = context(p, undefined, fakeGitHub().get);
+  assert.equal((await tokenStatus(ctx, p.id)).origin, null, "no repository");
+  git(p.root, "init", "-q");
+  git(p.root, "remote", "add", "origin", "git@github.com:anna/sito.git");
+  assert.equal((await tokenStatus(ctx, p.id)).origin, "anna/sito");
+  assert.equal((await tokenStatus(ctx, undefined)).origin, null, "no project");
+});

@@ -1,6 +1,7 @@
 // The address of the page (F66-IA-09): view, sub-view and filters in the hash, «#/agents/map» or «#/findings?prio=P1».
 // The browser's back and forward work without the server, and an address can be copied. Since F76 the inspector is a
 // parameter of the view below it (F76-IA-03): «#/findings?prio=P1&inspect=finding:F66-IA-01».
+import type { PanelQuestion } from "./model.ts";
 
 export const VIEWS = ["workspace", "overview", "activity", "agents", "conversation", "decisions", "plan", "roadmap", "backlog", "kanban", "findings", "prototypes", "devroom", "usage", "quality", "system"] as const;
 export type View = (typeof VIEWS)[number];
@@ -32,9 +33,19 @@ export type AgentTab = (typeof AGENT_TABS)[number];
 export const USAGE_GROUPS = ["byDay", "byAgent", "byModel", "bySession"] as const;
 export type UsageGroup = (typeof USAGE_GROUPS)[number];
 
-// F140-06: the Workspace (the selector's «All projects») has its own views, as sub-views of «#/workspace»; F161-23: «settings»,
-// the common settings of every project. F168 (R64): the old «activity» and «usage» of every project lead to the first.
-export const WORKSPACE_TABS = ["", "settings"] as const;
+// F140-06: the Workspace (the selector's «All projects») has its own pages, as sub-views of «#/workspace»; F161-23: «settings»,
+// the common settings of every project; F177: «add», «Add project». F168 (R64): the old «activity» and «usage» of every
+// project lead to the first.
+export const WORKSPACE_TABS = ["", "add", "settings"] as const;
+export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
+export const workspaceTab = (sub: string): WorkspaceTab => pick(sub, WORKSPACE_TABS);
+
+/** The sections of «Common settings» (F177, RQ6), in the order of the page. */
+export const SETTINGS_SECTIONS = ["browser", "update", "panel", "config", "projects", "rules"] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+/** Where a link into «Common settings» leads: a section, or «What's new», opened. */
+export type SettingsTarget = SettingsSection | "news";
+export const settingsHref = (section: SettingsTarget): string => href("workspace", "settings", { section });
 
 export const EVENT_KINDS = ["", "call", "report", "question"] as const;
 
@@ -98,27 +109,30 @@ export function href(view: View, sub = "", params: Record<string, string> = {}):
   return `#/${[PATHS[view], sub].filter(Boolean).join("/")}${query ? `?${query}` : ""}`;
 }
 
-/** The Dev Room of «New project» (F161-07), the only view of a project without one: its steps beside the terminals. */
-export const isNewProject = ({ view, params }: Route): boolean => view === "devroom" && params.get("new") === "1" && !params.get("project");
-export const newProjectHref = (): string => href("devroom", "", { new: "1", project: "" });
+/** «New project», a tab of «Add project» (F177). */
+export const newProjectHref = (): string => href("workspace", "add", { tab: "new" });
 
 /** The address of the Design Studio over the Dev Room, at full window («studio=1»), with its selection. */
 export const studioHref = (params: Record<string, string> = {}): string => href("devroom", "", { studio: "1", ...params, preview: "" });
 
-/** The full-view preview over the Dev Room (F169, R59), with the selection in view; never together with the studio. */
+/** The studio on a request: its tab, its form and, for a review, its screen, always on the prototype. */
+export function requestHref({ id, design: d }: PanelQuestion): string {
+  return studioHref({ tab: "approve", ask: id, ...(d && { design: d.project }), ...(d?.action === "review" && { screen: d.screen, rev: String(d.revision) }) });
+}
+
+/** The last view over the Dev Room (F177, RQ9; the address is the full-view preview's of F169); never together with the studio. */
 export const previewHref = (route: Route): string => href("devroom", "", { ...Object.fromEntries(route.params), studio: "", preview: "1" });
 export const withoutPreview = (route: Route): string => href("devroom", route.sub, { ...Object.fromEntries(route.params), preview: "" });
 export const studioOpen = ({ view, params }: Route): boolean => view === "devroom" && params.get("studio") === "1";
 export const previewOpen = (route: Route): boolean => route.view === "devroom" && route.params.get("preview") === "1" && !studioOpen(route);
 
 /**
- * F153-14: a link inside the studio keeps the studio where it is, at full window or inside the Dev Room; the selection
- * (design, screen, rev…) is the same parameters in both.
+ * F153-14: a link of the studio's selection (design, screen, rev…) keeps the studio open, and does not open it by itself.
  */
 export const studioLink = (params: Record<string, string> = {}): string =>
   href("devroom", "", { studio: new URLSearchParams(location.hash.split("?")[1] ?? "").get("studio") === "1" ? "1" : "", ...params });
 
-/** The Dev Room's address with the full-window studio closed: the selection stays, for the studio inside the Dev Room. */
+/** The Dev Room's address with the full-window studio closed: the selection stays, for the next opening. */
 export function withoutStudio(route: Route): string {
   const params = Object.fromEntries(route.params);
   delete params.studio;
@@ -134,6 +148,27 @@ export function studioAlias(hash: string): string | null {
   const rest = params.toString();
   return `#/devroom?studio=1${rest ? `&${rest}` : ""}`;
 }
+
+/** F177 (RQ6): what System had for every project is in «Common settings»: its old addresses, without a project or on
+ *  «What's new», lead there; null for any other address. */
+export function systemAlias(hash: string): string | null {
+  const { view, params } = parseHash(hash);
+  if (view !== "system") return null;
+  if (params.get("news") === "1") return settingsHref("news");
+  return params.get("project") ? null : href("workspace", "settings");
+}
+
+/** F177: the «New project» Dev Room of F161 is the «Add project» page now; null for any other address. */
+export function newProjectAlias(hash: string): string | null {
+  const { view, params } = parseHash(hash);
+  return view === "devroom" && params.get("new") === "1" && !params.get("project") ? newProjectHref() : null;
+}
+
+/** The page of an address: a view, and in the Workspace each of its pages. The title takes the focus when it changes. */
+export const pageOf = ({ view, sub }: Pick<Route, "view" | "sub">): string => (view === "workspace" ? `workspace/${workspaceTab(sub)}` : view);
+
+/** The views offered by the search: the Workspace never leads to the settings of one project (F177, RQ6). */
+export const searchViews = (from: View): readonly View[] => (from === "workspace" ? VIEWS.filter((v) => v !== "system") : VIEWS);
 
 /** One of the allowed values, or the first. */
 export function pick<T extends string>(value: string | null, allowed: readonly T[]): T {

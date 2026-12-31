@@ -1,4 +1,4 @@
-// F176-07: what System shows about «Update now», from /api/update; no browser needed, so it is tested on its own.
+// F176-07: what «Common settings» shows about «Update now», from /api/update; no browser needed, so it is tested on its own.
 import type { AutoUpdateView } from "../../../mcp/src/auto-update.ts";
 import type { UpdateRun } from "../../../mcp/src/update-now.ts";
 import { newer } from "./news.ts";

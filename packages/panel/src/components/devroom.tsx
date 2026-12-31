@@ -1,5 +1,5 @@
-// F153-09, F153-14, F154: the parts of the Dev Room around the terminals (f153-design.md §2, §3): the studio inside the view,
-// the agents' questions in a full-height column beside it, the full-window studio over them, and below 1024 px the strip with the questions
+// F153-09, F154: the parts of the Dev Room around the terminals (f153-design.md §2, §3): the agents' questions in a full-height
+// column beside them, the full-window studio over them, and below 1024 px the strip with the questions
 // and the revisions waiting. Answers go to the panel, never to the terminal: nothing here writes in a terminal (plan/153).
 import { MessageCircleQuestionIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -20,15 +20,15 @@ import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import { t, time } from "@/lib/i18n";
 import { asker, optionLabel, sessionStart, type PanelQuestion } from "@/lib/model";
-import { navigate, previewOpen, studioHref, studioOpen, withoutStudio } from "@/lib/route";
+import { navigate, studioOpen, withoutStudio } from "@/lib/route";
 import { cn } from "@/lib/utils";
 import { useDesigns } from "@/hooks/use-designs";
 import { Prototypes } from "@/views/prototypes";
 
 /**
  * The Design Studio over the Dev Room (§3), open with «studio=1» in the address: so Back closes it and a copied address
- * opens it again. Modal: the Dev Room below is inert, its terminals keep running; × in the studio's bar, Esc and the handle
- * close it. A question that arrives meanwhile goes to the counter of the studio's bar.
+ * opens it again. Modal: the Dev Room below is inert, its terminals keep running; the arrow in the studio's bar, Esc and the
+ * handle close it. A question that arrives meanwhile goes to the counter of the studio's bar.
  */
 export function StudioSheet() {
   const { route } = usePanelContext();
@@ -62,7 +62,7 @@ export function StudioSheet() {
         {open && (
           <>
             <Prototypes key={route.params.get("design") ?? ""} onClose={close} />
-            <SheetHandle edge="left" label={t.devroom.closeStudio} onClose={close} />
+            <SheetHandle label={t.devroom.closeStudio} onClose={close} />
           </>
         )}
       </SheetContent>
@@ -70,17 +70,6 @@ export function StudioSheet() {
   );
 }
 
-
-/**
- * F153-14: the studio inside the Dev Room, above the terminals (the F152 mockup), always there, empty without prototypes.
- * Not mounted while the studio is at full window or the preview is open: one at a time, so its shortcuts are not doubled and
- * the app runs in one frame.
- */
-export function EmbeddedStudio({ barSlot }: { barSlot: HTMLElement | null }) {
-  const { route } = usePanelContext();
-  if (studioOpen(route) || previewOpen(route)) return null;
-  return <Prototypes key={route.params.get("design") ?? ""} embedded barSlot={barSlot} onClose={() => navigate(studioHref(Object.fromEntries(route.params)))} />;
-}
 
 const OTHER = "\u0000other";
 

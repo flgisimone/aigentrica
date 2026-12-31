@@ -28,6 +28,9 @@ import { T, type Lang } from "./texts/index.ts";
 import type { InstallKind } from "./update.ts";
 import { claudeProjectDir, subagentRuns, usageReport } from "./usage.ts";
 
+/** When this process started: «Common settings» shows since when the panel is on (F177). */
+const STARTED_AT = new Date(Date.now() - process.uptime() * 1000).toISOString();
+
 export interface ApiContext {
   home: string;
   catalog: readonly CatalogEntry[];
@@ -213,6 +216,7 @@ export async function panelState(ctx: ApiContext, id: string | null, refresh = f
   const current = resolveProject(home, id);
   return {
     version: VERSION,
+    startedAt: STARTED_AT,
     update: ctx.update() ?? null,
     restart: ctx.installed?.() ?? null,
     // F82, PRIV-HIST-06: the page always says whether the history is on, where and for how long.

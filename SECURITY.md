@@ -19,6 +19,15 @@ A version that fails any check is never run and is recorded as refused. A versio
 
 To stop automatic updates: `"autoUpdate": false` in `~/.aigentrica/config.json`, or `aigentrica-mcp install --no-auto-update`. The notice of a new version stays.
 
+## What the panel reads, runs and sends
+
+The panel is a local page on `127.0.0.1`. The complete list is in [Data and network](guides/en/reference/privacy-and-network.md); these are the parts that matter most for a security review:
+
+- **Pairing.** The Dev Room's terminal, conversation and project files, «Update now», and the repository check and first push of «Add project», need a browser paired with a 6-digit code shown by the operating system. Where the panel has no terminal (Linux, or turned off) there is no pairing: the terminal, the conversation and the files are not available, while «Update now» and «Add project» work without the code.
+- **Conversation.** Read from Claude Code's files only in the projects where the user turned it on, never copied or sent. Keys of a known form are masked; a password written out in full is not recognised.
+- **Processes.** While a terminal of the panel and a Claude Code session are open, it reads the process numbers of the computer (`ps`, or PowerShell on Windows), never command lines.
+- **GitHub from «Add project».** `git ls-remote` with the user's own git access; a request without a token to `api.github.com` for the repository's visibility (no clear answer counts as public); after one confirmation, `git push` of the starter files, `main` and then `develop`, only to an empty repository and never with tags. The push uses `--force-with-lease` with an empty expected value: git refuses it if the branch already exists, so nothing is overwritten.
+
 ## Incident response: a bad version was published
 
 A version with a valid provenance can still be bad (for example after a compromised GitHub account or workflow). The launcher never goes back to an older version, so the way out is forward. The maintainer:

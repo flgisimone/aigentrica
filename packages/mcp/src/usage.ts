@@ -52,10 +52,12 @@ export const MAIN = "sessione";
 /** Limit per file: a larger file is skipped (and counted among the excluded), so a reading does not block the panel. */
 export const MAX_FILE_BYTES = 64 * 1024 * 1024;
 
+/** Where Claude Code keeps its files. */
+export const claudeDir = (env: NodeJS.ProcessEnv = process.env): string => env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
+
 /** Claude Code folder for the project `root`: the path with every non-alphanumeric character replaced by «-». */
 export function claudeProjectDir(root: string, env: NodeJS.ProcessEnv = process.env): string {
-  const base = env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
-  return join(base, "projects", root.replace(/[^a-zA-Z0-9]/g, "-"));
+  return join(claudeDir(env), "projects", root.replace(/[^a-zA-Z0-9]/g, "-"));
 }
 
 /** «claude-opus-5-5» → opus; an unknown model has no price. */

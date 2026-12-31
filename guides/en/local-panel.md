@@ -81,12 +81,12 @@ Claude Code's permission requests, for example to run a command, stay in Claude 
 
 | View | What you find |
 |---|---|
-| **Dev Room** | terminal, app and agents' questions together: [Dev Room](dev-room.md) |
-| **Design Studio** | the screens to approve before the code: [Design Studio](design-studio.md) |
+| **Dev Room** | the project's files, the conversation with Claude, the terminal and the agents' questions together: [Dev Room](dev-room.md) |
+| **Design Studio** | the screens to approve before the code, and your app next to them: [Design Studio](design-studio.md) |
 
 ### The rest
 
-**Measurements** collects the tests you run yourself to compare agents with each other, or the work with and without AIgentrica. **System** has language, theme, project settings, GitHub, updates and what's new in each version. **Search** (⌘K on Mac, Ctrl K on Windows and Linux) finds views, agents, phases and findings.
+**Measurements** collects the tests you run yourself to compare agents with each other, or the work with and without AIgentrica. **System** has the settings of the open project, GitHub included; those of every project are in the [Workspace](#several-projects). **Search** (⌘K on Mac, Ctrl K on Windows and Linux) finds views, agents, phases and findings.
 
 The panel reads phases, tasks and findings from the project's `plan/` and `audit/`. If they are missing, it says so and shows you how to create them: see [Plan format](reference/plan-format.md).
 
@@ -95,9 +95,9 @@ The panel reads phases, tasks and findings from the project's `plan/` and `audit
 There is one panel for all projects and all sessions. At the top left you choose which one to look at; next to each you see how many questions are waiting.
 
 - **Workspace** shows every project on one page, with phase, sessions and questions.
-- **Add project** registers an existing folder or prepares a new one.
+- **Add project** goes one step at a time, from a folder you already have, a repository on GitHub or a new project: [Projects](reference/projects.md#from-the-panel).
 - **Folders not registered**: if you use AIgentrica in a folder you have not added, in the Workspace you see only its questions. With **Add to the registry** you also see plan, problems and usage.
-- **Common settings**, in the Workspace, apply to all projects. Each project can have its own, in System.
+- **Common settings**, in the Workspace, apply to all projects: language and theme of the page, updates and what's new in each version, the panel, the agents, the values and the rules of new projects. Each project can have its own, in System.
 
 For a project you have not opened you see only the number of questions, not their text. This keeps things tidy: it is not a security barrier between projects.
 
@@ -113,9 +113,9 @@ Tokens are saved from the panel or the terminal, never in the chat. How to conne
 
 | | What |
 |---|---|
-| **Reads** | `plan/`, `audit/`, `design/` and the git state of the registered projects; from Claude Code's files it takes the token counts, not the text of the conversations |
+| **Reads** | `plan/`, `audit/`, `design/` and the git state of the registered projects; from Claude Code's files it takes the token counts. In the [Dev Room](dev-room.md), with a paired browser, also the project's files and, only if you turn it on, the text of the conversation with Claude |
 | **Saves on your computer** | calls to agents, reports, questions and answers, in `~/.aigentrica/`, for 90 days at most |
-| **Sends out** | nothing to AIgentrica. It talks to GitHub only if you connect a project; Design Studio previews load styles and fonts from the internet |
+| **Sends out** | nothing to AIgentrica. It talks to GitHub only if you connect a project or add one that is on GitHub; Design Studio previews load styles and fonts from the internet |
 
 The page answers only on your computer (`127.0.0.1`) and opens only with a key that changes at every start. You can turn the history off and delete it: [Data and network](reference/privacy-and-network.md).
 

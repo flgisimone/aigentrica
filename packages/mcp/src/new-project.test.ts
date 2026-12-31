@@ -2,13 +2,14 @@
 // tried with the real init in a temporary home: no test touches the real ~/.aigentrica nor GitHub.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { projectKey } from "./history.ts";
 import { launcherPaths, updateState } from "./launcher/files.ts";
-import { commandLine, nameProblem, newProject, shellChoices, type NewProject } from "./new-project.ts";
+import { cloneProject, commandLine, nameProblem, newProject, shellChoices, type CloneProject, type NewProject } from "./new-project.ts";
+import type { Git } from "./plan-git.ts";
 import { addProject, NAME } from "./projects.ts";
 import { T } from "./texts/index.ts";
 
@@ -115,7 +116,7 @@ test("UX-161-04: the shells to choose from, without the terminal; one of another
 
 test("the request is a closed schema: no visibility for the state repository, one required for the code (SEC-161-10)", async () => {
   const { home, parent } = place();
-  const bad = [null, {}, { ...form(parent), lang: "fr" }, { ...form(parent), command: "x" }, { ...form(parent), name: 5 }, { ...form(parent), shell: "fish" }, form(parent, "sito", { github: { owner: "anna", repo: "sito" } }), form(parent, "sito", { github: { ...github, visibility: "internal" } }), form(parent, "sito", { github: { ...github, state: "sito-state", stateVisibility: "public" } })];
+  const bad = [null, {}, { ...form(parent), lang: "fr" }, { ...form(parent), command: "x" }, { ...form(parent), name: 5 }, { ...form(parent), shell: "fish" }, form(parent, "sito", { github: { owner: "anna", repo: "sito" } }), form(parent, "sito", { github: { ...github, visibility: "internal" } }), form(parent, "sito", { github: { ...github, state: "sito-state", stateVisibility: "public" } }), form(parent, "sito", { github: { ...github, state: "sito-state" } }), form(parent, "sito", { github: { ...github, exists: "yes" } })];
   for (const sent of bad) assert.deepEqual(await newProject(home, sent, server), { status: 400, text: T.panel.badRequest }, JSON.stringify(sent));
 });
 
@@ -123,12 +124,11 @@ test("one text per wrong field, all together", async () => {
   const { home, parent } = place();
   const t = T.newProject;
   const paths = T.panel.addPath;
-  assert.deepEqual(await errors(home, form("sito", "a$b", { github: { owner: "an na", repo: "è", visibility: "public", state: "x.git" } })), { name: t.nameCharacter("$"), folder: paths.relative, owner: t.owner, repo: t.repo, state: t.repoGit });
+  assert.deepEqual(await errors(home, form("sito", "a$b", { github: { owner: "an na", repo: "è", visibility: "public" } })), { name: t.nameCharacter("$"), folder: paths.relative, owner: t.owner, repo: t.repo });
   assert.deepEqual(await errors(home, form("//server/x")), { folder: paths.network });
   assert.deepEqual(await errors(home, form(join(parent, "assente"))), { folder: paths.notDir });
   assert.deepEqual(await errors(home, form("")), { folder: paths.empty });
-  // SEC-161-10: the same repository under another case.
-  assert.deepEqual(await errors(home, form(parent, "sito", { github: { ...github, state: "SITO" } })), { state: t.sameRepo });
+  assert.deepEqual(await errors(home, form(parent, "sito", { github: { ...github, repo: "x.git" } })), { repo: t.repoGit });
   assert.deepEqual(await errors(home, form(parent, "sito", { github: { ...github, owner: "a/b", repo: "c/d" } })), { owner: t.owner, repo: t.repo });
   // ~/.aigentrica, as the parent and as the destination, also through a link.
   assert.deepEqual(await errors(home, form(join(home, ".aigentrica"))), { folder: t.reserved });
@@ -144,7 +144,7 @@ test("state of the destination: free, taken, registered; the home is fine as a p
   const { home, parent } = place();
   const root = join(parent, "sito");
   const free = await answer(home, form(parent));
-  assert.deepEqual({ ...free, commands: Object.keys(free.commands) }, { id: projectKey(root), root, state: "free", repo: "new", shells: shellChoices(process.platform), shell: free.shell, commands: ["create"], refused: null });
+  assert.deepEqual({ ...free, commands: Object.keys(free.commands) }, { id: projectKey(root), root, state: "free", repo: "new", shells: shellChoices(process.platform), shell: free.shell, commands: ["create"], refused: null, done: [] });
   assert.equal((await answer(home, form(home))).state, "free");
   assert.equal((await answer(home, form("~"))).root, join(home, "sito"));
   mkdirSync(root);
@@ -210,32 +210,39 @@ test("without git: the project can be created, with no repository", { skip: wind
 test("UX-161-02: the command shown creates the project; then the same form gives the GitHub commands, main first", { skip: windows }, async () => {
   const { home, parent } = place();
   const name = "Però d'esempio (2)";
-  const sent = form(parent, name, { github: { ...github, visibility: "public", state: "sito-state" } });
+  const sent = form(parent, name, { github: { ...github, visibility: "public" } });
   const before = await answer(home, sent);
-  assert.deepEqual(Object.keys(before.commands), ["create"]);
+  assert.deepEqual([Object.keys(before.commands), before.done], [["create"], []]);
   const env = { ...process.env, HOME: home, GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.com", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.com" };
-  const run = spawnSync("/bin/bash", ["-c", before.commands.create!], { cwd: home, env, encoding: "utf8" });
-  assert.equal(run.status, 0, run.stderr);
+  const run = (line: string) => spawnSync("/bin/bash", ["-c", line], { cwd: home, env, encoding: "utf8" });
+  const created = run(before.commands.create!);
+  assert.equal(created.status, 0, created.stderr);
   const made = await answer(home, sent);
   const root = join(parent, name);
   const quoted = `"${root}"`;
-  assert.deepEqual([made.id, made.root, made.state, made.repo], [before.id, root, "registered", "ready"]);
-  const { link, ...rest } = made.commands;
-  assert.deepEqual(rest, {
+  assert.deepEqual([made.id, made.root, made.state, made.repo, made.done], [before.id, root, "registered", "ready", ["create"]]);
+  assert.deepEqual(made.commands, {
     repo: `gh repo create github.com/anna/sito --public --source ${quoted} --remote origin`,
     main: `git -C ${quoted} push -u origin main`,
     develop: `git -C ${quoted} push -u origin develop`,
-    state: "gh repo create github.com/anna/sito-state --private",
   });
-  assert.equal(spawnSync("/bin/bash", ["-c", link!], { cwd: home, env, encoding: "utf8" }).status, 0);
-  assert.match(readFileSync(join(home, ".aigentrica", "projects.json"), "utf8"), /"state": "anna\/sito-state",\s+"code": "anna\/sito"/);
-  // F170 (C3): one repository is linked only if private.
-  const one = (await answer(home, form(parent, name, { github: { ...github, visibility: "private" } }))).commands;
-  assert.deepEqual(Object.keys(one), ["repo", "main", "develop", "link"]);
-  assert.match(one.link!, / --code anna\/sito$/);
-  assert.equal(spawnSync("/bin/bash", ["-c", one.link!], { cwd: home, env, encoding: "utf8" }).status, 0);
-  assert.match(readFileSync(join(home, ".aigentrica", "projects.json"), "utf8"), /"state": "anna\/sito",\s+"code": "anna\/sito"/);
-  assert.deepEqual(Object.keys((await answer(home, form(parent, name, { github: { ...github, visibility: "public" } }))).commands), ["repo", "main", "develop"], "a public one is not linked");
+  // Already on GitHub and empty: only the remote is added, and the line runs as written.
+  const there = await answer(home, form(parent, name, { github: { ...github, exists: true } }));
+  assert.equal(there.commands.repo, `git -C ${quoted} remote add origin https://github.com/anna/sito.git`);
+  const added = run(there.commands.repo!);
+  assert.equal(added.status, 0, added.stderr);
+  assert.deepEqual((await answer(home, sent)).done, ["create", "repo"]);
+  // As after the two pushes, without the network.
+  git(root, "update-ref", "refs/remotes/origin/main", "main");
+  assert.deepEqual((await answer(home, sent)).done, ["create", "repo", "main"]);
+  git(root, "update-ref", "refs/remotes/origin/develop", "develop");
+  const all = await answer(home, form(parent, name, { github: { ...github, owner: "Anna" } }));
+  assert.deepEqual([all.repo, all.done, Object.keys(all.commands)], ["ready", ["create", "repo", "main", "develop"], ["repo", "main", "develop"]]);
+  assert.deepEqual((await answer(home, form(parent, name))).done, ["create"], "without GitHub in the form");
+  const other = await answer(home, form(parent, name, { github: { ...github, repo: "altro" } }));
+  assert.deepEqual([other.repo, other.commands, other.done], ["otherRemote", {}, ["create"]]);
+  git(root, "remote", "set-url", "origin", "https://gitlab.com/anna/sito.git");
+  assert.equal((await answer(home, sent)).repo, "otherRemote", "not on GitHub at all");
 });
 
 test("the launcher's start.mjs is used when it has a version, the panel's script otherwise", async () => {
@@ -248,4 +255,89 @@ test("the launcher's start.mjs is used when it has a version, the panel's script
   updateState(launcherPaths(home), (state) => (state.installed["2.19.0"] = { integrity: "sha512-x", commit: "a".repeat(40), logIndex: "1", installedAt: "2026-12-25T10:00:00.000Z", requires: 1 }));
   const { commands } = await answer(home, form(parent));
   assert.match(commands.create!, /start\.mjs/);
+});
+
+const offline: Git = () => assert.fail("git asked for the network");
+async function clone(home: string, sent: object, run: Git = offline): Promise<CloneProject> {
+  const { status, result } = await cloneProject(home, sent, run);
+  assert.equal(status, 200, JSON.stringify(result));
+  return result as CloneProject;
+}
+
+test("cloneProject: the address as the user copies it, or owner/name; anything else is refused", async () => {
+  const { home, parent } = place();
+  const t = T.newProject;
+  for (const repo of ["anna/sito", "https://github.com/anna/sito", "https://github.com/anna/sito.git", "https://github.com/anna/sito/", "https://github.com/anna/sito.git/", "git@github.com:anna/sito.git"]) {
+    const made = await clone(home, { repo, folder: parent });
+    assert.deepEqual([made.repo, made.root, made.id], ["anna/sito", join(parent, "sito"), projectKey(join(parent, "sito"))], repo);
+  }
+  for (const repo of ["", "sito", "https://gitlab.com/anna/sito", "https://github.com.evil.example/anna/sito", "http://github.com/anna/sito", "https://github.com/anna/sito/tree/main", "anna/si to", " anna/sito", "-anna/sito", "../sito", "anna/..", "anna/$(id)", "anna/sito;id"])
+    assert.deepEqual(await cloneProject(home, { repo, folder: parent }, offline), { status: 422, result: { errors: { repo: t.cloneRepo } } }, repo);
+  assert.deepEqual(await cloneProject(home, { repo: "anna/sito.git", folder: parent }, offline), { status: 422, result: { errors: { repo: t.repoGit } } });
+  assert.deepEqual(await cloneProject(home, { repo: "x", folder: "a" }, offline), { status: 422, result: { errors: { repo: t.cloneRepo, folder: T.panel.addPath.relative } } });
+  assert.deepEqual(await cloneProject(home, { repo: "anna/.aigentrica", folder: home }, offline), { status: 422, result: { errors: { folder: t.reserved } } });
+  for (const sent of [null, {}, { repo: "anna/sito" }, { repo: "anna/sito", folder: parent, look: "yes" }, { repo: "anna/sito", folder: parent, command: "x" }])
+    assert.deepEqual(await cloneProject(home, sent, offline), { status: 400, text: T.panel.badRequest }, JSON.stringify(sent));
+});
+
+test("cloneProject: free, cloning, ready, taken, registered; the command only when free, and nothing is written", async () => {
+  const { home, parent } = place();
+  const root = join(parent, "sito");
+  const sent = { repo: "anna/sito", folder: parent };
+  const state = async () => {
+    const made = await clone(home, sent);
+    assert.equal(made.command !== null, made.state === "free");
+    return made.state;
+  };
+  const free = await clone(home, sent);
+  assert.deepEqual([free.state, free.contents, free.refused], ["free", null, null]);
+  // The parent has spaces and an apostrophe.
+  if (!windows) assert.equal(free.command, `git clone https://github.com/anna/sito.git "${root}"`);
+  assert.deepEqual([readdirSync(parent), readdirSync(join(home, ".aigentrica"))], [[], []], "nothing written");
+  mkdirSync(root);
+  assert.equal(await state(), "free", "an empty folder");
+  writeFileSync(join(root, "a.txt"), "x");
+  assert.equal(await state(), "taken");
+  git(root, "init", "-q", "-b", "main");
+  assert.equal(await state(), "taken", "a repository without origin");
+  git(root, "remote", "add", "origin", "https://github.com/Anna/Sito.git");
+  assert.equal(await state(), "cloning", "no commit yet");
+  git(root, "commit", "-q", "--allow-empty", "-m", "x");
+  assert.equal(await state(), "ready");
+  writeFileSync(join(root, ".git", "index.lock"), "");
+  assert.equal(await state(), "cloning");
+  rmSync(join(root, ".git", "index.lock"));
+  assert.equal((await clone(home, { repo: "altri/sito", folder: parent })).state, "taken", "same name, another origin");
+  mkdirSync(join(root, "dentro"));
+  writeFileSync(join(root, "dentro", "a.txt"), "x");
+  assert.equal((await clone(home, { repo: "anna/dentro", folder: root })).state, "taken", "a folder inside another repository");
+  addProject(root, undefined, home);
+  assert.equal(await state(), "registered");
+  git(root, "remote", "set-url", "origin", "https://github.com/anna/altro.git");
+  assert.equal(await state(), "taken", "registered with another origin");
+  git(root, "remote", "remove", "origin");
+  assert.equal(await state(), "taken", "registered without origin");
+  rmSync(root, { recursive: true });
+  assert.equal(await state(), "free", "registered, its folder gone");
+  writeFileSync(join(parent, "file"), "x");
+  assert.equal((await clone(home, { repo: "anna/file", folder: parent })).state, "taken");
+});
+
+test("cloneProject: with look, GitHub is asked whether the repository is empty; its errors stay here", async () => {
+  const { home, parent } = place();
+  const exit = { code: 0 as number | null, stdout: "", stderr: "", timedOut: false };
+  for (const [made, contents] of [
+    [{}, "empty"],
+    [{ stdout: "0123\trefs/heads/main\n" }, "full"],
+    [{ code: 128, stderr: "secret" }, "unknown"],
+    [{ code: null, timedOut: true }, "unknown"],
+    [{ code: -1 }, "unknown"],
+  ] as const) {
+    const asked: unknown[] = [];
+    const answered = await clone(home, { repo: "anna/sito", folder: parent, look: true }, async (...args) => (asked.push(args), { ...exit, ...made }));
+    assert.equal(answered.contents, contents);
+    assert.doesNotMatch(JSON.stringify(answered), /secret/);
+    assert.deepEqual(asked, [[home, ["ls-remote", "https://github.com/anna/sito.git"], 15_000]]);
+  }
+  assert.equal((await clone(home, { repo: "anna/sito", folder: parent, look: false })).contents, null);
 });

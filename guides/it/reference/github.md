@@ -13,7 +13,7 @@ Lo stato di un progetto (fasi e attività) si può leggere da un repository priv
 
 Attività e rilievi vanno sempre in un posto solo, e gli agenti sanno quale: con ogni agente ricevono il nome del repository in cui aprire le issue. In un repository solo, le altre tue milestone e issue si ignorano. **Con un repository pubblico** attività e rilievi restano in `plan/` e `audit/`, dove li leggono tutti, compresi i rilievi di sicurezza ancora aperti: AIgentrica non legge né scrive issue pubbliche. Se le vuoi su GitHub, indica un repository dello stato privato.
 
-La scelta è la stessa nel pannello (Nuovo progetto, Impostazioni comuni, Sistema › GitHub › «Collega a GitHub») e nel terminale, dove la configurazione si fa in cinque passi, sempre in quest'ordine:
+La scelta è la stessa nel pannello (ultimo passo di Aggiungi progetto, Impostazioni comuni, Sistema › GitHub › «Collega a GitHub») e nel terminale, dove la configurazione si fa in cinque passi, sempre in quest'ordine:
 
 1. Controlla che il repository del codice sia privato: non c'è niente da creare. Solo se vuoi codice e stato separati, crea il repository dello stato, privato e vuoto: <https://github.com/new?visibility=private&name=mio-progetto-stato> (per un'organizzazione aggiungi `&owner=<organizzazione>`). Deve avere lo stesso proprietario del repository del codice, perché un token a grana fine legge i repository di un solo proprietario.
 2. Registra il repository; il comando stampa i passi 3–5 con il link del token già compilato e la data di scadenza:

@@ -1,4 +1,4 @@
-// «Migration» in System (F150-08): the registered projects that still have what versions before F150 left (the entry in
+// «Migration» in «Common settings» (F150-08, F177): the registered projects that still have what versions before F150 left (the entry in
 // .mcp.json, the local scope in ~/.claude.json, a Stop hook with npx and a version), as `aigentrica-mcp migrate` shows
 // them. «Migrate» opens the preview; nothing is written without the confirmation, and a file tracked by git only with
 // its own checkbox, off by default (the user's choice, 2026-12-22). The server writes only if the files are still the
@@ -115,7 +115,7 @@ export function MigrationCard() {
   }, [round]);
   if (!data || data.projects.length === 0) return null;
   return (
-    <Card className="lg:col-span-2">
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2 className="text-headline-md font-semibold">{m.head}</h2>

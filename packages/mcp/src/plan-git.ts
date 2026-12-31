@@ -9,8 +9,10 @@ import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 
 const run = promisify(execFile);
+/** SEC-161-03: inherited, these choose the repository in place of the folder git works in, `git -C` included. */
+export const GIT_PLACE = /^GIT_(?:DIR|WORK_TREE|INDEX_FILE)$/i;
 /** LC_ALL=C: git's messages in English, the only ones `failure` reads. */
-const env = () => ({ ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", LC_ALL: "C" });
+const env = () => ({ ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !GIT_PLACE.test(name))), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", LC_ALL: "C" });
 /** The time git has for the pull; the reads of `planFreshness` have READ_MS. */
 export const PULL_MS = 30_000;
 const READ_MS = 2_000;
@@ -85,7 +87,7 @@ export function failure(stderr: string): PullReason {
   if (/would be overwritten|Your local changes/i.test(stderr)) return "dirty";
   if (/Not possible to fast-forward|diverg|non-fast-forward|fatal: refusing to merge/i.test(stderr)) return "notFastForward";
   if (/no tracking information|no such ref was fetched/i.test(stderr)) return "noUpstream";
-  if (/Authentication failed|could not read (Username|Password)|terminal prompts disabled|Permission denied|403|Repository not found|access denied/i.test(stderr)) return "auth";
+  if (/Authentication failed|could not read (Username|Password)|terminal prompts disabled|Permission denied|Permission to \S+ denied|403|Repository not found|access denied/i.test(stderr)) return "auth";
   if (/Could not resolve host|unable to access|Connection (timed out|refused|reset|closed)|Network is unreachable|Operation timed out|Could not read from remote/i.test(stderr)) return "network";
   return "failed";
 }

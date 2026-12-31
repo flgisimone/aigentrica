@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { t } from "@/lib/i18n";
-import { href, parseHash } from "@/lib/route";
+import { href } from "@/lib/route";
 import { discardAll, stopLeaving, unsaved, useSettings } from "@/lib/settings-store";
 
 /** «AIgentrica, Working rules». */
@@ -12,7 +12,7 @@ const names = () => unsaved().map((id) => t.settings.sections[id]).join(", ");
 
 export function UnsavedDialog({ open, restart = false, onStay, onConfirm }: { open: boolean; restart?: boolean; onStay: () => void; onConfirm: () => void }) {
   const stay = useRef<HTMLButtonElement>(null);
-  // A new view gives the focus to its own title; otherwise it goes back where it was (A11Y-161-21).
+  // A new page gives the focus to its own title; otherwise it goes back where it was (A11Y-161-21).
   const back = useRef(true);
   const s = t.settings;
   return (
@@ -26,7 +26,7 @@ export function UnsavedDialog({ open, restart = false, onStay, onConfirm }: { op
           <Button
             variant="outline"
             onClick={() => {
-              back.current = restart || parseHash(location.hash).view === "workspace";
+              back.current = restart;
               onConfirm();
             }}
           >

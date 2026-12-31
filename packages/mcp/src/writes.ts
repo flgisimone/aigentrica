@@ -20,7 +20,7 @@ import { agentIds } from "./catalog.ts";
 import { daysLeft, expiryOf, keychain, ownerName, saveToken, slotFor, slotOf, TOKEN, tokenFor, verifyRegistry, WRITE_READ_MS, type Keychain, type Slot, type Tool } from "./credentials.ts";
 import { allowed, API, client, configured, EVIDENCE, findingIssue, HEADERS, isOwn, MAX_CALLS, MAX_FINDING_CALLS, openDependencies, pages, PHASE_ID, PRIORITIES, remember, TASK_ID, title, Unavailable, withRecent, withRecentDependencies } from "./github.ts";
 import { titleHasId } from "./findings.ts";
-import { OPEN_CHALLENGE, readAuditFinding, readFileLink, readFindings, readState, type FileLink, type Finding } from "./project.ts";
+import { OPEN_CHALLENGE, readAuditFinding, readFileLink, readFindings, readGitHubRepo, readState, type FileLink, type Finding } from "./project.ts";
 import { isRepo, linkGitHub, ownerOf, readRegistry, tokenExpiry, tokenLink, TOKEN_DAYS, WRITE_TOKEN_DAYS } from "./projects.ts";
 import { isClosedTask, missingDependencies, TASK_STATES, taskState, type FindingIssue, type PlanPhase, type Task, type TaskState } from "./state.ts";
 import { lang, T } from "./texts/index.ts";
@@ -863,6 +863,8 @@ interface TokenStatus {
   owner: string | null;
   /** The project's repositories as the registry has them (F142-09 L3: the page shows what was read back). */
   repos: { state: string; code: string } | null;
+  /** «owner/name» of the origin of the project's folder, to fill the link's form; null without a GitHub one. */
+  origin: string | null;
   /** The prefilled links of F143-02, if the project has its repositories in the registry. */
   links: Record<Tool, string> | null;
   /** The proposed expiry of a token created today from each link (P-03). */
@@ -910,6 +912,7 @@ export async function tokenStatus(ctx: WriteContext, projectId: unknown): Promis
     }),
   );
   const tools = owners.find((o) => o.owner === owner)?.tools ?? common;
+  const origin = p ? ((await readGitHubRepo(p.root))?.replace("https://github.com/", "") ?? null) : null;
   return {
     keychain: chain !== undefined,
     asks: chain?.asks ?? false,
@@ -918,6 +921,7 @@ export async function tokenStatus(ctx: WriteContext, projectId: unknown): Promis
     owners,
     owner,
     repos: p?.github ?? null,
+    origin,
     links: p?.github ? { github: tokenLink(p.name, p.github.state, now), "github.write": tokenLink(p.name, p.github.state, now, true) } : null,
     expiry: { github: tokenExpiry(now, TOKEN_DAYS), "github.write": tokenExpiry(now, WRITE_TOKEN_DAYS) },
   };

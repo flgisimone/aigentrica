@@ -4,7 +4,8 @@
 import type { CatalogEntry } from "../../../mcp/src/panel.ts";
 import type { SettingsView } from "../../../mcp/src/settings-api.ts";
 
-export const CONFIG_KEYS = ["lang", "agents", "subagents", "updateCheck", "autoUpdate", "updateWaitHours", "panel", "history", "terminal"] as const;
+/** Without autoUpdate (F177, RQ6): its one control is the switch of the Update section, which saves at once. */
+export const CONFIG_KEYS = ["lang", "agents", "subagents", "updateCheck", "updateWaitHours", "panel", "history", "terminal"] as const;
 export const PROJECT_KEYS = ["parent", "lang", "owner", "stateRepo", "subagents", "reminder", "stopCheck"] as const;
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 export type ProjectKey = (typeof PROJECT_KEYS)[number];
@@ -30,6 +31,8 @@ export interface FileState {
   changedAt: string | null;
   /** F165-07: the history is on in the file but not recorded, because the panel is off and the user never chose it. */
   historyUnchosen: boolean;
+  /** The registered command has --no-auto-update: the switch of the Update section would change nothing. */
+  noAutoUpdate: boolean;
   /** F172-14: the file says nothing about the subagents of new projects, which follow «Agents as subagents». */
   subagentsFollow: boolean;
 }
@@ -47,6 +50,7 @@ export const configFile = ({ state, values, fingerprint, fixed, historyUnchosen 
   values: values && asText({ ...values, lang: values.lang || inUse }),
   fingerprint,
   fixed: asText(fixed),
+  noAutoUpdate: fixed.autoUpdate === false,
   changedAt: null,
   historyUnchosen,
   subagentsFollow: false,
@@ -56,7 +60,7 @@ const TODAY: Values = { parent: "", lang: "", owner: "", stateRepo: false, remin
 /** `subagentsOn`: «Agents as subagents» as config.json says, not yet as the user would like it. */
 export function commonFile({ state, values, fingerprint }: SettingsView["newProjects"], subagentsOn: boolean): FileState {
   const { rulesChangedAt = null, ...rest } = values ?? {};
-  return { state, values: values && { ...TODAY, subagents: subagentsOn, ...asText(rest) }, fingerprint, fixed: {}, changedAt: rulesChangedAt, historyUnchosen: false, subagentsFollow: rest.subagents === undefined };
+  return { state, values: values && { ...TODAY, subagents: subagentsOn, ...asText(rest) }, fingerprint, fixed: {}, noAutoUpdate: false, changedAt: rulesChangedAt, historyUnchosen: false, subagentsFollow: rest.subagents === undefined };
 }
 
 /** The entry before the user's change: the file's, but the history never chosen is off as long as the panel is (PRIV-165-04). */
@@ -71,8 +75,8 @@ export function shown(section: Section, key: Key): Value {
   return file.fixed[key] ?? (edits[key] !== undefined ? edits[key] : (before(section, key) ?? null));
 }
 
-/** Without the check for new versions there is no automatic update: its two entries are only read. */
-export const idle = (section: Section, key: Key): boolean => (key === "autoUpdate" || key === "updateWaitHours") && shown(section, "updateCheck") === false;
+/** Without the check for new versions there is no automatic update: its hours are only read. */
+export const idle = (section: Section, key: Key): boolean => key === "updateWaitHours" && shown(section, "updateCheck") === false;
 
 /** The entries to save. */
 export const changes = (section: Section): Values =>
@@ -136,7 +140,7 @@ export function localErrors(section: Section): Partial<Record<Key, LocalError>> 
 export function optionOf(key: ConfigKey, value: Value): string {
   if (key === "lang" || key === "agents") return `--${key}`;
   if (key === "panel") return value ? "--panel" : "--no-panel";
-  return { updateCheck: "--no-update-check", autoUpdate: "--no-auto-update", history: "--no-history", updateWaitHours: "", terminal: "", subagents: "" }[key];
+  return { updateCheck: "--no-update-check", history: "--no-history", updateWaitHours: "", terminal: "", subagents: "" }[key];
 }
 
 /** F172-14: the specialists of a squad («aisa,aiwda-02», empty for every agent) that work with Fable, by id. */

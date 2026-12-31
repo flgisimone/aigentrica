@@ -12,7 +12,7 @@ import { historyActive } from "./history.ts";
 import { safeDir, takeLock, writePrivate } from "./local-files.ts";
 import { parentFolder } from "./new-project.ts";
 import { resolveProject } from "./panel-api.ts";
-import { commonSubagents, effective, readProjectSettings, SettingsError, settingsProblem, type ProjectSettings, type Source } from "./project-settings.ts";
+import { commonSubagents, effective, ownSettings, SettingsError, settingsProblem, type Source } from "./project-settings.ts";
 import { dataDir, readRegistry, registryProblem, setProjectSettings } from "./projects.ts";
 import { squadProblem } from "./prompt.ts";
 import { addSubagents, subagentState, type SubagentState } from "./subagents.ts";
@@ -209,19 +209,12 @@ export interface ProjectSettingsView {
   panel: EntryView<boolean>;
   /** F172-13: «Agents as subagents»; `files` only when it is on. */
   subagents: EntryView<boolean> & { files: SubagentState | null };
+  /** F177-10: the conversation in the Dev Room; null until the user answers there, and then it is off. */
+  conversation: boolean | null;
   /** Whether its sessions are recorded, and whether those that follow the common values are. */
   history: { here: boolean; common: boolean };
   /** Why project-settings.json cannot be used: no project has a squad or panel of its own, and nothing is saved over it. */
   problem: string | null;
-}
-
-function ownSettings(home: string, id: string): ProjectSettings {
-  try {
-    return readProjectSettings(home)[id] ?? {};
-  } catch (error) {
-    if (error instanceof SettingsError) return {};
-    throw error;
-  }
 }
 
 /** GET /api/projects/settings: a registered project's language, squad, panel and «Agents as subagents», each with where it comes from. */
@@ -246,7 +239,7 @@ export function projectSettingsView(home: string, id: unknown): Reply {
   const { value, common, ...rest } = entry("lang");
   const language = { ...rest, value: chooseLang(undefined, value), common: chooseLang(undefined, common) };
   const history = { here: choices(home, fixed, project.root).history === "on", common: choices(home).history === "on" };
-  const view = { lang: language, agents: entry("agents"), panel: entry("panel"), subagents: { ...entry("subagents"), files: now.subagents.value ? subagentState(home, project.root) : null }, history, problem: settingsProblem(home) ?? null };
+  const view = { lang: language, agents: entry("agents"), panel: entry("panel"), subagents: { ...entry("subagents"), files: now.subagents.value ? subagentState(home, project.root) : null }, conversation: own.conversation ?? null, history, problem: settingsProblem(home) ?? null };
   return { status: 200, result: view as ProjectSettingsView };
 }
 
@@ -255,18 +248,19 @@ const OwnChanges = z.strictObject({
   agents: z.string().max(MAX_AGENTS).nullable().optional(),
   panel: z.boolean().nullable().optional(),
   subagents: z.boolean().nullable().optional(),
+  conversation: z.boolean().optional(),
 });
 
-/** POST /api/projects/settings: the project's own squad, panel or «Agents as subagents», null to follow the common value again (R3). */
+/** POST /api/projects/settings: the project's own squad, panel, «Agents as subagents», null to follow the common value again (R3), or its conversation. */
 export function saveProjectSettings(home: string, sent: unknown): Reply {
   const parsed = OwnChanges.safeParse(sent);
   if (!parsed.success) return bad();
-  const { project: id, agents, panel, subagents } = parsed.data;
+  const { project: id, agents, panel, subagents, conversation } = parsed.data;
   if (!resolveProject(home, id)) return { status: 404, text: T.panel.unknownProject };
   const squad = agents ? squadProblem(loadCatalog(lang), agents) : undefined;
   if (squad) return { status: 422, result: { errors: { agents: squad } } };
   try {
-    setProjectSettings(home, id, { ...(agents === undefined ? {} : { agents: agents && agents.trim() }), ...(panel === undefined ? {} : { panel }), ...(subagents === undefined ? {} : { subagents }) });
+    setProjectSettings(home, id, { ...(agents === undefined ? {} : { agents: agents && agents.trim() }), ...(panel === undefined ? {} : { panel }), ...(subagents === undefined ? {} : { subagents }), ...(conversation === undefined ? {} : { conversation }) });
   } catch (error) {
     const problem = error instanceof SettingsError ? error.message : registryProblem(error);
     if (problem === undefined) throw error;

@@ -1,14 +1,18 @@
-// «Common settings» (F161-23), the Workspace's «#/workspace/settings»: config.json and new-projects.json in three
+// «Common settings» (F161-23), the Workspace's «#/workspace/settings»: since F177 (RQ6) everything that is not of one
+// project. First what saves at once (settings-cards.tsx, upgrade.tsx), then config.json and new-projects.json in three
 // sections, each with its own save. Design, states, accessibility and texts: aigentrica-state
 // docs/f161-impostazioni-design.md. State in lib/settings-store.ts, logic in lib/settings.ts.
 import { LockIcon, TriangleAlertIcon } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Failed, Inline } from "@/components/common";
-import { lastProject, usePanelContext } from "@/components/panel-context";
+import { MigrationCard } from "@/components/migrate";
+import { usePanelContext } from "@/components/panel-context";
+import { BrowserCard, goToSection, PanelCard, SectionNav } from "@/components/settings-cards";
 import { Choices, FieldError, HINT, ids, OFF, RepoChoice, Reveal } from "@/components/form-parts";
 import { CONTROL } from "@/components/forms";
 import { SubagentsUse } from "@/components/subagents";
 import { RestartButton } from "@/components/restart";
+import { NodeCard, UpdateCard } from "@/components/upgrade";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,13 +25,13 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { num, t, time } from "@/lib/i18n";
-import { href } from "@/lib/route";
+import { href, SETTINGS_SECTIONS, type SettingsTarget } from "@/lib/route";
 import { conflicts, dirty, idle, lineRange, MAX_RULES_BYTES, optionOf, rulesBytes, SECTION_KEYS, shown, type ConfigKey, type Key, type ProjectKey, type Section, type SectionId, type Value } from "@/lib/settings";
 import { discard, editEntry, fileProblem, loadSettings, saveSection, useSettings, type Outcome } from "@/lib/settings-store";
 import { cn } from "@/lib/utils";
 
 const WHEN: Record<ConfigKey, "session" | "both" | "check" | "restart"> = {
-  lang: "both", agents: "session", subagents: "session", updateCheck: "both", autoUpdate: "check", updateWaitHours: "check", panel: "session", history: "both", terminal: "restart",
+  lang: "both", agents: "session", subagents: "session", updateCheck: "both", updateWaitHours: "check", panel: "session", history: "both", terminal: "restart",
 };
 const SHOWN_ERRORS = 5;
 
@@ -227,12 +231,7 @@ function ConfigEntries({ section, outcome, restart }: Omit<EntryProps, "id"> & {
     <>
       <Group legend={s.groups.agents}>{(["lang", "agents", "subagents"] as const).map(entry)}</Group>
       <Group legend={s.groups.updates}>
-        {(["updateCheck", "autoUpdate", "updateWaitHours"] as const).map(entry)}
-        <p className="text-body-sm">
-          <a href={href("system")} className="underline underline-offset-3">
-            {s.system}
-          </a>
-        </p>
+        {(["updateCheck", "updateWaitHours"] as const).map(entry)}
       </Group>
       <Group legend={s.groups.panel}>{(["panel", "history", "terminal"] as const).map(entry)}</Group>
       {Object.keys(section.file.fixed).length > 0 && <p className={HINT}>{s.limits}</p>}
@@ -623,7 +622,7 @@ function SectionCard({ id, section, outcome, restart, subagentsOn }: EntryProps 
   return (
     <Card role="region" aria-labelledby={`settings-${id}`}>
       <CardHeader>
-        <h2 id={`settings-${id}`} className="text-headline-md font-semibold">
+        <h2 id={`settings-${id}`} tabIndex={-1} className="text-headline-md font-semibold outline-none">
           {s.sections[id]}
         </h2>
         {text && <p className={HINT}>{text}</p>}
@@ -675,20 +674,44 @@ function Loading() {
   );
 }
 
+const TARGETS: readonly SettingsTarget[] = [...SETTINGS_SECTIONS, "news"];
+
 export function Settings() {
   const { sections, outcome, restart, failed } = useSettings();
-  // F166-07: back to the settings of the project last open in this browser.
-  const last = usePanelContext().panel?.projects.find((p) => p.id === lastProject());
+  const { route } = usePanelContext();
+  const [news, setNews] = useState(false);
   useEffect(() => void loadSettings(), []);
+
+  // A link to a section (the sidebar's notices, the search, an old address of System): followed once, then out of the
+  // address, so a change of language or a reload does not move the page again and the same link works twice.
+  const asked = TARGETS.find((id) => id === route.params.get("section"));
+  if (asked === "news" && !news) setNews(true);
+  // The last three sections are there once their files are read, and those above them have their place.
+  const ready = sections !== null || failed;
+  useEffect(() => {
+    if (!asked || !ready) return;
+    // After the page's own title, which takes the focus when the page opens (App.tsx).
+    const frame = requestAnimationFrame(() => {
+      goToSection(asked);
+      location.replace(href("workspace", "settings"));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [asked, ready]);
+
+  const config = sections?.config.file;
   return (
-    <div className="flex max-w-3xl flex-col gap-5">
-      {last && (
-        <a href={href("system", "", { project: last.id })} className="w-fit text-body-sm wrap-anywhere underline underline-offset-4">
-          {t.projectSettings.titleOf(last.name)}
-        </a>
-      )}
-      {failed && <Failed text={t.stateError} onRetry={() => void loadSettings()} />}
-      {sections ? (["config", "projects", "rules"] as const).map((id) => <SectionCard key={id} id={id} section={sections[id]} outcome={outcome[id]} restart={restart} subagentsOn={sections.config.file.values?.subagents === true} />) : !failed && <Loading />}
+    <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[12.5rem_minmax(0,1fr)]">
+      <SectionNav />
+      <div className="flex max-w-3xl min-w-0 flex-col gap-5 *:scroll-mt-20">
+        <BrowserCard />
+        <NodeCard />
+        <UpdateCard news={news} onNews={setNews} fixed={config?.noAutoUpdate ? "--no-auto-update" : null} config={config?.fingerprint ?? ""} onSwitch={() => void loadSettings()} />
+        {/* F150-08: only while a registered project has per-project installations of versions before F150. */}
+        <MigrationCard />
+        <PanelCard />
+        {failed && <Failed text={t.stateError} onRetry={() => void loadSettings()} />}
+        {sections ? (["config", "projects", "rules"] as const).map((id) => <SectionCard key={id} id={id} section={sections[id]} outcome={outcome[id]} restart={restart} subagentsOn={sections.config.file.values?.subagents === true} />) : !failed && <Loading />}
+      </div>
     </div>
   );
 }

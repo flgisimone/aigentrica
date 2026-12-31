@@ -23,7 +23,7 @@ Chiedi una funzione a Claude Code e AIgentrica la fa passare da chi serve: chi c
 **Dal terminale, su Mac, Windows e Linux.** Serve Node 22 o successivo:
 
 ```sh
-npx -y @aigentrica/mcp@2.31.0 install
+npx -y @aigentrica/mcp@2.32.0 install
 ```
 
 Riavvia Claude Code una volta. Da quel momento AIgentrica è in tutti i tuoi progetti e, con Node 24.15 o successivo, si aggiorna da sola.
@@ -93,13 +93,15 @@ Il pannello è facoltativo: senza, gli agenti ti fanno le domande nella chat. Tu
 
 Il posto dove si sviluppa, dentro il pannello. In una sola vista trovi:
 
-- il **terminale** nella cartella del progetto, dove avvii `claude` o quello che vuoi;
-- la **tua app** su `localhost`, a misura di telefono, tablet o computer, anche accanto al prototipo approvato;
+- la **conversazione con Claude**, sopra il **terminale** dove avvii `claude` o quello che vuoi;
+- i **file** del progetto, in sola lettura, con il segno su quelli cambiati;
 - le **domande degli agenti**, a cui rispondi senza cambiare finestra.
 
-![La Dev Room: l'app su localhost, il terminale nella cartella del progetto e, a destra, la domanda di un agente.](https://raw.githubusercontent.com/flgisimone/aigentrica/main/guides/images/dev-room-it.png)
+La tua app su `localhost` è a un clic, a misura di telefono, tablet o computer, anche accanto al prototipo approvato.
 
-Nel terminale scrivi solo tu: AIgentrica non ci scrive e non salva quello che vi compare. Il terminale funziona su macOS e Windows, non ancora su Linux. Come collegare l'app e quali rischi restano: [Dev Room](https://github.com/flgisimone/aigentrica/blob/main/guides/it/dev-room.md).
+![La Dev Room: i file del progetto, la conversazione con Claude sopra il terminale e, a destra, la domanda di un agente.](https://raw.githubusercontent.com/flgisimone/aigentrica/main/guides/images/dev-room-it.png)
+
+Nel terminale scrivi solo tu: AIgentrica non ci scrive e non salva quello che vi compare. La conversazione si vede solo se la accendi: si legge dai file di Claude Code sul tuo computer e non va a nessuno. Terminale, conversazione e file funzionano su macOS e Windows, non ancora su Linux. Come collegare l'app e quali rischi restano: [Dev Room](https://github.com/flgisimone/aigentrica/blob/main/guides/it/dev-room.md).
 
 ## Studio Design
 
@@ -117,7 +119,7 @@ Dal computer escono:
 
 - **i testi e i file che Claude legge**, verso il fornitore del modello, come in ogni sessione di Claude Code;
 - **il controllo degli aggiornamenti**, verso npm e Sigstore, che verifica le firme: vedono il tuo indirizzo IP, non i tuoi progetti. Si può spegnere;
-- **le letture e le scritture su GitHub**, solo se colleghi un progetto e solo con i tuoi token; ogni scrittura la approvi tu;
+- **le letture e le scritture su GitHub**, solo se colleghi un progetto, con i tuoi token, o ne aggiungi uno che sta su GitHub, con il tuo accesso git; ogni scrittura la approvi tu;
 - **l'anteprima delle schermate**, che nel browser carica stili e caratteri da Tailwind e Google Fonts.
 
 L'elenco completo, comando per comando: [Dati e rete](https://github.com/flgisimone/aigentrica/blob/main/guides/it/reference/privacy-and-network.md).

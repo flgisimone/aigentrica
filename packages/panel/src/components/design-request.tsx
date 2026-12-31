@@ -4,7 +4,8 @@ import { goTo, QuestionForm, titleOf, type InPage } from "@/components/forms";
 import { usePanelContext } from "@/components/panel-context";
 import { buttonVariants } from "@/components/ui/button";
 import { useDesigns } from "@/hooks/use-designs";
-import { requestHref, requestTitle } from "@/lib/design-requests";
+import { requestTitle } from "@/lib/design-requests";
+import { requestHref } from "@/lib/route";
 import { t, time } from "@/lib/i18n";
 import { asker, type PanelQuestion } from "@/lib/model";
 import { cn } from "@/lib/utils";
@@ -19,17 +20,9 @@ export function useDesignRequests(): PanelQuestion[] {
   return (panel?.questions ?? []).filter((q) => inStudio(q, project) && !answered.has(q.id));
 }
 
-/** The address of a request; from the Dev Room it keeps what the canvas shows, for the return. */
-export function useRequestHref() {
-  const { route } = usePanelContext();
-  const canvas = route.view === "devroom" ? (route.params.get("canvas") ?? "") : "";
-  return (question: PanelQuestion) => requestHref(question, canvas);
-}
-
 /** One row with who asks, what and the link; `className` for its edge, in a list or as a card. */
 export function DesignRequestRow({ question, className = "border-b" }: { question: PanelQuestion; className?: string }) {
   const { panel } = usePanelContext();
-  const hrefOf = useRequestHref();
   const title = requestTitle(useDesigns().data ?? [], question);
   return (
     <div className={cn("@container border-studio/30 bg-studio/5 px-3 py-2", className)}>
@@ -43,7 +36,7 @@ export function DesignRequestRow({ question, className = "border-b" }: { questio
             </span>
           </span>
         </span>
-        <a href={hrefOf(question)} aria-label={`${t.devroom.openRequest}: ${title}`} className={cn(buttonVariants({ variant: "link", size: "sm" }), "shrink-0 px-0 @max-[21.25rem]:pl-7")}>
+        <a href={requestHref(question)} aria-label={`${t.devroom.openRequest}: ${title}`} className={cn(buttonVariants({ variant: "link", size: "sm" }), "shrink-0 px-0 @max-[21.25rem]:pl-7")}>
           {t.devroom.openRequest}
         </a>
       </div>

@@ -1,4 +1,4 @@
-// F166-04: a project's own squad and panel and, since F172-13, «Agents as subagents», in ~/.aigentrica/project-settings.json, and the one place that says which
+// F166-04: a project's own squad and panel and, since F172-13, «Agents as subagents» and, since F177-10, its conversation in the Dev Room, in ~/.aigentrica/project-settings.json, and the one place that says which
 // value is in effect and where it comes from: the project, the option of the registered command, the common settings,
 // the default. A file of its own and not projects.json: a version before F166 refuses a whole registry with a key it does
 // not know. Keyed by the registry's id, without paths, names or owners (PRIV-166-01); nothing is read from the project's
@@ -18,8 +18,11 @@ export const SETTINGS_FILE = "project-settings.json";
 export const MAX_SETTINGS_BYTES = 100_000;
 export const shownSettingsPath = `~/.aigentrica/${SETTINGS_FILE}`;
 
-/** A missing entry follows the common value; `agents: ""` is every agent, an exception like any other. */
-const EntrySchema = z.strictObject({ agents: z.string().max(MAX_AGENTS).optional(), panel: z.boolean().optional(), subagents: z.boolean().optional() });
+/**
+ * A missing entry follows the common value; `agents: ""` is every agent, an exception like any other. `conversation`
+ * (F177-10) has no common value: the Dev Room shows Claude Code's conversation only where the user said so.
+ */
+const EntrySchema = z.strictObject({ agents: z.string().max(MAX_AGENTS).optional(), panel: z.boolean().optional(), subagents: z.boolean().optional(), conversation: z.boolean().optional() });
 const FileSchema = z.strictObject({
   version: z.literal(1),
   projects: z.record(z.string().regex(KEY), EntrySchema).refine((projects) => Object.keys(projects).length <= MAX_PROJECTS),
@@ -68,6 +71,16 @@ export function settingsProblem(home = homedir()): string | undefined {
     return undefined;
   } catch (error) {
     if (error instanceof SettingsError) return error.message;
+    throw error;
+  }
+}
+
+/** One project's entries; none if the file cannot be used. */
+export function ownSettings(home: string, id: string): ProjectSettings {
+  try {
+    return readProjectSettings(home)[id] ?? {};
+  } catch (error) {
+    if (error instanceof SettingsError) return {};
     throw error;
   }
 }

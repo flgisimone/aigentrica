@@ -391,7 +391,7 @@ export async function cloneProject(home: string, sent: unknown, git: Git = runGi
   let contents: CloneProject["contents"] = null;
   if (look) {
     // stderr stays here: it can carry an address with credentials.
-    const asked = await git(home, ["ls-remote", url], LOOK_MS);
+    const asked = await git(home, ["ls-remote", "--", url], LOOK_MS);
     contents = asked.code !== 0 ? "unknown" : asked.stdout.trim() ? "full" : "empty";
   }
   const made = state === "free" ? lineFor(choice.id, choice.name, ["git", "clone", url, root]) : { line: null, refused: null };

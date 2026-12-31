@@ -337,7 +337,7 @@ test("cloneProject: with look, GitHub is asked whether the repository is empty; 
     const answered = await clone(home, { repo: "anna/sito", folder: parent, look: true }, async (...args) => (asked.push(args), { ...exit, ...made }));
     assert.equal(answered.contents, contents);
     assert.doesNotMatch(JSON.stringify(answered), /secret/);
-    assert.deepEqual(asked, [[home, ["ls-remote", "https://github.com/anna/sito.git"], 15_000]]);
+    assert.deepEqual(asked, [[home, ["ls-remote", "--", "https://github.com/anna/sito.git"], 15_000]]);
   }
   assert.equal((await clone(home, { repo: "anna/sito", folder: parent, look: false })).contents, null);
 });

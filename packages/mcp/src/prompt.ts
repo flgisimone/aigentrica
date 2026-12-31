@@ -188,12 +188,12 @@ export type Component = (typeof COMPONENTS)[number];
  * `subagents` (F172-13): «Agents as subagents» is on.
  * `issues` (F170, R42): the repository for the issues of tasks and findings, null if none is linked; without it, no line.
  */
-export type TextOptions = { report?: boolean; date?: string; known?: boolean; issues?: string | null; subagents?: boolean };
+export type TextOptions = { report?: boolean; date?: string; known?: boolean; issues?: string | null; subagents?: boolean; codex?: boolean };
 
 /** An agent's text split by component: each entry has its paragraphs, then joined by agentText. */
-export function agentParts(found: Found, task?: string, { report = false, date = today(), known = false, issues, subagents = false }: TextOptions = {}): [Component, string[]][] {
+export function agentParts(found: Found, task?: string, { report = false, date = today(), known = false, issues, subagents = false, codex = false }: TextOptions = {}): [Component, string[]][] {
   const { department, agent } = found;
-  const advice = modelAdvice(agent);
+  const advice = codex ? undefined : modelAdvice(agent);
   const trimmed = task?.trim();
   return [
     [
@@ -201,7 +201,8 @@ export function agentParts(found: Found, task?: string, { report = false, date =
       [
         `# ${codeName(agent)} — ${agent.role}`,
         T.prompt.you(codeName(agent), agentSummary({ department, agent })),
-        hierarchy(found, subagents),
+        hierarchy(found, subagents && !codex),
+        ...(codex ? [T.prompt.codex] : []),
         ...(advice ? [T.prompt.subagent(advice, subagents ? (agent.number === 1 ? "director" : "specialist") : "off")] : []),
         T.prompt.present(introLine(found)),
         ...(issues === undefined ? [] : [issues ? T.prompt.issues(issues) : T.prompt.noIssues]),
@@ -236,8 +237,9 @@ export function agentSizes(found: Found, task?: string, options: TextOptions = {
  * The list_agents text: departments, director and agents of the team, or of a single department. `subagents` (F172-13),
  * with «Agents as subagents» on: agent id → name of its subagent, which stands in place of the model, already in its file.
  */
-export function agentList(catalog: readonly SquadDepartment[], department?: string, subagents?: ReadonlyMap<string, string>): string {
+export function agentList(catalog: readonly SquadDepartment[], department?: string, subagents?: ReadonlyMap<string, string>, codex = false): string {
   const extra = (agent: Agent) => {
+    if (codex) return undefined;
     const name = agent.number === 1 ? undefined : subagents?.get(agent.id);
     return name ? T.server.listAgents.subagent(name) : modelAdvice(agent);
   };

@@ -6,6 +6,8 @@ This page says which Claude model we recommend for each agent, how we chose it a
 
 ## Recommended models
 
+**Codex CLI.** When the MCP client identifies itself as `codex-mcp-client`, the catalog and role prompts omit the measured Claude recommendations. Keep the model and reasoning effort selected in Codex. The measurements below apply to Claude only. Load the director and then each specialist with `agent` in the same session, passing the previous findings and open questions in `task`. This also works when Claude Code subagents are enabled for another client.
+
 The server does not choose the model: your client does. For each agent, though, we recommend a model and an effort: the cheapest of five configurations (Fable 5.2 high, Opus 5.6 medium and low, Sonnet 5.6 medium, Haiku 5.5 medium) that, on the same test cases, finds as many defects as the best one, give or take one, with no more false findings and in the format the agent's text asks for.
 
 | Agent | Recommended model | Effort | Cost per run | Compared with Opus medium |

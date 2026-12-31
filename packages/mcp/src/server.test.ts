@@ -444,3 +444,35 @@ test("after all the calls: empty stderr, no file in the project folder", () => {
   assert.deepEqual(readdirSync(cwd), []);
 });
 
+
+for (const language of ["en", "it"]) {
+  test(`Codex MCP (${language}): keep session settings through a director and specialist handover`, async () => {
+    const codex = new Client({ name: "codex-mcp-client", version: "0" });
+    await codex.connect(new StdioClientTransport({
+      command: process.execPath,
+      args: ["--permission", `--allow-fs-read=${repo}`, join(import.meta.dirname, "server.ts"), "--lang", language, "--no-panel", "--no-history"],
+      cwd, stderr: "pipe",
+    }));
+    try {
+      const advice = /Recommended model:|Modello consigliato:/;
+      const session = language === "en" ? /reasoning effort selected in Codex/ : /ragionamento scelti in Codex/;
+      assert.match(codex.getInstructions() ?? "", /Codex/);
+      const catalog = text(await codex.callTool({ name: "list_agents", arguments: {} }));
+      assert.match(catalog, /SIRIUS/);
+      assert.doesNotMatch(catalog, advice);
+      const director = text(await codex.callTool({ name: "agent", arguments: { id: "aisa-01" } }));
+      assert.match(director, session);
+      assert.doesNotMatch(director, advice);
+      const task = "Review the evidence from SIRIUS.";
+      const specialist = text(await codex.callTool({ name: "agent", arguments: { id: "aisa-02", task } }));
+      assert.ok(specialist.includes(task));
+      assert.match(specialist, session);
+      assert.doesNotMatch(specialist, advice);
+      const prompt = await codex.getPrompt({ name: "aisa-02-software", arguments: { task } });
+      assert.match((prompt.messages[0]!.content as { text: string }).text, session);
+      assert.match(text(await client.callTool({ name: "list_agents", arguments: {} })), advice);
+    } finally {
+      await codex.close();
+    }
+  });
+}

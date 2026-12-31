@@ -327,22 +327,26 @@ function codeAtStart(): string | undefined {
 
 // F87-06: the brand's spelling in `title`, for the clients that show it. Claude Code (2.1.337) shows instead the
 // .mcp.json key from the tool ids, capitalised with the rest in lowercase, so «Aigentrica»: key and ids stay as they are.
+const instructions = (codex: boolean) => T.server.instructions({
+  agents: all.length,
+  departments: catalog.length,
+  codes: codes.join(", "),
+  example: promptName(all[0]!),
+  exampleId: all[0]!.agent.id,
+  panel: panel ? "on" : panelOff ? "off" : "none",
+  report: Boolean(history),
+  code: codeAtStart(),
+  subagents: !codex && subagents !== undefined,
+  codex,
+});
 const server = new McpServer(
   { name: "aigentrica", title: "AIgentrica", version: VERSION },
-  {
-    instructions: T.server.instructions({
-      agents: all.length,
-      departments: catalog.length,
-      codes: codes.join(", "),
-      example: promptName(all[0]!),
-      exampleId: all[0]!.agent.id,
-      panel: panel ? "on" : panelOff ? "off" : "none",
-      report: Boolean(history),
-      code: codeAtStart(),
-      subagents: subagents !== undefined,
-    }),
-  },
+  { instructions: instructions(false) },
 );
+
+// Client identity is a presentation hint only. The SDK learns it during initialize.
+const isCodex = () => server.server.getClientVersion()?.name === "codex-mcp-client";
+const sessionSubagents = () => isCodex() ? undefined : subagents;
 
 const TASK = z.string().max(20_000).optional().describe(T.server.task);
 const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
@@ -407,7 +411,7 @@ function remind<T extends ToolResult>(result: T, ...extra: (string | undefined)[
 
 // F165: the report is asked for only when it is kept.
 // F170 (R42): read from the registry at every call, so a change of repository applies to the session already open.
-const textOptions = () => ({ report: Boolean(history), issues: issueRepo() ?? null, subagents: subagents !== undefined });
+const textOptions = () => ({ report: Boolean(history), issues: issueRepo() ?? null, subagents: sessionSubagents() !== undefined, codex: isCodex() });
 
 // F41-01: the departments for which this session already received whole common rules and library index. A stdio
 // server lives as long as the session; subagents and contexts after /compact ask for them with full_rules.
@@ -457,7 +461,7 @@ const said = (title: string, text: string) => ({ description: title, messages: [
         const state = await resolveState(root);
         const problems = checkProject(root, state).filter((issue) => hasProblems([issue])).length;
         const agents = new Set(all.map((found) => found.agent.id));
-        return said(t.title, coordinateText(state, problems, { phase, subagents: subagents !== undefined, code: codeAtStart() !== undefined, agents }));
+        return said(t.title, coordinateText(state, problems, { phase, subagents: sessionSubagents() !== undefined, code: codeAtStart() !== undefined, agents }));
       } catch {
         return said(t.title, t.unreadable);
       }
@@ -496,7 +500,7 @@ server.registerTool(
   },
   async ({ department }) => {
     const setup = await firstCall();
-    return remind({ content: [{ type: "text", text: agentList(catalog, department, subagents) }] }, setup);
+    return remind({ content: [{ type: "text", text: agentList(catalog, department, sessionSubagents(), isCodex()) }] }, setup);
   },
 );
 
@@ -735,6 +739,14 @@ function registerPanelTools(panel: Panel | undefined) {
 }
 
 const transport = new StdioServerTransport();
+// The SDK takes static instructions before it knows the client. Adapt only the initialize reply.
+const send = transport.send.bind(transport);
+transport.send = (message) => {
+  if ("result" in message && "serverInfo" in message.result && "protocolVersion" in message.result && isCodex()) {
+    return send({ ...message, result: { ...message.result, instructions: instructions(true) } });
+  }
+  return send(message);
+};
 await server.connect(transport);
 const receive = transport.onmessage;
 transport.onmessage = (message) => {

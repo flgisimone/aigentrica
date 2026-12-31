@@ -65,7 +65,7 @@ export const it = {
     configSaved: (path: string) => `Configurazione di AIgentrica salvata in ${path}: vale dalla prossima sessione. Dillo all'utente in una riga.`,
     configDefaultsSaved: (path: string) =>
       `L'utente ha chiuso il modulo della configurazione: salvati i valori predefiniti in ${path}, il modulo non ricompare. Si cambiano con il comando configure di AIgentrica.`,
-    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: "on" | "off" | "none"; report: boolean; code?: string | undefined; subagents?: boolean }) =>
+    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: "on" | "off" | "none"; report: boolean; code?: string | undefined; codex?: boolean; subagents?: boolean }) =>
       `AIgentrica: ${plural(o.agents, "agente IA", "agenti IA")} in ${plural(o.departments, "reparto", "reparti")} (${o.codes}). ` +
       "Ogni lavoro sul progetto dell'utente (funzioni, modifiche, scelte di stack, fasi, audit) passa dagli agenti di AIgentrica, anche se l'utente non li nomina; senza agenti solo se l'utente lo chiede. " +
       "Per scegliere un agente usa list_agents; per lavorare come quell'agente carica le sue istruzioni con agent. " +
@@ -77,7 +77,7 @@ export const it = {
       // F48-03: su un progetto nuovo (F0 da fare) il modello partiva dal software per la base tecnica.
       "Una richiesta di una funzione nuova parte da list_agents e poi dal direttore business, anche se il progetto non ha ancora lo stack o F0 è da fare: la base tecnica è lavoro del software, dopo la conferma. " +
       // F172-13: con «Agenti come subagent» acceso (testo confermato dall'utente il 2026-12-28).
-      (o.subagents
+      (o.codex ? "Usa agent in questa sessione Codex per ogni ruolo. " : o.subagents
         ? "L'utente ha acceso «Agenti come subagent»: è la sua richiesta di usarli. Carica il direttore con agent in questa conversazione; ogni specialista che sceglie avvialo come subagent di Claude Code, con il nome che dà list_agents e senza cambiarne il modello, uno alla volta, con il compito, il task_id e il passaggio di consegne del precedente. Non caricarlo anche con agent. Se il subagent non c'è, carica lo specialista con agent e dillo all'utente. "
         : "Per gli agenti di AIgentrica usa agent e non i subagent locali (tool Agent di Claude Code, .claude/agents/): avvia un subagent solo se l'utente lo chiede. ") +
       "Le istruzioni contengono l'indice della biblioteca del reparto: le schede che servono al compito si leggono con library. " +
@@ -299,6 +299,7 @@ export const it = {
     squadEmpty: (form: boolean): string => (form ? "la squadra è vuota" : "--agents è vuoto: indica id di agenti o sigle di reparti, es. --agents aisa,aiwda-08"),
     squadUnknown: (names: string, form: boolean) => `agente o reparto sconosciuto ${form ? "nella squadra" : "in --agents"}: ${names}`,
     intro: (codeName: string, role: string, code: string, name: string) => `${codeName} — ${role}, reparto ${code} (${name})`,
+    codex: "Mantieni il modello e il livello di ragionamento scelti in Codex. I nomi dei modelli Claude nei testi dei ruoli sono esempi.",
     model: (model: string, effort: string) => `Modello consigliato: ${model}, effort ${effort}, misurato sui casi di prova di AIgentrica.`,
     libraryHeading: "Biblioteca del reparto",
     libraryExpired: ", da ricontrollare",

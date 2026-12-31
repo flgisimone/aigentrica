@@ -54,7 +54,7 @@ export const en: Texts = {
     configSaved: (path: string) => `AIgentrica configuration saved in ${path}: it applies from the next session. Tell the user in one line.`,
     configDefaultsSaved: (path: string) =>
       `The user closed the configuration form: the default values were saved in ${path}, so the form will not appear again. They can be changed with AIgentrica's configure command.`,
-    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: "on" | "off" | "none"; report: boolean; code?: string | undefined; subagents?: boolean }) =>
+    instructions: (o: { agents: number; departments: number; codes: string; example: string; exampleId: string; panel: "on" | "off" | "none"; report: boolean; code?: string | undefined; codex?: boolean; subagents?: boolean }) =>
       `AIgentrica: ${plural(o.agents, "AI agent", "AI agents")} in ${plural(o.departments, "department", "departments")} (${o.codes}). ` +
       "All work on the user's project (features, changes, stack choices, phases, audits) goes through AIgentrica's agents, even if the user does not name them; without agents only if the user asks for it. " +
       "To choose an agent use list_agents; to work as that agent load its instructions with agent. " +
@@ -66,7 +66,7 @@ export const en: Texts = {
       // F48-03: on a new project (F0 to do) the model started from software for the technical base.
       "A request for a new feature starts from list_agents and then the business director, even if the project has no stack yet or F0 is to do: the technical base is software work, after the confirmation. " +
       // F172-13: with «Agents as subagents» on (text confirmed by the user on 2026-12-28).
-      (o.subagents
+      (o.codex ? "Use agent in this Codex session for each role. " : o.subagents
         ? "The user has turned on «Agents as subagents»: that is their request to use them. Load the director with agent in this conversation; start each specialist it picks as a Claude Code subagent, with the name list_agents gives and without changing its model, one at a time, with the task, the task_id and the previous handover. Do not load it with agent as well. If the subagent is not there, load the specialist with agent and tell the user. "
         : "For AIgentrica's agents use agent, not local subagents (Claude Code's Agent tool, .claude/agents/): start a subagent only if the user asks for it. ") +
       "The instructions contain the index of the department library: read the cards the task needs with library. " +
@@ -288,6 +288,7 @@ export const en: Texts = {
     squadEmpty: (form: boolean) => (form ? "the squad is empty" : "--agents is empty: give agent ids or department codes, e.g. --agents aisa,aiwda-08"),
     squadUnknown: (names: string, form: boolean) => `unknown agent or department ${form ? "in the squad" : "in --agents"}: ${names}`,
     intro: (codeName: string, role: string, code: string, name: string) => `${codeName} — ${role}, ${code} department (${name})`,
+    codex: "Keep the model and reasoning effort selected in Codex. Claude model names in the role files are examples.",
     model: (model: string, effort: string) => `Recommended model: ${model}, ${effort} effort, measured on AIgentrica's test cases.`,
     libraryHeading: "Department library",
     libraryExpired: ", to recheck",

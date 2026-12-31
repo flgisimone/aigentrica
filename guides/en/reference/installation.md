@@ -57,6 +57,23 @@ claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.31.0
 
 On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.31.0`.
 
+## Codex CLI
+
+To try the agent catalog on Linux or macOS, you need Codex CLI and Node 22 or later. Run `codex mcp get aigentrica` first. If it already lists a server, keep its settings and skip registration. Otherwise, these commands install a separate copy and register it for all projects in your Codex profile.
+
+```sh
+npm install --prefix "$HOME/.local/share/aigentrica-codex" @aigentrica/mcp@2.31.0
+codex mcp add aigentrica -- "$HOME/.local/share/aigentrica-codex/node_modules/.bin/aigentrica-mcp" --no-panel --no-history --no-update-check --no-auto-update
+codex mcp get aigentrica
+```
+
+Check that the transport is `stdio`. Open a new Codex session and try these requests in order, approving the two tool calls if prompted.
+
+1. “Use AIgentrica’s `list_agents` to find the software director.” Look for `AISA-01`.
+2. “Call AIgentrica’s `agent` with id `aisa-01` and summarize the role.” Look for SIRIUS.
+
+This setup leaves the panel, session history, update checks and automatic updates off. It skips the Claude Code hooks. To disconnect the server you added, run `codex mcp remove aigentrica`. The package stays on disk.
+
 ## Other MCP clients
 
 Add the server to the client configuration, usually a JSON file like this:

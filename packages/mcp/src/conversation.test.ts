@@ -260,6 +260,18 @@ test("sessions: the open ones first, from the files of the running ones, whose k
   assert.equal((await listSessions(root, home)).some((s) => s.open), false);
 });
 
+test("sessions: one is asking unless Claude Code says busy or idle, so the box never pastes over a permission request (SEC-177-27)", async () => {
+  const { home, root } = place();
+  const it = session(root, [], 1);
+  const asking = async () => (await listSessions(root, home)).find((s) => s.id === it.id)!.asking;
+  assert.equal(await asking(), false, "not open");
+  for (const [status, expected] of [["busy", false], ["idle", false], ["waiting", true], ["new-state", true], [undefined, true]] as const) {
+    writeFileSync(join(running, `${process.pid}.json`), JSON.stringify({ sessionId: it.id, status }));
+    assert.equal(await asking(), expected, String(status));
+  }
+  rmSync(join(running, `${process.pid}.json`));
+});
+
 /** A panel with one project, its window's codes and requests with or without the pairing. */
 async function panel(options: { terminal?: boolean; linux?: boolean; more?: Partial<TerminalOptions> } = {}) {
   const { home, root, other } = place();

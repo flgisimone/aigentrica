@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import { CopyButton } from "@/components/common";
 import { DevRoomAnnouncer, DevRoomStrip, StudioSheet } from "@/components/devroom";
 import { ConversationBar, DevConversation, focusConversation, Notice, SHOW_FILES } from "@/components/dev-conversation";
+import type { GoTo } from "@/components/message-box";
 import { WithFile } from "@/components/dev-file";
 import { DevFiles, FILE_SEARCH } from "@/components/dev-files";
 import { DevRoomTabs } from "@/components/devroom-tabs";
@@ -156,6 +157,20 @@ class Session {
     this.fitSoon();
     if (byUser && this.phase !== "closed" && !this.quiet) this.term.focus();
     this.quiet = false;
+  }
+  /** The next time it is shown, the focus stays where it is. */
+  hush(): void {
+    this.quiet = true;
+  }
+
+  /**
+   * SEC-177-23: the text of the box, for the user to read again and send: never with Enter. Only into a program that takes a
+   * paste as one block, as Claude Code does: in a shell without it every line would run. False when nothing was written.
+   */
+  pasteBlock(text: string): boolean {
+    if (this.phase !== "open" || !this.term.modes.bracketedPasteMode) return false;
+    this.term.paste(cleanPaste(text));
+    return true;
   }
 
   /** Puts the terminal in `host`: the first time it opens there and starts the shell, then it only moves. */
@@ -1048,18 +1063,36 @@ function PairHere() {
 
 const lostPairing = () => void refreshStatus();
 
-/** F177-15: what gives the focus to a terminal of the project, by its id; it writes nothing in it (SEC-177-23). */
-function goToTerminal(project: string, id: string, unfold?: () => void): (() => void) | undefined {
+/** The open terminal of the project with this id. */
+function openHere(project: string, id: string): Session | undefined {
   const session = byId(id);
-  if (!session || session.phase !== "open" || placeOf(session) !== project) return undefined;
-  return () => {
+  return session?.phase === "open" && placeOf(session) === project ? session : undefined;
+}
+
+/** The session chosen in the conversation brings its terminal in view; the focus stays where it is (F177-R12). */
+function showTerminal(project: string, id: string): void {
+  const session = openHere(project, id);
+  if (!session || active.get(project) === session.key) return;
+  session.hush();
+  select(session);
+}
+
+/** F177-15: gives the focus to a terminal of the project, by its id, after pasting `text` if there is one; whether it was pasted. */
+function goToTerminal(project: string, id: string, unfold?: () => void): GoTo | undefined {
+  const session = openHere(project, id);
+  if (!session) return undefined;
+  return (text) => {
     // Ended while the text was being copied: the focus stays in the page.
-    if (session.phase !== "open") return;
+    if (session.phase !== "open") return false;
+    const pasted = text !== undefined && session.pasteBlock(text);
+    // Not pasted, the box copies first and then comes back here.
+    if (text !== undefined && !pasted) return false;
     flushSync(() => {
       select(session);
       unfold?.();
     });
     session.term.focus();
+    return pasted;
   };
 }
 
@@ -1069,7 +1102,7 @@ function ConversationArea({ unfold }: { unfold?: () => void }) {
   const none = panelState(<p>{t.devroom.conv.unavailable}</p>);
   const name = panel?.current?.name ?? "";
   if (!none && status && !status.off && status.paired)
-    return <DevConversation project={project} name={name} lost={lostPairing} openTerminal={webgl && !status.blocked ? () => void openTerminal({ project, projectName: name }) : undefined} goTo={(id) => goToTerminal(project, id, unfold)} />;
+    return <DevConversation project={project} name={name} lost={lostPairing} openTerminal={webgl && !status.blocked ? () => void openTerminal({ project, projectName: name }) : undefined} goTo={(id) => goToTerminal(project, id, unfold)} show={(id) => showTerminal(project, id)} />;
   return (
     <>
       <ConversationBar />

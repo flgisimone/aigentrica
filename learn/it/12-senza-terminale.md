@@ -27,7 +27,7 @@ Il link chiede due conferme. Claude Code ti chiede di confermare la cartella, e 
 
 Dalla fase F151 il pannello si apre anche senza terminale. Lanci una volta `aigentrica-mcp panel --icon`: su macOS crea l'app AIgentrica nella cartella Applicazioni, su Windows un collegamento nel menu Start. Un doppio clic avvia il pannello e lo apre, anche senza una sessione di Claude Code. Il codice è in [panel-icon.ts](../../packages/mcp/src/panel-icon.ts). In Operazioni, «Nuova sessione» apre Claude Code nella cartella del progetto con lo stesso tipo di link, senza messaggio.
 
-Dalla fase F153 il terminale può stare dentro il pannello. Nella Dev Room apri la shell del tuo computer nella cartella del progetto, scrivi `claude` e accedi come vuoi; accanto ci sono le domande degli agenti. Il pannello offre solo il terminale: non avvia comandi, non scrive al tuo posto e non ne salva il testo. Il primo terminale di un browser chiede un codice che compare solo in una finestra del tuo sistema, perché chi controlla la pagina, per esempio un'estensione del browser, avrebbe una shell. Il codice è in [terminal.ts](../../packages/mcp/src/terminal.ts).
+Dalla fase F153 il terminale può stare dentro il pannello. Nella Dev Room apri la shell del tuo computer nella cartella del progetto, scrivi `claude` e accedi come vuoi; accanto ci sono le domande degli agenti. Il pannello offre solo il terminale: non avvia comandi, non preme Invio e non ne salva il testo. Il primo terminale di un browser chiede un codice che compare solo in una finestra del tuo sistema, perché chi controlla la pagina, per esempio un'estensione del browser, avrebbe una shell. Il codice è in [terminal.ts](../../packages/mcp/src/terminal.ts).
 
 Dalla fase F154 il pannello mostra anche l'app che stai costruendo: scrivi la sua porta nella Dev Room e nello Studio Design la vedi accanto al prototipo. Il pannello accetta solo indirizzi del tuo computer. Il codice è in [app-frame.ts](../../packages/mcp/src/app-frame.ts).
 
@@ -35,7 +35,7 @@ Dalla fase F161 non serve il terminale nemmeno per cominciare. Scarichi un file 
 
 Nella Dev Room, sopra il terminale, puoi leggere la conversazione con Claude. È spenta finché non la accendi, e il pannello non la copia e non la invia. Il codice è in [conversation.ts](../../packages/mcp/src/conversation.ts) e in [first-push.ts](../../packages/mcp/src/first-push.ts).
 
-Il pannello non è una chat: il box sotto la conversazione copia soltanto il testo. Il lavoro resta in Claude Code, che ha il ciclo dell'agente, i permessi e il tuo login. Ne parla la lezione su [harness e metodo](11-harness.md).
+Il pannello non è una chat: il box incolla o copia il testo, Invio lo premi tu. Il lavoro resta in Claude Code, che ha il ciclo dell'agente, i permessi e il tuo login. Ne parla la lezione su [harness e metodo](11-harness.md).
 
 ## Prova
 1. Apri l'app desktop di Claude, scheda Code, nella cartella di un progetto con AIgentrica.

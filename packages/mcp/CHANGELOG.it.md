@@ -2,6 +2,15 @@
 
 Ogni versione con la data di pubblicazione su npm e le novità per tipo: Nuovo, Cambiato, Corretto, Incompatibile. Dalla 2.13.0, installata con `install`, AIgentrica si aggiorna da sola; con l'automatico spento, o con una versione fissata nel comando del server (`@aigentrica/mcp@<versione>`), un aggiornamento arriva solo quando lo chiedi tu. La versione inglese è [CHANGELOG.md](CHANGELOG.md). Fino alla 0.22.0 il pacchetto si chiamava `@agentrica/mcp` (AIgentrica era Agentrica): le voci di quelle versioni restano con il nome di allora.
 
+## 2.33.0 — 2026-12-31
+
+### Nuovo
+- **«Incolla nel terminale» nella Dev Room.** Se la sessione gira in un terminale del pannello, il box sotto la conversazione scrive lì il tuo messaggio e ti ci porta. Invio lo premi tu: il pannello non lo preme mai. Se nel terminale può esserci una domanda di Claude, per esempio un permesso, copia soltanto. F177.
+
+### Corretto
+- Con più sessioni aperte nei terminali, scegliendone una nella conversazione ora compare anche il suo terminale. F177.
+- Con una conversazione lunga la Dev Room non scorre più tutta insieme: titoli, domande e decisioni restano in vista. F177.
+
 ## 2.32.0 — 2026-12-31
 
 ### Nuovo

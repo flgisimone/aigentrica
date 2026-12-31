@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { DevSession, Messages, Row } from "../../../mcp/src/conversation.ts";
 import { columnRange, filesRange, itemsOf, sessionToShow, sizeIn, termRange, toolName, verbOf, withEarlier, withNext, type Log } from "./devroom.ts";
 
-const s = (id: string, more: Partial<DevSession> = {}): DevSession => ({ id, title: id, above: null, open: false, working: false, terminal: null, modified: "", ...more });
+const s = (id: string, more: Partial<DevSession> = {}): DevSession => ({ id, title: id, above: null, open: false, working: false, asking: false, terminal: null, modified: "", ...more });
 const shown = (...args: Parameters<typeof sessionToShow>) => sessionToShow(...args)?.id ?? null;
 
 test("the session shown: the project's open or latest one, never one of a folder above by itself (PRIV-177-08)", () => {

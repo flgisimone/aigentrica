@@ -152,7 +152,7 @@ Protegge l'applicazione intera. **Non** attacca sistemi: i test di intrusione li
 Se ti servono solo alcuni reparti, scegli una squadra durante l'installazione: sigle di reparti, singoli agenti o tutti e due.
 
 ```sh
-npx -y @aigentrica/mcp@2.32.0 install --agents aisa,aiwda-08
+npx -y @aigentrica/mcp@2.33.0 install --agents aisa,aiwda-08
 ```
 
 Qui restano tutto il reparto software e lo specialista di accessibilità. Il menu si accorcia, ma i token non diminuiscono: gli agenti si caricano comunque solo quando servono.

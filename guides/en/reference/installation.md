@@ -13,7 +13,7 @@ You need Node 22 or later, with npm. The [automatic update](#automatic-update) n
 This is the recommended way for Claude Code:
 
 ```sh
-npx -y @aigentrica/mcp@2.32.0 install
+npx -y @aigentrica/mcp@2.33.0 install
 ```
 
 Restart Claude Code once and check with `claude mcp list`. From then on every project you open has AIgentrica, which [updates by itself](#automatic-update).
@@ -42,7 +42,7 @@ Each person runs `install` once on their computer. The project's repository hold
 For Claude Code, without the automatic update:
 
 ```sh
-npx -y @aigentrica/mcp@2.32.0 add
+npx -y @aigentrica/mcp@2.33.0 add
 ```
 
 It registers the server started with npx (on Windows `cmd /c npx`), which downloads the package to its cache on first start, with `user` scope. The version stays the one you set: the server only tells you when a new one is out.
@@ -52,10 +52,10 @@ It registers the server started with npx (on Windows `cmd /c npx`), which downlo
 Without `install` or `add` and without the automatic update:
 
 ```sh
-claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.32.0
+claude mcp add --scope user aigentrica -- npx -y @aigentrica/mcp@2.33.0
 ```
 
-On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.32.0`.
+On Windows: `claude mcp add --scope user aigentrica -- cmd /c npx -y @aigentrica/mcp@2.33.0`.
 
 ## Other MCP clients
 
@@ -66,7 +66,7 @@ Add the server to the client configuration, usually a JSON file like this:
   "mcpServers": {
     "aigentrica": {
       "command": "npx",
-      "args": ["-y", "@aigentrica/mcp@2.32.0"]
+      "args": ["-y", "@aigentrica/mcp@2.33.0"]
     }
   }
 }
@@ -79,7 +79,7 @@ On Windows:
   "mcpServers": {
     "aigentrica": {
       "command": "cmd",
-      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.32.0"]
+      "args": ["/c", "npx", "-y", "@aigentrica/mcp@2.33.0"]
     }
   }
 }
@@ -92,7 +92,7 @@ This is for people who want to restrict the server as much as possible. It does 
 With these permissions the version check does not run: add `--no-update-check` at the end of the command. The [panel](../local-panel.md) does not start with these permissions. The `check` tool cannot read `plan/` and `audit/` and says so, instead of answering «no format problems»: to use it add another `--allow-fs-read` with the project folder.
 
 ```sh
-npm install -g --ignore-scripts @aigentrica/mcp@2.32.0
+npm install -g --ignore-scripts @aigentrica/mcp@2.33.0
 npm root -g
 ```
 

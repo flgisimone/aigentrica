@@ -2,6 +2,15 @@
 
 Each version with its npm publication date and its changes by type: Added, Changed, Fixed, Breaking. From 2.13.0, installed with `install`, AIgentrica updates by itself; with the automatic update off, or with a version pinned in the server command (`@aigentrica/mcp@<version>`), an update arrives only when you ask for it. The Italian version is [CHANGELOG.it.md](CHANGELOG.it.md). Up to 0.22.0 the package was called `@agentrica/mcp` (AIgentrica was Agentrica): the entries of those versions keep the name of the time.
 
+## 2.33.0 — 2026-12-31
+
+### Added
+- **“Paste in the terminal” in the Dev Room.** If the session runs in one of the panel's terminals, the box under the conversation writes your message there and moves you to it. You press Enter: the panel never does. If there may be a question from Claude in the terminal, a permission for example, it only copies. F177.
+
+### Fixed
+- With several sessions open in the terminals, choosing one in the conversation now also shows its terminal. F177.
+- With a long conversation the Dev Room no longer scrolls as a whole: titles, questions and decisions stay in view. F177.
+
 ## 2.32.0 — 2026-12-31
 
 ### Added

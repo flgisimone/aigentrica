@@ -23,7 +23,7 @@ Chiedi una funzione a Claude Code e AIgentrica la fa passare da chi serve: chi c
 **Dal terminale, su Mac, Windows e Linux.** Serve Node 22 o successivo:
 
 ```sh
-npx -y @aigentrica/mcp@2.32.0 install
+npx -y @aigentrica/mcp@2.33.0 install
 ```
 
 Riavvia Claude Code una volta. Da quel momento AIgentrica è in tutti i tuoi progetti e, con Node 24.15 o successivo, si aggiorna da sola.
@@ -101,7 +101,7 @@ La tua app su `localhost` è a un clic, a misura di telefono, tablet o computer,
 
 ![La Dev Room: i file del progetto, la conversazione con Claude sopra il terminale e, a destra, la domanda di un agente.](https://raw.githubusercontent.com/flgisimone/aigentrica/main/guides/images/dev-room-it.png)
 
-Nel terminale scrivi solo tu: AIgentrica non ci scrive e non salva quello che vi compare. La conversazione si vede solo se la accendi: si legge dai file di Claude Code sul tuo computer e non va a nessuno. Terminale, conversazione e file funzionano su macOS e Windows, non ancora su Linux. Come collegare l'app e quali rischi restano: [Dev Room](https://github.com/flgisimone/aigentrica/blob/main/guides/it/dev-room.md).
+Nel terminale Invio lo premi solo tu: AIgentrica ci scrive soltanto il messaggio che incolli dal box della conversazione, e non salva quello che vi compare. La conversazione si vede solo se la accendi: si legge dai file di Claude Code sul tuo computer e non va a nessuno. Terminale, conversazione e file funzionano su macOS e Windows, non ancora su Linux. Come collegare l'app e quali rischi restano: [Dev Room](https://github.com/flgisimone/aigentrica/blob/main/guides/it/dev-room.md).
 
 ## Studio Design
 

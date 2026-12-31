@@ -109,7 +109,7 @@ Il pannello ha bisogno della rete locale e di `git`: con i [permessi minimi](ins
 - **File.** L'elenco viene da git e lascia fuori quello che git ignora. Un file si legge quando lo apri, in sola lettura, fino a 1 MB. Non si aprono i collegamenti, i file binari e quelli che dal nome possono contenere segreti, come `.env` o `*.pem`.
 - **Segreti.** Nella conversazione, negli output e nei file le chiavi che il pannello riconosce sono nascoste. Non può riconoscerle tutte: una password scritta per esteso può vedersi.
 - **Processi.** Per sapere in quale dei suoi terminali gira una sessione di Claude Code, il pannello legge l'elenco dei processi di questo computer, con `ps` su macOS e PowerShell su Windows, solo mentre sono aperti un terminale del pannello e una sessione. Prende i numeri dei processi, mai nomi o comandi.
-- **Nessuna copia.** Testi e file non si salvano, non entrano nella cronologia delle sessioni e non vanno agli agenti, a GitHub o ad altri. Il box sotto la conversazione copia soltanto negli appunti quello che scrivi: la bozza resta nella pagina e si perde ricaricandola.
+- **Nessuna copia.** Testi e file non si salvano, non entrano nella cronologia delle sessioni e non vanno agli agenti, a GitHub o ad altri. Il box sotto la conversazione mette quello che scrivi nel terminale della sessione o negli appunti, solo quando premi il pulsante, e non preme mai Invio. La bozza resta nella pagina e si perde ricaricandola.
 
 ### Il terminale della Dev Room
 

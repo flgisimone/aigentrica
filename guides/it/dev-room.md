@@ -34,7 +34,7 @@ Quello che vedi dipende dalla larghezza della finestra:
 4. Premi **Nuovo terminale**. La prima volta leggi un avviso sui rischi, gli stessi [descritti qui sotto](#rischi-che-restano).
 5. Si apre la shell del tuo computer, nella cartella del progetto. Scrivi `claude`, o quello che ti serve.
 
-È un terminale vero: quello che lanci usa i tuoi accessi e ha i suoi costi, come in qualunque altro terminale. AIgentrica non avvia comandi, non ci scrive e non salva né invia quello che compare.
+È un terminale vero: quello che lanci usa i tuoi accessi e ha i suoi costi, come in qualunque altro terminale. AIgentrica non avvia comandi e non salva né invia quello che compare. Ci scrive solo il messaggio che incolli dal [box della conversazione](#scrivere-a-claude), senza premere Invio.
 
 I terminali restano aperti se cambi vista o progetto. Si chiudono con la pagina, dopo una conferma. Se incolli più righe insieme, il pannello chiede conferma prima di passarle alla shell. Puoi tenerne aperti otto in tutto, contando ogni progetto.
 
@@ -51,12 +51,15 @@ Il pannello legge la conversazione dai file di Claude Code sul tuo computer. Non
 
 ### Scrivere a Claude
 
-Sotto la conversazione c'è un box per scrivere un messaggio con comodo. **Copia soltanto**: il testo lo incolli tu nella sessione, e premi Invio.
+Sotto la conversazione c'è un box per scrivere un messaggio con comodo. **Non invia**: Invio lo premi sempre tu, nella sessione.
 
-- Se la sessione gira in un terminale del pannello, il pulsante è **Copia e vai al terminale** e ti porta lì.
+- Se la sessione gira in un terminale del pannello, il pulsante è **Incolla nel terminale**: scrive lì il testo e ti ci porta. Rileggi e premi Invio.
 - Se è aperta altrove, o chiusa, il pulsante è **Copia** e la pagina dice dove incollare.
+- Se nel terminale può esserci una domanda di Claude, per esempio un permesso, il pulsante è **Copia**: rispondi prima lì.
 
-Dopo la copia il box si svuota; **Riprendi il testo** lo rimette. Se ricarichi la pagina, quello che non hai copiato si perde.
+Dopo il clic il box si svuota; **Riprendi il testo** lo rimette. Se ricarichi la pagina, la bozza si perde.
+
+Se hai più sessioni aperte nei terminali, scegliendone una dall'elenco compare anche il suo terminale.
 
 ## Guardare i file
 

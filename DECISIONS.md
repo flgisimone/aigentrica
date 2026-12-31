@@ -8,7 +8,7 @@ This is a selection. The full record is in the maintainer's private plan. What w
 |---|---|---|
 | [Calling models](#calling-models) | The server never calls a model | 2026-12-06 |
 | [An engine that runs the agents](#an-engine-that-runs-the-agents) | `coordinate` is a prompt, not an engine | 2026-12-30 |
-| [Writing to Claude from the panel](#writing-to-claude-from-the-panel) | No | 2026-12-16 |
+| [Writing to Claude from the panel](#writing-to-claude-from-the-panel) | The panel pastes, the user presses Enter | 2026-12-31 |
 | [Connectors to other services](#connectors-to-other-services) | Tried and removed; only GitHub came back | 2026-12-18 |
 | [A remote server or a web panel](#a-remote-server-or-a-web-panel) | Everything stays on your computer | 2026-12-18 |
 | [A memory of its own](#a-memory-of-its-own) | The plan and Git are the memory | 2026-12-11 |
@@ -34,7 +34,7 @@ The server holds no model keys and pays for no inference. It composes texts, kee
 
 ## Writing to Claude from the panel
 
-The panel has a terminal that opens your own shell. It does not start Claude Code and does not write to it.
+The panel has a terminal that opens your own shell. It does not start Claude Code and never sends it a message. Since 2.33.0 the box under the conversation can paste what you wrote in the session's terminal, when you click its button; Enter is always yours. If Claude Code may be waiting for an answer, a permission for example, the box only copies.
 
 **Why.** Starting Claude Code from the panel worked in our test, but it relied on a permission protocol that is not documented for the command line. Claude's desktop app and Remote Control already let you work without a terminal.
 
